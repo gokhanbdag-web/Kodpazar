@@ -5,7 +5,7 @@ Standalone PHP / MySQL, Türkçe yönetim paneli, Bootstrap 5.3.6, tek kaynak ko
 ## Gereksinimler
 
 - PHP 8.0+ (yerel sözdizimi kontrolü PHP 8.4 üzerinde; üretim için güvenlik desteği devam eden bir PHP sürümü tercih edin).
-- `pdo_mysql`, `zip`, `sodium`, `session`, `json` uzantıları.
+- `pdo_mysql`, `zip`, `sodium`, `dom`, `session`, `json` uzantıları.
 - MySQL 8.0, InnoDB, boş veritabanı; veritabanına özel ayrı bir kullanıcı.
 - HTTPS, PHP çalıştıran sunucu kullanıcısı, web kökü dışında yazılabilir özel dizin.
 - PHP ile ZIP dosyası yüklemek için uygun `upload_max_filesize` ve `post_max_size` (en fazla 20 MiB paket).

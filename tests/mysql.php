@@ -152,6 +152,12 @@ check($images->rows(1,$product)===[],'product image removed');
 $csv=$storage.'/catalog.csv';file_put_contents($csv,"sku;name;barcode;cost;price;description\nX2;Imported;;5;10;Description\nX2;Duplicate;;5;10;Description\n");
 $import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$csv);
 check($import['created']===1&&count($import['errors'])===1,'CSV import reports duplicate without overwriting');
+$xlsx=$storage.'/catalog.xlsx';
+\KodPazar\Domain\Xlsx::write($xlsx,[['sku','name','barcode','cost','price','description'],['X2','Updated spreadsheet','00123','5','12','=literal text']]);
+$sheet=\KodPazar\Domain\Xlsx::read($xlsx);
+check($sheet[1][2]==='00123'&&$sheet[1][5]==='=literal text','XLSX preserves text and leading zero without formula');
+$import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$xlsx,'xlsx',true);
+check($import['updated']===1&&$db->one("SELECT name FROM products WHERE tenant_id=1 AND sku='X2'")['name']==='Updated spreadsheet','explicit XLSX update applied');
 
 $inbound=new \KodPazar\Domain\Inbound($db,$config,$registry);
 $db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status) VALUES(1,?,'import_products','{}',?,'done')",[$targets[0],hash('sha256','fixture-inbound')]);

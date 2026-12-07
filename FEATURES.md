@@ -36,7 +36,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; bağlı kaydı olmayan ve yayınlanmamış varyasyon güvenli silinebilir |
 | Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Bağlı kaydı olmayan kayıtlar güvenle silinir; kategori ağacı eksik |
 | Ürün görselleri ve dosya yönetimi | Kodlandı | Özel depoda JPEG/PNG/WebP, varyasyon, sıra, silme; sağlayıcı aktarım sözleşmesi |
-| Toplu ürün içe/dışa aktarma | Kısmi | Temel Excel uyumlu CSV, satır hata raporu; XLSX, varyasyon ve toplu güncelleme eksik |
+| Toplu ürün içe/dışa aktarma | Kısmi | CSV ve gerçek XLSX oluşturma/güncelleme, satır hata raporu, formül ve makro reddi; ayrı varyasyon aktarım şeması eksik |
 | Kategori/marka eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma; otomatik uzak kategori keşfi henüz yok |
 | Depo bazlı stok ve hareket kayıtları | Kodlandı | Transaction ve satır kilidi |
 | Depolar arası transfer | Kodlandı | Stok düşme/artma tek transaction |
@@ -58,7 +58,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu, gerçek sipariş ve modül ölçütü MySQL testleri |
 | Dinamik modül dashboard kartları | Kodlandı | Bağlantı, iş, hata, manifest tanımlı sum/latest ölçütler; yalnız etkin ve yetkili modüller |
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, kayıtlı maliyet/komisyon/kargo ve tahmini katkı; hakediş/mutabakat ve ayrıntılı maliyet modeli eksik |
-| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | Excel uyumlu CSV, modül kartlarını sıralama/gizleme; gerçek XLSX/PDF ve boyutlandırma eksik |
+| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | CSV, gerçek XLSX, tarayıcıdan PDF kaydetme, kart sıralama/gizleme; doğrudan PDF dosyası ve boyutlandırma eksik |
 | Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Yerel Bootstrap ve ortak stil; Chromium davranış testleri var, görsel tasarım onayı açık |
 | Responsive yan menü | Kodlandı | Chromium menü kapatma hatası bulundu ve 7ba112f commit'inde düzeltildi; d5e215b matrisi başarılı |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |

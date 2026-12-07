@@ -76,3 +76,5 @@ if (layoutList) {
   });
   layoutList.addEventListener('dragend', () => { dragged = null; });
 }
+
+document.querySelectorAll('[data-print-report]').forEach(button => button.addEventListener('click', () => window.print()));

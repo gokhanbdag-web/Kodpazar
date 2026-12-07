@@ -47,6 +47,16 @@ final class FinancialReports
         );
     }
 
+    public function exportXlsx(int $tenant,string $since): void
+    {
+        $rows=[['Tarih','Ciro (TL)','Sipariş sayısı']];
+        foreach($this->daily($tenant,$since) as $row)$rows[]=[$row['day'],(float)$row['total'],(int)$row['orders']];
+        $rows[]=[];
+        $rows[]=['Finansal özet','TL'];
+        foreach($this->totals($tenant,$since) as $key=>$value)$rows[]=[$key,(float)$value];
+        Xlsx::download('kodpazar-satis-raporu',$rows);
+    }
+
     public static function csvCell(string $value): string
     {
         return preg_match('/^[\s\x00-\x1f]*[=+\-@]/u',$value)? "'".$value:$value;

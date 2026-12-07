@@ -3,7 +3,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h2 class="mb-0">Finansal performans</h2>
         <?php if(\KodPazar\Core\Permissions::allows($user,'reports')):?>
-        <a class="btn btn-outline-secondary btn-sm" href="<?=V::e(V::url('reports',['days'=>$days,'export'=>'csv']))?>">Excel uyumlu CSV indir</a>
+        <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary btn-sm" href="<?=V::e(V::url('reports',['days'=>$days,'export'=>'csv']))?>">CSV indir</a><a class="btn btn-outline-primary btn-sm" href="<?=V::e(V::url('reports',['days'=>$days,'export'=>'xlsx']))?>">Excel indir</a><button class="btn btn-outline-secondary btn-sm" type="button" data-print-report>Yazdır / PDF kaydet</button></div>
         <?php endif;?>
     </div>
     <p class="text-secondary small">Ödeme tarihi bazında, maliyet ve vergi kaydı bulunan siparişler. İadeler kayıt tarihine göre düşülür. Katkı tutarı muhasebe net kârı değildir.</p>

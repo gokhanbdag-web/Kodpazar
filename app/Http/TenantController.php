@@ -19,10 +19,11 @@ final class TenantController {
             View::redirect('dashboard');
         }
         if($route==='product-image'&&!$post){(new \KodPazar\Domain\ProductImages($db))->send($t,(int)($_GET['id']??0));return;}
-        if($route==='products'&&!$post&&($_GET['export']??'')==='csv'){(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t);return;}
-        if($route==='reports'&&!$post&&($_GET['export']??'')==='csv'){
+        if($route==='products'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t,(string)$_GET['export']);return;}
+        if($route==='reports'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){
             $days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;
-            (new \KodPazar\Domain\FinancialReports($db))->exportCsv($t,date('Y-m-d H:i:s',strtotime('-'.$days.' days')));
+            $reports=new \KodPazar\Domain\FinancialReports($db);$since=date('Y-m-d H:i:s',strtotime('-'.$days.' days'));
+            if($_GET['export']==='xlsx')$reports->exportXlsx($t,$since);else $reports->exportCsv($t,$since);
             return;
         }
         if($route==='packages'){PackageController::handle($db,$this->config,$this->user,$this->menu,$post);return;}
@@ -63,7 +64,7 @@ final class TenantController {
         if($route==='products'&&$action==='import'){
             $file=$_FILES['catalog']??[];
             if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'CSV dosyası seçin.');
-            $_SESSION['catalog_import']=(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->import($t,$file['tmp_name']);
+            $_SESSION['catalog_import']=(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->import($t,$file['tmp_name'],strtolower(pathinfo((string)$file['name'],PATHINFO_EXTENSION))==='xlsx'?'xlsx':'csv',($p['import_mode']??'create')==='update');
             return [];
         }
         if($route==='products'){$id=(new Catalog($db,$this->config))->create($t,$p);$targets=$p['targets']??[];if($targets)(new Publishing($db,$this->registry))->queue($t,$id,$targets,$p['prices']??[]);return [];}
