@@ -23,7 +23,7 @@ final class OrderOperations
 
     public function detail(int $tenant,int $order): array
     {
-        $record=$this->db->one("SELECT o.*,COALESCE(op.stage,'new') stage FROM orders o LEFT JOIN order_operations op ON op.tenant_id=o.tenant_id AND op.order_id=o.id WHERE o.tenant_id=? AND o.id=?",[$tenant,$order]);
+        $record=$this->db->one("SELECT o.*,COALESCE(op.stage,'new') stage,rd.expires_at reservation_expires_at FROM orders o LEFT JOIN order_reservation_deadlines rd ON rd.tenant_id=o.tenant_id AND rd.order_id=o.id LEFT JOIN order_operations op ON op.tenant_id=o.tenant_id AND op.order_id=o.id WHERE o.tenant_id=? AND o.id=?",[$tenant,$order]);
         if(!$record)throw new HttpError(404,'Sipariş bulunamadı.');
         return ['order'=>$record,'details'=>$this->db->one('SELECT * FROM order_details WHERE tenant_id=? AND order_id=?',[$tenant,$order])??[],
             'items'=>$this->db->all('SELECT i.*,v.sku,w.name warehouse,d.vat_rate,d.vat_total FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id LEFT JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id LEFT JOIN warehouses w ON w.tenant_id=d.tenant_id AND w.id=d.warehouse_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.id',[$tenant,$order]),

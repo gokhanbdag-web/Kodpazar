@@ -19,8 +19,9 @@ final class Orders
         if($external===''||strlen($external)>190||$source===''||strlen($source)>100||!in_array($status,['paid','pending'],true)||count($lines)<1||count($lines)>100){
             throw new \InvalidArgumentException('Geçersiz sipariş.');
         }
+        $minutes=ReservationExpiry::minutes($details,$source,$status);
         $details=OrderData::normalize($details);
-        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status){
+        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);
             if($existing)return (int)$existing['id'];
@@ -58,6 +59,7 @@ final class Orders
                 if($status==='pending')$reservations->change($tenant,$line['variant'],$line['warehouse'],$line['qty']);
                 else $inventory->change($tenant,$line['variant'],$line['warehouse'],-$line['qty'],'order:'.$id);
             }
+            if($minutes!==null)(new ReservationExpiry($this->db))->schedule($tenant,$id,$minutes);
             (new OrderOperations($this->db))->history($tenant,$id,null,'payment',$status);
             (new Events($this->db))->emit($tenant,'order.created',['order_id'=>$id,'status'=>$status]);
             if($status==='paid'){(new Events($this->db))->emit($tenant,'order.paid',['order_id'=>$id]);FulfillmentRules::paid($this->db,$tenant,$id);}
@@ -93,6 +95,7 @@ final class Orders
                     $inventory->change($tenant,$variant,$warehouse,$qty,'cancel:'.$id);
                 }
             }
+            (new ReservationExpiry($this->db))->clear($tenant,$id);
             $this->db->execute('UPDATE orders SET status=? WHERE tenant_id=? AND id=?',[$action==='pay'?'paid':'cancelled',$tenant,$id]);
             if($action==='pay')$this->db->execute('UPDATE order_details SET paid_at=NOW() WHERE tenant_id=? AND order_id=?',[$tenant,$id]);
             (new OrderOperations($this->db))->history($tenant,$id,null,'payment',$action==='pay'?'paid':'cancelled');

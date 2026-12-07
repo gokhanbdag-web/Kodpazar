@@ -59,3 +59,5 @@ Ayrı **boş** test veritabanlarında `MYSQL_HOST`, `MYSQL_DATABASE`, `MYSQL_USE
 Bu sürüm Core'un önemli bölümlerini uygular: çok kalemli sipariş ve stok rezervasyonu, özel roller, dinamik modül işlemleri/raporları, sürümlü Core ve SaaS migration'ları, temel REST API, doğrulanmış webhook giriş sözleşmesi, modül rollback, ürün görselleri, CSV, gelen veri inceleme kuyruğu, manuel doğrulanmış iade, SaaS ödeme kaydı ve deneme başvurusu. Otomatik tahsilat, tam fatura/gönderi/iade durum akışı, gelişmiş veri aktarımı, rapor dışa aktarımı, modül veri migration'ı ve kapsamlı güvenlik/kalite kabulü açık olduğundan üretime hazır değildir. FEATURES.md yetkili kapsam ve eksik listesi olarak kullanılmalıdır.
 
 Bootstrap, MIT lisanslı yerel üçüncü taraf kütüphanesidir; dağıtım dosyalarının lisans başlıkları korunmuştur. Core için tema ve dil yönetimi yoktur.
+
+Worker ayrıca isteğe bağlı rezervasyon süresi dolmuş yerel bekleyen siparişleri, ödeme ve stok durumunu transaction içinde yeniden doğrulayarak iptal eder. Dış siparişleri otomatik iptal etmez. Süre sonu işlemi düzenli worker çalışmasına bağlıdır.

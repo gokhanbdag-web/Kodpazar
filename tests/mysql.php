@@ -575,6 +575,18 @@ $sessionStore->revoke($userId,(int)$sessionRows[0]['id']);
 check($sessionStore->active($mfaUser,$sessionToken,$stamp),'foreign user cannot revoke session');
 $sessionStore->revoke($mfaUser,(int)$sessionRows[0]['id']);
 check(!$sessionStore->active($mfaUser,$sessionToken,$stamp),'revoked session rejected');
+$expiry=new \KodPazar\Domain\ReservationExpiry($db);
+$expiryBefore=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av]);
+$pendingExpiry=$orders->recordMany(2,'manual','EXPIRY-FIXTURE',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'15']],['reservation_minutes'=>'5'],'pending');
+check(!$expiry->due(2,$pendingExpiry),'reservation not released before deadline');
+$db->execute('UPDATE order_reservation_deadlines SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE tenant_id=2 AND order_id=?',[$pendingExpiry]);
+check(!$expiry->due(1,$pendingExpiry),'reservation expiry tenant isolated');
+check($expiry->tick()===1&&$expiry->tick()===0,'expired order reservation cancelled once');
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])===$expiryBefore,'expiry releases reserve without changing physical stock');
+$pendingPaid=$orders->recordMany(2,'manual','EXPIRY-PAID-FIXTURE',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'15']],['reservation_minutes'=>'5'],'pending');
+$orders->transition(2,$pendingPaid,'pay');
+check(!$db->one('SELECT order_id FROM order_reservation_deadlines WHERE tenant_id=2 AND order_id=?',[$pendingPaid]),'payment clears reservation deadline');
+check(!$expiry->due(2,$pendingPaid),'paid order never expired');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

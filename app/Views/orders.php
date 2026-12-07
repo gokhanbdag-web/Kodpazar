@@ -6,7 +6,7 @@
         <?=V::csrf()?><input type="hidden" name="action" value="create">
         <div class="row g-3">
             <div class="col-md-6"><?=V::field('external_id','Sipariş numarası')?></div>
-            <div class="col-md-6"><?=V::options('status','Ödeme durumu',[['id'=>'pending','name'=>'Bekliyor / stok rezerve et'],['id'=>'paid','name'=>'Ödendi / stok düş']])?></div>
+            <div class="col-md-6"><?=V::options('status','Ödeme durumu',[['id'=>'pending','name'=>'Bekliyor / stok rezerve et'],['id'=>'paid','name'=>'Ödendi / stok düş']])?></div><div class="col-md-6"><?=V::field('reservation_minutes','Rezervasyon süresi (dakika, isteğe bağlı)','number','',false)?><p class="small text-secondary">Yalnız bekleyen siparişler, 5–10080 dakika. Süre dolduğunda çalışan worker yerel siparişi iptal eder. Boş bırakılırsa süresiz.</p></div>
         </div>
         <div data-order-lines><?php $lineIndex=0;require __DIR__.'/order_line.php';?></div>
         <template data-line-template><?php $lineIndex='__INDEX__';require __DIR__.'/order_line.php';?></template>

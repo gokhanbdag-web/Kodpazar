@@ -17,3 +17,5 @@ All routes use `index.php?r=api/v1/<resource>`. HTTPS and `Authorization: Bearer
 | shipments | GET POST | connection_id, order_id; queues only |
 
 Successful write returns id; GET returns data and next_after. HTTP 401/403/404/405/409/422/429/500 as appropriate. No provider action is reported as completed merely because a job was queued.
+
+Pending local API orders may specify optional `reservation_minutes` (5–10080). The CLI worker cancels still-pending expired local orders and releases their reservations; no external order is cancelled. Payment recorded before the worker processes the expiry clears the deadline. A late payment after cancellation requires operator reconciliation.

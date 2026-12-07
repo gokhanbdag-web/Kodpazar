@@ -106,7 +106,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Grup | Kalan işler |
 |---|---|
 | Katalog | Zengin metin editörü |
-| Depo/stok | Mağazaya özel tahsis, rezervasyon süresi |
+| Depo/stok | Mağazaya özel tahsis; bağımsız manuel stok rezervasyonlarına süre tanımı |
 | Sipariş | parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
 | İade | Kısmi tutar iadesi, sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
 | Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, kalıcı otomatik marj/komisyon kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
@@ -159,3 +159,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Raporlarda 366 güne kadar özel tarih aralığı, önceki eşit dönem, ödeme tarihine göre ciro, CSV/XLSX ile ortak başlangıç/bitiş sınırları kodlandı. Stok ve katalog anlık ölçümlerdir; modül latest metriği dönem sonundaki son değerdir. Nihai CI kontrolü gereklidir.
 
 - Aktif oturum kaydı, tek oturum sonlandırma, 12 saat boşta/7 gün mutlak süre, personel durum değişiminde oturum iptali, yönetici parola ve etkinse 2FA doğrulamalı personel parola sıfırlama kodlandı. Önceki oturumlar migration sonrası yeniden giriş gerektirir. CI sonucu ayrıca doğrulanır.
+
+- Yerel manuel/API bekleyen siparişler için isteğe bağlı 5–10080 dakika rezervasyon süresi, worker ile atomik iptal ve stok rezervasyonunun serbest bırakılması; ödeme/iptal durumunda süre kaydı temizlenir. Dış pazaryeri siparişleri otomatik iptal edilmez, ayrı manuel stok rezervasyonları süresiz kalır. Worker düzenli çalışmalıdır. CI sonucu ayrı doğrulanır.
