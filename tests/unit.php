@@ -89,3 +89,20 @@ foreach([['category_id'=>true],['price'=>[]],['active'=>1],['specs'=>['weight'=>
 }
 check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('returns',['quantity'=>true])),'API boolean return quantity rejected');
 check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('variants',['attributes'=>['Size'=>true]])),'API invalid variant label rejected');
+
+$openApi=json_decode(file_get_contents(KP_ROOT.'/openapi.json'),true,512,JSON_THROW_ON_ERROR);
+$documented=$openApi['paths']['/index.php'];
+foreach(\KodPazar\Http\ApiResources::METHODS as $resource=>$verbs){
+    foreach(['GET','POST','PATCH','DELETE'] as $verb){
+        $operation=$documented[strtolower($verb)];
+        $route='api/v1/'.$resource;
+        $hasMethod=in_array($verb,$verbs,true);
+        check(in_array($route,$operation['parameters'][0]['schema']['enum'],true)===$hasMethod,'OpenAPI route/method parity '.$resource.' '.$verb);
+        if($hasMethod){
+            $schemaRef=$operation['x-resource-schemas'][$route];
+            $schemaName=substr($schemaRef,strlen('#/components/schemas/'));
+            check(isset($openApi['components']['schemas'][$schemaName]),'OpenAPI schema exists '.$resource.' '.$verb);
+            check(in_array($resource.'.'.($verb==='GET'?'read':'write'),\KodPazar\Core\ApiTokens::SCOPES,true),'OpenAPI token scope exists '.$resource.' '.$verb);
+        }
+    }
+}

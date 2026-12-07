@@ -981,8 +981,8 @@ $specService->save(1,$specProduct,$priorSpecs);
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas'){
         $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
-        // The HTTP catalog fixture needs room for one extra product after limit tests.
-        $db->execute('UPDATE plans SET product_limit=product_limit+1 WHERE id=(SELECT plan_id FROM subscriptions WHERE tenant_id=1)');
+        // The HTTP catalog fixture needs room for creation and the duplicate-SKU conflict after limit tests.
+        $db->execute('UPDATE plans SET product_limit=product_limit+2 WHERE id=(SELECT plan_id FROM subscriptions WHERE tenant_id=1)');
     }
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
     file_put_contents($storage.'/browser-token',$browserToken,LOCK_EX);
