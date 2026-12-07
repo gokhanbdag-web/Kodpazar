@@ -100,6 +100,14 @@ check((int)$tokens->authenticate('Bearer '.$token,'products.read')['tenant_id']=
 $tokens->revoke(1,$tokenId);
 try{$tokens->authenticate('Bearer '.$token,'products.read');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'revoked API token denied');
+
+$png=$storage.'/image.png';file_put_contents($png,base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j/awAAAAASUVORK5CYII='));
+$images=new \KodPazar\Domain\ProductImages($db);
+$imageId=$images->add(1,$product,$v,$png);
+check(count($images->rows(1,$product))===1&&$images->rows(2,$product)===[],'product image tenant isolation');
+check(is_file($images->forAdapter(1,$product)[0]['local_path']),'private image available to adapter');
+$images->remove(1,$product,$imageId);
+check($images->rows(1,$product)===[],'product image removed');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

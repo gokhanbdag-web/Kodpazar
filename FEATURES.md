@@ -28,9 +28,10 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | SaaS ödeme, yenileme, kupon, fatura, destek, müşteri kaydı, tanıtım sitesi | Planlandı | |
 | Abonelik limitleri | Kısmi | Ürün/bağlantı sınırları, firma mutasyonlarında aktif abonelik zorunluluğu; diğer sayısal limitler eksik |
 | Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
-| Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri ve güvenli silme eksik |
+| Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; güvenli varyasyon silme eksik |
 | Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Silme, kategori ağacı yok |
-| Ürün görselleri, dosya yönetimi, toplu içe/dışa aktarma | Planlandı | |
+| Ürün görselleri ve dosya yönetimi | Kodlandı | Özel depoda JPEG/PNG/WebP, varyasyon, sıra, silme; sağlayıcı aktarım sözleşmesi |
+| Toplu ürün içe/dışa aktarma | Planlandı | |
 | Kategori/marka eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma; otomatik uzak kategori keşfi henüz yok |
 | Depo bazlı stok ve hareket kayıtları | Kodlandı | Transaction ve satır kilidi |
 | Depolar arası transfer | Kodlandı | Stok düşme/artma tek transaction |

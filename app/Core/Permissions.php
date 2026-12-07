@@ -22,7 +22,7 @@ final class Permissions
         if ($route === 'profile') return true;
         $group = [
             'dashboard'=>'dashboard','reports'=>'reports',
-            'products'=>'catalog','product'=>'catalog','categories'=>'catalog','brands'=>'catalog',
+            'products'=>'catalog','product'=>'catalog','product-image'=>'catalog','categories'=>'catalog','brands'=>'catalog',
             'warehouses'=>'inventory','inventory'=>'inventory','orders'=>'orders',
         ][$route] ?? null;
         if ($group === null) return false;

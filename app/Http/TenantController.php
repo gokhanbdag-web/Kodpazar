@@ -17,6 +17,7 @@ final class TenantController {
             (new \KodPazar\Domain\DashboardPreferences($db))->save($t,(int)$this->user['id'],$allowed,$_POST['order']??[],$_POST['hidden']??[]);
             View::redirect('dashboard');
         }
+        if($route==='product-image'&&!$post){(new \KodPazar\Domain\ProductImages($db))->send($t,(int)($_GET['id']??0));return;}
         if($route==='reports'&&!$post&&($_GET['export']??'')==='csv'){
             $days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;
             (new \KodPazar\Domain\FinancialReports($db))->exportCsv($t,date('Y-m-d H:i:s',strtotime('-'.$days.' days')));
@@ -31,7 +32,7 @@ final class TenantController {
             case 'dashboard':case 'reports': $this->dashboard($route);return;
             case 'categories':case 'brands':case 'warehouses':$labels=['categories'=>'Kategoriler','brands'=>'Markalar','warehouses'=>'Depolar'];$this->render('named',['title'=>$labels[$route],'rows'=>$this->rows($route),'route'=>$route]);return;
             case 'products':$this->render('products',['title'=>'Ürünler','rows'=>$this->rows('products'),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
-            case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'variants'=>$db->all('SELECT * FROM variants WHERE tenant_id=? AND product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$db->all('SELECT l.*,c.name FROM listings l JOIN connections c ON c.tenant_id=l.tenant_id AND c.id=l.connection_id WHERE l.tenant_id=? AND l.product_id=?',[$t,$id])]);return;
+            case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT * FROM variants WHERE tenant_id=? AND product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$db->all('SELECT l.*,c.name FROM listings l JOIN connections c ON c.tenant_id=l.tenant_id AND c.id=l.connection_id WHERE l.tenant_id=? AND l.product_id=?',[$t,$id])]);return;
             case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>$db->all('SELECT * FROM stock_movements WHERE tenant_id=? ORDER BY id DESC LIMIT 100',[$t])]);return;
             case 'orders':$this->render('orders',['title'=>'Siparişler','rows'=>$this->rows('orders'),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses')]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
@@ -51,6 +52,16 @@ final class TenantController {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
         if(in_array($route,['categories','brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);return [];}
         if($route==='products'){$id=(new Catalog($db,$this->config))->create($t,$p);$targets=$p['targets']??[];if($targets)(new Publishing($db,$this->registry))->queue($t,$id,$targets,$p['prices']??[]);return [];}
+        if($route==='product'&&in_array($action,['image-add','image-remove','image-position'],true)){
+            $id=(int)$p['id'];$images=new \KodPazar\Domain\ProductImages($db);
+            if($action==='image-add'){
+                $file=$_FILES['image']??[];
+                if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'Görsel seçin.');
+                $images->add($t,$id,(int)($p['variant_id']??0)?:null,$file['tmp_name']);
+            }elseif($action==='image-remove')$images->remove($t,$id,(int)$p['image_id']);
+            else $images->position($t,$id,(int)$p['image_id'],(int)$p['position']);
+            return ['id'=>$id];
+        }
         if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='variant-update')$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p);elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
         if($route==='inventory'){$stock=new Inventory($db);if($action==='reserve'||$action==='release'){ $quantity=(int)$p['quantity'];if($quantity<1)throw new \InvalidArgumentException('Miktar pozitif olmalıdır.');(new Reservations($db))->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],$action==='reserve'?$quantity:-$quantity);return [];}if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}
         if($route==='orders'){

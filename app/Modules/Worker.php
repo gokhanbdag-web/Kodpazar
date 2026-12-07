@@ -56,7 +56,7 @@ final class Worker {
                     $payload['price_override']=$listing['price_override'];
                 }
                 $p=$this->db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$tenant,$payload['product_id']]);if(!$p)throw new \RuntimeException('Product missing');
-                $payload['product']=$p;$payload['variants']=$this->db->all('SELECT v.*,COALESCE(SUM(i.quantity-i.reserved),0) available FROM variants v LEFT JOIN inventory i ON i.tenant_id=v.tenant_id AND i.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=? GROUP BY v.id,v.tenant_id,v.product_id,v.sku,v.barcode,v.attributes,v.price',[$tenant,$p['id']]);
+                $payload['product']=$p;if($job['operation']==='publish_product')$payload['images']=(new \KodPazar\Domain\ProductImages($this->db))->forAdapter($tenant,(int)$p['id']);$payload['variants']=$this->db->all('SELECT v.*,COALESCE(SUM(i.quantity-i.reserved),0) available FROM variants v LEFT JOIN inventory i ON i.tenant_id=v.tenant_id AND i.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=? GROUP BY v.id,v.tenant_id,v.product_id,v.sku,v.barcode,v.attributes,v.price',[$tenant,$p['id']]);
                 $payload['mappings']=$this->db->all('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=?',[$tenant,$c['id']]);
             }
             if(in_array($job['operation'],['create_document','create_shipment'],true)) {

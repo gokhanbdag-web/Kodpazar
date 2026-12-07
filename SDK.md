@@ -53,3 +53,7 @@ Adaptör yalnız isteğin uzak sisteme ulaşmadığından emin olduğunda veya s
 ## Webhook ve REST API
 
 `webhook_event` yeteneği bildiren adaptör `WebhookAdapter` arayüzünü uygulamalıdır. `verifyWebhook($credentials,$headers,$rawBody)` sağlayıcının gerçek imzasını, hesap kapsamını ve tekrar saldırısı kurallarını doğrular; geçersizde null, başarılıysa event_id ve payload döndürür. Core aynı bağlantı/olay kimliğini yalnız bir kez kuyruğa alır. URL `index.php?r=webhook&connection_id=...`. Ürün/sipariş/stok REST uçları `index.php?r=api/v1/products`, `api/v1/orders`, `api/v1/stock`; Authorization: Bearer kp_... başlığı, sahip tarafından üretilen kapsamlı firma tokeni gerekir. GET için after ile 100 kayıt sayfalama, ürün/sipariş POST için JSON. Token yalnız oluşturulurken gösterilir.
+
+## Ürün görselleri
+
+Yayınlama payload'ındaki `images` alanı sıralı ürün/varyasyon görsel kayıtları içerir: id, variant_id, mime, bytes, position, local_path. İmzalı adaptör bu özel dosyayı okuyup sağlayıcının yükleme API'sini kullanabilir. Dosya yolunu uzak sisteme veya loglara göndermez. Herkese açık URL zorunlu olan sağlayıcılarda ayrı güvenli aktarım stratejisi gerekecektir.
