@@ -1,0 +1,43 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Http;
+use KodPazar\Core\{Database,Auth,Mode,HttpError,Audit};
+use KodPazar\Domain\{SubscriptionBilling,SupportTickets};
+
+final class SaasController
+{
+    public static function handle(Database $db,array $config,array $user,array $menu,string $route,bool $post): void
+    {
+        if(!Mode::saas($config))throw new HttpError(404,'Sayfa bulunamadı.');
+        Auth::requireRole($user,['owner','platform_admin']);
+        $platform=$user['role']==='platform_admin';
+        $tenant=$platform?null:Auth::tenant($user);
+        $action=(string)($_POST['action']??'');
+        $id=(int)($_POST['id']??0);
+        if($route==='billing'){
+            $billing=new SubscriptionBilling($db);
+            if($post){
+                if($platform&&$action==='confirm')$billing->confirm($id,(string)($_POST['reference']??''));
+                elseif(!$platform&&$action==='request')$billing->request($tenant,(int)($_POST['plan_id']??0));
+                elseif(!$platform&&$action==='cancel')$billing->cancel($tenant,$id);
+                else throw new HttpError(405,'İşlem desteklenmiyor.');
+                Audit::record($db,$user,'billing.'.$action);
+                $_SESSION['flash']='Ödeme kaydı güncellendi.';
+                View::redirect('billing');
+            }
+            View::render('billing',['title'=>'Abonelik ödemeleri','platform'=>$platform,'rows'=>$billing->rows($tenant),'plans'=>$platform?[]:$db->all("SELECT id,CONCAT(name,' - ',monthly_price,' TL') name FROM plans WHERE active=1 ORDER BY id")],$menu,$user);
+            return;
+        }
+        $support=new SupportTickets($db);
+        if($post){
+            if(!$platform&&$action==='open')$id=$support->open($tenant,(string)($_POST['subject']??''),(string)($_POST['body']??''));
+            elseif($action==='reply')$support->reply($tenant,$id,(string)($_POST['body']??''));
+            elseif($action==='close')$support->close($tenant,$id);
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            Audit::record($db,$user,'support.'.$action);
+            View::redirect('support',['id'=>$id]);
+        }
+        $id=(int)($_GET['id']??0);
+        View::render('support',['title'=>'Destek merkezi','platform'=>$platform,'rows'=>$support->rows($tenant),'detail'=>$id?$support->detail($tenant,$id):null],$menu,$user);
+    }
+}

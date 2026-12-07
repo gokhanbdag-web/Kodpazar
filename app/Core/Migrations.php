@@ -8,7 +8,9 @@ final class Migrations
 
     private function definitions(): array
     {
-        return ['1.1.0-core' => KP_ROOT.'/db/migrations/1.1.0-core.sql','1.2.0-core' => KP_ROOT.'/db/migrations/1.2.0-core.sql','1.3.0-core' => KP_ROOT.'/db/migrations/1.3.0-core.sql','1.4.0-core' => KP_ROOT.'/db/migrations/1.4.0-core.sql','1.5.0-core' => KP_ROOT.'/db/migrations/1.5.0-core.sql','1.6.0-core' => KP_ROOT.'/db/migrations/1.6.0-core.sql','1.7.0-core' => KP_ROOT.'/db/migrations/1.7.0-core.sql'];
+        $definitions = ['1.1.0-core' => KP_ROOT.'/db/migrations/1.1.0-core.sql','1.2.0-core' => KP_ROOT.'/db/migrations/1.2.0-core.sql','1.3.0-core' => KP_ROOT.'/db/migrations/1.3.0-core.sql','1.4.0-core' => KP_ROOT.'/db/migrations/1.4.0-core.sql','1.5.0-core' => KP_ROOT.'/db/migrations/1.5.0-core.sql','1.6.0-core' => KP_ROOT.'/db/migrations/1.6.0-core.sql','1.7.0-core' => KP_ROOT.'/db/migrations/1.7.0-core.sql'];
+        if($this->mode===Mode::SAAS)$definitions['1.8.0-saas']=KP_ROOT.'/db/migrations/1.8.0-saas.sql';
+        return $definitions;
     }
 
     public function pending(): array

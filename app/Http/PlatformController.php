@@ -7,6 +7,7 @@ final class PlatformController {
     public function __construct(Database $db,array $config,array $user,array $menu){$this->db=$db;$this->config=$config;$this->user=$user;$this->menu=$menu;}
     public function dispatch(string $route,bool $post): void {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
+        if(in_array($route,['billing','support'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}
         if($route==='packages'){PackageController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if($post){$this->mutate($route);Audit::record($this->db,$this->user,'platform.'.$route);$_SESSION['flash']='Kaydedildi.';View::redirect($route);}
         switch($route){

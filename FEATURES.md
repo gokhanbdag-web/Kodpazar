@@ -25,7 +25,9 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | SaaS firma oluşturma, askıya alma | Kodlandı | Platform yönetici ekranı |
 | SaaS paket oluşturma ve modül yetkisi | Kodlandı | Ürün ve bağlantı limiti |
 | SaaS manuel abonelik tanımlama ve süre | Kodlandı | Aktif/deneme/askıda/iptal |
-| SaaS ödeme, yenileme, kupon, fatura, destek, müşteri kaydı, tanıtım sitesi | Planlandı | |
+| SaaS ödeme talebi, manuel ödeme doğrulama ve abonelik yenileme | Kodlandı | SaaS-only tablolar, firma izolasyonu ve idempotent onay; gerçek otomatik tahsilat yok |
+| SaaS destek merkezi | Kodlandı | Firma/Platform destek talepleri ve mesajları, kapatma |
+| SaaS otomatik ödeme, kupon, yasal fatura, müşteri kaydı, tanıtım sitesi | Planlandı | Ödeme sağlayıcısı henüz seçilmedi |
 | Abonelik limitleri | Kısmi | Ürün/bağlantı sınırları, firma mutasyonlarında aktif abonelik zorunluluğu; diğer sayısal limitler eksik |
 | Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
 | Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; güvenli varyasyon silme eksik |
@@ -62,7 +64,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | REST API | Kodlandı | Hash'li firma tokeni, kapsam, iptal, ürün/sipariş GET/POST, stok GET; HTTP testleri ve genişletilmiş uçlar eksik |
 | Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
-| Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; modül migration ve SaaS özel yükseltme dosyaları eksik |
+| Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül migration eksik |
 | Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; özel route ve veri migration sözleşmeleri eksik |
 | CI | Kodlandı | Önceki commit 8c398e5: dört PHP/MySQL matrisi başarılı; bu commit için CI bekleniyor |
 | PHPStan/PHPCS/Stylelint/Playwright, güvenlik kabul testleri | Planlandı | |

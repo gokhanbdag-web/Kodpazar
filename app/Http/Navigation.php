@@ -3,9 +3,9 @@ declare(strict_types=1);
 namespace KodPazar\Http;
 final class Navigation {
     public static function build(array $user,bool $saas,array $modules=[]): array {
-        if($user['role']==='platform_admin') return $saas?['Platform'=>['platform'=>'Genel bakış','firms'=>'Firmalar','plans'=>'Abonelik paketleri','subscriptions'=>'Abonelikler','packages'=>'Modül yönetimi','audit'=>'İşlem kayıtları','profile'=>'Profilim']]:[];
+        if($user['role']==='platform_admin') return $saas?['Platform'=>['platform'=>'Genel bakış','firms'=>'Firmalar','plans'=>'Abonelik paketleri','subscriptions'=>'Abonelikler','billing'=>'Abonelik ödemeleri','support'=>'Destek talepleri','packages'=>'Modül yönetimi','audit'=>'İşlem kayıtları','profile'=>'Profilim']]:[];
         $menu=['Genel'=>['dashboard'=>'Genel bakış'],'Katalog'=>['products'=>'Ürünler','categories'=>'Kategoriler','brands'=>'Markalar'],'Operasyon'=>['orders'=>'Siparişler','warehouses'=>'Depolar','inventory'=>'Stok hareketleri'],'Analiz'=>['reports'=>'Raporlar'],'Hesap'=>['profile'=>'Profilim']];
-        if($user['role']==='owner'){$menu['Yönetim']=['staff'=>'Personel','company'=>'Firma bilgileri','api-keys'=>'API erişimi','audit'=>'İşlem kayıtları','modules'=>'Entegrasyon yönetimi'];if(!$saas)$menu['Yönetim']['packages']='Modül yükle / yönet';if($saas)$menu['Hesabım']=['subscription'=>'Aboneliğim'];}
+        if($user['role']==='owner'){$menu['Yönetim']=['staff'=>'Personel','company'=>'Firma bilgileri','api-keys'=>'API erişimi','audit'=>'İşlem kayıtları','modules'=>'Entegrasyon yönetimi'];if(!$saas)$menu['Yönetim']['packages']='Modül yükle / yönet';if($saas)$menu['Hesabım']=['subscription'=>'Aboneliğim','billing'=>'Abonelik ödemeleri','support'=>'Destek merkezi'];}
         if($user['role']==='owner')foreach($modules as $m){$group=['marketplace'=>'Pazaryerleri','invoice'=>'E-Fatura','shipping'=>'Kargo'][$m['type']]??'Entegrasyonlar';$menu[$group]['integration:'.$m['id']]=$m['name'];}
         if($user['role']==='staff'){
             foreach($menu as $group=>$links){

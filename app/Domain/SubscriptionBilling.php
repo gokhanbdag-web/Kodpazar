@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\{Database,HttpError};
+
+final class SubscriptionBilling
+{
+    public function __construct(private Database $db) {}
+
+    public function request(int $tenant,int $plan): int
+    {
+        return $this->db->transaction(function()use($tenant,$plan){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $package=$this->db->one('SELECT monthly_price FROM plans WHERE id=? AND active=1',[$plan]);
+            if(!$package)throw new HttpError(404,'Paket bulunamadı.');
+            $existing=$this->db->one("SELECT id FROM subscription_payments WHERE tenant_id=? AND status='pending'",[$tenant]);
+            if($existing)throw new HttpError(409,'Bekleyen ödeme talebiniz bulunmaktadır.');
+            $this->db->execute('INSERT INTO subscription_payments(tenant_id,plan_id,amount) VALUES(?,?,?)',[$tenant,$plan,$package['monthly_price']]);
+            return $this->db->id();
+        });
+    }
+
+    // Only platform staff may call this after independently verifying receipt of funds.
+    public function confirm(int $id,string $reference): void
+    {
+        $reference=trim($reference);
+        if($reference===''||strlen($reference)>160)throw new \InvalidArgumentException('Ödeme referansı gerekli.');
+        $this->db->transaction(function()use($id,$reference){
+            $payment=$this->db->one('SELECT * FROM subscription_payments WHERE id=? FOR UPDATE',[$id]);
+            if(!$payment)throw new HttpError(404,'Ödeme bulunamadı.');
+            if($payment['status']==='confirmed'&&$payment['reference']===$reference)return;
+            if($payment['status']!=='pending')throw new HttpError(409,'Ödeme artık beklemede değil.');
+            $tenant=(int)$payment['tenant_id'];
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $plan=$this->db->one('SELECT id FROM plans WHERE id=? AND active=1',[$payment['plan_id']]);
+            if(!$plan)throw new HttpError(409,'Paket artık etkin değil.');
+            $this->db->execute("UPDATE subscription_payments SET status='confirmed',reference=?,confirmed_at=NOW() WHERE id=?",[$reference,$id]);
+            $this->db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status,ends_at) VALUES(?,?,'active',DATE_ADD(NOW(),INTERVAL 1 MONTH)) ON DUPLICATE KEY UPDATE ends_at=DATE_ADD(GREATEST(COALESCE(ends_at,NOW()),NOW()),INTERVAL 1 MONTH),plan_id=VALUES(plan_id),status='active'",[$tenant,$payment['plan_id']]);
+        });
+    }
+
+    public function cancel(int $tenant,int $id): void
+    {
+        $this->db->execute("UPDATE subscription_payments SET status='cancelled' WHERE id=? AND tenant_id=? AND status='pending'",[$id,$tenant]);
+    }
+
+    public function rows(?int $tenant=null): array
+    {
+        $sql='SELECT b.*,t.name company,p.name plan FROM subscription_payments b JOIN tenants t ON t.id=b.tenant_id JOIN plans p ON p.id=b.plan_id';
+        return $tenant===null?$this->db->all($sql.' ORDER BY b.id DESC LIMIT 200'):$this->db->all($sql.' WHERE b.tenant_id=? ORDER BY b.id DESC LIMIT 200',[$tenant]);
+    }
+}

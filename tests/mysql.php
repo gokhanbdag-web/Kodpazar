@@ -9,6 +9,29 @@ $mode=$argv[1]??'personal';$storage=sys_get_temp_dir().'/kodpazar-test-'.bin2hex
 $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('MYSQL_PORT')?:3306,'database'=>getenv('MYSQL_DATABASE')?:'kodpazar_test','username'=>getenv('MYSQL_USER')?:'root','db_password'=>getenv('MYSQL_PASSWORD')?:'root','email'=>'owner@example.invalid','admin_password'=>'TestPassword123!','company'=>'Test company'];
 (new Installer())->install($base);$config=Config::read();$db=new Database($config);$tables=array_map(fn($r)=>array_values($r)[0],$db->all('SHOW TABLES'));check(in_array('plans',$tables,true)===($mode==='saas'),'mode-specific tables');
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,product_limit,connection_limit) VALUES('Test',5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}
+check(in_array('subscription_payments',$tables,true)===($mode==='saas'),'billing tables are SaaS only');
+check(in_array('support_tickets',$tables,true)===($mode==='saas'),'support tables are SaaS only');
+if($mode==='saas'){
+    $billing=new \KodPazar\Domain\SubscriptionBilling($db);
+    $payment=$billing->request(1,1);
+    try{$billing->request(1,1);$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'only one pending subscription payment');
+    $billing->cancel(2,$payment);
+    check($billing->rows(1)[0]['status']==='pending'&&$billing->rows(2)===[],'payment tenant isolation');
+    $billing->confirm($payment,'fixture-receipt');
+    $end=$db->one('SELECT ends_at FROM subscriptions WHERE tenant_id=1')['ends_at'];
+    $billing->confirm($payment,'fixture-receipt');
+    check($end===$db->one('SELECT ends_at FROM subscriptions WHERE tenant_id=1')['ends_at'],'payment confirmation renews only once');
+    $support=new \KodPazar\Domain\SupportTickets($db);
+    $ticket=$support->open(1,'Test','Initial message');
+    try{$support->reply(2,$ticket,'Forbidden');$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'support thread tenant isolation');
+    $support->reply(null,$ticket,'Platform response');
+    check(count($support->detail(1,$ticket)['messages'])===2,'support reply persisted');
+    $support->close(1,$ticket);
+    try{$support->reply(1,$ticket,'Closed');$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'closed ticket rejects replies');
+}
 $cat=new Catalog($db,$config);$product=$cat->create(1,['name'=>'Fixture item','sku'=>'X1','cost'=>'10','price'=>'20']);$v=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1')['id'];$db->execute("INSERT INTO warehouses(tenant_id,name) VALUES(1,'A'),(1,'B'),(2,'Other')");$inv=new Inventory($db);$inv->adjust(1,$v,1,10,'test');$inv->transfer(1,$v,1,2,3);$orders=new Orders($db);$a=$orders->record(1,'manual','O1',$v,1,2,'20');$b=$orders->record(1,'manual','O1',$v,1,2,'20');check($a===$b&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===5,'duplicate order does not double decrement');
 try{$inv->adjust(1,$v,3,1,'wrong');$denied=false;}catch(Throwable $e){$denied=true;}check($denied,'cross-tenant warehouse rejected by FK');
 $pair=sodium_crypto_sign_keypair();file_put_contents($storage.'/module-public.key',base64_encode(sodium_crypto_sign_publickey($pair)));$archive=$storage.'/fixture.zip';$z=new ZipArchive();$z->open($archive,ZipArchive::CREATE);$z->addFromString('manifest.json',json_encode(['id'=>'fixture-module','name'=>'Fixture only','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product','sync_stock','sync_price','test_connection','lookup_remote'],'actions'=>[['operation'=>'lookup_remote','label'=>'Sorgula','fields'=>['query'=>['label'=>'Kimlik','type'=>'text']]]],'reports'=>[['key'=>'published_count','label'=>'Yayınlanan','aggregate'=>'sum','format'=>'number']],'fields'=>['token'=>['label'=>'Token']]]));$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array {return $operation==="publish_product"?["status"=>"published","external_id"=>"fixture-id","metrics"=>["published_count"=>1]]:["status"=>"completed","data"=>["Result"=>"OK"]];}};');$z->close();$signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($archive),sodium_crypto_sign_secretkey($pair)));$manager=new PackageManager($db);$registry=new Registry($db,$config);
