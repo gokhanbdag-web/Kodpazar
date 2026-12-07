@@ -18,6 +18,7 @@ final class Application {
             if($post)Security::verifyCsrf();
             if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!hash_equals(trim((string)file_get_contents($secret)),(string)($_POST['setup_key']??'')))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
             $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
+            if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}
             if($route==='register'){if(!Mode::saas($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::publicPage($db,$post);return;}
             if(!$user){if($post&&$route==='login'){if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??'')))View::redirect('dashboard');throw new HttpError(401,'Giriş bilgileri hatalı.');}View::render('login',['title'=>'Giriş','registrationOpen'=>Mode::saas($config)&&(new \KodPazar\Domain\Registration($db))->enabled()]);return;}
             if($route==='logout'&&$post){Auth::logout();View::redirect('login');}

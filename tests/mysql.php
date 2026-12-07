@@ -217,6 +217,17 @@ check((new \KodPazar\Core\Auth($db))->user()!==null,'credential-bound session ac
 (new \KodPazar\Core\Password($db))->recover('staff@example.invalid','TemporaryPassword123!');
 check((new \KodPazar\Core\Auth($db))->user()===null,'password recovery invalidates old sessions');
 (new \KodPazar\Core\Password($db))->recover('staff@example.invalid','ExamplePassword123!');
+$reset=new \KodPazar\Core\PasswordReset($db);
+$code=$reset->issue('staff@example.invalid','reset-fixture');
+check(is_string($code)&&strlen($code)===64,'email recovery issues random code');
+check($db->one('SELECT token_hash FROM password_resets WHERE user_id=?',[$staff])['token_hash']===hash('sha256',$code),'recovery token stored as hash');
+$reset->consume('staff@example.invalid',$code,'EmailResetPassword123!','reset-fixture');
+try{$reset->consume('staff@example.invalid',$code,'ReusedPassword123!','reset-fixture');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'recovery token cannot be reused');
+$code=$reset->issue('staff@example.invalid','reset-fixture');
+(new \KodPazar\Core\Password($db))->recover('staff@example.invalid','ExamplePassword123!');
+try{$reset->consume('staff@example.invalid',$code,'StalePassword123!','reset-fixture');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'password changes invalidate issued recovery codes');
 
 $shippingArchive=$storage.'/shipping-fixture.zip';
 $z=new ZipArchive();$z->open($shippingArchive,ZipArchive::CREATE);

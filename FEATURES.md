@@ -19,7 +19,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | API gizli veri şifreleme | Yerel test | Sodium secretbox, yanlış anahtar testi |
 | Personel oluşturma ve askıya alma | Kodlandı | Owner/staff sabit rolleri |
 | Özel rol/ayrıntılı izin yönetimi | Kodlandı | Firma bazlı rol, personel atama, menü ve sunucu rotası kontrolü; tarayıcı test paketi eklendi |
-| Parola sıfırlama | Kısmi | Sunucu yöneticisi için CLI kurtarma, audit ve eski oturum iptali; e-posta ile self-service henüz yok |
+| Parola sıfırlama | Kodlandı | CLI ve e-posta ile tek kullanımlık hash'li kod, 30 dakika süre, hız sınırı, audit ve oturum iptali; gerçek MTA teslimatı kurulumda doğrulanır |
 | Profil ve mevcut parola ile parola değiştirme | Kodlandı | Her iki kurulum; MySQL testi eklendi |
 | Firma bilgileri | Kodlandı | Ticari unvan, vergi, iletişim ve adres bilgileri; firma izolasyonu testi eklendi |
 | SaaS firma oluşturma, askıya alma | Kodlandı | Platform yönetici ekranı |

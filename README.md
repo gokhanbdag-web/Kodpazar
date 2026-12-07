@@ -22,7 +22,7 @@ Kurulum hata verirse yarım kalmış veritabanını otomatik silmez. Yeni bir bo
 
 ## Hesap kurtarma
 
-Sunucu yöneticisi, uygulamanın sistem kullanıcısı olarak `php bin/reset-password.php email` komutuna yeni parolayı güvenli standart giriş üzerinden iletebilir. Parolayı komut satırı argümanı veya shell geçmişinde saklamayın. Mevcut oturumlar parola değiştiğinde geçersiz olur. E-posta ile otomatik kurtarma henüz yoktur.
+Sunucu yöneticisi, uygulamanın sistem kullanıcısı olarak `php bin/reset-password.php email` komutuna yeni parolayı güvenli standart giriş üzerinden iletebilir. Parolayı komut satırı argümanı veya shell geçmişinde saklamayın. Mevcut oturumlar parola değiştiğinde geçersiz olur. E-posta ile kurtarma için web PHP ortamına `KODPAZAR_MAIL_FROM` geçerli gönderici adresini tanımlayın ve sunucunun güvenli posta aktarımını yapılandırın. Ayar yoksa kurtarma rotası kapalı kalır. Gerçek e-posta teslimatını kurulumda test edin. Kodlar e-postada iletilir, URL'ye veya loglara yazılmaz.
 
 ## Modül yükleme ve imza
 
