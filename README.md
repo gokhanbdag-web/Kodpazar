@@ -18,7 +18,7 @@ Standalone PHP / MySQL, Türkçe yönetim paneli, Bootstrap 5.3.6, tek kaynak ko
 4. Alan adını HTTPS ile açın. Kişisel veya SaaS seçin, boş MySQL veritabanı bilgilerini ve ilk yönetici hesabını girin. Kişisel modda tek firma oluşturulur; SaaS modunda platform yöneticisi oluşturulur. Kurulumdan sonra giriş yapın.
 5. SaaS modunda önce paket, firma ve abonelik oluşturun. Modül erişimleri paket bazında verilir. Kişisel modda abonelik tabloları oluşturulmaz.
 
-Kurulum hata verirse yarım kalmış veritabanını otomatik silmez. Yeni bir boş test veritabanıyla yeniden deneyin. Bu sürüm canlı veritabanına yükseltme veya mod değiştirme migrasyonu sağlamaz.
+Kurulum hata verirse yarım kalmış veritabanını otomatik silmez. Yeni bir boş test veritabanıyla yeniden deneyin. Mevcut kurulumları güncellemeden önce veritabanı yedeği alın, bakım modunda `php bin/migrate.php` çalıştırın. Yeni kurulumlar ortak migration dosyalarını otomatik uygular. Kurulum modu değiştirme migrasyonu henüz yoktur.
 
 ## Modül yükleme ve imza
 
@@ -34,7 +34,7 @@ Modüller web kökü dışındaki özel dizinde tutulur. Yalnızca güvenilir ge
 
 ## Kuyruk
 
-`php bin/worker.php` en çok 100 uygun işi işler. Aynı anda ikinci worker çalışmasını dosya kilidi önler. Üretim ortamında servis yöneticisi/queue runner ile düzenli çalıştırılmalıdır; burada sunucu servisi kurulmamıştır. Cron zorunlu değildir. Sağlayıcı çağrısı sonucu belirsizse otomatik tekrar yerine `review` durumuna alınır. Süreç çökmesi sonrası `running` işlerinin otomatik uzlaştırılması henüz yoktur. Sağlayıcı kimlik doğrulama testi, webhook ve sorgulama süreçleri gerçek modüllerle geliştirilmelidir.
+`php bin/worker.php` en çok 100 uygun işi işler. Aynı anda ikinci worker çalışmasını dosya kilidi önler. Üretim ortamında servis yöneticisi/queue runner ile düzenli çalıştırılmalıdır; burada sunucu servisi kurulmamıştır. Cron zorunlu değildir. Sağlayıcı çağrısı sonucu belirsizse otomatik tekrar yerine `review` durumuna alınır. Bir saatten eski `running` işleri otomatik olarak `review` durumuna alınır; uzak sonuç elle doğrulanmalıdır. Sağlayıcı kimlik doğrulama testi, webhook ve sorgulama süreçleri gerçek modüllerle geliştirilmelidir.
 
 ## Testler
 

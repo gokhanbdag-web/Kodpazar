@@ -1,0 +1,47 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Core;
+
+final class Migrations
+{
+    public function __construct(private Database $db, private string $mode) {}
+
+    private function definitions(): array
+    {
+        return ['1.1.0-core' => KP_ROOT.'/db/migrations/1.1.0-core.sql'];
+    }
+
+    public function pending(): array
+    {
+        $applied = array_column($this->db->all('SELECT version FROM schema_versions'),'version');
+        return array_diff_key($this->definitions(),array_fill_keys($applied,true));
+    }
+
+    public function apply(): array
+    {
+        Mode::validate($this->mode);
+        $lock = fopen(Config::directory().'/migration.lock','c');
+        if (!$lock || !flock($lock,LOCK_EX)) {
+            throw new \RuntimeException('Migration lock unavailable.');
+        }
+        try {
+            $done = [];
+            foreach ($this->pending() as $version => $file) {
+                $sql = file_get_contents($file);
+                if ($sql === false) {
+                    throw new \RuntimeException('Migration file unavailable: '.$version);
+                }
+                // MySQL DDL implicitly commits. Migration statements must be restartable.
+                foreach (explode(';',$sql) as $statement) {
+                    if (trim($statement) !== '') $this->db->pdo->exec($statement);
+                }
+                $this->db->execute('INSERT INTO schema_versions(version) VALUES(?)',[$version]);
+                $done[] = $version;
+            }
+            return $done;
+        } finally {
+            flock($lock,LOCK_UN);
+            fclose($lock);
+        }
+    }
+}

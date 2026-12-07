@@ -23,6 +23,7 @@ final class Installer {
                 $db->execute('INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,?)',[$tenant,$email,password_hash($pass,PASSWORD_DEFAULT),$mode===Mode::SAAS?'platform_admin':'owner']);
                 $db->execute('INSERT INTO schema_versions(version) VALUES(?)',['1.0.0']);
             });
+            (new Migrations($db,$mode))->apply();
             Config::write($config);
         } finally { flock($lock,LOCK_UN); fclose($lock); }
     }

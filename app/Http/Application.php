@@ -10,7 +10,7 @@ final class Application {
         try {
             $config=Config::read();$route=(string)($_GET['r']??'dashboard');$post=($_SERVER['REQUEST_METHOD']??'GET')==='POST';if($post)Security::verifyCsrf();
             if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!hash_equals(trim((string)file_get_contents($secret)),(string)($_POST['setup_key']??'')))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
-            $db=new Database($config);$auth=new Auth($db);$user=$auth->user();
+            $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
             if(!$user){if($post&&$route==='login'){if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??'')))View::redirect('dashboard');throw new HttpError(401,'Giriş bilgileri hatalı.');}View::render('login',['title'=>'Giriş']);return;}
             if($route==='logout'&&$post){Auth::logout();View::redirect('login');}
             $saas=Mode::saas($config);$registry=new Registry($db,$config);
@@ -34,6 +34,7 @@ final class Application {
                 if(!$saas)throw new HttpError(403,'Platform kapalı.');
                 $controller=new PlatformController($db,$config,$user,Navigation::build($user,true));$controller->dispatch($route==='dashboard'?'platform':$route,$post);return;
             }
+            if($route==='dashboard'&&!$post&&!\KodPazar\Core\Permissions::allows($user,'dashboard')) View::redirect('profile');
             $tenant=Auth::tenant($user);$menu=Navigation::build($user,$saas,$registry->available($tenant));
             (new TenantController($db,$config,$user,$menu,$registry))->dispatch($route,$post);
         }catch(HttpError $e){http_response_code($e->status);View::render('error',['title'=>'İşlem tamamlanamadı','message'=>$e->getMessage()]);}

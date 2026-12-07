@@ -6,7 +6,12 @@ final class Auth {
     public function __construct(Database $db) {$this->db=$db;}
     public function user(): ?array {
         $id=(int)($_SESSION['uid']??0); if(!$id) return null;
-        return $this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$id]);
+        $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$id]);
+        if($user&&$user['role']==='staff'){
+            $grants=(new Roles($this->db))->grants((int)$user['tenant_id'],(int)$user['id']);
+            if($grants!==null)$user['permissions']=$grants;
+        }
+        return $user;
     }
     public function login(string $email,string $password): bool {
         $bucket=hash('sha256',strtolower($email).'|'.($_SERVER['REMOTE_ADDR']??''));

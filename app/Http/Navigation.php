@@ -7,6 +7,12 @@ final class Navigation {
         $menu=['Genel'=>['dashboard'=>'Genel bakış'],'Katalog'=>['products'=>'Ürünler','categories'=>'Kategoriler','brands'=>'Markalar'],'Operasyon'=>['orders'=>'Siparişler','warehouses'=>'Depolar','inventory'=>'Stok hareketleri'],'Analiz'=>['reports'=>'Raporlar'],'Hesap'=>['profile'=>'Profilim']];
         if($user['role']==='owner'){$menu['Yönetim']=['staff'=>'Personel','company'=>'Firma bilgileri','audit'=>'İşlem kayıtları','modules'=>'Entegrasyon yönetimi'];if(!$saas)$menu['Yönetim']['packages']='Modül yükle / yönet';if($saas)$menu['Hesabım']=['subscription'=>'Aboneliğim'];}
         if($user['role']==='owner')foreach($modules as $m){$group=['marketplace'=>'Pazaryerleri','invoice'=>'E-Fatura','shipping'=>'Kargo'][$m['type']]??'Entegrasyonlar';$menu[$group]['integration:'.$m['id']]=$m['name'];}
+        if($user['role']==='staff'){
+            foreach($menu as $group=>$links){
+                $menu[$group]=array_filter($links,static fn($route)=>\KodPazar\Core\Permissions::allows($user,$route),ARRAY_FILTER_USE_KEY);
+                if(!$menu[$group])unset($menu[$group]);
+            }
+        }
         return $menu;
     }
 }

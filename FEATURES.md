@@ -18,14 +18,15 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | CSRF, çıktı kaçışlama, temel güvenlik başlıkları | Kodlandı | HTML kaçış testi geçti |
 | API gizli veri şifreleme | Yerel test | Sodium secretbox, yanlış anahtar testi |
 | Personel oluşturma ve askıya alma | Kodlandı | Owner/staff sabit rolleri |
-| Özel rol/ayrıntılı izin yönetimi, parola sıfırlama | Planlandı | |
+| Özel rol/ayrıntılı izin yönetimi | Kodlandı | Firma bazlı rol, personel atama, menü ve sunucu rotası kontrolü; HTTP kabul testi bekliyor |
+| Parola sıfırlama | Planlandı | |
 | Profil ve mevcut parola ile parola değiştirme | Kodlandı | Her iki kurulum; MySQL testi eklendi |
 | Firma bilgileri | Kısmi | Ad düzenleme; tam profil yok |
 | SaaS firma oluşturma, askıya alma | Kodlandı | Platform yönetici ekranı |
 | SaaS paket oluşturma ve modül yetkisi | Kodlandı | Ürün ve bağlantı limiti |
 | SaaS manuel abonelik tanımlama ve süre | Kodlandı | Aktif/deneme/askıda/iptal |
 | SaaS ödeme, yenileme, kupon, fatura, destek, müşteri kaydı, tanıtım sitesi | Planlandı | |
-| Abonelik limitleri | Kısmi | Ürün ve bağlantı oluşturma; tüm operasyonlara kapsamlı enforcement yok |
+| Abonelik limitleri | Kısmi | Ürün/bağlantı sınırları, firma mutasyonlarında aktif abonelik zorunluluğu; diğer sayısal limitler eksik |
 | Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
 | Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri ve güvenli silme eksik |
 | Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Silme, kategori ağacı yok |
@@ -57,7 +58,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | İşlem kuyruğu ve CLI worker | Kodlandı | Belirsiz sonuç ve eski running işleri review; güvenli otomatik retry ve mutabakat ekranı eksik |
 | Olay sistemi, webhook, genel REST API | Planlandı | |
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
-| Veritabanı migration sistemi | Kısmi | Başlangıç şeması/sürüm kaydı; yükseltme yok |
+| Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; modül migration ve SaaS özel yükseltme dosyaları eksik |
 | Modül SDK | Kısmi | Manifest + adapter sözleşmesi, özel route/widget/migration hook yok |
 | CI | Kodlandı | Önceki commit 8c398e5: dört PHP/MySQL matrisi başarılı; bu commit için CI bekleniyor |
 | PHPStan/PHPCS/Stylelint/Playwright, güvenlik kabul testleri | Planlandı | |

@@ -40,4 +40,19 @@ check((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE status='review'")['n']===
 $userId=(int)$db->one('SELECT id FROM users WHERE email=?',['owner@example.invalid'])['id'];
 (new \KodPazar\Core\Password($db))->change($userId,'TestPassword123!','ChangedPassword123!');
 check(password_verify('ChangedPassword123!',$db->one('SELECT password_hash FROM users WHERE id=?',[$userId])['password_hash']),'password changed');
+
+$migrations=new \KodPazar\Core\Migrations($db,$mode);
+check($migrations->pending()===[]&&$migrations->apply()===[],'migration recorded and idempotent');
+$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'staff@example.invalid',?,'staff'),(2,'other@example.invalid',?,'staff')",[password_hash('ExamplePassword123!',PASSWORD_DEFAULT),password_hash('ExamplePassword123!',PASSWORD_DEFAULT)]);
+$staff=(int)$db->one("SELECT id FROM users WHERE email='staff@example.invalid'")['id'];
+$other=(int)$db->one("SELECT id FROM users WHERE email='other@example.invalid'")['id'];
+$roles=new \KodPazar\Core\Roles($db);
+$role=$roles->save(1,0,'Order viewer',['orders.read']);
+$roles->assign(1,$staff,$role);
+check($roles->grants(1,$staff)===['orders.read'],'role assignment persisted');
+try{$roles->assign(1,$other,$role);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'cross-tenant staff assignment rejected');
+$foreignRole=$roles->save(2,0,'Other role',['catalog.read']);
+try{$roles->assign(1,$staff,$foreignRole);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'cross-tenant role assignment rejected');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');$manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');echo "MySQL integration suite passed: $mode\n";

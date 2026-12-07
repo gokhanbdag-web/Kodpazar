@@ -9,6 +9,8 @@ final class TenantController {
     private function render(string $view,array $data): void {View::render($view,$data,$this->menu,$this->user);}
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
+        \KodPazar\Core\Permissions::enforce($this->user,$route,$post);
+        if($post&&Mode::saas($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
         if($route==='packages'){PackageController::handle($db,$this->config,$this->user,$this->menu,$post);return;}
         if(in_array($route,['staff','company','modules','audit','subscription'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
         if($route==='subscription'&&!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
@@ -22,7 +24,7 @@ final class TenantController {
             case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>$db->all('SELECT * FROM stock_movements WHERE tenant_id=? ORDER BY id DESC LIMIT 100',[$t])]);return;
             case 'orders':$this->render('orders',['title'=>'Siparişler','rows'=>$this->rows('orders'),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses')]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
-            case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT id,email,role,active FROM users WHERE tenant_id=? ORDER BY id',[$t])]);return;
+            case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
             case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>$db->one('SELECT * FROM tenants WHERE id=?',[$t])]);return;
             case 'audit':$this->render('audit',['title'=>'İşlem kayıtları','rows'=>$db->all('SELECT created_at,action,detail FROM audit_log WHERE tenant_id=? ORDER BY id DESC LIMIT 200',[$t])]);return;
             case 'subscription':$this->render('subscription',['title'=>'Aboneliğim','subscription'=>$db->one('SELECT s.*,p.name,p.product_limit,p.connection_limit FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.tenant_id=?',[$t])]);return;
@@ -41,6 +43,9 @@ final class TenantController {
         if($route==='modules'){$this->registry->toggle($t,(string)$p['module_id'],$action==='activate');return [];}
         if($route==='company'){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Firma adı zorunlu.');$db->execute('UPDATE tenants SET name=? WHERE id=?',[$name,$t]);return [];}
         if($route==='staff'){
+            $roles=new \KodPazar\Core\Roles($db);
+            if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[]);return [];}
+            if($action==='role-assign'){$roles->assign($t,(int)$p['user_id'],(int)$p['role_id']);return [];}
             if($action==='toggle'){$db->execute("UPDATE users SET active=1-active WHERE tenant_id=? AND id=? AND role='staff'",[$t,(int)$p['id']]);return [];}
             $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$pass=(string)($p['password']??'');if(!$email||strlen($pass)<12||strlen($pass)>72)throw new \InvalidArgumentException('E-posta ve 12–72 bayt parola gerekli.');$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'staff')",[$t,$email,password_hash($pass,PASSWORD_DEFAULT)]);return [];
         }

@@ -19,4 +19,9 @@ foreach(['../escape','/absolute','a/../../b','a\\b','C:/bad',"a\0b"] as $path)ch
 check(Manifest::safePath('src/Adapter.php'),'safe archive path');check(Catalog::money('1250.25')==='1250.25','decimal money accepted');check(rejects(fn()=>Catalog::money('-1'))&&rejects(fn()=>Catalog::money('1.234')),'invalid money rejected');check(View::e('<script>')==='&lt;script&gt;','HTML escaping');
 $_SESSION=[];ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[],'days'=>30,'route'=>'dashboard'],$personal,$owner);$html=ob_get_clean();check(!str_contains($html,'Etkin entegrasyonlar')&&!str_contains($html,'Abonelik'),'empty dashboard omits modules and SaaS');
 ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[['name'=>'Test Fixture','type'=>'marketplace','accounts'=>1,'jobs'=>2,'errors'=>0]],'days'=>30,'route'=>'dashboard'],$with,$owner);$html=ob_get_clean();check(str_contains($html,'Test Fixture')&&str_contains($html,'Etkin entegrasyonlar'),'new module dashboard contribution');
+$restricted=['role'=>'staff','permissions'=>['orders.read']];
+check(\KodPazar\Core\Permissions::allows($restricted,'orders',false),'custom role read permission');
+check(!\KodPazar\Core\Permissions::allows($restricted,'orders',true),'custom role cannot mutate');
+check(!\KodPazar\Core\Permissions::allows($restricted,'products',false),'custom role cannot view ungranted route');
+check(!isset(Navigation::build($restricted,false)['Katalog']),'restricted menu omits unauthorized category');
 echo "$count checks passed\n";
