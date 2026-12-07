@@ -24,6 +24,7 @@ final class Worker {
                 }
                 $this->db->execute("UPDATE jobs SET status='review',error='Kesintiye uğramış işlem; uzak sonuç doğrulanmalı.' WHERE id=?", [$job['id']]);
                 (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
+                (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->fail($job);
             }
             return count($rows);
         });
@@ -91,6 +92,7 @@ final class Worker {
                 (new MetricRegistry($this->db))->record($job,$manifest,$result);
                 (new Actions($this->db,$this->registry))->record($job,$manifest,$result);
                 (new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry))->stage($job,$result);
+                (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\FulfillmentLifecycle($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\ListingOperations($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\ReturnShipments($this->db,$this->registry))->apply($job,$payload,$result);
@@ -113,6 +115,7 @@ final class Worker {
             $this->db->transaction(function()use($job){
             $this->db->execute('UPDATE jobs SET status=\'review\',error=\'İşlem sonucu doğrulanmalı.\' WHERE id=?',[$job['id']]);
             (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
+                (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->fail($job);
             if(in_array($job['operation'],['publish_product','update_product','unpublish_product','republish_product'],true)){$p=json_decode($job['payload'],true);$this->db->execute('UPDATE listings SET status=\'review\' WHERE tenant_id=? AND product_id=? AND connection_id=?',[$job['tenant_id'],$p['product_id'],$job['connection_id']]);}
             if(in_array($job['operation'],\KodPazar\Domain\ReturnShipments::OPERATIONS,true)){$p=json_decode($job['payload'],true);$this->db->execute("UPDATE return_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$p['record_id']]);}
             if(in_array($job['operation'],['create_document','create_shipment'],true)){$p=json_decode($job['payload'],true);$table=$job['operation']==='create_document'?'documents':'shipments';$this->db->execute("UPDATE $table SET status='review' WHERE tenant_id=? AND id=?",[$job['tenant_id'],$p['record_id']]);}

@@ -15,6 +15,11 @@ final class IntegrationController extends TenantContext
         $schedules=new \KodPazar\Modules\Schedules($this->db,$this->registry);
         $returnShipping=new \KodPazar\Domain\ReturnShipments($this->db,$this->registry);
         $rules=new \KodPazar\Domain\FulfillmentRules($this->db,$this->registry);
+        if($post&&($_POST['action']??'')==='taxpayer-lookup'){
+            (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->queue($this->tenant,$id,(int)$_POST['task_id']);
+            Audit::record($this->db,$this->user,'taxpayer.lookup',$id);
+            View::redirect('integration:'.$id);
+        }
         if($post&&in_array($_POST['action']??'',['fulfillment-rule','fulfillment-task','fulfillment-bulk'],true)){
             if(!in_array($m['type'],['shipping','invoice'],true))throw new HttpError(404,'İşlem bulunamadı.');
             $action=$_POST['action'];

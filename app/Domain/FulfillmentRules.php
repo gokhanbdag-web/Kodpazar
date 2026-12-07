@@ -28,9 +28,17 @@ final class FulfillmentRules
 
     public function save(int $tenant,string $source,int $connection,string $kind,bool $enabled): void
     {
-        $this->account($tenant,$connection,$kind);
+        $automatic=$kind==='invoice_auto';
+        if($automatic)$kind='invoice_review';
+        $account=$this->account($tenant,$connection,$kind);
+        if($automatic&&!in_array('taxpayer_lookup',$account['capabilities'],true))throw new HttpError(422,'Mükellef sorgulama yeteneği gerekli.');
         if(!in_array($source,array_column($this->sources($tenant),'id'),true))throw new HttpError(422,'Sipariş kaynağı geçersiz.');
-        $this->db->execute('INSERT INTO fulfillment_rules(tenant_id,source_key,connection_id,kind,enabled) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE connection_id=VALUES(connection_id),enabled=VALUES(enabled)',[$tenant,$source,$connection,$kind,(int)$enabled]);
+        $this->db->transaction(function()use($tenant,$source,$connection,$kind,$enabled,$automatic){
+            $this->db->execute('INSERT INTO fulfillment_rules(tenant_id,source_key,connection_id,kind,enabled) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE connection_id=VALUES(connection_id),enabled=VALUES(enabled)',[$tenant,$source,$connection,$kind,(int)$enabled]);
+            $id=$this->db->one('SELECT id FROM fulfillment_rules WHERE tenant_id=? AND source_key=? AND kind=?',[$tenant,$source,$kind])['id'];
+            if($automatic)$this->db->execute('INSERT IGNORE INTO invoice_lookup_rules(rule_id) VALUES(?)',[$id]);
+            else $this->db->execute('DELETE FROM invoice_lookup_rules WHERE rule_id=?',[$id]);
+        });
     }
 
     public function onPaid(int $tenant,int $order): void
@@ -47,10 +55,14 @@ final class FulfillmentRules
             try{$account=$this->account($tenant,(int)$rule['connection_id'],$kind);}catch(HttpError $e){continue;}
             $this->db->execute('INSERT IGNORE INTO fulfillment_tasks(tenant_id,order_id,connection_id,kind) VALUES(?,?,?,?)',[$tenant,$order,$account['id'],$kind]);
             $task=$this->db->one('SELECT id,status FROM fulfillment_tasks WHERE tenant_id=? AND order_id=? AND kind=?',[$tenant,$order,$kind]);
-            if($kind==='invoice_review'||$task['status']!=='pending')continue;
+            if($task['status']!=='pending')continue;
+            if($kind==='invoice_review'&&!$this->db->one('SELECT rule_id FROM invoice_lookup_rules WHERE rule_id=?',[$rule['id']]))continue;
             // Legal invoice type is never inferred from tax number alone. Only shipment
             // and explicitly configured dispatch instructions are automatically queued.
-            try{$this->queueTask($tenant,(int)$task['id'],$kind);}
+            try{
+                if($kind==='invoice_review')(new TaxpayerChecks($this->db,$this->registry))->queue($tenant,$account['module_id'],(int)$task['id'],true);
+                else $this->queueTask($tenant,(int)$task['id'],$kind);
+            }
             catch(HttpError|\InvalidArgumentException $e){
                 $this->db->execute("UPDATE fulfillment_tasks SET status='review',reason=? WHERE tenant_id=? AND id=?",[$e->getMessage(),$tenant,$task['id']]);
                 (new Events($this->db))->emit($tenant,'fulfillment.review',['order_id'=>$order,'task_id'=>(int)$task['id']]);
@@ -64,6 +76,10 @@ final class FulfillmentRules
             $task=$this->db->one("SELECT * FROM fulfillment_tasks WHERE tenant_id=? AND id=? AND status IN ('pending','review') FOR UPDATE",[$tenant,$id]);
             if(!$task)throw new HttpError(404,'Bekleyen işlem bulunamadı.');
             if($task['kind']==='invoice_review'?!in_array($kind,['e_invoice','e_archive'],true):$task['kind']!==$kind)throw new HttpError(422,'İşlem türü eşleşmiyor.');
+            if($task['kind']==='invoice_review'){
+                $required=(new TaxpayerChecks($this->db,$this->registry))->requiredKind($tenant,$id);
+                if($required!==null&&$required!==$kind)throw new HttpError(422,'Belge türü sağlayıcı doğrulamasıyla eşleşmiyor.');
+            }
             $a=$this->account($tenant,(int)$task['connection_id'],$task['kind']);
             if($module!==null&&$a['module_id']!==$module)throw new HttpError(404,'İşlem bu modüle ait değil.');
             (new Fulfillment($this->db,$this->registry))->enqueue($tenant,$a['module_id'],(int)$a['id'],(int)$task['order_id'],$kind);
@@ -75,7 +91,8 @@ final class FulfillmentRules
     {
         $this->registry->require($tenant,$module);
         if(!in_array($table,['fulfillment_rules','fulfillment_tasks'],true))throw new \InvalidArgumentException('Invalid rule table.');
-        return $this->db->all("SELECT r.*,c.name account FROM $table r JOIN connections c ON c.tenant_id=r.tenant_id AND c.id=r.connection_id WHERE r.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY r.id DESC LIMIT 200",[$tenant,$module]);
+        $auto=$table==='fulfillment_rules'?',EXISTS(SELECT 1 FROM invoice_lookup_rules a WHERE a.rule_id=r.id) automatic_lookup':'';
+        return $this->db->all("SELECT r.*,c.name account$auto FROM $table r JOIN connections c ON c.tenant_id=r.tenant_id AND c.id=r.connection_id WHERE r.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY r.id DESC LIMIT 200",[$tenant,$module]);
     }
 
     public function bulk(int $tenant,string $module,int $connection,array $orders,string $kind): array

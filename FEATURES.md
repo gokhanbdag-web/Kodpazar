@@ -110,7 +110,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Sipariş | Parçalı gönderi |
 | İade | Sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
 | Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
-| E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, sağlayıcıdan mükellef doğrulamasına dayalı otomatik belge seçimi |
+| E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
 | Kargo | Fiyat/desi karşılaştırma, toplu etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
 | Finans | Otomatik sağlayıcı hakediş aktarımı, genel tahsilat ve ödeme yönetimi |
 | Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
@@ -178,3 +178,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Firma bazlı müşteri ve çoklu adres defteri: arama, düzenleme, aktif/pasif, yerel siparişe kayıtlı adres seçimi ve değişmez sipariş anlık kaydı. Dış sipariş müşterileri otomatik deftere eklenmez. Tüm app PHP dosyalarında 300 satır üst sınırı ve isimli sınıf/interface/trait dosya eşleşmesi için CI mimari kontrolü eklendi; statik analiz ve genel kalite incelemesi açık.
 
 - Merkezi ve mağazaya özel açıklama için Bootstrap uyumlu zengin metin editörü; biçimlendirme, listeler ve başlıklar. Sunucu DOM etiket izin listesi tüm nitelikleri ve aktif içeriği kaldırır; API/CSV/uzak içe aktarma da aynı temizlemeyi kullanır. Gerçek tarayıcı ve tüm ekranlar görsel kabulü açık.
+
+- Yetkili fatura modülünün mükellef sorgusu sözleşmesi, doğrulanmış kayıtlı/kayıtlı değil durumuna göre açıkça etkinleştirilmiş otomatik belge türü seçimi, belirsiz durumda operatör incelemesi. Otomasyon kuralı ve bağlantı yeniden kontrol edilir. Gerçek sağlayıcı doğrulaması ve yasal belge kabulü modül aşamasında. CI sonucu ayrıca doğrulanır.

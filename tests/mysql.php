@@ -320,6 +320,22 @@ while($worker->runOne()){}
 $rules->save(1,'manual',$shipAccount,'shipment',false);
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
+$taxZip=$storage.'/tax-fixture.zip';$z=new ZipArchive();$z->open($taxZip,ZipArchive::CREATE);
+$z->addFromString('manifest.json',json_encode(['id'=>'tax-fixture','name'=>'Tax lookup fixture','type'=>'invoice','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['taxpayer_lookup','create_document'],'fields'=>[]]));
+$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="taxpayer_lookup")return ["status"=>"completed","taxpayer_status"=>"registered","reference"=>"verified-fixture"]; return ["status"=>"completed","external_id"=>"document-fixture"]; }};');
+$z->close();$manager->install($taxZip,base64_encode(sodium_crypto_sign_detached(file_get_contents($taxZip),sodium_crypto_sign_secretkey($pair))));
+$manager->change('tax-fixture','activate');
+if($mode==='saas')$db->execute("INSERT INTO plan_modules(plan_id,module_id) VALUES(1,'tax-fixture')");
+$registry->toggle(1,'tax-fixture',true);
+$registry->addConnection(1,'tax-fixture','Tax account',[]);
+$taxAccount=(int)$registry->connections(1,'invoice')[0]['id'];
+$rules->save(1,'manual',$taxAccount,'invoice_auto',true);
+$taxOrder=$orders->recordMany(1,'manual','TAX-AUTO-1',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20']],['customer_name'=>'Tax fixture','tax_number'=>'1234567890','billing_address'=>'Billing fixture'],'paid');
+check(!$db->one('SELECT id FROM documents WHERE tenant_id=1 AND order_id=?',[$taxOrder]),'invoice not created before taxpayer confirmation');
+while($worker->runOne()){}
+check($db->one('SELECT kind,status FROM documents WHERE tenant_id=1 AND order_id=?',[$taxOrder])===['kind'=>'e_invoice','status'=>'completed'],'verified taxpayer result queues selected invoice type');
+$rules->save(1,'manual',$taxAccount,'invoice_auto',false);
+$manager->change('tax-fixture','deactivate');$manager->change('tax-fixture','uninstall');
 
 if($mode==='saas'){
     $limits=new \KodPazar\Core\PlanLimits($db);

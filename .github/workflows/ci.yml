@@ -40,7 +40,13 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
+      - name: Install browser dependencies and Chromium
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then exit 0; fi
+            sleep $((attempt * 10))
+          done
+          exit 1
       - name: Browser and HTTP acceptance
         run: |
           php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &
