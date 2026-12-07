@@ -507,6 +507,9 @@ if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
     file_put_contents($storage.'/browser-token',$browserToken,LOCK_EX);
+    $readScopes=array_values(array_filter(\KodPazar\Core\ApiTokens::SCOPES,fn($s)=>str_ends_with($s,'.read')));
+    $fullToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'HTTP resources',array_merge($readScopes,['products.write','categories.write']));
+    file_put_contents($storage.'/browser-full-token',$fullToken,LOCK_EX);chmod($storage.'/browser-full-token',0600);
     chmod($storage.'/browser-token',0600);
 }
 echo "MySQL integration suite passed: $mode\n";

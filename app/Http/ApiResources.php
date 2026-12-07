@@ -26,7 +26,6 @@ final class ApiResources
             'stock'=>'SELECT v.id,v.sku,COALESCE(SUM(GREATEST(0,i.quantity-i.reserved)),0) available FROM variants v LEFT JOIN inventory i ON i.tenant_id=v.tenant_id AND i.variant_id=v.id WHERE v.tenant_id=? AND v.id>? GROUP BY v.id,v.sku ORDER BY v.id LIMIT 100',
             'categories'=>'SELECT c.id,c.name,p.parent_id FROM categories c LEFT JOIN category_parents p ON p.tenant_id=c.tenant_id AND p.category_id=c.id WHERE c.tenant_id=? AND c.id>? ORDER BY c.id LIMIT 100',
             'brands'=>'SELECT id,name FROM brands WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
-            'attributes'=>'SELECT id,name,is_variant FROM attributes WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
             'variants'=>'SELECT id,product_id,sku,barcode,price,attributes FROM variants WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
             'warehouses'=>'SELECT w.id,w.name,p.address,p.city,p.district,p.postcode,p.phone,COALESCE(p.priority,100) priority FROM warehouses w LEFT JOIN warehouse_profiles p ON p.tenant_id=w.tenant_id AND p.warehouse_id=w.id WHERE w.tenant_id=? AND w.id>? ORDER BY w.id LIMIT 100',
             'returns'=>'SELECT id,item_id,quantity,reason,status FROM return_requests WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
@@ -70,6 +69,7 @@ final class ApiResources
 
     public function mutate(int $tenant,string $resource,string $method,array $input): array
     {
+        if($method==='GET'||!in_array($method,self::METHODS[$resource]??[],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
         return $this->db->transaction(function()use($tenant,$resource,$method,$input){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $catalog=new Catalog($this->db,$this->config);

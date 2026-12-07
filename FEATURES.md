@@ -73,7 +73,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
 | İşlem kuyruğu ve CLI worker | Kodlandı | Eski/şüpheli işler review, SafeRetry ile 5 deneme ve gecikme, pasif işlerin kuyruğu tıkamaması; yetkili ve referanslı inceleme, salt sorgu tekrar denemesi, doğrulanmış yayın/belge/gönderi sonuçları |
 | Olay sistemi | Kodlandı | Transaction içinde katalog, stok, rezervasyon, sipariş, ödeme/iptal/iade olay kaydı ve manifest aboneliğine göre etkin bağlantılara idempotent kuyruk teslimi |
-| REST API | Kısmi | Firma tokeni, kapsam, iptal; ürün GET/POST/PATCH/arşiv, kategori/marka/depo CRUD, nitelik ve varyasyon, sipariş, stok sayımı, iade talebi, etkin sağlayıcı belge/gönderi uçları; tüm uçlar için HTTP regresyonu ve tam OpenAPI şemaları açık |
+| REST API | Kısmi | Firma tokeni, kapsam, iptal; ürün GET/POST/PATCH/arşiv, kategori/marka/depo CRUD, nitelik ve varyasyon, sipariş, stok sayımı, iade talebi, etkin sağlayıcı belge/gönderi uçları; tüm liste uçları ile kategori oluşturma/güncelleme/silme için HTTP regresyonu eklendi; diğer mutasyon uçları ve tam OpenAPI şemaları açık |
 | API istek sınırlama ve kayıtları | Kodlandı | Kimliği doğrulanmış token başına dakikada 120 istek, yalnız metadata ve HTTP durum kaydı; kötüye kullanım için IP/edge sınırı ayrı |
 | Sistem durumu | Kısmi | Owner ekranında PHP/DB, disk, bileşenler, etkin bağlantı kuyruk sayıları, API metadata; yedekleme/geri yükleme, bakım modu ve çekirdek güncelleme açık |
 | Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
@@ -98,3 +98,27 @@ Hiçbiri bu Core paketine gömülmedi. Gerçek API erişimi, SaaS ticari izinler
 ## Core kabul kapısı
 
 Core tamamlandı olarak işaretlenmeden önce kısmi ve planlanan Core satırlarının kapatılması veya kapsam değişikliğinin açıkça onaylanması gerekir. Sağlayıcı modülü yazılmadan önce ortak SDK sözleşmeleri, modül veri yükseltme/geri alma politikası, e-belge/gönderi/iade durum geçişleri, uzak olay ve sipariş durum uzlaştırması, tam ürün aktarımı, rapor dışa aktarımı, SaaS paket limitleri, parola kurtarma, ödeme ve faturalama altyapısı doğrulanmalıdır. Otomatik tahsilat için gerçek ödeme sağlayıcısı, yetkili test hesabı ve imzalı bildirim sözleşmesi gereklidir. Yasal e-belge üretimi ve canlı sağlayıcı testleri ilgili yetkili modüllere bağlıdır; Core'da sahte başarılı yanıt üretilemez. Son CI, HTTP/tarayıcı ve güvenlik kabulü yapılmadan main'e birleştirilmez. Bu geliştirme çalışmasında tema/dil ayarı eklenmemiş ve 32 sağlayıcı modülü başlatılmamıştır.
+
+## Onaylanan Core kapsamı — kalan kabul işleri
+
+Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodlandı** durumu ilgili alt özelliği ifade eder; bütün grubun tamamlandığı anlamına gelmez. Sağlayıcı modüllerine geçiş için bu açık işler kapatılmalı veya kullanıcı açıkça kapsamı değiştirmelidir.
+
+| Grup | Kalan işler |
+|---|---|
+| Katalog | Ürün kopyalama ve güvenli fiziksel silme, toplu arşiv/silme, nitelik/değer yeniden adlandırma, zengin metin editörü, çoklu görsel yükleme ve sürükle-bırak sıralama |
+| Depo/stok | Toplu Excel stok sayımı, mağazaya özel tahsis, rezervasyon süresi, ayrı hasarlı stok defteri, hareket filtreleri, kritik stok bildirimi |
+| Sipariş | Toplu işlem, otomatik belge/kargo kuralları, parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
+| İade | Kısmi tutar iadesi, sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
+| Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, marj/komisyon fiyat kuralları, toplu yayınlama, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
+| E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, toplu belge, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, varsayılan sağlayıcı ve mağaza yönlendirme |
+| Kargo | Varsayılan/mağaza taşıyıcı kuralları, fiyat/desi karşılaştırma, toplu gönderi ve etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
+| Finans | Otomatik/parçalı hakediş, mağaza kârlılığı, sipariş geneli gider/indirim dağıtımı, tahsilat ve ödeme yönetimi, ayrıntılı vergi raporları |
+| Dashboard | Dönem karşılaştırma, özel tarih aralığı, satılmayan ürünler, doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
+| Bildirim | Kritik stok, işlem hatası ve iade talebi bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
+| Kullanıcı/yetki | Profil alanları, yönetici parola sıfırlama, depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı, oturum listesi, 2FA |
+| SaaS | Aylık/yıllık fiyat seçenekleri, plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları, duyuru, destek önceliği; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
+| Modül SDK | Bağımlılık ve sürüm aralığı yönetimi, modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
+| API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri, dış sisteme imzalı olay teslimi/yeniden deneme; sağlayıcı doğrulaması modül aşamasında |
+| Sistem/kalite | Güvenli yedekleme/geri yükleme, bakım ve Core güncelleme, hata ekranı, denetim saklama ve değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
+
+Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıcı değildir. Main'e birleştirme ve modül geliştirme onayı verilmemiştir.

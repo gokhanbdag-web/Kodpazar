@@ -64,6 +64,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('returns');
     await open('notifications');
     await open('finance');
+    await open('system-health');
     await page.setViewportSize({ width: 390, height: 844 });
     await open('dashboard');
     await page.locator('[data-menu]').click();
@@ -76,6 +77,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('orders');
     await open('products', 403);
     await open('api-keys', 403);
+    await open('system-health', 403);
     const token = fs.readFileSync(process.env.KODPAZAR_STORAGE + '/browser-token', 'utf8').trim();
     const headers = { Authorization: 'Bearer ' + token };
     const noAuth = await ctx.request.get(url('api/v1/products'));
@@ -86,6 +88,22 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     assert.ok(data.data.some(product => product.sku === 'X1'));
     const write = await ctx.request.post(url('api/v1/products'), { headers, data: { sku: 'forbidden' } });
     assert.equal(write.status(), 403, 'read-only token cannot create products');
+    const full = fs.readFileSync(process.env.KODPAZAR_STORAGE + '/browser-full-token', 'utf8').trim();
+    const fullHeaders = { Authorization: 'Bearer ' + full };
+    for (const resource of ['products','orders','stock','categories','brands','attributes','variants','warehouses','returns','documents','shipments']) {
+      const response = await ctx.request.get(url('api/v1/' + resource), { headers: fullHeaders });
+      assert.equal(response.status(), 200, resource + ' read endpoint');
+      assert.ok(Array.isArray((await response.json()).data), resource + ' list response');
+    }
+    const category = await ctx.request.post(url('api/v1/categories'), { headers: fullHeaders, data: { name: 'API fixture category' } });
+    assert.equal(category.status(), 201, 'API category creation');
+    const categoryId = (await category.json()).id;
+    const renamed = await ctx.request.patch(url('api/v1/categories'), { headers: fullHeaders, data: { id: categoryId, name: 'API fixture renamed' } });
+    assert.equal(renamed.status(), 200, 'API category patch');
+    const removed = await ctx.request.delete(url('api/v1/categories'), { headers: fullHeaders, data: { id: categoryId } });
+    assert.equal(removed.status(), 200, 'API category deletion');
+    const deniedResource = await ctx.request.get(url('api/v1/categories'), { headers });
+    assert.equal(deniedResource.status(), 403, 'API unrelated scope denied');
     assert.deepEqual(errors, [], 'browser JavaScript errors');
     console.log('PASS browser/HTTP acceptance: ' + mode);
   } finally {
