@@ -16,12 +16,16 @@ final class ReportsController extends TenantContext
         $preferences=$layout->read($t,(int)$this->user['id']);
         $modules=$layout->arrange($modules,$preferences);
         $analytics=new \KodPazar\Domain\Analytics($db);
-        $breakdowns=[];$stock=[];$returnReport=[];$expenseTotals=[];
+        $breakdowns=[];$stock=[];$returnReport=[];$expenseTotals=[];$storeFinance=[];$vatReport=[];
         if(\KodPazar\Core\Permissions::allows($this->user,'reports')){
             foreach(['product'=>'Ürün','variant'=>'Varyasyon','category'=>'Kategori','brand'=>'Marka'] as $key=>$label)$breakdowns[$label]=$analytics->sales($t,$since,$key,$until);
             $stock=$analytics->stock($t);$returnReport=$analytics->returns($t,$since,$until);
+            if($route==='reports'){
+                $breakdown=new \KodPazar\Domain\FinanceBreakdown($db,$this->registry);
+                $storeFinance=$breakdown->stores($t,$since,$until);$vatReport=$breakdown->vat($t,$since,$until);
+            }
             $expenseTotals=(new \KodPazar\Domain\Expenses($db))->totals($t,$since,$until);
         }
-        $this->render('dashboard',['finance'=>\KodPazar\Core\Permissions::allows($this->user,'reports')?$finance:null,'comparison'=>$comparison,'unsold'=>$route==='reports'?(new \KodPazar\Domain\PeriodComparison($db))->unsold($t,$since,$until):[],'breakdowns'=>$breakdowns,'stockReport'=>$stock,'returnReport'=>$returnReport,'expenseTotals'=>$expenseTotals,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'period'=>$period,'route'=>$route]);
+        $this->render('dashboard',['finance'=>\KodPazar\Core\Permissions::allows($this->user,'reports')?$finance:null,'comparison'=>$comparison,'unsold'=>$route==='reports'?(new \KodPazar\Domain\PeriodComparison($db))->unsold($t,$since,$until):[],'storeFinance'=>$storeFinance,'vatReport'=>$vatReport,'breakdowns'=>$breakdowns,'stockReport'=>$stock,'returnReport'=>$returnReport,'expenseTotals'=>$expenseTotals,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'period'=>$period,'route'=>$route]);
     }
 }

@@ -53,6 +53,7 @@ final class Settlements
                 if(Money::minor($row['paid_amount'])===Money::minor($amount)&&$row['paid_date']===$date)return;
                 throw new HttpError(409,'Doğrulanmış ödeme üzerine yazılamaz.');
             }
+            if((new SettlementReceipts($this->db,$this->registry))->sum($tenant,$id)['count']>0)throw new HttpError(409,'Parçalı tahsilatları kapatma işlemini kullanın.');
             $this->db->execute('UPDATE settlement_records SET paid_amount=?,paid_date=? WHERE tenant_id=? AND id=?',[$amount,$date,$tenant,$id]);
         });
     }
@@ -62,6 +63,6 @@ final class Settlements
         $accounts=$this->accounts($tenant);
         if(!$accounts)return [];
         $marks=implode(',',array_fill(0,count($accounts),'?'));
-        return $this->db->all("SELECT s.*,o.external_id,c.name account,s.paid_amount-s.expected_amount difference FROM settlement_records s JOIN orders o ON o.tenant_id=s.tenant_id AND o.id=s.order_id JOIN connections c ON c.tenant_id=s.tenant_id AND c.id=s.connection_id WHERE s.tenant_id=? AND s.connection_id IN ($marks) ORDER BY s.due_date,s.id LIMIT 200",[$tenant,...$accounts]);
+        return $this->db->all("SELECT s.*,o.external_id,c.name account,COALESCE(s.paid_amount,(SELECT SUM(r.amount) FROM settlement_receipts r WHERE r.tenant_id=s.tenant_id AND r.settlement_id=s.id)) received_amount,COALESCE(s.paid_amount,(SELECT SUM(r.amount) FROM settlement_receipts r WHERE r.tenant_id=s.tenant_id AND r.settlement_id=s.id))-s.expected_amount difference FROM settlement_records s JOIN orders o ON o.tenant_id=s.tenant_id AND o.id=s.order_id JOIN connections c ON c.tenant_id=s.tenant_id AND c.id=s.connection_id WHERE s.tenant_id=? AND s.connection_id IN ($marks) ORDER BY s.due_date,s.id LIMIT 200",[$tenant,...$accounts]);
     }
 }

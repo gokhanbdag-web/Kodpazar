@@ -406,7 +406,21 @@ $schedule->save(1,'fixture-module',(int)$targets[0],'test_connection',5,true);
 $db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');
 check($schedule->tick()===1&&$schedule->tick()===0,'due schedule enqueues once');
 while($worker->runOne()){}
+$settlementOrder=$orders->record(1,'connection:'.$targets[0],'SETTLEMENT-FIXTURE',$v,1,1,'20');
+$settlements=new \KodPazar\Domain\Settlements($db,$registry);
+$settlement=$settlements->create(1,$settlementOrder,'settle-fixture','18','2026-01-01','Fixture');
+$receipts=new \KodPazar\Domain\SettlementReceipts($db,$registry);
+$receipt=$receipts->add(1,$settlement,'receipt-a','7.50','2026-01-02');
+check($receipt===$receipts->add(1,$settlement,'receipt-a','7.50','2026-01-02'),'partial settlement receipt idempotent');
+$receipts->add(1,$settlement,'receipt-b','10.00','2026-01-03');
+try{$settlements->confirm(1,$settlement,'18','2026-01-03');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'partial receipts prevent duplicate full payment');
+$receipts->close(1,$settlement);
+check($db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settlement])['paid_amount']==='17.50','settlement closes on actual receipt sum');
+$breakdown=new \KodPazar\Domain\FinanceBreakdown($db,$registry);
+check(count($breakdown->stores(1,'2000-01-01','2099-01-01'))===1,'active store report only');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
+check($breakdown->stores(1,'2000-01-01','2099-01-01')===[]&&$receipts->rows(1)===[],'inactive provider financial details hidden');
 $db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');
 check($schedule->tick()===0,'inactive module schedule cannot enqueue');
 try{$pages->page(1,'fixture-module','lookup');$denied=false;}catch(Throwable $e){$denied=true;}
@@ -626,6 +640,8 @@ $discItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=2 AND order_
 $discRefund=$returnService->record(2,$discountOrder,$discItem,1,false,'discount-refund');
 $discLine=$db->one('SELECT discount FROM order_line_adjustments WHERE item_id=?',[$discItem]);
 check(\KodPazar\Domain\Money::minor($db->one('SELECT refund_amount FROM order_returns WHERE id=?',[$discRefund])['refund_amount'])===1000-\KodPazar\Domain\Money::minor($discLine['discount']),'refund ceiling includes allocated discount');
+$vatReport=(new \KodPazar\Domain\FinanceBreakdown($db,$registry))->vat(2,'2000-01-01','2099-01-01');
+check(count($vatReport)>0&&isset($vatReport[0]['net_vat']),'VAT report groups historical rates');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
