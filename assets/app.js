@@ -33,3 +33,35 @@ if (orderForm) {
     if (button && lines.children.length > 1) button.closest('[data-order-line]').remove();
   });
 }
+
+const layoutList = document.querySelector('[data-layout-list]');
+if (layoutList) {
+  let dragged = null;
+  layoutList.addEventListener('click', (event) => {
+    const row = event.target.closest('[data-layout-item]');
+    if (!row) return;
+    if (event.target.closest('[data-layout-up]') && row.previousElementSibling) {
+      layoutList.insertBefore(row, row.previousElementSibling);
+    }
+    if (event.target.closest('[data-layout-down]') && row.nextElementSibling) {
+      layoutList.insertBefore(row.nextElementSibling, row);
+    }
+  });
+  layoutList.addEventListener('dragstart', (event) => {
+    dragged = event.target.closest('[data-layout-item]');
+    if (dragged && event.dataTransfer) event.dataTransfer.setData('text/plain', 'dashboard-item');
+  });
+  layoutList.addEventListener('dragover', (event) => {
+    if (dragged) event.preventDefault();
+  });
+  layoutList.addEventListener('drop', (event) => {
+    const target = event.target.closest('[data-layout-item]');
+    if (dragged && target && target !== dragged) {
+      event.preventDefault();
+      const after = event.clientY > target.getBoundingClientRect().top + target.offsetHeight / 2;
+      layoutList.insertBefore(dragged, after ? target.nextElementSibling : target);
+    }
+    dragged = null;
+  });
+  layoutList.addEventListener('dragend', () => { dragged = null; });
+}

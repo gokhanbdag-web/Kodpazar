@@ -12,6 +12,7 @@ final class Manifest {
         if(!is_array($data['capabilities'])||!is_array($data['fields'])) throw new \InvalidArgumentException('Geçersiz modül şeması.');
         foreach($data['capabilities'] as $cap) if(!is_string($cap)||!preg_match('/^[a-z][a-z0-9_]{1,59}$/D',$cap)) throw new \InvalidArgumentException('Geçersiz modül yeteneği.');
         foreach($data['fields'] as $key=>$field) if(!is_string($key)||!preg_match('/^[a-z][a-z0-9_]{1,39}$/D',$key)||!is_array($field)||!is_string($field['label']??null)) throw new \InvalidArgumentException('Geçersiz bağlantı alanı.');
+        $data['reports']=MetricRegistry::validate($data['reports']??[]);
         return $data;
     }
     public static function safePath(string $path): bool {

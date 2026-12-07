@@ -60,7 +60,8 @@ final class Worker {
             if(in_array($job['operation'],['sync_stock','sync_price'],true)&&($result['status']??null)!=='completed') {
                 throw new \RuntimeException('Synchronization outcome requires confirmation');
             }
-            $this->db->transaction(function()use($job,$payload,$result,$tenant){
+            $this->db->transaction(function()use($job,$payload,$result,$tenant,$manifest){
+                (new MetricRegistry($this->db))->record($job,$manifest,$result);
                 if($job['operation']==='publish_product'){$state=$result['status']??'submitted';if(!in_array($state,['submitted','published','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');$this->db->execute('UPDATE listings SET status=?,external_id=COALESCE(?,external_id) WHERE tenant_id=? AND product_id=? AND connection_id=?',[$state,$result['external_id']??null,$tenant,$payload['product_id'],$job['connection_id']]);}
                 if(in_array($job['operation'],['create_document','create_shipment'],true)) {
                     $state=$result['status']??'submitted';if(!in_array($state,['submitted','completed','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');

@@ -50,9 +50,9 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; mükellef sorgusu, UBL/PDF ve durum yönetimi eksik |
 | Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; barkod, takip ve iade süreci eksik |
 | Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu; DB testleri bekliyor |
-| Dinamik modül dashboard kartları | Yerel test / Kodlandı | Bağlantı, iş, hata sayıları; sağlayıcı özel rapor SDK yok |
-| Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Planlandı | |
-| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Planlandı | |
+| Dinamik modül dashboard kartları | Kodlandı | Bağlantı, iş, hata, manifest tanımlı sum/latest ölçütler; yalnız etkin ve yetkili modüller |
+| Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, kayıtlı maliyet/komisyon/kargo ve tahmini katkı; hakediş/mutabakat ve ayrıntılı maliyet modeli eksik |
+| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | Excel uyumlu CSV, modül kartlarını sıralama/gizleme; gerçek XLSX/PDF ve boyutlandırma eksik |
 | Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Görsel tarayıcı kabul testi yapılmadı |
 | Responsive yan menü | Kodlandı | JS sözdizimi geçti, tarayıcı testi bekliyor |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |

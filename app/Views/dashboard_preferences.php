@@ -1,0 +1,20 @@
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
+<section class="panel mt-4">
+    <h2>Dashboard düzeni</h2>
+    <p class="small text-secondary">Sıralama oklarını kullanın veya kartı sürükleyin. Yeni etkin modüller otomatik olarak eklenir.</p>
+    <form method="post" data-dashboard-layout>
+        <?=V::csrf()?><input type="hidden" name="action" value="dashboard-layout">
+        <div data-layout-list>
+        <?php foreach($modules as $m):?>
+        <div class="d-flex align-items-center gap-2 border rounded p-2 mb-2" draggable="true" data-layout-item>
+            <input type="hidden" name="order[]" value="<?=V::e($m['id'])?>">
+            <strong class="me-auto"><?=V::e($m['name'])?></strong>
+            <label class="form-check"><input type="checkbox" name="hidden[]" class="form-check-input" value="<?=V::e($m['id'])?>" <?=in_array($m['id'],$preferences['hidden']??[],true)?'checked':''?>> Gizle</label>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-layout-up aria-label="Yukarı">↑</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-layout-down aria-label="Aşağı">↓</button>
+        </div>
+        <?php endforeach;?>
+        </div>
+        <button class="btn btn-primary">Düzeni kaydet</button>
+    </form>
+</section>

@@ -24,4 +24,7 @@ check(\KodPazar\Core\Permissions::allows($restricted,'orders',false),'custom rol
 check(!\KodPazar\Core\Permissions::allows($restricted,'orders',true),'custom role cannot mutate');
 check(!\KodPazar\Core\Permissions::allows($restricted,'products',false),'custom role cannot view ungranted route');
 check(!isset(Navigation::build($restricted,false)['Katalog']),'restricted menu omits unauthorized category');
+check(\KodPazar\Domain\Money::includedVat(12000,2000)===2000,'VAT inclusive integer calculation');
+check(rejects(fn()=>\KodPazar\Modules\MetricRegistry::validate([['key'=>'unsafe','label'=>'X','aggregate'=>'sql','format'=>'money']])),'arbitrary metric query rejected');
+check(\KodPazar\Domain\FinancialReports::csvCell('=1+1')==="'=1+1",'CSV formula injection neutralized');
 echo "$count checks passed\n";

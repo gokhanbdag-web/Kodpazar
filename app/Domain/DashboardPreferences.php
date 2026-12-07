@@ -1,0 +1,38 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\Database;
+
+final class DashboardPreferences
+{
+    public function __construct(private Database $db) {}
+
+    public function read(int $tenant,int $user): array
+    {
+        $row=$this->db->one('SELECT preferences FROM dashboard_preferences WHERE tenant_id=? AND user_id=?',[$tenant,$user]);
+        return $row?json_decode($row['preferences'],true,512,JSON_THROW_ON_ERROR):[];
+    }
+
+    public function save(int $tenant,int $user,array $allowed,array $order,array $hidden): void
+    {
+        $preferences=[
+            'order'=>array_values(array_unique(array_intersect($order,$allowed))),
+            'hidden'=>array_values(array_unique(array_intersect($hidden,$allowed))),
+        ];
+        $this->db->execute('INSERT INTO dashboard_preferences(tenant_id,user_id,preferences) VALUES(?,?,?) ON DUPLICATE KEY UPDATE preferences=VALUES(preferences)',[$tenant,$user,json_encode($preferences,JSON_THROW_ON_ERROR)]);
+    }
+
+    public function arrange(array $modules,array $preferences): array
+    {
+        $ordered=[];
+        $byId=array_column($modules,null,'id');
+        foreach($preferences['order']??[] as $id){
+            if(isset($byId[$id])){
+                $ordered[]=$byId[$id];
+                unset($byId[$id]);
+            }
+        }
+        return array_merge($ordered,array_values($byId));
+    }
+}

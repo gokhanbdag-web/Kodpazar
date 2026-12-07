@@ -9,8 +9,19 @@ final class TenantController {
     private function render(string $view,array $data): void {View::render($view,$data,$this->menu,$this->user);}
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
-        \KodPazar\Core\Permissions::enforce($this->user,$route,$post);
+        \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&($_POST['action']??'')==='dashboard-layout'));
         if($post&&Mode::saas($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
+        if($route==='dashboard'&&$post&&($_POST['action']??'')==='dashboard-layout'){
+            \KodPazar\Core\Permissions::enforce($this->user,'dashboard',false);
+            $allowed=array_column($this->registry->available($t),'id');
+            (new \KodPazar\Domain\DashboardPreferences($db))->save($t,(int)$this->user['id'],$allowed,$_POST['order']??[],$_POST['hidden']??[]);
+            View::redirect('dashboard');
+        }
+        if($route==='reports'&&!$post&&($_GET['export']??'')==='csv'){
+            $days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;
+            (new \KodPazar\Domain\FinancialReports($db))->exportCsv($t,date('Y-m-d H:i:s',strtotime('-'.$days.' days')));
+            return;
+        }
         if($route==='packages'){PackageController::handle($db,$this->config,$this->user,$this->menu,$post);return;}
         if(in_array($route,['staff','company','modules','audit','subscription'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
         if($route==='subscription'&&!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
@@ -78,8 +89,13 @@ final class TenantController {
     private function dashboard(string $route): void {
         $t=$this->tenant;$db=$this->db;$days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;$since=date('Y-m-d H:i:s',strtotime('-'.$days.' days'));
         $metrics=['Ürünler'=>$db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$t])['n'],'Siparişler'=>$db->one('SELECT COUNT(*) n FROM orders WHERE tenant_id=? AND created_at>=?',[$t,$since])['n'],'Ciro (TL)'=>$db->one("SELECT COALESCE(SUM(total),0) n FROM orders WHERE tenant_id=? AND status='paid' AND created_at>=?",[$t,$since])['n'],'Kullanılabilir stok'=>$db->one('SELECT COALESCE(SUM(quantity-reserved),0) n FROM inventory WHERE tenant_id=?',[$t])['n']];
-        $series=$db->all("SELECT DATE(created_at) day,SUM(total) total FROM orders WHERE tenant_id=? AND status='paid' AND created_at>=? GROUP BY DATE(created_at) ORDER BY day",[$t,$since]);
-        $modules=[];foreach($this->registry->available($t) as $m){$counts=$db->one("SELECT COUNT(DISTINCT c.id) accounts,COUNT(j.id) jobs,COALESCE(SUM(j.status='review'),0) errors FROM connections c LEFT JOIN jobs j ON j.tenant_id=c.tenant_id AND j.connection_id=c.id AND j.available_at>=? WHERE c.tenant_id=? AND c.module_id=? AND c.active=1",[$since,$t,$m['id']]);$modules[]=['name'=>$m['name'],'type'=>$m['type']]+$counts;}
-        $this->render('dashboard',['title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'route'=>$route]);
+        $financial=new \KodPazar\Domain\FinancialReports($db);
+        $series=$financial->daily($t,$since);
+        $finance=$financial->totals($t,$since);
+        $modules=[];foreach($this->registry->available($t) as $m){$counts=$db->one("SELECT COUNT(DISTINCT c.id) accounts,COUNT(j.id) jobs,COALESCE(SUM(j.status='review'),0) errors FROM connections c LEFT JOIN jobs j ON j.tenant_id=c.tenant_id AND j.connection_id=c.id AND j.available_at>=? WHERE c.tenant_id=? AND c.module_id=? AND c.active=1",[$since,$t,$m['id']]);$modules[]=['id'=>$m['id'],'name'=>$m['name'],'type'=>$m['type'],'reports'=>(new \KodPazar\Modules\MetricRegistry($db))->cards($t,$m,$since)]+$counts;}
+        $layout=new \KodPazar\Domain\DashboardPreferences($db);
+        $preferences=$layout->read($t,(int)$this->user['id']);
+        $modules=$layout->arrange($modules,$preferences);
+        $this->render('dashboard',['finance'=>$finance,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'route'=>$route]);
     }
 }
