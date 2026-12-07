@@ -14,12 +14,17 @@ final class DashboardPreferences
         return $row?json_decode($row['preferences'],true,512,JSON_THROW_ON_ERROR):[];
     }
 
-    public function save(int $tenant,int $user,array $allowed,array $order,array $hidden): void
+    public function save(int $tenant,int $user,array $allowed,array $order,array $hidden,array $widths=[]): void
     {
         $preferences=[
             'order'=>array_values(array_unique(array_intersect($order,$allowed))),
             'hidden'=>array_values(array_unique(array_intersect($hidden,$allowed))),
         ];
+        $valid=[];
+        foreach($allowed as $id){
+            if(isset($widths[$id])&&in_array($widths[$id],['4','6','12'],true))$valid[$id]=$widths[$id];
+        }
+        if($valid)$preferences['widths']=$valid;
         $this->db->execute('INSERT INTO dashboard_preferences(tenant_id,user_id,preferences) VALUES(?,?,?) ON DUPLICATE KEY UPDATE preferences=VALUES(preferences)',[$tenant,$user,json_encode($preferences,JSON_THROW_ON_ERROR)]);
     }
 

@@ -15,7 +15,7 @@ final class TenantController {
         if($route==='dashboard'&&$post&&($_POST['action']??'')==='dashboard-layout'){
             \KodPazar\Core\Permissions::enforce($this->user,'dashboard',false);
             $allowed=array_column($this->registry->available($t),'id');
-            (new \KodPazar\Domain\DashboardPreferences($db))->save($t,(int)$this->user['id'],$allowed,$_POST['order']??[],$_POST['hidden']??[]);
+            (new \KodPazar\Domain\DashboardPreferences($db))->save($t,(int)$this->user['id'],$allowed,$_POST['order']??[],$_POST['hidden']??[],$_POST['widths']??[]);
             View::redirect('dashboard');
         }
         if($route==='product-image'&&!$post){(new \KodPazar\Domain\ProductImages($db))->send($t,(int)($_GET['id']??0));return;}
