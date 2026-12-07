@@ -51,7 +51,12 @@ final class Application {
                     return;
                 }
                 if($post&&($_POST['action']??'')==='mfa-disable'){
+                    // Persist the attempt outside the MFA transaction so failed checks cannot roll it back.
+                    $bucket=hash('sha256','mfa-disable|'.$uid);
+                    $db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);
+                    if((int)$db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket])['attempts']>5)throw new HttpError(429,'Çok fazla doğrulama denemesi.');
                     $mfa->disable($uid,(string)($_POST['current_password']??''),(string)($_POST['mfa_code']??''));
+                    $db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]);
                     \KodPazar\Core\Audit::record($db,$user,'account.mfa_disable');
                     Auth::logout();View::redirect('login');
                 }

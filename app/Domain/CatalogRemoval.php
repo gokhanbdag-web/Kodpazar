@@ -13,7 +13,7 @@ final class CatalogRemoval
         $dependencies=[
             'categories'=>[['products','category_id'],['category_parents','parent_id']],
             'brands'=>[['products','brand_id']],
-            'warehouses'=>[['inventory','warehouse_id'],['stock_movements','warehouse_id'],['order_line_details','warehouse_id']],
+            'warehouses'=>[['inventory','warehouse_id'],['stock_movements','warehouse_id'],['order_line_details','warehouse_id'],['damaged_inventory','warehouse_id'],['damaged_movements','warehouse_id']],
         ];
         if(!isset($dependencies[$table]))throw new \InvalidArgumentException('Geçersiz kayıt türü.');
         $this->db->transaction(function()use($tenant,$table,$id,$dependencies){
@@ -44,7 +44,7 @@ final class CatalogRemoval
                 }
                 if($this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.product_id'))=? LIMIT 1",[$tenant,(string)$id]))throw new HttpError(409,'İş geçmişi bulunan ürün silinemez.');
                 foreach($this->db->all('SELECT id FROM variants WHERE tenant_id=? AND product_id=? FOR UPDATE',[$tenant,$id]) as $v){
-                    foreach(['inventory','stock_movements','order_items','inventory_policies','listing_variant_prices'] as $table){
+                    foreach(['inventory','stock_movements','order_items','inventory_policies','listing_variant_prices','damaged_inventory','damaged_movements'] as $table){
                         if($this->db->one("SELECT 1 FROM $table WHERE tenant_id=? AND variant_id=? LIMIT 1",[$tenant,$v['id']]))throw new HttpError(409,'Varyasyon geçmişi bulunan ürün silinemez.');
                     }
                 }
@@ -61,7 +61,7 @@ final class CatalogRemoval
             if(!$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND id=? FOR UPDATE',[$tenant,$product,$variant]))throw new HttpError(404,'Varyasyon bulunamadı.');
             if((int)$this->db->one('SELECT COUNT(*) n FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$product])['n']<=1)throw new HttpError(409,'Son varyasyon silinemez.');
             if($this->db->one('SELECT id FROM listings WHERE tenant_id=? AND product_id=?',[$tenant,$product]))throw new HttpError(409,'Dış kanal kaydı bulunan ürünün varyasyonu silinemez.');
-            foreach(['inventory','stock_movements','order_items','product_images'] as $table){
+            foreach(['inventory','stock_movements','order_items','product_images','damaged_inventory','damaged_movements'] as $table){
                 if($this->db->one("SELECT 1 FROM $table WHERE tenant_id=? AND variant_id=? LIMIT 1",[$tenant,$variant]))throw new HttpError(409,'Varyasyonun bağlı kayıtları var; silinemez.');
             }
             $this->db->execute('DELETE FROM variants WHERE tenant_id=? AND product_id=? AND id=?',[$tenant,$product,$variant]);

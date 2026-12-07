@@ -15,7 +15,8 @@ final class PeriodComparison
 
     public function compare(int $tenant,int $days): array
     {
-        $end=new \DateTimeImmutable('now');
+        // Stored timestamps have second precision; include the entire current second.
+        $end=(new \DateTimeImmutable('now'))->modify('+1 second');
         $start=$end->modify('-'.$days.' days');
         $previous=$start->modify('-'.$days.' days');
         $format=static fn($d)=>$d->format('Y-m-d H:i:s');

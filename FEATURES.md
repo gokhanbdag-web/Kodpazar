@@ -149,3 +149,5 @@ Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıc
 - Nitelik ve değer yeniden adlandırma, merkezi kimlikler korunarak varyasyon JSON etiketlerinin güncellenmesi ve çakışma kontrolü. Uzak güncelleme ayrıca başlatılır.
 - Çoklu görsel yükleme (10 dosya, bağımsız sonuç), sürükle-bırak ve klavye düğmeleriyle sıralama, firma ve tam liste doğrulaması.
 - Ayrı hasarlı stok defteri: fiziksel iade tesliminde satılamaz ürün kaydı, karantina, geri kazanım ve imha hareketleri. Satılabilir stoktan ayrıdır; muhasebe değer düzeltmesi ayrı kalır. Son CI sonucu ayrıca doğrulanır.
+
+- Dönem karşılaştırmasında aynı saniyede kaydedilen ödemelerin kapsam dışında kalmasına neden olan zaman sınırı düzeltildi; hasarlı stok geçmişi silme korumasına dahil edildi, 2FA kapatma denemeleri sınırlandırıldı. Son CI sonucu ayrı kontrol edilir.
