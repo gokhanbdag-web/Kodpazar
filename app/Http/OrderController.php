@@ -10,7 +10,7 @@ final class OrderController extends TenantContext
         switch($route){
             case 'order-detail':$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,(int)($_GET['id']??0)));return;
             case 'returns':$this->render('returns',['title'=>'İade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t)]);return;
-            case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders',['bulkResult'=>$bulkResult,'title'=>'Siparişler','customerOptions'=>(new \KodPazar\Domain\CustomerBook($db))->options($t),'rows'=>(new \KodPazar\Domain\OrderOperations($db))->search($t,$_GET),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
+            case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders',['bulkResult'=>$bulkResult,'title'=>'Siparişler','customerOptions'=>(new \KodPazar\Domain\CustomerBook($db))->options($t),'rows'=>(new \KodPazar\Domain\OrderOperations($db))->search($t,$_GET),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t),'invoiceHistory'=>isset($_GET['invoice_history'])?(new \KodPazar\Domain\ReturnInvoiceRevisions($db))->history($t,ApiInput::integer($_GET['invoice_history'],'invoice_history')):[]]);return;
             default:throw new HttpError(404,'Sayfa bulunamadı.');
         }
     }
@@ -35,6 +35,13 @@ final class OrderController extends TenantContext
             $orders=new Orders($db);
             if($action==='bulk-stage'){
                 $_SESSION['order_bulk']=(new \KodPazar\Domain\OrderOperations($db))->bulkStage($t,(int)$this->user['id'],$p['ids']??[],(string)$p['stage']);
+                return [];
+            }
+            if($action==='return-invoice-revision'){
+                Auth::requireRole($this->user,['owner']);
+                if(($p['confirmed']??'')!=='1')throw new HttpError(422,'Referans işlemini doğrulayın.');
+                $expected=ApiInput::integer($p['revision_id']??null,'revision_id',0);
+                (new \KodPazar\Domain\ReturnInvoiceRevisions($db))->record($t,(int)($p['return_id']??0),(int)$this->user['id'],$expected,(string)($p['revision_action']??''),(string)($p['reason']??''),$p);
                 return [];
             }
             if($action==='return-invoice-reference'){

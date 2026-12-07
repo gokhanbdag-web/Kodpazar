@@ -242,6 +242,11 @@ check($denied,'return invoice reference tenant isolated');
 try{$invoiceRefs->link(1,$returnId,$other,'FOREIGN','OTHER','2026-01-01');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
 check($denied,'foreign invoice reference actor denied');
 check($returnService->rows(1)[0]['invoice_number']==='RETURN-FIXTURE-1','linked reference visible in return history');
+$invoiceRevisions=new \KodPazar\Domain\ReturnInvoiceRevisions($db);
+try{$invoiceRevisions->record(1,$returnId,$staff,0,'void','entry_error',[]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied,'return invoice revision requires owner');
+try{$invoiceRevisions->history(2,$returnId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'return invoice revision history tenant isolated');
 
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$before+1,'restocked return increases stock once');
 try{$returnService->record(1,$a,$item,2,true,'too-many');$denied=false;}catch(Throwable $e){$denied=true;}

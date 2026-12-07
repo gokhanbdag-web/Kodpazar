@@ -21,6 +21,7 @@ final class ReturnInvoiceReferences
             if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND active=1 AND role IN ('owner','staff')",[$tenant,$actor]))throw new HttpError(403,'İşlem yetkisi bulunamadı.');
             $existing=$this->db->one('SELECT * FROM return_invoice_refs WHERE return_id=?',[$return]);
             if($existing){
+                if($this->db->one('SELECT id FROM return_invoice_ref_revisions WHERE return_id=? LIMIT 1',[$return]))throw new HttpError(409,'Referans geçmişi mevcut; düzeltme işlemini kullanın.');
                 if($existing['invoice_number']===$invoice&&$existing['original_invoice_number']===$original&&$existing['issued_on']===$issued)return;
                 throw new HttpError(409,'İade fatura referansı zaten kayıtlı. Farklı belge için muhasebe incelemesi gerekir.');
             }

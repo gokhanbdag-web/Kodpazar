@@ -58,3 +58,6 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 
 - `4f5f701180f574b13e21705d5f4933816b5b1c1b`: Push [47941831344](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941831344) and PR [47941841259](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941841259) completed 8/8 successfully.
 - `3902db33962a3a2a2933d40ee60340353167e335`: Push [47942315460](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942315460) and PR [47942324924](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942324924), last observation 3 successful, 5 running. No failure observed at that point; new commit requires separate verification.
+
+- `3902db33962a3a2a2933d40ee60340353167e335`: Push [47942315460](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942315460) and PR [47942324924](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942324924) completed 8/8 successfully.
+- `8c10c91acf3081dad473a3efcacbe89c11c3dd63`: Push [47942824730](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942824730) and PR [47942832785](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942832785), observed 3 successes and 5 running, no failures at inspection. New revision tests require CI verification.

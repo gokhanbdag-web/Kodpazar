@@ -4,6 +4,11 @@
         <div><strong><?=V::e($r['invoice_number'])?></strong></div>
         <div class="small text-secondary">Asıl fatura: <?=V::e($r['original_invoice_number'])?> · <?=V::e($r['issued_on'])?></div>
         <div class="small text-secondary">Operatör tarafından kaydedilen dış belge referansı</div>
+        <?php if(($r['invoice_revision_action']??'')==='void'):?><strong class="text-danger" data-reference-void>Referans geçersiz olarak işaretlendi</strong><?php endif;?>
+        <?php if($canLink):?>
+        <a class="btn btn-link btn-sm px-0" href="<?=V::e(V::url('orders',['invoice_history'=>$r['id']]))?>">Referans geçmişi</a>
+        <?php if(($user['role']??'')==='owner'): require __DIR__.'/return_invoice_revision_form.php';endif;?>
+        <?php endif;?>
     </div>
 <?php elseif($canLink):?>
     <details data-return-invoice-form>
