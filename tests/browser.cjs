@@ -26,8 +26,8 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await Promise.all([page.waitForURL('**/index.php?r=login'), page.getByRole('button', { name: 'Çıkış' }).click()]);
     }
     await open('login');
-    if (mode === 'personal') await open('register', 404);
-    else await open('register');
+    if (mode === 'personal') { await open('register', 404); await open('plans-public', 404); }
+    else { await open('register'); await open('plans-public'); }
     await open('login');
     const denied = await ctx.request.post(url('login'), { form: { email: 'owner@example.invalid', password: 'ChangedPassword123!' } });
     assert.equal(denied.status(), 403, 'CSRF required');

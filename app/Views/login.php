@@ -3,3 +3,5 @@
 <?php if(!empty($registrationOpen)):?><a class="btn btn-outline-primary w-100 mt-3" href="<?=V::e(V::url('register'))?>">Firma başvurusu</a><?php endif;?>
 
 <?php if(\KodPazar\Core\AccountMail::enabled()):?><a class="btn btn-link w-100 mt-2" href="<?=V::e(V::url('password-reset'))?>">Parolamı unuttum</a><?php endif;?>
+
+<?php if(!empty($saasPublic)):?><a class="btn btn-link w-100" href="<?=V::e(V::url('plans-public'))?>">Paketleri incele</a><?php endif;?>

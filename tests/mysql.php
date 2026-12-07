@@ -16,10 +16,14 @@ if($mode==='saas'){
     $registration=new \KodPazar\Domain\Registration($db);
     check(!$registration->enabled(),'public registration disabled by default');
     $registration->configure(true,1,14);
-    $registration->request('New tenant','signup@example.invalid','SignupPassword123!','127.0.0.1');
+    $signupCode=$registration->request('New tenant','signup@example.invalid','SignupPassword123!','127.0.0.1');
     $registration->request('Duplicate','signup@example.invalid','OtherPassword123!','127.0.0.1');
     check(count($registration->rows())===1,'duplicate registration does not replace pending credentials');
     $request=(int)$registration->rows()[0]['id'];
+    try{$registration->approve($request);$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'unverified registration cannot be approved');
+    $registration->verify('signup@example.invalid',$signupCode,'SignupPassword123!','127.0.0.1');
+    check($registration->rows()[0]['verified_at']!==null,'registration email verified');
     $registration->approve($request);
     $registration->approve($request);
     $signup=$db->one("SELECT tenant_id,password_hash FROM users WHERE email='signup@example.invalid'");

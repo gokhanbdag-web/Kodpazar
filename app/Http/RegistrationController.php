@@ -11,11 +11,21 @@ final class RegistrationController
         $registration=new Registration($db);
         if(!$registration->enabled())throw new HttpError(404,'Sayfa bulunamadı.');
         if($post){
-            $registration->request((string)($_POST['company']??''),(string)($_POST['email']??''),(string)($_POST['password']??''),(string)($_SERVER['REMOTE_ADDR']??''));
-            $_SESSION['flash']='Başvurunuz alındı. Yönetici onayından sonra giriş yapabilirsiniz.';
-            View::redirect('login');
+            if(!\KodPazar\Core\AccountMail::enabled())throw new HttpError(503,'Başvuru için e-posta teslimatı yapılandırılmalıdır.');
+            $email=(string)($_POST['email']??'');
+            $password=(string)($_POST['password']??'');
+            $ip=(string)($_SERVER['REMOTE_ADDR']??'');
+            if(($_POST['action']??'')==='verify'){
+                $registration->verify($email,trim((string)($_POST['code']??'')),$password,$ip);
+                $_SESSION['flash']='E-posta doğrulandı. Başvurunuz yönetici onayından sonra etkinleşecektir.';
+                View::redirect('login');
+            }
+            $code=$registration->request((string)($_POST['company']??''),$email,$password,$ip);
+            if($code!==null&&!\KodPazar\Core\AccountMail::send($email,'KodPazar registration verification',"KodPazar başvuru kodunuz:\n".$code."\n30 dakika geçerlidir."))error_log('KodPazar registration mail delivery failed');
+            $_SESSION['flash']='Başvuru uygunsa doğrulama kodu gönderilecektir. Başvuruda belirlediğiniz parola ile kodu doğrulayın.';
+            View::redirect('register');
         }
-        View::render('register',['title'=>'KodPazar başvurusu','settings'=>$registration->settings()]);
+        View::render('register',['title'=>'KodPazar başvurusu','settings'=>$registration->settings(),'mailReady'=>\KodPazar\Core\AccountMail::enabled()]);
     }
 
     public static function platformPage(Database $db,array $user,array $menu,bool $post): void
