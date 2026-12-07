@@ -66,7 +66,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Olay sistemi | Kodlandı | Transaction içinde katalog, stok, rezervasyon, sipariş, ödeme/iptal/iade olay kaydı ve manifest aboneliğine göre etkin bağlantılara idempotent kuyruk teslimi |
 | REST API | Kodlandı | Hash'li firma tokeni, kapsam, iptal, ürün/sipariş GET/POST, stok GET; HTTP test paketi eklendi; genişletilmiş uçlar ve son CI doğrulaması eksik |
 | Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
-| Audit log | Kısmi | Panel/API/güvenlik ve ödeme kayıtları, domain event geçmişi; kapsamlı denetim arama/retention ve değişiklik karşılaştırması açık |
+| Audit log | Kısmi | Panel/API/güvenlik ve ödeme kayıtları, domain event geçmişi, işlem/tarih/kullanıcı arşiv görünümü ve sayfalama; retention ve değişiklik karşılaştırması açık |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
 | Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; şifreli bağlantı state ve migration/rollback sözleşmesi; özel route sözleşmesi eksik |
 | CI | Kodlandı | 54e61e7: dört PHP/JS/birim/MySQL matrisi başarılı, tarayıcıda mobil kapatma kusuru; 7ba112f ve d5e215b dört matris başarılı; yeni commit ayrı doğrulanır. TEST-RESULTS.md |

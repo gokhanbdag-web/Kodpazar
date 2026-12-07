@@ -45,7 +45,7 @@ final class TenantController {
             case 'api-keys':
                 $token=$_SESSION['issued_api_token']??null;unset($_SESSION['issued_api_token']);
                 $this->render('api_keys',['title'=>'API erişimi','rows'=>(new \KodPazar\Core\ApiTokens($db))->rows($t),'issued'=>$token]);return;
-            case 'audit':$this->render('audit',['title'=>'İşlem kayıtları','rows'=>$db->all('SELECT created_at,action,detail FROM audit_log WHERE tenant_id=? ORDER BY id DESC LIMIT 200',[$t])]);return;
+            case 'audit':$this->render('audit',['title'=>'İşlem kayıtları','rows'=>Audit::search($db,$t,$_GET)]);return;
             case 'subscription':$this->render('subscription',['title'=>'Aboneliğim','subscription'=>$db->one('SELECT s.*,p.name,p.product_limit,p.connection_limit FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.tenant_id=?',[$t])]);return;
             default:throw new HttpError(404,'Sayfa bulunamadı.');
         }

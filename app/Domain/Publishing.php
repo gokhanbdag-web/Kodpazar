@@ -9,7 +9,11 @@ final class Publishing {
         if(!$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])) throw new HttpError(404,'Ürün bulunamadı.');
         $allowed=[];foreach($this->registry->connections($tenant,'marketplace') as $c)if(in_array('publish_product',$c['capabilities'],true))$allowed[(int)$c['id']]=$c;
         $targets=array_unique(array_map('intval',$targets));foreach($targets as $id)if(!isset($allowed[$id])) throw new HttpError(403,'Bu mağazada yayınlama yapılamaz.');
-        return $this->db->transaction(function()use($tenant,$product,$targets,$prices){foreach($targets as $id){
+        return $this->db->transaction(function()use($tenant,$product,$targets,$prices){
+            $this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]);
+            foreach($targets as $id){
+            $existing=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation='publish_product' AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.product_id'))=? LIMIT 1",[$tenant,$id,(string)$product]);
+            if($existing)throw new HttpError(409,'Önce mevcut yayınlama işlemini sonuçlandırın.');
             $override=trim((string)($prices[$id]??''));$price=$override===''?null:Catalog::money($override);
             $this->db->execute('INSERT INTO listings(tenant_id,product_id,connection_id,status,price_override) VALUES(?,?,?,\'queued\',?) ON DUPLICATE KEY UPDATE status=\'queued\',price_override=VALUES(price_override)',[$tenant,$product,$id,$price]);
             $payload=json_encode(['product_id'=>$product,'price_override'=>$price],JSON_THROW_ON_ERROR);$key=hash('sha256',$tenant.'|'.$id.'|'.$payload.'|'.bin2hex(random_bytes(16)));

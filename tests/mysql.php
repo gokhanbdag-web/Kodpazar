@@ -366,6 +366,9 @@ check($db->one('SELECT status FROM jobs WHERE id=?',[$reviewId])['status']==='qu
 $db->execute("UPDATE jobs SET status='review',operation='create_document' WHERE id=?",[$reviewId]);
 try{$review->resolve(1,'fixture-module',$reviewId,$reviewUser,'retry','fixture');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'ambiguous document retry denied');
+check(count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'job.review.retry']))===1,'review audit searchable');
+check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'job.review.retry'])===[],'audit search tenant isolated');
+
 $db->execute('DELETE FROM jobs WHERE id=?',[$reviewId]);
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';

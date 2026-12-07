@@ -3,4 +3,21 @@ declare(strict_types=1);
 namespace KodPazar\Core;
 final class Audit {
     public static function record(Database $db,array $user,string $action,string $detail=''): void { $db->execute('INSERT INTO audit_log(tenant_id,user_id,action,detail) VALUES(?,?,?,?)',[$user['tenant_id'],$user['id'],$action,substr($detail,0,500)]); }
+    public static function search(Database $db,int $tenant,array $filters): array
+    {
+        $sql='SELECT a.id,a.created_at,a.action,a.detail,u.email FROM audit_log a LEFT JOIN users u ON u.id=a.user_id AND u.tenant_id=a.tenant_id WHERE a.tenant_id=?';
+        $params=[$tenant];
+        $action=trim((string)($filters['action_filter']??''));
+        if($action!==''){$sql.=' AND a.action LIKE ?';$params[]='%'.substr($action,0,100).'%';}
+        foreach(['from'=>'>=','to'=>'<'] as $field=>$operator){
+            $day=(string)($filters[$field]??'');
+            if($day==='')continue;
+            $date=\DateTimeImmutable::createFromFormat('!Y-m-d',$day);
+            if(!$date||$date->format('Y-m-d')!==$day)throw new \InvalidArgumentException('Geçersiz denetim tarihi.');
+            $sql.=" AND a.created_at $operator ?";
+            $params[]=($field==='to'?$date->modify('+1 day'):$date)->format('Y-m-d H:i:s');
+        }
+        if((int)($filters['before']??0)>0){$sql.=' AND a.id<?';$params[]=(int)$filters['before'];}
+        return $db->all($sql.' ORDER BY a.id DESC LIMIT 200',$params);
+    }
 }
