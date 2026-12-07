@@ -8,6 +8,10 @@ final class Auth {
         $id=(int)($_SESSION['uid']??0); if(!$id) return null;
         $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$id]);
         if(!$user||!hash_equals(hash('sha256',$user['password_hash']),(string)($_SESSION['credential_stamp']??''))){unset($_SESSION['uid'],$_SESSION['credential_stamp']);return null;}
+        if(!(new SessionStore($this->db))->active($id,(string)($_SESSION['session_token']??''),(string)$_SESSION['credential_stamp'])){
+            unset($_SESSION['uid'],$_SESSION['credential_stamp'],$_SESSION['session_token']);
+            return null;
+        }
         unset($user['password_hash']);
         if($user['role']==='staff'){
             $grants=(new Roles($this->db))->grants((int)$user['tenant_id'],(int)$user['id']);
@@ -27,9 +31,15 @@ final class Auth {
         if(!$user||!password_verify($password,$user['password_hash'])) return false;
         $config=Config::read();
         if(!$config||!(new Mfa($this->db,$config['key']))->verify((int)$user['id'],$code))return false;
-        $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]); session_regenerate_id(true); $_SESSION=['uid'=>(int)$user['id'],'credential_stamp'=>hash('sha256',$user['password_hash'])]; return true;
+        $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]); session_regenerate_id(true);
+        $stamp=hash('sha256',$user['password_hash']);
+        $token=(new SessionStore($this->db))->issue((int)$user['id'],$stamp,(string)($_SERVER['HTTP_USER_AGENT']??''));
+        $_SESSION=['uid'=>(int)$user['id'],'credential_stamp'=>$stamp,'session_token'=>$token]; return true;
     }
     public static function requireRole(array $user,array $roles): void { if(!in_array($user['role'],$roles,true)) throw new HttpError(403,'Bu işlem için yetkiniz yok.'); }
     public static function tenant(array $user): int { if(empty($user['tenant_id'])) throw new HttpError(403,'Firma oturumu gerekli.'); return (int)$user['tenant_id']; }
-    public static function logout(): void { $_SESSION=[]; session_destroy(); }
+    public static function logout(?Database $db=null): void {
+        if($db&&isset($_SESSION['uid'],$_SESSION['session_token']))(new SessionStore($db))->revokeToken((int)$_SESSION['uid'],(string)$_SESSION['session_token']);
+        $_SESSION=[]; session_destroy();
+    }
 }

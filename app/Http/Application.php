@@ -22,7 +22,7 @@ final class Application {
             if($route==='plans-public'){if(!Mode::saas($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('public_plans',['title'=>'KodPazar işletme platformu','publicPage'=>true,'plans'=>$db->all('SELECT name,monthly_price,product_limit,connection_limit FROM plans WHERE active=1 ORDER BY monthly_price,id'),'registrationOpen'=>(new \KodPazar\Domain\Registration($db))->enabled()&&\KodPazar\Core\AccountMail::enabled()]);return;}
             if($route==='register'){if(!Mode::saas($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::publicPage($db,$post);return;}
             if(!$user){if($post&&$route==='login'){if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??''),(string)($_POST['mfa_code']??'')))View::redirect('dashboard');throw new HttpError(401,'Giriş bilgileri hatalı.');}View::render('login',['title'=>'Giriş','saasPublic'=>Mode::saas($config),'registrationOpen'=>Mode::saas($config)&&(new \KodPazar\Domain\Registration($db))->enabled()]);return;}
-            if($route==='logout'&&$post){Auth::logout();View::redirect('login');}
+            if($route==='logout'&&$post){Auth::logout($db);View::redirect('login');}
             $saas=Mode::saas($config);$registry=new Registry($db,$config);
             if ($user['role'] === 'platform_admin' && !$saas) throw new HttpError(403,'Platform kapalı.');
             if ($route === 'profile') {
@@ -30,6 +30,12 @@ final class Application {
                 $mfa=new \KodPazar\Core\Mfa($db,$config['key']);
                 $profile=new \KodPazar\Core\UserProfile($db);
                 $uid=(int)$user['id'];
+                $sessions=new \KodPazar\Core\SessionStore($db);
+                if($post&&($_POST['action']??'')==='session-revoke'){
+                    $sessions->revoke($uid,(int)($_POST['session_id']??0));
+                    \KodPazar\Core\Audit::record($db,$user,'account.session_revoke');
+                    View::redirect('profile');
+                }
                 if($post&&($_POST['action']??'')==='profile-save'){
                     $profile->save($uid,(string)($_POST['display_name']??''),(string)($_POST['phone']??''));
                     \KodPazar\Core\Audit::record($db,$user,'account.profile_update');
@@ -46,7 +52,7 @@ final class Application {
                     $_SESSION['mfa_setup']['attempts']++;
                     $codes=$mfa->enable($uid,(string)($_POST['current_password']??''),$setup['secret'],(string)($_POST['mfa_code']??''));
                     \KodPazar\Core\Audit::record($db,$user,'account.mfa_enable');
-                    Auth::logout();
+                    Auth::logout($db);
                     View::render('mfa_recovery',['title'=>'Kurtarma kodları','codes'=>$codes]);
                     return;
                 }
@@ -58,7 +64,7 @@ final class Application {
                     $mfa->disable($uid,(string)($_POST['current_password']??''),(string)($_POST['mfa_code']??''));
                     $db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]);
                     \KodPazar\Core\Audit::record($db,$user,'account.mfa_disable');
-                    Auth::logout();View::redirect('login');
+                    Auth::logout($db);View::redirect('login');
                 }
                 if ($post) {
                     if (($_POST['new_password'] ?? '') !== ($_POST['confirmation'] ?? '')) {
@@ -66,10 +72,10 @@ final class Application {
                     }
                     (new \KodPazar\Core\Password($db))->change((int)$user['id'],(string)($_POST['current_password']??''),(string)($_POST['new_password']??''));
                     \KodPazar\Core\Audit::record($db,$user,'account.password_change');
-                    Auth::logout();
+                    Auth::logout($db);
                     View::redirect('login');
                 }
-                View::render('profile',['title'=>'Profilim','profile'=>$profile->read($uid),'mfaEnabled'=>$mfa->enabled($uid),'mfaSetup'=>($_SESSION['mfa_setup']['expires']??0)>time()?$_SESSION['mfa_setup']['secret']:null],$menu,$user);
+                View::render('profile',['title'=>'Profilim','sessions'=>$sessions->rows($uid,(string)$_SESSION['session_token'],(string)$_SESSION['credential_stamp']),'profile'=>$profile->read($uid),'mfaEnabled'=>$mfa->enabled($uid),'mfaSetup'=>($_SESSION['mfa_setup']['expires']??0)>time()?$_SESSION['mfa_setup']['secret']:null],$menu,$user);
                 return;
             }
             if($user['role']==='platform_admin') {

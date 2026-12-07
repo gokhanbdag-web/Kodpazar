@@ -20,3 +20,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - 9507080: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47870095122), dört matris; 2FA ve belge/kargo yönlendirme dahil. Sonraki rapor ve katalog commitleri ayrı doğrulanır.
 
 - aa3f6ff: [CI başarısız](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47870567445), 3/4 MySQL matrisi aynı saniyede oluşan ödeme kaydının dönem karşılaştırmasında dışarıda kalması nedeniyle başarısız. Bitiş sınırı düzeltildi; yeni head ile doğrulama gerekir.
+
+- b0ca5f0: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47871468224), dört matris. 08c80f9 controller çıkarımında fazla kapanış parantezi nedeniyle PHP lint başarısız; 241b890 ile düzeltildi. Sonraki raporlama ve oturum değişiklikleri ayrı doğrulanır.

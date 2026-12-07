@@ -45,10 +45,15 @@ final class TenantAdminController extends TenantContext
         }
         if($route==='company'){(new \KodPazar\Domain\CompanyProfile($db))->save($t,$p);return [];}
         if($route==='staff'){
+            if($action==='password-reset'){
+                if(($_POST['new_password']??'')!==($_POST['confirmation']??''))throw new \InvalidArgumentException('Parolalar eşleşmiyor.');
+                (new \KodPazar\Core\StaffPasswordReset($db,$this->config['key']))->reset($this->user,(int)$p['id'],(string)$p['current_password'],(string)($p['mfa_code']??''),(string)$p['new_password']);
+                return [];
+            }
             $roles=new \KodPazar\Core\Roles($db);
             if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[]);return [];}
             if($action==='role-assign'){$roles->assign($t,(int)$p['user_id'],(int)$p['role_id']);return [];}
-            if($action==='toggle'){$db->execute("UPDATE users SET active=1-active WHERE tenant_id=? AND id=? AND role='staff'",[$t,(int)$p['id']]);return [];}
+            if($action==='toggle'){$db->transaction(function()use($db,$t,$p){if($db->execute("UPDATE users SET active=1-active WHERE tenant_id=? AND id=? AND role='staff'",[$t,(int)$p['id']])->rowCount()===1)(new \KodPazar\Core\SessionStore($db))->revokeAll((int)$p['id']);});return [];}
             $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$pass=(string)($p['password']??'');if(!$email||strlen($pass)<12||strlen($pass)>72)throw new \InvalidArgumentException('E-posta ve 12–72 bayt parola gerekli.');$db->transaction(function()use($db,$t,$email,$pass){(new \KodPazar\Core\PlanLimits($db))->enforce($t,'staff');$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'staff')",[$t,$email,password_hash($pass,PASSWORD_DEFAULT)]);});return [];
         }
         throw new HttpError(405,'İşlem desteklenmiyor.');

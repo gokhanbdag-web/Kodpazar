@@ -565,6 +565,16 @@ $reports=new \KodPazar\Domain\FinancialReports($db);
 check($reports->daily(2,$historic->start,$historic->end)===[],'report excludes payments after end');
 check((int)$reports->totals(2,$historic->start,$historic->end)['orders']===0,'financial totals respect period end');
 check((new \KodPazar\Domain\Analytics($db))->sales(2,$historic->start,'product',$historic->end)===[],'product analytics respect period end');
+$sessionStore=new \KodPazar\Core\SessionStore($db);
+$stamp=hash('sha256',$db->one('SELECT password_hash FROM users WHERE id=?',[$mfaUser])['password_hash']);
+$sessionToken=$sessionStore->issue($mfaUser,$stamp,'Fixture browser');
+check($sessionStore->active($mfaUser,$sessionToken,$stamp),'registered session active');
+$sessionRows=$sessionStore->rows($mfaUser,$sessionToken,$stamp);
+check(count($sessionRows)===1&&(bool)$sessionRows[0]['current_session'],'own active session visible');
+$sessionStore->revoke($userId,(int)$sessionRows[0]['id']);
+check($sessionStore->active($mfaUser,$sessionToken,$stamp),'foreign user cannot revoke session');
+$sessionStore->revoke($mfaUser,(int)$sessionRows[0]['id']);
+check(!$sessionStore->active($mfaUser,$sessionToken,$stamp),'revoked session rejected');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

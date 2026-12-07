@@ -115,7 +115,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Finans | Otomatik/parçalı hakediş, mağaza kârlılığı, sipariş geneli gider/indirim dağıtımı, tahsilat ve ödeme yönetimi, ayrıntılı vergi raporları |
 | Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | İşlem hatası bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
-| Kullanıcı/yetki | Yönetici parola sıfırlama, depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı, oturum listesi |
+| Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Aylık/yıllık fiyat seçenekleri, plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları, duyuru, destek önceliği; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Bağımlılık ve sürüm aralığı yönetimi, modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri, dış sisteme imzalı olay teslimi/yeniden deneme; sağlayıcı doğrulaması modül aşamasında |
@@ -157,3 +157,5 @@ Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıc
 TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipariş/iade, firma yönetimi, entegrasyon ve rapor controller'ları ayrı dosyalara ayrıldı. Davranış korunarak çıkarım yapıldı; bütün kaynak kodu için nihai kalite denetimi henüz açık.
 
 - Raporlarda 366 güne kadar özel tarih aralığı, önceki eşit dönem, ödeme tarihine göre ciro, CSV/XLSX ile ortak başlangıç/bitiş sınırları kodlandı. Stok ve katalog anlık ölçümlerdir; modül latest metriği dönem sonundaki son değerdir. Nihai CI kontrolü gereklidir.
+
+- Aktif oturum kaydı, tek oturum sonlandırma, 12 saat boşta/7 gün mutlak süre, personel durum değişiminde oturum iptali, yönetici parola ve etkinse 2FA doğrulamalı personel parola sıfırlama kodlandı. Önceki oturumlar migration sonrası yeniden giriş gerektirir. CI sonucu ayrıca doğrulanır.
