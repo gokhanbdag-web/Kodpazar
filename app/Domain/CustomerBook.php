@@ -1,0 +1,79 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\{Database,HttpError};
+
+final class CustomerBook
+{
+    public const CUSTOMER_FIELDS=['customer_name'=>'Müşteri adı / unvan','customer_email'=>'E-posta','customer_phone'=>'Telefon','tax_number'=>'Vergi / kimlik numarası','tax_office'=>'Vergi dairesi'];
+    public const ADDRESS_FIELDS=['billing_address'=>'Fatura adresi','shipping_address'=>'Teslimat adresi','shipping_city'=>'İl','shipping_district'=>'İlçe','shipping_postcode'=>'Posta kodu','shipping_country'=>'Ülke kodu'];
+    public function __construct(private Database $db) {}
+
+    public function save(int $tenant,int $id,array $input): int
+    {
+        $values=array_intersect_key(OrderData::normalize($input),self::CUSTOMER_FIELDS);
+        if($values['customer_name']==='')throw new \InvalidArgumentException('Müşteri adı gerekli.');
+        return $this->db->transaction(function()use($tenant,$id,$values){
+            if($id){
+                if(!$this->db->one('SELECT id FROM customers WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]))throw new HttpError(404,'Müşteri bulunamadı.');
+                $this->db->execute('UPDATE customers SET customer_name=?,customer_email=?,customer_phone=?,tax_number=?,tax_office=? WHERE tenant_id=? AND id=?',[...array_values($values),$tenant,$id]);
+                return $id;
+            }
+            $this->db->execute('INSERT INTO customers(tenant_id,customer_name,customer_email,customer_phone,tax_number,tax_office) VALUES(?,?,?,?,?,?)',[$tenant,...array_values($values)]);
+            return $this->db->id();
+        });
+    }
+
+    public function address(int $tenant,int $customer,int $id,array $input): int
+    {
+        $label=trim((string)($input['label']??''));
+        $values=array_intersect_key(OrderData::normalize($input),self::ADDRESS_FIELDS);
+        if($label===''||strlen($label)>120||$values['billing_address']===''||$values['shipping_address']==='')throw new \InvalidArgumentException('Adres adı, fatura ve teslimat adresi gerekli.');
+        return $this->db->transaction(function()use($tenant,$customer,$id,$label,$values){
+            if(!$this->db->one('SELECT id FROM customers WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$customer]))throw new HttpError(404,'Müşteri bulunamadı.');
+            if($id){
+                if(!$this->db->one('SELECT id FROM customer_addresses WHERE tenant_id=? AND customer_id=? AND id=? FOR UPDATE',[$tenant,$customer,$id]))throw new HttpError(404,'Adres bulunamadı.');
+                $this->db->execute('UPDATE customer_addresses SET label=?,billing_address=?,shipping_address=?,shipping_city=?,shipping_district=?,shipping_postcode=?,shipping_country=? WHERE tenant_id=? AND id=?',[$label,...array_values($values),$tenant,$id]);
+                return $id;
+            }
+            $this->db->execute('INSERT INTO customer_addresses(tenant_id,customer_id,label,billing_address,shipping_address,shipping_city,shipping_district,shipping_postcode,shipping_country) VALUES(?,?,?,?,?,?,?,?,?)',[$tenant,$customer,$label,...array_values($values)]);
+            return $this->db->id();
+        });
+    }
+
+    public function toggle(int $tenant,string $kind,int $id): void
+    {
+        $table=['customer'=>'customers','address'=>'customer_addresses'][$kind]??null;
+        if(!$table)throw new HttpError(422,'Geçersiz kayıt türü.');
+        $this->db->execute("UPDATE $table SET active=1-active WHERE tenant_id=? AND id=?",[$tenant,$id]);
+    }
+
+    public function rows(int $tenant,string $q=''): array
+    {
+        $q='%'.substr(trim($q),0,150).'%';
+        return $this->db->all('SELECT * FROM customers WHERE tenant_id=? AND (customer_name LIKE ? OR customer_email LIKE ? OR customer_phone LIKE ?) ORDER BY customer_name,id LIMIT 100',[$tenant,$q,$q,$q]);
+    }
+
+    public function addresses(int $tenant,int $customer): array
+    {
+        return $this->db->all('SELECT * FROM customer_addresses WHERE tenant_id=? AND customer_id=? ORDER BY label,id',[$tenant,$customer]);
+    }
+
+    public function options(int $tenant): array
+    {
+        return $this->db->all("SELECT a.id,CONCAT(c.customer_name,' / ',a.label) name FROM customer_addresses a JOIN customers c ON c.tenant_id=a.tenant_id AND c.id=a.customer_id WHERE a.tenant_id=? AND a.active=1 AND c.active=1 ORDER BY c.customer_name,a.label LIMIT 500",[$tenant]);
+    }
+
+    public function snapshot(int $tenant,int $address): array
+    {
+        $row=$this->db->one('SELECT c.customer_name,c.customer_email,c.customer_phone,c.tax_number,c.tax_office,a.billing_address,a.shipping_address,a.shipping_city,a.shipping_district,a.shipping_postcode,a.shipping_country FROM customer_addresses a JOIN customers c ON c.tenant_id=a.tenant_id AND c.id=a.customer_id WHERE a.tenant_id=? AND a.id=? AND a.active=1 AND c.active=1',[$tenant,$address]);
+        if(!$row)throw new HttpError(404,'Etkin müşteri adresi bulunamadı.');
+        return $row;
+    }
+
+    public function link(int $tenant,int $order,int $address): void
+    {
+        $this->db->execute('INSERT INTO order_customer_links(tenant_id,order_id,address_id) VALUES(?,?,?)',[$tenant,$order,$address]);
+    }
+}

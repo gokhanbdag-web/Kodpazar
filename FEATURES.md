@@ -107,7 +107,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 |---|---|
 | Katalog | Zengin metin editörü |
 | Depo/stok | Mağazalara münhasır fiziksel stok tahsisi (mağaza stok üst sınırı hazır) |
-| Sipariş | parçalı gönderi, müşteri/adres defteri |
+| Sipariş | Parçalı gönderi |
 | İade | Sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
 | Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
 | E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, sağlayıcıdan mükellef doğrulamasına dayalı otomatik belge seçimi |
@@ -174,3 +174,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Etkin mağaza ve ürün bazlı kalıcı otomatik fiyat politikası; yayın/güncelleme/fiyat senkronunda güncel maliyet ve KDV ile hesaplanır, açıkça manuel override önüne geçer. Kapatılınca manuel fiyatlar korunur. Mağaza/varyasyon bazlı stok üst sınırı, merkezi satılabilir stoktan fazla olamaz; münhasır fiziksel tahsis değildir. CI sonucu ayrıca doğrulanır.
 
 - Kullanıcı bazlı panel/e-posta bildirim tercihleri, yetki tekrar kontrolü, etkin bağlantıya özel inceleme bildirimi, kontrollü e-posta kuyruğu ve SaaS kurulumunda abonelik bitişinden önce tek hatırlatma. Posta sunucusunun kabulü teslimat doğrulaması değildir; gerçek MTA testi açık. CI sonucu ayrıca doğrulanır.
+
+- Firma bazlı müşteri ve çoklu adres defteri: arama, düzenleme, aktif/pasif, yerel siparişe kayıtlı adres seçimi ve değişmez sipariş anlık kaydı. Dış sipariş müşterileri otomatik deftere eklenmez. Tüm app PHP dosyalarında 300 satır üst sınırı ve isimli sınıf/interface/trait dosya eşleşmesi için CI mimari kontrolü eklendi; statik analiz ve genel kalite incelemesi açık.

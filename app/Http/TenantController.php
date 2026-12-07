@@ -48,6 +48,7 @@ final class TenantController extends TenantContext
             'products','product','categories','brands','attributes'=>CatalogController::class,
             'inventory','warehouses'=>InventoryController::class,
             'orders','order-detail','returns'=>OrderController::class,
+            'customers'=>CustomerController::class,
             'system-health','notifications','finance','modules','staff','company','api-keys','audit','subscription'=>TenantAdminController::class,
             default=>throw new HttpError(404,'Sayfa bulunamadı.'),
         };

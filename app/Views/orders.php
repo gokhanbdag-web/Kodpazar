@@ -13,6 +13,7 @@
         <button type="button" class="btn btn-outline-primary btn-sm my-3" data-add-line>Kalem ekle</button>
         <details class="border rounded p-3 mb-3" open>
             <summary>Müşteri ve fatura bilgileri</summary>
+            <?php if($customerOptions):?><div class="mt-3"><?=V::options('customer_address_id','Kayıtlı müşteri / adres',$customerOptions,null,true)?><p class="small text-secondary">Seçildiğinde defterdeki müşteri ve adres bilgileri aşağıdaki elle girilen bilgilerin yerine kullanılır.</p></div><?php endif;?>
             <div class="row g-2 mt-2">
                 <?php foreach(['customer_name'=>'Müşteri adı / unvan','customer_email'=>'E-posta','customer_phone'=>'Telefon','tax_number'=>'Vergi / kimlik numarası','tax_office'=>'Vergi dairesi','billing_address'=>'Fatura adresi'] as $key=>$label):?>
                 <div class="col-md-6"><?=V::field($key,$label,'text','',false)?></div>

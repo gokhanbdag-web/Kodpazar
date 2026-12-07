@@ -10,7 +10,7 @@ final class OrderController extends TenantContext
         switch($route){
             case 'order-detail':$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,(int)($_GET['id']??0)));return;
             case 'returns':$this->render('returns',['title'=>'İade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t)]);return;
-            case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders',['bulkResult'=>$bulkResult,'title'=>'Siparişler','rows'=>(new \KodPazar\Domain\OrderOperations($db))->search($t,$_GET),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
+            case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders',['bulkResult'=>$bulkResult,'title'=>'Siparişler','customerOptions'=>(new \KodPazar\Domain\CustomerBook($db))->options($t),'rows'=>(new \KodPazar\Domain\OrderOperations($db))->search($t,$_GET),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
             default:throw new HttpError(404,'Sayfa bulunamadı.');
         }
     }

@@ -28,6 +28,7 @@ jobs:
           coverage: none
       - run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: node --check assets/app.js
+      - run: php tests/architecture.php
       - run: php tests/unit.php
       - run: php tests/mysql.php ${{ matrix.mode }}
         env:

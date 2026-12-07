@@ -23,7 +23,7 @@ final class Permissions
         $group = [
             'dashboard'=>'dashboard','reports'=>'reports',
             'products'=>'catalog','product'=>'catalog','product-image'=>'catalog','categories'=>'catalog','brands'=>'catalog','attributes'=>'catalog',
-            'warehouses'=>'inventory','inventory'=>'inventory','orders'=>'orders','order-detail'=>'orders','returns'=>'orders',
+            'warehouses'=>'inventory','inventory'=>'inventory','orders'=>'orders','customers'=>'orders','order-detail'=>'orders','returns'=>'orders',
         ][$route] ?? null;
         if ($group === null) return false;
         $permission = $group.'.'.($write?'write':'read');

@@ -21,3 +21,5 @@ Successful write returns id; GET returns data and next_after. HTTP 401/403/404/4
 Pending local API orders may specify optional `reservation_minutes` (5–10080). The CLI worker cancels still-pending expired local orders and releases their reservations; no external order is cancelled. Payment recorded before the worker processes the expiry clears the deadline. A late payment after cancellation requires operator reconciliation.
 
 Order creation accepts optional `discount` in the order details (VAT-inclusive TRY). It is allocated to line totals with exact minor-unit rounding, and the recorded order total is discounted. A return amount is limited to the discounted line quantity value.
+
+Local order creation may specify `customer_address_id` for an active address in the authenticated tenant's customer book. Its contact and address data override manual customer fields and are snapshotted into the order; later address edits do not change previous orders.

@@ -21,8 +21,11 @@ final class Orders
         }
         $minutes=ReservationExpiry::minutes($details,$source,$status);
         $discount=Money::minor(($details['discount']??'')===''?'0':$details['discount']);
+        $address=(int)($details['customer_address_id']??0);
+        if($address&& !in_array($source,['manual','api'],true))throw new \InvalidArgumentException('Kayıtlı adres yalnız yerel siparişlerde kullanılabilir.');
+        if($address)$details=(new CustomerBook($this->db))->snapshot($tenant,$address)+$details;
         $details=OrderData::normalize($details);
-        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes,$discount){
+        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes,$discount,$address){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);
             if($existing)return (int)$existing['id'];
@@ -53,6 +56,7 @@ final class Orders
                 'INSERT INTO order_details(tenant_id,order_id,'.implode(',',$columns).',paid_at) VALUES(?,?,'.implode(',',array_fill(0,count($columns),'?')).',?)',
                 [$tenant,$id,...array_values($details),$status==='paid'?date('Y-m-d H:i:s'):null]
             );
+            if($address)(new CustomerBook($this->db))->link($tenant,$id,$address);
             $inventory=new Inventory($this->db);$reservations=new Reservations($this->db);
             foreach($normalized as $line){
                 $this->db->execute('INSERT INTO order_items(tenant_id,order_id,variant_id,quantity,unit_price) VALUES(?,?,?,?,?)',[$tenant,$id,$line['variant'],$line['qty'],$line['unit']]);

@@ -667,6 +667,18 @@ if($mode==='saas'){
     $reminders=new \KodPazar\Domain\SubscriptionReminders($db);
     check($reminders->tick()>=1&&$reminders->tick()===0,'subscription expiry reminder idempotent');
 }
+$customerBook=new \KodPazar\Domain\CustomerBook($db);
+$customer=$customerBook->save(2,0,['customer_name'=>'Fixture customer','customer_email'=>'customer@example.invalid']);
+$address=$customerBook->address(2,$customer,0,['label'=>'Office','billing_address'=>'Old billing','shipping_address'=>'Old delivery']);
+$customerOrder=$orders->recordMany(2,'manual','CUSTOMER-FIXTURE',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'10']],['customer_address_id'=>$address],'pending');
+$customerBook->address(2,$customer,$address,['label'=>'Office','billing_address'=>'New billing','shipping_address'=>'New delivery']);
+check($db->one('SELECT shipping_address FROM order_details WHERE tenant_id=2 AND order_id=?',[$customerOrder])['shipping_address']==='Old delivery','order keeps original customer address snapshot');
+try{$customerBook->snapshot(1,$address);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'customer address tenant isolated');
+$customerBook->toggle(2,'customer',$customer);
+try{$customerBook->snapshot(2,$address);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'inactive customer cannot be selected');
+$orders->transition(2,$customerOrder,'cancel');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
