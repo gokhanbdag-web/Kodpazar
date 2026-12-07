@@ -25,7 +25,7 @@ final class CatalogController extends TenantContext
             $attributes=new \KodPazar\Domain\Attributes($db);
             if($action==='attribute-add')$attributes->create($t,(string)$p['name'],($p['variation']??'')==='1');
             elseif($action==='value-add')$attributes->value($t,(int)$p['attribute_id'],(string)$p['name']);
-            elseif($action==='rename')$attributes->rename($t,(string)$p['kind'],(int)$p['id'],(string)$p['name']);
+            elseif($action==='rename')$attributes->rename($t,(string)$p['kind'],(int)$p['id'],(string)$p['name'],(int)$this->user['id']);
             elseif($action==='remove')$attributes->remove($t,(string)$p['kind'],(int)$p['id']);
             elseif(in_array($action,['rule-save','rule-remove'],true))$attributes->rule($t,(int)$p['category_id'],(int)$p['attribute_id'],($p['required']??'')==='1',$action==='rule-remove');
             else throw new HttpError(405,'İşlem desteklenmiyor.');
@@ -37,14 +37,14 @@ final class CatalogController extends TenantContext
             $bulk=new \KodPazar\Domain\BulkCatalog($db,$this->config);
             if($action==='bulk-delete')(new \KodPazar\Domain\CatalogRemoval($db))->products($t,$p['ids']??[]);
             elseif($action==='bulk-publish')$_SESSION['bulk_publication']=$bulk->publish($t,$p['ids']??[],$p['targets']??[]);
-            else $bulk->archive($t,$p['ids']??[],$action==='bulk-activate');
+            else $bulk->archive($t,$p['ids']??[],$action==='bulk-activate',(int)$this->user['id']);
             return [];
         }
         if($route==='product'&&$action==='duplicate'){
             $new=(new \KodPazar\Domain\BulkCatalog($db,$this->config))->duplicate($t,(int)$p['id'],(string)$p['copy_sku']);
             return ['id'=>$new];
         }
-        if($route==='products'&&$action==='bulk-price'){(new \KodPazar\Domain\CatalogOperations($db))->price($t,$p['ids']??[],(string)$p['bulk_price']);return [];}
+        if($route==='products'&&$action==='bulk-price'){(new \KodPazar\Domain\CatalogOperations($db))->price($t,$p['ids']??[],(string)$p['bulk_price'],(int)$this->user['id']);return [];}
         if($route==='products'&&$action==='import'){
             $file=$_FILES['catalog']??[];
             if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'CSV dosyası seçin.');
@@ -70,7 +70,7 @@ final class CatalogController extends TenantContext
             else $images->position($t,$id,(int)$p['image_id'],(int)$p['position']);
             return ['id'=>$id];
         }
-        if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='channel-price-rule')(new \KodPazar\Domain\ChannelPolicies($db,$this->registry))->savePrice($t,$id,(int)$p['connection_id'],($p['enabled']??'')==='1',$p);elseif($action==='channel-stock-cap')(new \KodPazar\Domain\ChannelPolicies($db,$this->registry))->saveStock($t,$id,(int)$p['connection_id'],$p['caps']??[]);elseif($action==='channel-price')(new \KodPazar\Domain\ChannelPricing($db,$this->registry))->apply($t,$id,(int)$p['connection_id'],(string)$p['fixed'],(string)$p['commission'],(string)$p['margin']);elseif($action==='listing-content')(new \KodPazar\Domain\ListingOperations($db,$this->registry))->content($t,$id,(int)$p['connection_id'],(string)$p['title'],(string)$p['description'],$p['variant_prices']??[]);elseif($action==='listing-operation')(new \KodPazar\Domain\ListingOperations($db,$this->registry))->queue($t,$id,(int)$p['connection_id'],(string)$p['operation']);elseif($action==='active')(new \KodPazar\Domain\CatalogOperations($db))->active($t,$id,($p['active']??'')==='1');elseif($action==='attribute-save')(new \KodPazar\Domain\Attributes($db))->saveProduct($t,$id,$p['attribute_values']??[]);elseif($action==='variant-generate')(new \KodPazar\Domain\VariantGenerator($db,$catalog))->generate($t,$id,$p['axes']??[]);elseif($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='variant-delete')(new \KodPazar\Domain\CatalogRemoval($db))->variant($t,$id,(int)$p['variant_id']);elseif($action==='variant-update'){$p['attribute_values']=$p['attribute_values']??[];$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p);}elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p,(int)$this->user['id']);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
+        if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='channel-price-rule')(new \KodPazar\Domain\ChannelPolicies($db,$this->registry))->savePrice($t,$id,(int)$p['connection_id'],($p['enabled']??'')==='1',$p);elseif($action==='channel-stock-cap')(new \KodPazar\Domain\ChannelPolicies($db,$this->registry))->saveStock($t,$id,(int)$p['connection_id'],$p['caps']??[]);elseif($action==='channel-price')(new \KodPazar\Domain\ChannelPricing($db,$this->registry))->apply($t,$id,(int)$p['connection_id'],(string)$p['fixed'],(string)$p['commission'],(string)$p['margin']);elseif($action==='listing-content')(new \KodPazar\Domain\ListingOperations($db,$this->registry))->content($t,$id,(int)$p['connection_id'],(string)$p['title'],(string)$p['description'],$p['variant_prices']??[]);elseif($action==='listing-operation')(new \KodPazar\Domain\ListingOperations($db,$this->registry))->queue($t,$id,(int)$p['connection_id'],(string)$p['operation']);elseif($action==='active')(new \KodPazar\Domain\CatalogOperations($db))->active($t,$id,($p['active']??'')==='1',(int)$this->user['id']);elseif($action==='attribute-save')(new \KodPazar\Domain\Attributes($db))->saveProduct($t,$id,$p['attribute_values']??[]);elseif($action==='variant-generate')(new \KodPazar\Domain\VariantGenerator($db,$catalog))->generate($t,$id,$p['axes']??[]);elseif($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='variant-delete')(new \KodPazar\Domain\CatalogRemoval($db))->variant($t,$id,(int)$p['variant_id']);elseif($action==='variant-update'){$p['attribute_values']=$p['attribute_values']??[];$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p,(int)$this->user['id']);}elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p,(int)$this->user['id']);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
         throw new HttpError(405,'İşlem desteklenmiyor.');
     }
 }

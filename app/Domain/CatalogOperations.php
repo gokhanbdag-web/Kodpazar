@@ -24,9 +24,9 @@ final class CatalogOperations
         return $this->db->all($sql.' ORDER BY p.id DESC LIMIT 50',$args);
     }
 
-    public function active(int $tenant,int $id,bool $active): void
+    public function active(int $tenant,int $id,bool $active,?int $actor=null): void
     {
-        $this->db->transaction(function()use($tenant,$id,$active){
+        $this->db->transaction(function()use($tenant,$id,$active,$actor){
             $product=$this->db->one('SELECT id,active FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$product)throw new HttpError(404,'Ürün bulunamadı.');
             if((bool)$product['active']===$active)return;
@@ -34,23 +34,32 @@ final class CatalogOperations
             if(!$active&&$this->db->one("SELECT id FROM listings WHERE tenant_id=? AND product_id=? AND status NOT IN ('rejected','unpublished')",[$tenant,$id]))throw new HttpError(409,'Önce dış kanal satışını doğrulanmış şekilde kapatın.');
             $this->db->execute('UPDATE products SET active=? WHERE tenant_id=? AND id=?',[(int)$active,$tenant,$id]);
             (new Events($this->db))->emit($tenant,'catalog.updated',['product_id'=>$id]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'product',$id,['active'=>$product['active']],['active'=>(int)$active]);
         });
     }
 
-    public function price(int $tenant,array $ids,string $price): void
+    public function price(int $tenant,array $ids,string $price,?int $actor=null): void
     {
         $ids=array_values(array_unique(array_map('intval',$ids)));
         if(!$ids||count($ids)>50)throw new \InvalidArgumentException('1–50 ürün seçiniz.');
         $price=Catalog::money($price);
         sort($ids);
-        $this->db->transaction(function()use($tenant,$ids,$price){
+        $this->db->transaction(function()use($tenant,$ids,$price,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             foreach($ids as $id){
-                if(!$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]))throw new HttpError(404,'Ürün bulunamadı.');
+                $before=$this->db->one('SELECT price FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
+                if(!$before)throw new HttpError(404,'Ürün bulunamadı.');
+                $variants=$this->db->all('SELECT id,price FROM variants WHERE tenant_id=? AND product_id=? ORDER BY id FOR UPDATE',[$tenant,$id]);
                 $this->db->execute('UPDATE products SET price=? WHERE tenant_id=? AND id=?',[$price,$tenant,$id]);
                 $this->db->execute('UPDATE variants SET price=? WHERE tenant_id=? AND product_id=?',[$price,$tenant,$id]);
                 (new SyncQueue($this->db))->forProduct($tenant,$id,'sync_price');
                 (new Events($this->db))->emit($tenant,'catalog.updated',['product_id'=>$id]);
+                $after=$this->db->one('SELECT price FROM products WHERE tenant_id=? AND id=?',[$tenant,$id]);
+                \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'product',$id,$before,$after);
+                foreach($variants as $variant){
+                    $updated=$this->db->one('SELECT price FROM variants WHERE tenant_id=? AND id=?',[$tenant,$variant['id']]);
+                    \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'variant',(int)$variant['id'],['price'=>$variant['price']],$updated);
+                }
             }
         });
     }

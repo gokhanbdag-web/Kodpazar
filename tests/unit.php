@@ -78,4 +78,6 @@ $diff=\KodPazar\Core\AuditChanges::diff('product',['price'=>'10.00','name'=>'A',
 check($diff===['price'=>['before'=>'10.00','after'=>'12.00'],'description'=>['redacted'=>true]],'audit diff allowlist and redaction');
 check(\KodPazar\Core\AuditChanges::diff('category',['parent_id'=>1],['parent_id'=>'1'])===[],'audit ignores equivalent identifiers');
 check(\KodPazar\Core\AuditChanges::diff('company',['email'=>'old@example.invalid'],['email'=>'new@example.invalid'])===['email'=>['redacted'=>true]],'company audit never stores contact values');
+check(\KodPazar\Core\AuditChanges::diff('warehouse',['priority'=>100,'phone'=>'old'],['priority'=>10,'phone'=>'new'])===['priority'=>['before'=>'100','after'=>'10'],'phone'=>['redacted'=>true]],'warehouse audit redacts contact data');
+check(\KodPazar\Core\AuditChanges::diff('variant',['price'=>'10.00','barcode'=>'123'],['price'=>'11.00','barcode'=>'456'])===['price'=>['before'=>'10.00','after'=>'11.00'],'barcode'=>['redacted'=>true]],'variant audit allowlist');
 echo "$count checks passed\n";

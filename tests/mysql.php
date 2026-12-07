@@ -951,6 +951,21 @@ $warehouseHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.w
 $warehouseDiff=json_decode($warehouseHistory[0]['changes'],true);
 check($warehouseDiff['priority']['after']===(string)$auditPriority&&$warehouseDiff['phone']===['redacted'=>true]&&!str_contains($warehouseHistory[0]['changes'],'fixture-private-phone'),'warehouse audit priority and redaction');
 check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.warehouse'])===[],'warehouse audit tenant isolation');
+$auditVariant=$db->one('SELECT * FROM variants WHERE tenant_id=1 AND product_id=? ORDER BY id LIMIT 1',[$fixtureProduct['id']]);
+$cat->updateVariant(1,(int)$fixtureProduct['id'],(int)$auditVariant['id'],['price'=>'24.56']+$auditVariant,$auditActor);
+$variantHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.variant']);
+check(json_decode($variantHistory[0]['changes'],true)['price']['after']==='24.56','variant price change recorded');
+$ops=new \KodPazar\Domain\CatalogOperations($db);
+$ops->price(1,[(int)$fixtureProduct['id']],'25.67',$auditActor);
+check(json_decode(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.product'])[0]['changes'],true)['price']['after']==='25.67','bulk price product audit');
+check(json_decode(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.variant'])[0]['changes'],true)['price']['after']==='25.67','bulk price variant audit');
+$priorCount=count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.product']));
+try{$ops->price(1,[(int)$fixtureProduct['id'],2147483647],'26.78',$auditActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied&&count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.product']))===$priorCount&&$db->one('SELECT price FROM products WHERE tenant_id=1 AND id=?',[$fixtureProduct['id']])['price']==='25.67','bulk rollback restores price and audit');
+$auditedAttributes=new \KodPazar\Domain\Attributes($db);
+$auditedAttribute=$auditedAttributes->create(1,'Audit attribute old',false);
+$auditedAttributes->rename(1,'attribute',$auditedAttribute,'Audit attribute new',$auditActor);
+check(json_decode(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.attribute'])[0]['changes'],true)['name']['after']==='Audit attribute new','attribute rename audited');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

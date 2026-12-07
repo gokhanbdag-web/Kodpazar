@@ -48,12 +48,12 @@ final class Attributes
         return $this->db->id();
     }
 
-    public function rename(int $tenant,string $kind,int $id,string $name): void
+    public function rename(int $tenant,string $kind,int $id,string $name,?int $actor=null): void
     {
         $table=['attribute'=>'catalog_attributes','attribute_value'=>'catalog_attribute_values'][$kind]??null;
         $name=trim($name);
         if(!$table||$name===''||strlen($name)>($kind==='attribute'?100:120))throw new \InvalidArgumentException('Geçersiz nitelik adı.');
-        $this->db->transaction(function()use($tenant,$kind,$id,$name,$table){
+        $this->db->transaction(function()use($tenant,$kind,$id,$name,$table,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $old=$this->db->one("SELECT * FROM $table WHERE tenant_id=? AND id=? FOR UPDATE",[$tenant,$id]);
             if(!$old)throw new HttpError(404,'Nitelik kaydı bulunamadı.');
@@ -81,6 +81,7 @@ final class Attributes
                 $this->assertUnique($tenant,(int)$v['product_id'],$labels,(int)$v['id']);
             }
             foreach(array_keys($products) as $product)(new Events($this->db))->emit($tenant,'catalog.updated',['product_id'=>$product]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,$kind,$id,['name'=>$old['name']],['name'=>$name]);
         });
     }
 

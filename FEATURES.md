@@ -215,3 +215,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - MySQL JSON nesnesinin anahtar sırası değişebildiği için kategori ve rol denetim testlerinde önce/sonra değerleri ayrı strict karşılaştırılır. Yeni head CI sonucu ayrıca doğrulanır.
 
 - Depo profilinde yapılandırılmış denetim: depo adı ve önceliği eski/yeni değerleri, adres/il/ilçe/posta kodu/telefon yalnız değişim işareti. Panel aktörü firma kapsamında, aynı transaction ve mevcut audit_changes tablosu kullanılır. MySQL testi eklendi; diğer varlıklar açık, güncel CI doğrulaması gerekli. Kategori denetim karşılaştırma testi JSON anahtar sırasından bağımsız kesin alan kontrolü kullanır.
+
+- Denetim geçmişi genişletildi: varyasyon SKU/fiyat/özel maliyet, barkod ve nitelik değişim işareti, nitelik/değer adları, ürün arşiv/aktivasyon ve toplu ürün/varyasyon fiyatları. Panel aktörü aktarılır; işlemle aynı transaction, no-op ve rollback kontrolü. Yeni birim/MySQL testleri eklendi. Diğer varlıklar, API anahtarı aktör kimliği ve KVKK anonimleştirme açık; güncel CI sonucu doğrulanacaktır.

@@ -38,7 +38,7 @@ final class Catalog {
             (new Events($this->db))->emit($tenant,'catalog.variant_added',['product_id'=>$product]);
         });
     }
-    public function updateVariant(int $tenant, int $product, int $variant, array $input): void {
+    public function updateVariant(int $tenant, int $product, int $variant, array $input, ?int $actor=null): void {
         $sku = trim((string)($input['sku'] ?? ''));
         $barcode = trim((string)($input['barcode'] ?? ''));
         $attributes = json_decode((string)($input['attributes'] ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
@@ -48,11 +48,12 @@ final class Catalog {
         if (!$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND id=?', [$tenant, $product, $variant])) {
             throw new HttpError(404, 'Varyasyon bulunamadı.');
         }
-        $this->db->transaction(function()use($sku,$barcode,$attributes,$input,$tenant,$product,$variant){
+        $this->db->transaction(function()use($sku,$barcode,$attributes,$input,$tenant,$product,$variant,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]);
-            $previous=$this->db->one('SELECT attributes FROM variants WHERE tenant_id=? AND product_id=? AND id=? FOR UPDATE',[$tenant,$product,$variant]);
+            $previous=$this->db->one('SELECT sku,barcode,price,attributes FROM variants WHERE tenant_id=? AND product_id=? AND id=? FOR UPDATE',[$tenant,$product,$variant]);
             if(!$previous)throw new HttpError(404,'Varyasyon bulunamadı.');
+            $previous['variant_cost']=$this->db->one('SELECT cost FROM variant_costs WHERE tenant_id=? AND variant_id=?',[$tenant,$variant])['cost']??null;
             $service=new Attributes($this->db);
             $selection=isset($input['attribute_values'])?$service->normalize($tenant,$product,$input['attribute_values'],true):null;
             $managed=$service->selected($tenant,$variant,true);
@@ -71,6 +72,9 @@ final class Catalog {
             if(isset($input['variant_cost']))(new ProductSpecs($this->db))->cost($tenant,$variant,trim((string)$input['variant_cost']));
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price');
             (new Events($this->db))->emit($tenant,'catalog.variant_updated',['product_id'=>$product,'variant_id'=>$variant]);
+            $after=$this->db->one('SELECT sku,barcode,price,attributes FROM variants WHERE tenant_id=? AND product_id=? AND id=?',[$tenant,$product,$variant]);
+            $after['variant_cost']=$this->db->one('SELECT cost FROM variant_costs WHERE tenant_id=? AND variant_id=?',[$tenant,$variant])['cost']??null;
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'variant',$variant,$previous,$after);
         });
     }
     public function update(int $tenant,int $id,array $input,?int $actor=null): void {

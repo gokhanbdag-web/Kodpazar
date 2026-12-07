@@ -6,7 +6,10 @@ final class AuditChanges
 {
     // Explicit field allowlist; sensitive or long text values are never copied to history.
     private const FIELDS=[
-        'product'=>['name','category_id','brand_id','cost','price'],
+        'product'=>['name','category_id','brand_id','cost','price','active'],
+        'variant'=>['sku','price','variant_cost'],
+        'attribute'=>['name'],
+        'attribute_value'=>['name'],
         'category'=>['name','parent_id'],
         'warehouse'=>['name','priority'],
         'company'=>[],
@@ -15,6 +18,9 @@ final class AuditChanges
     ];
     private const REDACTED=[
         'product'=>['description'],
+        'variant'=>['barcode','attributes'],
+        'attribute'=>[],
+        'attribute_value'=>[],
         'category'=>[],
         'warehouse'=>['address','city','district','postcode','phone'],
         'company'=>['name','legal_name','tax_number','tax_office','email','phone','address','city','district','postcode','country'],

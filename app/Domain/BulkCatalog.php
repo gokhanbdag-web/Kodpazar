@@ -17,12 +17,12 @@ final class BulkCatalog
         return $ids;
     }
 
-    public function archive(int $tenant,array $ids,bool $active): void
+    public function archive(int $tenant,array $ids,bool $active,?int $actor=null): void
     {
         $ids=self::ids($ids);
-        $this->db->transaction(function()use($tenant,$ids,$active){
+        $this->db->transaction(function()use($tenant,$ids,$active,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
-            foreach($ids as $id)(new CatalogOperations($this->db))->active($tenant,$id,$active);
+            foreach($ids as $id)(new CatalogOperations($this->db))->active($tenant,$id,$active,$actor);
         });
     }
 
