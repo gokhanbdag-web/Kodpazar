@@ -206,7 +206,7 @@ check((new \KodPazar\Core\Auth($db))->user()===null,'password recovery invalidat
 $shippingArchive=$storage.'/shipping-fixture.zip';
 $z=new ZipArchive();$z->open($shippingArchive,ZipArchive::CREATE);
 $z->addFromString('manifest.json',json_encode(['id'=>'shipping-fixture','name'=>'Shipping fixture','type'=>'shipping','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['create_shipment','shipment_status','cancel_shipment'],'fields'=>[]]));
-$z->addFromString('adapter.php','<?php return new class implements \\\\KodPazar\\\\Modules\\\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
+$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
 $z->close();
 $manager->install($shippingArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($shippingArchive),sodium_crypto_sign_secretkey($pair))));
 $manager->change('shipping-fixture','activate');
