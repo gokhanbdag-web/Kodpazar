@@ -57,8 +57,8 @@ final class TenantController {
             case 'warehouses':$this->render('warehouses',['title'=>'Depolar','rows'=>(new \KodPazar\Domain\WarehouseOperations($db))->rows($t)]);return;
             case 'brands':$labels=['categories'=>'Kategoriler','brands'=>'Markalar','warehouses'=>'Depolar'];$this->render('named',['title'=>$labels[$route],'rows'=>$this->rows($route),'route'=>$route]);return;
             case 'products':$import=$_SESSION['catalog_import']??null;$publication=$_SESSION['bulk_publication']??null;unset($_SESSION['catalog_import'],$_SESSION['bulk_publication']);$this->render('products',['publication'=>$publication,'import'=>$import,'title'=>'Ürünler','rows'=>(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
-            case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'channelOverrides'=>array_map(fn($c)=>['connection'=>$c,'data'=>(new \KodPazar\Domain\ListingOperations($db,$this->registry))->overrides($t,$id,(int)$c['id'])],$this->publishTargets()),'specs'=>(new \KodPazar\Domain\ProductSpecs($db))->read($t,$id),'attributeDefinitions'=>(new \KodPazar\Domain\Attributes($db))->eligible($t,$product['category_id']===null?null:(int)$product['category_id']),'productSelection'=>(new \KodPazar\Domain\Attributes($db))->selected($t,$id),'variantSelections'=>$db->all('SELECT a.* FROM variant_attribute_values a JOIN variants v ON v.tenant_id=a.tenant_id AND v.id=a.variant_id WHERE a.tenant_id=? AND v.product_id=?',[$t,$id]),'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT v.*,vc.cost variant_cost FROM variants v LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$this->visibleListings($id)]);return;
-            case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse,COALESCE(p.minimum_stock,0) minimum_stock,COALESCE(p.safety_stock,0) safety_stock FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id LEFT JOIN inventory_policies p ON p.tenant_id=i.tenant_id AND p.variant_id=i.variant_id AND p.warehouse_id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>(new \KodPazar\Domain\StockTransfer($db))->movements($t,$_GET)]);return;
+            case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'channelOverrides'=>array_map(fn($c)=>['connection'=>$c,'data'=>(new \KodPazar\Domain\ListingOperations($db,$this->registry))->overrides($t,$id,(int)$c['id'])],$this->publishTargets()),'specs'=>(new \KodPazar\Domain\ProductSpecs($db))->read($t,$id),'attributeDefinitions'=>(new \KodPazar\Domain\Attributes($db))->eligible($t,$product['category_id']===null?null:(int)$product['category_id']),'productSelection'=>(new \KodPazar\Domain\Attributes($db))->selected($t,$id),'variantSelections'=>$db->all('SELECT a.* FROM variant_attribute_values a JOIN variants v ON v.tenant_id=a.tenant_id AND v.id=a.variant_id WHERE a.tenant_id=? AND v.product_id=?',[$t,$id]),'imageResult'=>$_SESSION['image_upload_result']??null,'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT v.*,vc.cost variant_cost FROM variants v LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$this->visibleListings($id)]);unset($_SESSION['image_upload_result']);return;
+            case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','damaged'=>(new \KodPazar\Domain\DamagedInventory($db))->rows($t),'damagedMovements'=>(new \KodPazar\Domain\DamagedInventory($db))->movements($t),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse,COALESCE(p.minimum_stock,0) minimum_stock,COALESCE(p.safety_stock,0) safety_stock FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id LEFT JOIN inventory_policies p ON p.tenant_id=i.tenant_id AND p.variant_id=i.variant_id AND p.warehouse_id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>(new \KodPazar\Domain\StockTransfer($db))->movements($t,$_GET)]);return;
             case 'order-detail':$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,(int)($_GET['id']??0)));return;
             case 'returns':$this->render('returns',['title'=>'İade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t)]);return;
             case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders',['bulkResult'=>$bulkResult,'title'=>'Siparişler','rows'=>(new \KodPazar\Domain\OrderOperations($db))->search($t,$_GET),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
@@ -97,6 +97,7 @@ final class TenantController {
             $attributes=new \KodPazar\Domain\Attributes($db);
             if($action==='attribute-add')$attributes->create($t,(string)$p['name'],($p['variation']??'')==='1');
             elseif($action==='value-add')$attributes->value($t,(int)$p['attribute_id'],(string)$p['name']);
+            elseif($action==='rename')$attributes->rename($t,(string)$p['kind'],(int)$p['id'],(string)$p['name']);
             elseif($action==='remove')$attributes->remove($t,(string)$p['kind'],(int)$p['id']);
             elseif(in_array($action,['rule-save','rule-remove'],true))$attributes->rule($t,(int)$p['category_id'],(int)$p['attribute_id'],($p['required']??'')==='1',$action==='rule-remove');
             else throw new HttpError(405,'İşlem desteklenmiyor.');
@@ -116,6 +117,10 @@ final class TenantController {
             $new=(new \KodPazar\Domain\BulkCatalog($db,$this->config))->duplicate($t,(int)$p['id'],(string)$p['copy_sku']);
             return ['id'=>$new];
         }
+        if($route==='inventory'&&$action==='damaged'){
+            (new \KodPazar\Domain\DamagedInventory($db))->move($t,(int)$p['variant_id'],(int)$p['warehouse_id'],\KodPazar\Domain\WarehouseOperations::quantity($p['quantity']??''),(string)$p['operation']);
+            return [];
+        }
         if($route==='inventory'&&$action==='stock-import'){
             $file=$_FILES['stock_file']??[];
             if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'XLSX dosyası seçin.');
@@ -130,13 +135,21 @@ final class TenantController {
             return [];
         }
         if($route==='products'){$id=(new Catalog($db,$this->config))->create($t,$p);$targets=$p['targets']??[];if($targets)(new Publishing($db,$this->registry))->queue($t,$id,$targets,$p['prices']??[]);return [];}
-        if($route==='product'&&in_array($action,['image-add','image-remove','image-position'],true)){
+        if($route==='product'&&in_array($action,['image-add','image-remove','image-position','image-reorder'],true)){
             $id=(int)$p['id'];$images=new \KodPazar\Domain\ProductImages($db);
             if($action==='image-add'){
-                $file=$_FILES['image']??[];
-                if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'Görsel seçin.');
-                $images->add($t,$id,(int)($p['variant_id']??0)?:null,$file['tmp_name']);
-            }elseif($action==='image-remove')$images->remove($t,$id,(int)$p['image_id']);
+                $file=$_FILES['image']??[];$paths=$file['tmp_name']??[];$errors=$file['error']??[];
+                if(!is_array($paths)||!$paths||count($paths)>10)throw new HttpError(422,'1–10 görsel seçin.');
+                $result=['uploaded'=>0,'errors'=>[]];
+                foreach($paths as $i=>$path){
+                    try{
+                        if(($errors[$i]??1)!==UPLOAD_ERR_OK||!is_uploaded_file($path))throw new HttpError(422,'Dosya yüklenemedi.');
+                        $images->add($t,$id,(int)($p['variant_id']??0)?:null,$path);$result['uploaded']++;
+                    }catch(HttpError|\InvalidArgumentException $e){$result['errors'][]='Dosya '.($i+1).': '.$e->getMessage();}
+                }
+                $_SESSION['image_upload_result']=$result;
+            }elseif($action==='image-reorder')$images->reorder($t,$id,$p['image_ids']??[]);
+            elseif($action==='image-remove')$images->remove($t,$id,(int)$p['image_id']);
             else $images->position($t,$id,(int)$p['image_id'],(int)$p['position']);
             return ['id'=>$id];
         }

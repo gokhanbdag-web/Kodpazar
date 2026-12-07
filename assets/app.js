@@ -89,3 +89,28 @@ document.querySelectorAll('[data-variant-generator]').forEach(form => {
   form.addEventListener('change', update);
   update();
 });
+
+document.querySelectorAll('[data-image-list]').forEach(list => {
+  let dragged = null;
+  list.addEventListener('click', event => {
+    const item = event.target.closest('[data-image-item]');
+    if (!item) return;
+    if (event.target.closest('[data-image-up]') && item.previousElementSibling) list.insertBefore(item, item.previousElementSibling);
+    if (event.target.closest('[data-image-down]') && item.nextElementSibling) list.insertBefore(item.nextElementSibling, item);
+  });
+  list.addEventListener('dragstart', event => {
+    dragged = event.target.closest('[data-image-item][draggable=true]');
+    if (dragged && event.dataTransfer) event.dataTransfer.setData('text/plain','image');
+  });
+  list.addEventListener('dragover', event => { if (dragged) event.preventDefault(); });
+  list.addEventListener('drop', event => {
+    const target = event.target.closest('[data-image-item]');
+    if (dragged && target && target !== dragged) {
+      event.preventDefault();
+      const after = event.clientX > target.getBoundingClientRect().left + target.offsetWidth / 2;
+      list.insertBefore(dragged, after ? target.nextElementSibling : target);
+    }
+    dragged = null;
+  });
+  list.addEventListener('dragend', () => { dragged = null; });
+});

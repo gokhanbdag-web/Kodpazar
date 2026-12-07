@@ -36,6 +36,17 @@ final class ProductImages
         }catch(\Throwable $e){unlink($path);throw $e;}
     }
 
+    public function reorder(int $tenant,int $product,array $ids): void
+    {
+        $ids=array_map('intval',$ids);
+        $this->db->transaction(function()use($tenant,$product,$ids){
+            if(!$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]))throw new HttpError(404,'Ürün bulunamadı.');
+            $current=array_map('intval',array_column($this->rows($tenant,$product),'id'));
+            if(count($ids)!==count($current)||count(array_unique($ids))!==count($ids)||array_diff($ids,$current))throw new HttpError(409,'Görsel listesi değişti; sayfayı yenileyin.');
+            foreach($ids as $index=>$id)$this->db->execute('UPDATE product_images SET position=? WHERE tenant_id=? AND product_id=? AND id=?',[$index+1,$tenant,$product,$id]);
+        });
+    }
+
     public function rows(int $tenant,int $product): array
     {
         return $this->db->all('SELECT id,variant_id,mime,bytes,position FROM product_images WHERE tenant_id=? AND product_id=? ORDER BY position,id',[$tenant,$product]);

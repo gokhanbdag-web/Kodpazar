@@ -16,3 +16,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - ed5a41b: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47867634542), dört matris ve genişletilmiş HTTP testleri. Sonraki katalog/stok commit ayrı doğrulanır.
 
 - c4d79f9: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47869228733), dört matris (katalog/stok toplu işlemleri). MFA ve yönlendirme commitleri ayrı kontrol edilir.
+
+- 9507080: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47870095122), dört matris; 2FA ve belge/kargo yönlendirme dahil. Sonraki rapor ve katalog commitleri ayrı doğrulanır.

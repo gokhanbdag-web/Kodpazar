@@ -48,6 +48,42 @@ final class Attributes
         return $this->db->id();
     }
 
+    public function rename(int $tenant,string $kind,int $id,string $name): void
+    {
+        $table=['attribute'=>'catalog_attributes','attribute_value'=>'catalog_attribute_values'][$kind]??null;
+        $name=trim($name);
+        if(!$table||$name===''||strlen($name)>($kind==='attribute'?100:120))throw new \InvalidArgumentException('Geçersiz nitelik adı.');
+        $this->db->transaction(function()use($tenant,$kind,$id,$name,$table){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $old=$this->db->one("SELECT * FROM $table WHERE tenant_id=? AND id=? FOR UPDATE",[$tenant,$id]);
+            if(!$old)throw new HttpError(404,'Nitelik kaydı bulunamadı.');
+            if($old['name']===$name)return;
+            $key=$kind==='attribute'?'attribute_id':'value_id';
+            $variants=$this->db->all("SELECT v.id,v.product_id,v.attributes,a.name attribute_name,x.name value_name FROM variant_attribute_values s JOIN variants v ON v.tenant_id=s.tenant_id AND v.id=s.variant_id JOIN catalog_attributes a ON a.tenant_id=s.tenant_id AND a.id=s.attribute_id JOIN catalog_attribute_values x ON x.tenant_id=s.tenant_id AND x.id=s.value_id WHERE s.tenant_id=? AND s.$key=? ORDER BY v.product_id,v.id",[$tenant,$id]);
+            $products=[];
+            foreach($variants as $v)$products[(int)$v['product_id']]=true;
+            foreach($this->db->all("SELECT DISTINCT product_id FROM product_attribute_values WHERE tenant_id=? AND $key=?",[$tenant,$id]) as $p)$products[(int)$p['product_id']]=true;
+            ksort($products);
+            foreach(array_keys($products) as $product)$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]);
+            $this->db->execute("UPDATE $table SET name=? WHERE tenant_id=? AND id=?",[$name,$tenant,$id]);
+            foreach($variants as $v){
+                $labels=json_decode($v['attributes'],true,512,JSON_THROW_ON_ERROR);
+                if(($labels[$v['attribute_name']]??null)!==$v['value_name'])throw new HttpError(409,'Varyasyon nitelik geçmişi önce uzlaştırılmalıdır.');
+                if($kind==='attribute'){
+                    if(isset($labels[$name])&&$name!==$v['attribute_name'])throw new HttpError(409,'Varyasyon niteliği çakışıyor.');
+                    unset($labels[$v['attribute_name']]);$labels[$name]=$v['value_name'];
+                }else $labels[$v['attribute_name']]=$name;
+                ksort($labels);
+                $this->db->execute('UPDATE variants SET attributes=? WHERE tenant_id=? AND id=?',[json_encode($labels,JSON_THROW_ON_ERROR),$tenant,$v['id']]);
+            }
+            foreach($variants as $v){
+                $labels=json_decode($this->db->one('SELECT attributes FROM variants WHERE tenant_id=? AND id=?',[$tenant,$v['id']])['attributes'],true,512,JSON_THROW_ON_ERROR);
+                $this->assertUnique($tenant,(int)$v['product_id'],$labels,(int)$v['id']);
+            }
+            foreach(array_keys($products) as $product)(new Events($this->db))->emit($tenant,'catalog.updated',['product_id'=>$product]);
+        });
+    }
+
     public function remove(int $tenant,string $kind,int $id): void
     {
         $table=['attribute'=>'catalog_attributes','attribute_value'=>'catalog_attribute_values'][$kind]??null;

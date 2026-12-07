@@ -39,6 +39,11 @@ final class ReturnRequests
             if(!$r)throw new HttpError(404,'İade talebi bulunamadı.');
             $next=['requested'=>['approve'=>'approved','reject'=>'rejected'],'approved'=>['receive'=>'received','reject'=>'rejected'],'received'=>['complete'=>'completed']][$r['status']][$action]??null;
             if(!$next)throw new HttpError(409,'Geçersiz iade durum geçişi.');
+            if($next==='received'&&!$restock){
+                $line=$this->db->one('SELECT i.variant_id,d.warehouse_id FROM order_items i JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.item_id=i.id AND d.order_id=i.order_id WHERE i.tenant_id=? AND i.id=? AND i.order_id=?',[$tenant,$r['item_id'],$r['order_id']]);
+                if(!$line)throw new HttpError(409,'İade deposu bulunamadı.');
+                (new DamagedInventory($this->db))->receiveReturn($tenant,$id,(int)$line['variant_id'],(int)$line['warehouse_id'],(int)$r['quantity']);
+            }
             $resolution=null;
             if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference,$id);
             $this->db->execute('UPDATE return_requests SET status=?,restock=?,resolution_id=? WHERE tenant_id=? AND id=?',[$next,$next==='received'?(int)$restock:$r['restock'],$resolution,$tenant,$id]);

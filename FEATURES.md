@@ -105,8 +105,8 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 
 | Grup | Kalan işler |
 |---|---|
-| Katalog | nitelik/değer yeniden adlandırma, zengin metin editörü, çoklu görsel yükleme ve sürükle-bırak sıralama |
-| Depo/stok | mağazaya özel tahsis, rezervasyon süresi, ayrı hasarlı stok defteri |
+| Katalog | Zengin metin editörü |
+| Depo/stok | Mağazaya özel tahsis, rezervasyon süresi |
 | Sipariş | parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
 | İade | Kısmi tutar iadesi, sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
 | Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, kalıcı otomatik marj/komisyon kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
@@ -143,3 +143,9 @@ Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıc
 - Mağaza varyasyon fiyatlarını KDV, komisyon, sabit gider ve net satış marjı ile hesaplama ve kaydetme; dış kanala gönderim ayrıca onaylanır. Kalıcı otomatik fiyat politikası değildir.
 - Ödenmiş siparişlerin toplu operasyon durum güncellemesi, geçiş ve firma izolasyonu, çift bazlı sonuç; ödeme ve iptal toplu çalıştırılmaz.
 - Eşit uzunluktaki önceki dönem ile ciro/sipariş karşılaştırması, aktif satılmayan ürün raporu. Test sonucu son committe doğrulanır.
+
+### Katalog görselleri ve hasarlı stok
+
+- Nitelik ve değer yeniden adlandırma, merkezi kimlikler korunarak varyasyon JSON etiketlerinin güncellenmesi ve çakışma kontrolü. Uzak güncelleme ayrıca başlatılır.
+- Çoklu görsel yükleme (10 dosya, bağımsız sonuç), sürükle-bırak ve klavye düğmeleriyle sıralama, firma ve tam liste doğrulaması.
+- Ayrı hasarlı stok defteri: fiziksel iade tesliminde satılamaz ürün kaydı, karantina, geri kazanım ve imha hareketleri. Satılabilir stoktan ayrıdır; muhasebe değer düzeltmesi ayrı kalır. Son CI sonucu ayrıca doğrulanır.

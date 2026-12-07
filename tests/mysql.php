@@ -549,6 +549,17 @@ check($bulkResult['updated']===1&&!$bulkResult['errors'],'bulk operation stage')
 check(count($orderOps->bulkStage(1,$opsUser,[$allocatedOrder],'shipped')['errors'])===1,'bulk operation tenant isolation');
 $period=new \KodPazar\Domain\PeriodComparison($db);
 check((int)$period->compare(2,30)['current']['orders']>=1,'period comparison uses paid records');
+$attributes->rename(2,'attribute_value',$red,'Crimson');
+check((int)$db->one("SELECT COUNT(*) n FROM variants WHERE tenant_id=2 AND product_id=? AND JSON_UNQUOTE(JSON_EXTRACT(attributes,'$.Color'))='Crimson'",[$attributeProduct])['n']===2,'rename preserves central variant identity');
+$attributes->rename(2,'attribute',$color,'Shade');
+check((int)$db->one("SELECT COUNT(*) n FROM variants WHERE tenant_id=2 AND product_id=? AND JSON_UNQUOTE(JSON_EXTRACT(attributes,'$.Shade'))='Crimson'",[$attributeProduct])['n']===2,'attribute rename updates managed snapshot');
+$damage=new \KodPazar\Domain\DamagedInventory($db);
+check((int)$db->one('SELECT quantity FROM damaged_inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===1,'damaged physical return separately recorded');
+$damage->move(2,$av,3,1,'quarantine');
+check((int)$db->one('SELECT quantity FROM damaged_inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'quarantine adds damaged stock');
+$damage->move(2,$av,3,1,'recover');
+$damage->move(2,$av,3,1,'writeoff');
+check((int)$db->one('SELECT quantity FROM damaged_inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===0,'recover and writeoff preserve separate ledger');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
