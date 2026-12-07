@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace KodPazar\Http;
-use KodPazar\Core\{Database,Auth,Audit,Mode,HttpError};use KodPazar\Modules\Registry;use KodPazar\Domain\{Catalog,Inventory,Orders,Publishing,Fulfillment};
+use KodPazar\Core\{Database,Auth,Audit,Mode,HttpError};use KodPazar\Modules\Registry;use KodPazar\Domain\{Catalog,Inventory,Orders,Publishing,Fulfillment,Reservations,Mappings};
 final class TenantController {
     private Database $db;private array $config,$user,$menu;private Registry $registry;private int $tenant;
     public function __construct(Database $db,array $config,array $user,array $menu,Registry $registry){$this->db=$db;$this->config=$config;$this->user=$user;$this->menu=$menu;$this->registry=$registry;$this->tenant=Auth::tenant($user);}
@@ -35,8 +35,8 @@ final class TenantController {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
         if(in_array($route,['categories','brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);return [];}
         if($route==='products'){$id=(new Catalog($db,$this->config))->create($t,$p);$targets=$p['targets']??[];if($targets)(new Publishing($db,$this->registry))->queue($t,$id,$targets,$p['prices']??[]);return [];}
-        if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
-        if($route==='inventory'){$stock=new Inventory($db);if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}
+        if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='variant-update')$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p);elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
+        if($route==='inventory'){$stock=new Inventory($db);if($action==='reserve'||$action==='release'){ $quantity=(int)$p['quantity'];if($quantity<1)throw new \InvalidArgumentException('Miktar pozitif olmalıdır.');(new Reservations($db))->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],$action==='reserve'?$quantity:-$quantity);return [];}if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}
         if($route==='orders'){(new Orders($db))->record($t,'manual',(string)$p['external_id'],(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['quantity'],(string)$p['price']);return [];}
         if($route==='modules'){$this->registry->toggle($t,(string)$p['module_id'],$action==='activate');return [];}
         if($route==='company'){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Firma adı zorunlu.');$db->execute('UPDATE tenants SET name=? WHERE id=?',[$name,$t]);return [];}
@@ -48,9 +48,21 @@ final class TenantController {
     }
     private function integration(string $id,bool $post): void {
         $m=$this->registry->require($this->tenant,$id);$manifest=json_decode($m['manifest'],true);
+        $mappings = new Mappings($this->db, $this->registry);
+        if ($post && in_array($_POST['action'] ?? '', ['mapping-save','mapping-remove'], true)) {
+            $connection = (int)$_POST['connection_id'];
+            if ($_POST['action'] === 'mapping-save') {
+                $mappings->save($this->tenant, $id, $connection, (string)$_POST['kind'], (int)$_POST['local_id'], (string)$_POST['external_id']);
+            } else {
+                $mappings->remove($this->tenant, $id, $connection, (int)$_POST['mapping_id']);
+            }
+            Audit::record($this->db,$this->user,'mapping.'.$_POST['action'],$id);
+            $_SESSION['flash']='Eşleştirme kaydedildi.';
+            View::redirect('integration:'.$id);
+        }
         if($post&&($_POST['action']??'')==='fulfill'){(new Fulfillment($this->db,$this->registry))->enqueue($this->tenant,$id,(int)$_POST['connection_id'],(int)$_POST['order_id'],(string)$_POST['kind']);Audit::record($this->db,$this->user,'fulfillment.queue',$id);$_SESSION['flash']='İşlem kuyruğa eklendi.';View::redirect('integration:'.$id);}
         if($post){$this->registry->addConnection($this->tenant,$id,(string)$_POST['name'],$_POST['fields']??[]);Audit::record($this->db,$this->user,'connection.create',$id);$_SESSION['flash']='Bağlantı bilgileri şifrelenerek kaydedildi.';View::redirect('integration:'.$id);}
-        $this->render('integration',['title'=>$m['name'],'module'=>$m,'manifest'=>$manifest,'connections'=>array_values(array_filter($this->registry->connections($this->tenant),fn($c)=>$c['module_id']===$id)),'orders'=>$this->db->all("SELECT id,external_id name FROM orders WHERE tenant_id=? AND status='paid' ORDER BY id DESC LIMIT 500",[$this->tenant]),'operations'=>$this->db->all('SELECT j.operation,j.status,j.available_at FROM jobs j JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id WHERE j.tenant_id=? AND c.module_id=? ORDER BY j.id DESC LIMIT 100',[$this->tenant,$id])]);
+        $this->render('integration',['title'=>$m['name'],'module'=>$m,'manifest'=>$manifest,'mappings'=>$m['type']==='marketplace'?$mappings->rows($this->tenant,$id):[],'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'connections'=>array_values(array_filter($this->registry->connections($this->tenant),fn($c)=>$c['module_id']===$id)),'orders'=>$this->db->all("SELECT id,external_id name FROM orders WHERE tenant_id=? AND status='paid' ORDER BY id DESC LIMIT 500",[$this->tenant]),'operations'=>$this->db->all('SELECT j.operation,j.status,j.available_at FROM jobs j JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id WHERE j.tenant_id=? AND c.module_id=? ORDER BY j.id DESC LIMIT 100',[$this->tenant,$id])]);
     }
     private function dashboard(string $route): void {
         $t=$this->tenant;$db=$this->db;$days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;$since=date('Y-m-d H:i:s',strtotime('-'.$days.' days'));

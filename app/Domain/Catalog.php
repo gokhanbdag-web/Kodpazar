@@ -21,6 +21,21 @@ final class Catalog {
         $attrs=json_decode((string)($input['attributes']??'{}'),true,512,JSON_THROW_ON_ERROR);if(!is_array($attrs)) throw new \InvalidArgumentException('Geçersiz varyasyon.');
         $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$product,$sku,trim((string)($input['barcode']??''))?:null,json_encode($attrs,JSON_THROW_ON_ERROR),self::money($input['price'])]);
     }
+    public function updateVariant(int $tenant, int $product, int $variant, array $input): void {
+        $sku = trim((string)($input['sku'] ?? ''));
+        $barcode = trim((string)($input['barcode'] ?? ''));
+        $attributes = json_decode((string)($input['attributes'] ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
+        if ($sku === '' || strlen($sku) > 100 || strlen($barcode) > 100 || !is_array($attributes)) {
+            throw new \InvalidArgumentException('Geçersiz varyasyon.');
+        }
+        if (!$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND id=?', [$tenant, $product, $variant])) {
+            throw new HttpError(404, 'Varyasyon bulunamadı.');
+        }
+        $this->db->execute(
+            'UPDATE variants SET sku=?,barcode=?,attributes=?,price=? WHERE tenant_id=? AND product_id=? AND id=?',
+            [$sku, $barcode ?: null, json_encode($attributes, JSON_THROW_ON_ERROR), self::money($input['price']), $tenant, $product, $variant]
+        );
+    }
     public function update(int $tenant,int $id,array $input): void {
         $name=trim((string)$input['name']);if($name===''||strlen($name)>240) throw new \InvalidArgumentException('Ürün adı zorunlu.');
         $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,(string)$input['description'],(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,self::money($input['cost']),self::money($input['price']),$tenant,$id]);
