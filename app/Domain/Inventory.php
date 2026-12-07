@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace KodPazar\Domain;
-use KodPazar\Core\Database;
+use KodPazar\Core\{Database,HttpError};
 final class Inventory {
     private Database $db;public function __construct(Database $db){$this->db=$db;}
     public function adjust(int $tenant,int $variant,int $warehouse,int $delta,string $reason): void {$this->db->transaction(function()use($tenant,$variant,$warehouse,$delta,$reason){$this->change($tenant,$variant,$warehouse,$delta,$reason);});}
@@ -14,7 +14,7 @@ final class Inventory {
         if(!$delta) throw new \InvalidArgumentException('Stok değişimi sıfır olamaz.');
         $p=[$tenant,$variant,$warehouse];$this->db->execute('INSERT INTO inventory(tenant_id,variant_id,warehouse_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity',$p);
         $row=$this->db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=? FOR UPDATE',$p);$next=(int)$row['quantity']+$delta;
-        if($next<(int)$row['reserved']||$next>2147483647) throw new \RuntimeException('Yetersiz stok veya stok sınırı.');
+        if($next<(int)$row['reserved']||$next>2147483647) throw new HttpError(409,'Yetersiz stok veya stok sınırı.');
         $this->db->execute('UPDATE inventory SET quantity=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$p]);
         $this->db->execute('INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(?,?,?,?,?)',[$tenant,$variant,$warehouse,$delta,$reason]);
         (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');

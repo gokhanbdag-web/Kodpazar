@@ -194,3 +194,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Pazaryeri ortak kayıt sözleşmeleri: uzak kategori/marka keşfi, yerel seçimle eşleştirme, kampanya tarih/durum modeli, müşteri soru/yanıt işlemi (doğrulanmış sonuç), uzak iade durumu ve yerel talep bağlantısı; fiziksel iade veya para iadesi otomatik kabul edilmez. Sağlayıcı hakediş/tahsilat aktarımı ve idempotent yerel mutabakat, manuel kayıtla çakışmada inceleme. Zamanlanmış sorgu desteği. Gerçek modül kullanılmadı; CI sonucu ayrıca doğrulanır.
 
 - Mağazaya özgü isteğe bağlı otomatik içe alma: ürün için yalnız SKU eşleştirme veya yeni oluşturma/eşleştirme; sipariş için seçilen depoya aktarım. Varsayılan manuel inceleme, mevcut ürün fiyat/stok üzerine yazılmaz. Uyuşmazlık ve doğrulama hatası incelemeye bırakılır, başarısız kalem işlemi geri alınır. CI sonucu ayrıca doğrulanır.
+
+- Fiziksel stok yetersizliği 409 iş kuralı hatası olarak iletilir; otomatik sipariş aktarımı geri alınır ve inceleme kaydı korunur. Stok sınırı değişmedi.

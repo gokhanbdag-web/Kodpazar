@@ -495,6 +495,7 @@ $answerJob=$channels->answer(1,'fixture-module',(int)$question['id'],'Available'
 $answerJobRow=$db->one('SELECT * FROM jobs WHERE id=?',[$answerJob]);
 $db->transaction(function()use($channels,$answerJobRow,$db){$channels->applyAnswer($answerJobRow,json_decode($answerJobRow['payload'],true),['status'=>'completed','question_status'=>'answered','external_id'=>'question-fixture']);$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$answerJobRow['id']]);});
 check(json_decode($db->one('SELECT payload FROM channel_records WHERE id=?',[$question['id']])['payload'],true)['status']==='answered','verified answer recorded');
+(new \KodPazar\Domain\WarehouseOperations($db))->countStock(1,$v,1,20);
 $remoteReturnOrder=$orders->record(1,'connection:'.$targets[0],'REMOTE-RETURN-FIXTURE',$v,1,1,'20');
 $remoteSku=$db->one('SELECT sku FROM variants WHERE id=?',[$v])['sku'];
 $stageRemote('import_returns',[['external_id'=>'remote-return-1','order_external_id'=>'REMOTE-RETURN-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'requested']]);
@@ -526,6 +527,10 @@ check($db->one("SELECT status FROM inbound_records WHERE tenant_id=1 AND externa
 $policies->save(1,'fixture-module',(int)$targets[0],'order','auto',1);
 $stageInbound('import_orders',['external_id'=>'auto-order','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']],'details'=>[]]);
 check((bool)$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-order'"),'explicit order policy applies');
+$stageInbound('import_orders',['external_id'=>'auto-insufficient','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>10000,'price'=>'20','vat_rate'=>'0']],'details'=>[]]);
+$insufficient=$db->one("SELECT id,status FROM inbound_records WHERE tenant_id=1 AND external_id='auto-insufficient'");
+check($insufficient['status']==='pending'&&(bool)$db->one('SELECT reason FROM inbound_policy_errors WHERE record_id=?',[$insufficient['id']]),'insufficient stock leaves order in review');
+check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-insufficient'"),'failed auto import rolls back order');
 $policies->save(1,'fixture-module',(int)$targets[0],'order','review',0);
 $stageInbound('import_orders',['external_id'=>'auto-off','status'=>'pending','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']]]);
 check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-off'"),'disabled order policy stays in review');
