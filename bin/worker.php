@@ -3,6 +3,7 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require dirname(__DIR__).'/app/bootstrap.php';
 use KodPazar\Core\{Config,Database};use KodPazar\Modules\Worker;
+try{$maintenance=\KodPazar\Core\Maintenance::enter();}catch(\KodPazar\Core\HttpError $e){exit("Maintenance enabled\n");}
 $config=Config::read();if(!$config)exit("Not installed\n");
 $lock=fopen(Config::directory().'/worker.lock','c');if(!$lock||!flock($lock,LOCK_EX|LOCK_NB))exit(0);
 $db=new Database($config);

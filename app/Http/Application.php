@@ -7,7 +7,9 @@ final class Application {
     public function run(): void {
         header('X-Content-Type-Options: nosniff');header('X-Frame-Options: DENY');header('Referrer-Policy: same-origin');header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");header('Cache-Control: no-store');
         Security::start();
+        $maintenance=null;
         try {
+            $maintenance=\KodPazar\Core\Maintenance::enter();
             $config=Config::read();$route=(string)($_GET['r']??'dashboard');$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
             if(in_array($route,['webhook','billing-webhook'],true)||str_starts_with($route,'api/')){
                 if(!$config){http_response_code(503);header('Content-Type: application/json');echo '{"error":"Not installed"}';return;}
@@ -85,8 +87,9 @@ final class Application {
             if($route==='dashboard'&&!$post&&!\KodPazar\Core\Permissions::allows($user,'dashboard')) View::redirect('profile');
             $tenant=Auth::tenant($user);$menu=Navigation::build($user,$saas,$registry->available($tenant));
             (new TenantController($db,$config,$user,$menu,$registry))->dispatch($route,$post);
-        }catch(HttpError $e){http_response_code($e->status);View::render('error',['title'=>'İşlem tamamlanamadı','message'=>$e->getMessage()]);}
+        }catch(HttpError $e){http_response_code($e->status);if($e->status===503){header('Retry-After: 60');$r=(string)($_GET['r']??'');if(str_starts_with($r,'api/')||in_array($r,['webhook','billing-webhook'],true)){header('Content-Type: application/json; charset=utf-8');echo json_encode(['error'=>$e->getMessage()],JSON_UNESCAPED_UNICODE);return;}}View::render('error',['title'=>'İşlem tamamlanamadı','message'=>$e->getMessage()]);}
         catch(\InvalidArgumentException|\JsonException $e){http_response_code(422);View::render('error',['title'=>'Bilgileri kontrol edin','message'=>$e->getMessage()]);}
         catch(\Throwable $e){error_log('KodPazar: '.get_class($e));http_response_code(500);View::render('error',['title'=>'İşlem tamamlanamadı','message'=>'Sistem işlemi tamamlayamadı. Kurulum gereksinimlerini ve sunucu kayıtlarını kontrol edin.']);}
+        finally{if(is_resource($maintenance))fclose($maintenance);}
     }
 }

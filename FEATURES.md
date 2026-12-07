@@ -119,7 +119,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Bağımlılık ve sürüm aralığı yönetimi, modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri, dış sisteme imzalı olay teslimi/yeniden deneme; sağlayıcı doğrulaması modül aşamasında |
-| Sistem/kalite | Güvenli yedekleme/geri yükleme, bakım ve Core güncelleme, hata ekranı, denetim saklama ve değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
+| Sistem/kalite | Güvenli yedekleme/geri yükleme, Core güncelleme, hata ekranı iyileştirmeleri, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
 Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıcı değildir. Main'e birleştirme ve modül geliştirme onayı verilmemiştir.
 
@@ -182,3 +182,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Yetkili fatura modülünün mükellef sorgusu sözleşmesi, doğrulanmış kayıtlı/kayıtlı değil durumuna göre açıkça etkinleştirilmiş otomatik belge türü seçimi, belirsiz durumda operatör incelemesi. Otomasyon kuralı ve bağlantı yeniden kontrol edilir. Gerçek sağlayıcı doğrulaması ve yasal belge kabulü modül aşamasında. CI sonucu ayrıca doğrulanır.
 
 - SaaS aylık/yıllık ücret seçenekleri, ödeme dönemi ve teklif tutarı snapshot'ı, onayda dönem bazlı uzatma; platform duyuruları ve destek talebi önceliklendirme. SaaS dışı kurulumda ilgili tablolar oluşturulmaz. Plan değişikliği oransal hesaplama ve gerçek tahsilat açık. CI sonucu ayrıca doğrulanır.
+
+- Sunucu yöneticisi için bakım modu CLI: web/API/webhook ve worker ortak kilidi, 503/Retry-After, mevcut işlemleri bitirmeden bakım açılmaz. SaaS firması platform geneli bakımı açamaz. Denetim kaydı saklama CLI: varsayılan kuru çalıştırma, en az 365 gün, bakımda açık --apply, 10000 kayıtlık sınır ve silme denetimi. Finansal kayıtları silmez. Son CI sonucu ayrıca doğrulanır.

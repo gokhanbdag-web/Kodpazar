@@ -702,6 +702,20 @@ $customerBook->toggle(2,'customer',$customer);
 try{$customerBook->snapshot(2,$address);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'inactive customer cannot be selected');
 $orders->transition(2,$customerOrder,'cancel');
+$retention=new \KodPazar\Core\AuditRetention($db);
+$db->execute("INSERT INTO audit_log(tenant_id,user_id,action,detail,created_at) VALUES(1,NULL,'fixture.old','old',DATE_SUB(NOW(),INTERVAL 500 DAY))");
+$oldAudit=$db->id();
+check($retention->run(365)['eligible']>=1&&$db->one('SELECT id FROM audit_log WHERE id=?',[$oldAudit])!==null,'audit retention dry run');
+try{$retention->run(365,true);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'audit purge requires maintenance');
+\KodPazar\Core\Maintenance::set(true);
+try{
+    try{\KodPazar\Core\Maintenance::enter();$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===503;}
+    check($denied,'maintenance blocks entry');
+    check($retention->run(365,true)['deleted']>=1&&!$db->one('SELECT id FROM audit_log WHERE id=?',[$oldAudit]),'audit retention applies bounded purge');
+    check((bool)$db->one("SELECT id FROM audit_log WHERE action='system.audit_retention'"),'audit purge recorded');
+}finally{\KodPazar\Core\Maintenance::set(false);}
+$maintenance=\KodPazar\Core\Maintenance::enter();check(is_resource($maintenance),'maintenance disabled permits entry');fclose($maintenance);
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

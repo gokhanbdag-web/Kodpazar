@@ -63,3 +63,9 @@ Bootstrap, MIT lisanslı yerel üçüncü taraf kütüphanesidir; dağıtım dos
 Worker ayrıca isteğe bağlı rezervasyon süresi dolmuş yerel bekleyen siparişleri, ödeme ve stok durumunu transaction içinde yeniden doğrulayarak iptal eder. Dış siparişleri otomatik iptal etmez. Süre sonu işlemi düzenli worker çalışmasına bağlıdır.
 
 Bildirim e-postaları varsayılan olarak kapalıdır; kullanıcı tercihinden açılır. CLI worker gönderim kuyruğunu işler. KODPAZAR_MAIL_FROM ve yapılandırılmış yerel MTA gereklidir. `accepted` posta taşıyıcısının kabulüdür; gerçek teslimat değildir. Kesintide `sending` kalan kayıt otomatik tekrarlanmaz.
+
+## Bakım ve denetim kayıtları (sunucu yöneticisi)
+
+`php bin/maintenance.php on` mevcut web/worker işlemlerinin bitmesini bekler; yeni istekler 503 alır. `php bin/maintenance.php off` erişimi açar. `status` mevcut durumu bildirir. Bakım sırasında sağlayıcı webhook'larının yeniden teslimi sağlayıcıya bağlıdır; uzun bakım öncesi bağlantıları gözden geçirin. CLI migration ve diğer yönetim komutları ayrıca koordine edilmelidir.
+
+`php bin/audit-retention.php 730` iki yıldan eski denetim kayıtlarının sayısını gösterir. Önce yedek alıp bakım modunu açtıktan sonra `php bin/audit-retention.php 730 --apply` en fazla 10000 eski kaydı siler ve denetim kaydı bırakır. Saklama süresi yasal/işletme yükümlülüklerine göre belirlenmelidir; otomatik silme yapılmaz.
