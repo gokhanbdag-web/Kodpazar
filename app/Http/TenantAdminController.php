@@ -20,7 +20,7 @@ final class TenantAdminController extends TenantContext
                 $webhooks=new \KodPazar\Domain\OutboundWebhooks($db,$this->config);
                 $this->render('api_keys',['title'=>'API erişimi','rows'=>(new \KodPazar\Core\ApiTokens($db))->rows($t),'issued'=>$token,'webhookSecret'=>$secret,'webhooks'=>$webhooks->rows($t),'deliveries'=>$webhooks->deliveries($t)]);return;
             case 'audit':$this->render('audit',['title'=>'İşlem kayıtları','rows'=>Audit::search($db,$t,$_GET)]);return;
-            case 'subscription':$this->render('subscription',['title'=>'Aboneliğim','subscription'=>$db->one('SELECT s.*,p.name,p.product_limit,p.connection_limit FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.tenant_id=?',[$t])]);return;
+            case 'subscription':$this->render('subscription',['title'=>'Aboneliğim','subscription'=>(new \KodPazar\Domain\SaasMetrics($db,$this->config))->usage($t)]);return;
             default:throw new HttpError(404,'Sayfa bulunamadı.');
         }
     }

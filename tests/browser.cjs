@@ -40,11 +40,16 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await open('support');
       await open('products', 404);
       await open('platform');
+      assert.equal(await page.locator('[data-saas-collections] tbody tr').count(), 12);
+      assert.ok(await page.locator('[data-saas-usage] tbody tr').count() > 0);
       await logout();
       await login('tenant@example.invalid', 'BrowserPassword123!');
       await open('billing');
       await open('support');
       await open('subscription');
+      assert.ok(await page.locator('[data-subscription-usage]').isVisible());
+      assert.equal(await page.locator('[data-saas-usage]').count(), 0);
+      await open('platform', 403);
       await open('registrations', 404);
       await open('firms', 404);
     } else {

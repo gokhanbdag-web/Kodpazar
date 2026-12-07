@@ -116,7 +116,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
-| SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
+| SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, sözleşme geçmişine dayalı MRR/ARR/churn raporları; paket kullanımı ve onaylı tahsilat raporları kodlandı, görsel/işlevsel kabul açık; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri; sağlayıcı doğrulaması modül aşamasında |
 | Sistem/kalite | Core güncelleme, hata ekranı nihai görsel kabulü, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
@@ -203,3 +203,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 
 - REST API nitelik/nitelik değeri PATCH ve DELETE: mevcut merkezi nitelik yeniden adlandırma sözleşmesi, firma kapsamı, bağlı değer/kategori kuralı/ürün/varyasyon/eşleştirme silme koruması, bulunamayan üst kayıt 404. Marka ve nitelik mutasyonları için HTTP kabul testleri eklendi. Diğer mutasyonlar ve tam OpenAPI şeması açık.
 - Hata ekranları: HTTP durumuna göre Türkçe başlık, oturum ve mevcut yetkili navigasyonun korunması, güvenli dönüş bağlantısı, 503 Retry-After ve beklenmeyen hatalarda rastgele sunucu log referansı. API başlangıç hataları JSON biçimini korur. 403 tarayıcı regresyonu eklendi. Nihai görsel kabul ve son CI doğrulaması açık.
+
+- SaaS kullanım ve finans görünümü: platformda 50 firma/sayfa, ürün/etkin bağlantı/personel/depo/varyasyon/etkin API anahtarı kullanım ve limitleri; firma sahibi yalnız kendi kullanımını görür. Süresi dolmuş, askıda, iptal ve deneme abonelik sayıları ayrı; etkin firma/paket ve süre kontrolüyle aktif abonelik sayısı. Son 12 takvim ayında onaylanan ödemeler, sıfır aylar dahil. Aktif paketlerin aylık liste fiyatı toplamı açıkça MRR/ARR değildir; gerçek sözleşme dönem ve değişiklik geçmişi, MRR/ARR/churn ve oransal paket değişimi açık. Kişisel modda servis ve rotalar kapalı, yeni tablo yok. MySQL ve tarayıcı kabul testleri eklendi; güncel CI sonucu ayrıca doğrulanır.

@@ -12,7 +12,12 @@ final class PlatformController {
         if(in_array($route,['packages','package-upload'],true)){PackageController::handle($this->db,$this->config,$this->user,$this->menu,$post,$route);return;}
         if($post){$this->mutate($route);Audit::record($this->db,$this->user,'platform.'.$route);$_SESSION['flash']='Kaydedildi.';View::redirect($route);}
         switch($route){
-            case 'platform': $data=['title'=>'Platform genel bakış','metrics'=>['Firmalar'=>$this->db->one('SELECT COUNT(*) n FROM tenants')['n'],'Aktif abonelikler'=>$this->db->one("SELECT COUNT(*) n FROM subscriptions WHERE status IN ('active','trial') AND (ends_at IS NULL OR ends_at>NOW())")['n'],'Kurulu modüller'=>$this->db->one('SELECT COUNT(*) n FROM modules WHERE installed=1')['n']]];$view='platform';break;
+            case 'platform':
+                $metrics=new \KodPazar\Domain\SaasMetrics($this->db,$this->config);
+                $data=['title'=>'Platform genel bakış','overview'=>$metrics->overview(),
+                    'collections'=>$metrics->collections(),'firms'=>$metrics->firms(max(0,(int)($_GET['after']??0))),
+                    'installedModules'=>$this->db->one('SELECT COUNT(*) n FROM modules WHERE installed=1')['n']];
+                $view='platform';break;
             case 'firms':$data=['title'=>'Firmalar','rows'=>$this->db->all('SELECT id,name,active FROM tenants ORDER BY id DESC')];$view='firms';break;
             case 'plans':$data=['title'=>'Abonelik paketleri','rows'=>$this->db->all('SELECT p.*,y.annual_price FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id ORDER BY p.id'),'modules'=>$this->db->all('SELECT id,name FROM modules WHERE installed=1'),'grants'=>$this->db->all('SELECT * FROM plan_modules'),'limits'=>$this->db->all('SELECT * FROM plan_resource_limits')];$view='plans';break;
             case 'subscriptions':$data=['title'=>'Abonelikler','rows'=>$this->db->all('SELECT s.*,t.name,p.name plan FROM subscriptions s JOIN tenants t ON t.id=s.tenant_id JOIN plans p ON p.id=s.plan_id'),'tenants'=>$this->db->all('SELECT id,name FROM tenants'),'plans'=>$this->db->all('SELECT id,name FROM plans WHERE active=1')];$view='subscriptions';break;

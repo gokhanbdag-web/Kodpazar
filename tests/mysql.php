@@ -882,6 +882,28 @@ $payable=$obligations->create(2,'payable','FIN-PAYABLE','Fixture supplier','20.0
 $payments->record(2,$payable,'PAY-OUT','20.00','2020-01-02','bank');
 check(count($payments->rows(2))===3,'receipts and payments recorded independently');
 
+if($mode==='saas'){
+    $metrics=new \KodPazar\Domain\SaasMetrics($db,$config);
+    $usage=$metrics->usage(1);$other=$metrics->usage(2);
+    check((int)$usage['id']===1&&(int)$other['id']===2,'SaaS usage scoped to requested tenant');
+    check((int)$usage['products']===(int)$db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=1')['n'],'SaaS product count matches limit contract');
+    check((int)$usage['connections']===(int)$db->one('SELECT COUNT(*) n FROM connections WHERE tenant_id=1 AND active=1')['n'],'SaaS active connection count');
+    check((int)$other['api_tokens']===(int)$db->one('SELECT COUNT(*) n FROM api_tokens WHERE tenant_id=2 AND revoked_at IS NULL')['n'],'SaaS API usage excludes revoked');
+    check(count($metrics->collections())===12,'SaaS collections include empty months');
+    $months=$metrics->collections();$last=end($months);
+    $expected=$db->one("SELECT COALESCE(SUM(amount),0) amount,COUNT(*) payments FROM subscription_payments WHERE status='confirmed' AND DATE_FORMAT(confirmed_at,'%Y-%m')=?",[$last['month_key']]);
+    check((string)$last['amount']===(string)$expected['amount']&&(int)$last['payments']===(int)$expected['payments'],'SaaS collections exclude pending and cancelled');
+    check(count($metrics->firms(1))>=1&&(int)$metrics->firms(1)[0]['id']>1,'SaaS firms cursor pagination');
+    $usage['product_limit']=0;
+    check(\KodPazar\Domain\SaasMetrics::resources($usage)['products']['over'],'SaaS reduced limit displays overage');
+    $usage['product_limit']=null;
+    check(!\KodPazar\Domain\SaasMetrics::resources($usage)['products']['over'],'SaaS unlimited resource no overage');
+    check((int)$metrics->overview()['firms']===(int)$db->one('SELECT COUNT(*) n FROM tenants')['n'],'SaaS overview real firms');
+}else{
+    try{new \KodPazar\Domain\SaasMetrics($db,$config);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    check($denied,'SaaS metrics unavailable in personal mode');
+}
+
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
