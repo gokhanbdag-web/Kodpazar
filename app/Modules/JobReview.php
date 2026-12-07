@@ -6,7 +6,7 @@ use KodPazar\Core\{Audit,Database,HttpError};
 
 final class JobReview
 {
-    public const READ_ONLY=['test_connection','document_status','shipment_status','import_products','import_orders'];
+    public const READ_ONLY=['test_connection','document_status','shipment_status','import_products','import_orders','partial_shipment_status'];
 
     public function __construct(private Database $db,private Registry $registry) {}
 
@@ -27,9 +27,9 @@ final class JobReview
                 $this->db->execute("UPDATE jobs SET status='queued',available_at=NOW(),claimed_at=NULL,error=NULL WHERE id=?",[$jobId]);
             }elseif(in_array($decision,['confirmed','not_applied'],true)){
                 $payload=json_decode($job['payload'],true,512,JSON_THROW_ON_ERROR);
-                if(in_array($operation,['publish_product','create_document','create_shipment'],true)){
+                if(in_array($operation,['publish_product','create_document','create_shipment','create_partial_shipment'],true)){
                     if($decision==='confirmed'&&$external==='')throw new HttpError(422,'Doğrulanmış uzak kayıt kimliği zorunlu.');
-                    $table=['publish_product'=>'listings','create_document'=>'documents','create_shipment'=>'shipments'][$operation];
+                    $table=['publish_product'=>'listings','create_document'=>'documents','create_shipment'=>'shipments','create_partial_shipment'=>'partial_shipments'][$operation];
                     $key=$table==='listings'?'product_id':'id';
                     $id=$payload[$table==='listings'?'product_id':'record_id'];
                     $state=$decision==='not_applied'?'rejected':($table==='listings'?'published':'completed');

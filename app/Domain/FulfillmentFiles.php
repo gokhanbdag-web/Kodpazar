@@ -9,7 +9,7 @@ final class FulfillmentFiles
 {
     private const TYPES=[
         'document'=>['pdf'=>'application/pdf','ubl'=>'application/xml'],
-        'shipment'=>['label_pdf'=>'application/pdf','label_png'=>'image/png'],'return_shipment'=>['label_pdf'=>'application/pdf','label_png'=>'image/png'],
+        'shipment'=>['label_pdf'=>'application/pdf','label_png'=>'image/png','label_zpl'=>'application/x-zpl'],'return_shipment'=>['label_pdf'=>'application/pdf','label_png'=>'image/png','label_zpl'=>'application/x-zpl'],'partial_shipment'=>['label_pdf'=>'application/pdf','label_png'=>'image/png','label_zpl'=>'application/x-zpl'],
     ];
 
     public function __construct(private Database $db,private Registry $registry) {}
@@ -24,6 +24,7 @@ final class FulfillmentFiles
             $image=@getimagesizefromstring($content);
             if(!$image||$image['mime']!=='image/png'||$image[0]*$image[1]>25000000)throw new \InvalidArgumentException('Geçersiz barkod görseli.');
         }
+        if($mime==='application/x-zpl'&&(!str_starts_with(trim($content),'^XA')||!str_ends_with(trim($content),'^XZ')||preg_match('/[^\x09\x0a\x0d\x20-\x7e]/',$content)))throw new \InvalidArgumentException('Geçersiz ZPL etiketi.');
         if($mime==='application/xml'){
             if(preg_match('/<!DOCTYPE|<!ENTITY/i',$content))throw new \InvalidArgumentException('Güvensiz XML.');
             $doc=new \DOMDocument();
@@ -37,8 +38,9 @@ final class FulfillmentFiles
         if(!array_key_exists('files',$result))return;
         $type=in_array($job['operation'],['create_document','document_status','cancel_document'],true)?'document':(in_array($job['operation'],['create_shipment','shipment_status','cancel_shipment'],true)?'shipment':null);
         if(in_array($job['operation'],ReturnShipments::OPERATIONS,true))$type='return_shipment';
-        if(!$type||!is_array($result['files'])||count($result['files'])>2||!$this->db->pdo->inTransaction())throw new \RuntimeException('Unexpected fulfillment files.');
-        $table=['document'=>'documents','shipment'=>'shipments','return_shipment'=>'return_shipments'][$type];
+        if(in_array($job['operation'],PartialShipments::OPERATIONS,true))$type='partial_shipment';
+        if(!$type||!is_array($result['files'])||count($result['files'])>3||!$this->db->pdo->inTransaction())throw new \RuntimeException('Unexpected fulfillment files.');
+        $table=['document'=>'documents','shipment'=>'shipments','return_shipment'=>'return_shipments','partial_shipment'=>'partial_shipments'][$type];
         if(!$this->db->one("SELECT id FROM $table WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]))throw new \RuntimeException('Fulfillment record missing.');
         foreach($result['files'] as $kind=>$encoded){
             $mime=self::TYPES[$type][$kind]??null;
@@ -65,7 +67,7 @@ final class FulfillmentFiles
     public function download(int $tenant,string $module,int $id): void
     {
         $file=$this->read($tenant,$module,$id);
-        $extension=['application/pdf'=>'pdf','application/xml'=>'xml','image/png'=>'png'][$file['mime']];
+        $extension=['application/pdf'=>'pdf','application/xml'=>'xml','image/png'=>'png','application/x-zpl'=>'zpl'][$file['mime']];
         header('Content-Type: '.$file['mime']);
         header('Content-Disposition: attachment; filename="kodpazar-'.$file['kind'].'-'.$id.'.'.$extension.'"');
         header('Content-Length: '.strlen($file['content']));

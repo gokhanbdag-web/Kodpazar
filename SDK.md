@@ -115,3 +115,7 @@ Invoice adapters may declare `taxpayer_lookup`. Payload contains task_id, order_
 ## Modül bağımlılıkları
 
 `dependencies`: `{"base-module":{"min":"1.0.0","max_exclusive":"2.0.0"}}`. Maksimum isteğe bağlıdır. Bağımlılık önce kurulmalı, uyumlu sürümde olmalı ve global/tenant düzeyinde etkin, SaaS planında yetkili olmalıdır. Döngüler ve uyumsuz yükleme/geri alma reddedilir. Etkin bağımlı modül kapatılmadan gereken modül kapatılamaz. Kaldırma için kurulu bağımlılar önce kaldırılmalıdır. Yetki değişikliği sırasında eksik bağımlılığı olan modül gizlenir ve çalıştırılmaz. Otomatik ağdan paket yükleme yoktur.
+
+## Partial shipping and labels
+
+Shipping adapters may declare `create_partial_shipment`, `partial_shipment_status`, `cancel_partial_shipment`. The create payload includes original order/details, selected `items` with `shipment_quantity` and original `ordered_quantity`, and `package.desi`/`package.weight`. Original financial amounts are not parcel amounts. The adapter must ship only `shipment_quantity`. Each package has its own remote identity and status; confirmed cancellation frees the quantity for another package without changing physical stock. Provider files may contain `label_zpl` (base64 printable ZPL, downloaded only), `label_pdf` or `label_png`.

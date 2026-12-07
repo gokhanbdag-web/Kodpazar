@@ -265,8 +265,8 @@ check($denied,'password changes invalidate issued recovery codes');
 
 $shippingArchive=$storage.'/shipping-fixture.zip';
 $z=new ZipArchive();$z->open($shippingArchive,ZipArchive::CREATE);
-$z->addFromString('manifest.json',json_encode(['id'=>'shipping-fixture','name'=>'Shipping fixture','type'=>'shipping','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['create_shipment','shipment_status','cancel_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment'],'fields'=>[]]));
-$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="create_return_shipment")return ["status"=>"completed","external_id"=>"return-remote","tracking_number"=>"RETURNTRACK"]; if($operation==="return_shipment_status")return ["status"=>"delivered"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
+$z->addFromString('manifest.json',json_encode(['id'=>'shipping-fixture','name'=>'Shipping fixture','type'=>'shipping','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['create_shipment','shipment_status','cancel_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment','create_partial_shipment','partial_shipment_status','cancel_partial_shipment'],'fields'=>[]]));
+$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="create_partial_shipment")return ["status"=>"completed","external_id"=>"partial-".$payload["record_id"],"tracking_number"=>"PARTTRACK","files"=>["label_zpl"=>base64_encode("^XA^FO20,20^FDLabel^FS^XZ")]]; if($operation==="partial_shipment_status")return ["status"=>"delivered"]; if($operation==="cancel_partial_shipment")return ["status"=>"cancelled"]; if($operation==="create_return_shipment")return ["status"=>"completed","external_id"=>"return-remote","tracking_number"=>"RETURNTRACK"]; if($operation==="return_shipment_status")return ["status"=>"delivered"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
 $z->close();
 $manager->install($shippingArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($shippingArchive),sodium_crypto_sign_secretkey($pair))));
 $manager->change('shipping-fixture','activate');
@@ -321,6 +321,25 @@ $rules->onPaid(1,$ruleOrder);
 check((int)$db->one('SELECT COUNT(*) n FROM shipments WHERE tenant_id=1 AND order_id=?',[$ruleOrder])['n']===1,'shipping automation idempotent');
 while($worker->runOne()){}
 $rules->save(1,'manual',$shipAccount,'shipment',false);
+$partOrder=$orders->recordMany(1,'manual','PART-SHIP-FIXTURE',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>2,'price'=>'20']],['customer_name'=>'Part','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District'],'paid');
+$partItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$partOrder])['id'];
+$parts=new \KodPazar\Domain\PartialShipments($db,$registry);
+$part=$parts->create(1,'shipping-fixture',$shipAccount,$partOrder,[$partItem=>1],'1','0');
+try{$parts->create(1,'shipping-fixture',$shipAccount,$partOrder,[$partItem=>2],'1','0');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'partial shipments cannot exceed order quantity');
+try{(new \KodPazar\Domain\Fulfillment($db,$registry))->enqueue(1,'shipping-fixture',$shipAccount,$partOrder,'shipment');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'partial order cannot also create whole shipment');
+while($worker->runOne()){}
+check($parts->rows(1,'shipping-fixture')[0]['tracking_number']==='PARTTRACK','partial shipment adapter confirmed');
+$labels=array_values(array_filter($files->rows(1,'shipping-fixture'),fn($x)=>$x['record_type']==='partial_shipment'));
+check(count($labels)===1&&$labels[0]['kind']==='label_zpl','ZPL label stored');
+$labelArchive=(new \KodPazar\Domain\LabelArchive($files))->create(1,'shipping-fixture',[(int)$labels[0]['id']]);
+$z=new ZipArchive();check($z->open($labelArchive)===true&&$z->numFiles===1,'bulk label ZIP created');$z->close();unlink($labelArchive);
+$parts->queue(1,'shipping-fixture',$part,'cancel_partial_shipment');while($worker->runOne()){}
+check((int)$parts->candidates(1,$partOrder)[0]['remaining']===2,'confirmed partial cancellation releases allocation');
+$part2=$parts->create(1,'shipping-fixture',$shipAccount,$partOrder,[$partItem=>2],'2','0');while($worker->runOne()){}
+$parts->queue(1,'shipping-fixture',$part2,'partial_shipment_status');while($worker->runOne()){}
+check($parts->rows(1,'shipping-fixture')[0]['status']==='delivered','partial shipment lifecycle tracked');
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');

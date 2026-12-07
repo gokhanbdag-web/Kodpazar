@@ -6,7 +6,7 @@ use KodPazar\Core\{Database,HttpError};
 
 final class Actions
 {
-    private const RESERVED=['publish_product','sync_stock','sync_price','create_document','create_shipment','webhook_event','test_connection','import_products','import_orders','document_status','cancel_document','shipment_status','cancel_shipment','domain_event','listing_status','update_product','unpublish_product','republish_product','create_return_shipment','return_shipment_status','cancel_return_shipment','taxpayer_lookup'];
+    private const RESERVED=['publish_product','sync_stock','sync_price','create_document','create_shipment','webhook_event','test_connection','import_products','import_orders','document_status','cancel_document','shipment_status','cancel_shipment','domain_event','listing_status','update_product','unpublish_product','republish_product','create_return_shipment','return_shipment_status','cancel_return_shipment','taxpayer_lookup','create_partial_shipment','partial_shipment_status','cancel_partial_shipment'];
 
     public function __construct(private Database $db,private Registry $registry) {}
 

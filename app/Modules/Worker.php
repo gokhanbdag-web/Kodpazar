@@ -16,6 +16,8 @@ final class Worker {
                 $payload = json_decode($job['payload'], true, 512, JSON_THROW_ON_ERROR);
                 if (in_array($job['operation'],['publish_product','update_product','unpublish_product','republish_product'],true)) {
                     $this->db->execute("UPDATE listings SET status='review' WHERE tenant_id=? AND product_id=? AND connection_id=?", [$job['tenant_id'],$payload['product_id'],$job['connection_id']]);
+                } elseif (in_array($job['operation'],\KodPazar\Domain\PartialShipments::OPERATIONS,true)) {
+                    $this->db->execute("UPDATE partial_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
                 } elseif (in_array($job['operation'],\KodPazar\Domain\ReturnShipments::OPERATIONS,true)) {
                     $this->db->execute("UPDATE return_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
                 } elseif (in_array($job['operation'], ['create_document','create_shipment'], true)) {
@@ -68,13 +70,14 @@ final class Worker {
                 $payload=(new \KodPazar\Domain\ChannelPolicies($this->db,$this->registry))->apply($tenant,(int)$p['id'],(int)$c['id'],$payload,$job['operation']);
                 $payload['mappings']=$this->db->all('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=?',[$tenant,$c['id']]);
             }
-            if(in_array($job['operation'],['create_document','create_shipment','create_return_shipment'],true)) {
+            if(in_array($job['operation'],['create_document','create_shipment','create_return_shipment','create_partial_shipment'],true)) {
                 $payload['order']=$this->db->one('SELECT * FROM orders WHERE tenant_id=? AND id=?',[$tenant,$payload['order_id']]);
                 $payload['seller']=(new \KodPazar\Domain\CompanyProfile($this->db))->read($tenant);
                 $payload['details']=$this->db->one('SELECT * FROM order_details WHERE tenant_id=? AND order_id=?',[$tenant,$payload['order_id']]);
                 $payload['items']=$this->db->all('SELECT oi.*,v.sku,p.name,d.warehouse_id,d.vat_rate,d.vat_total,COALESCE(a.discount,0) discount FROM order_items oi JOIN variants v ON v.tenant_id=oi.tenant_id AND v.id=oi.variant_id JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id LEFT JOIN order_line_details d ON d.item_id=oi.id AND d.tenant_id=oi.tenant_id AND d.order_id=oi.order_id LEFT JOIN order_line_adjustments a ON a.item_id=oi.id AND a.tenant_id=oi.tenant_id AND a.order_id=oi.order_id WHERE oi.tenant_id=? AND oi.order_id=?',[$tenant,$payload['order_id']]);
             }
             $payload=(new \KodPazar\Domain\ReturnShipments($this->db,$this->registry))->payload($job,$payload);
+            $payload=(new \KodPazar\Domain\PartialShipments($this->db,$this->registry))->payload($job,$payload);
             if(($manifest['state_version']??0)>0){
                 $payload['module_state']=(new ModuleState($this->db,$this->config['key']))->read($tenant,(int)$c['id'],$manifest['state_version']);
             }
@@ -96,6 +99,7 @@ final class Worker {
                 (new \KodPazar\Domain\FulfillmentLifecycle($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\ListingOperations($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\ReturnShipments($this->db,$this->registry))->apply($job,$payload,$result);
+                (new \KodPazar\Domain\PartialShipments($this->db,$this->registry))->apply($job,$payload,$result);
                 if($job['operation']==='publish_product'){$state=$result['status']??'submitted';if(!in_array($state,['submitted','published','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');$this->db->execute('UPDATE listings SET status=?,external_id=COALESCE(?,external_id) WHERE tenant_id=? AND product_id=? AND connection_id=?',[$state,$result['external_id']??null,$tenant,$payload['product_id'],$job['connection_id']]);}
                 if(in_array($job['operation'],['create_document','create_shipment'],true)) {
                     $state=$result['status']??'submitted';if(!in_array($state,['submitted','completed','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');
@@ -117,6 +121,7 @@ final class Worker {
             (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
                 (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->fail($job);
             if(in_array($job['operation'],['publish_product','update_product','unpublish_product','republish_product'],true)){$p=json_decode($job['payload'],true);$this->db->execute('UPDATE listings SET status=\'review\' WHERE tenant_id=? AND product_id=? AND connection_id=?',[$job['tenant_id'],$p['product_id'],$job['connection_id']]);}
+            if(in_array($job['operation'],\KodPazar\Domain\PartialShipments::OPERATIONS,true)){$p=json_decode($job['payload'],true);$this->db->execute("UPDATE partial_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$p['record_id']]);}
             if(in_array($job['operation'],\KodPazar\Domain\ReturnShipments::OPERATIONS,true)){$p=json_decode($job['payload'],true);$this->db->execute("UPDATE return_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$p['record_id']]);}
             if(in_array($job['operation'],['create_document','create_shipment'],true)){$p=json_decode($job['payload'],true);$table=$job['operation']==='create_document'?'documents':'shipments';$this->db->execute("UPDATE $table SET status='review' WHERE tenant_id=? AND id=?",[$job['tenant_id'],$p['record_id']]);}
             });
