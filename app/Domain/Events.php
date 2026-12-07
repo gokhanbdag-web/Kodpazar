@@ -21,8 +21,7 @@ final class Events
         if(!in_array($type,self::TYPES,true))throw new \InvalidArgumentException('Unknown event.');
         $payload=json_encode($data,JSON_THROW_ON_ERROR);
         if(strlen($payload)>4096)throw new \InvalidArgumentException('Event payload too large.');
-        $this->db->execute('INSERT INTO domain_events(tenant_id,event_type,payload) VALUES(?,?,?)',[$tenant,$type,$payload]);
-        $id=$this->db->id();
+        $id=(new NotificationEvents($this->db))->record($tenant,$type,$payload);
         $config=Config::read();
         if(!$config)throw new \RuntimeException('Configuration unavailable.');
         $registry=new Registry($this->db,$config);

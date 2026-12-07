@@ -9,7 +9,7 @@ final class TenantAdminController extends TenantContext
         $t=$this->tenant;$db=$this->db;
         switch($route){
             case 'system-health':$this->render('system_health',['title'=>'Sistem durumu','health'=>(new \KodPazar\Core\SystemHealth($db,$this->config))->snapshot($t)]);return;
-            case 'notifications':$this->render('notifications',['title'=>'Bildirimler','rows'=>(new \KodPazar\Domain\Notifications($db))->rows($t,$this->user)]);return;
+            case 'notifications':$this->render('notifications',['title'=>'Bildirimler','preferences'=>(new \KodPazar\Domain\NotificationPreferences($db))->rows($this->user),'rows'=>(new \KodPazar\Domain\Notifications($db))->rows($t,$this->user)]);return;
             case 'finance':$settlements=new \KodPazar\Domain\Settlements($db,$this->registry);$this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'receipts'=>(new \KodPazar\Domain\SettlementReceipts($db,$this->registry))->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t)]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
             case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
@@ -26,6 +26,10 @@ final class TenantAdminController extends TenantContext
     public function mutate(string $route): array
     {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if($route==='notifications'&&$action==='preferences'){
+            (new \KodPazar\Domain\NotificationPreferences($db))->save($t,$this->user,$p['panel']??[],$p['email']??[]);
+            return [];
+        }
         if($route==='notifications'&&$action==='read'){(new \KodPazar\Domain\Notifications($db))->read($t,$this->user,(int)$p['id']);return [];}
         if($route==='finance'){
             $settlements=new \KodPazar\Domain\Settlements($db,$this->registry);

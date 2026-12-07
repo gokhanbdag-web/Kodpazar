@@ -23,6 +23,7 @@ final class Worker {
                     $this->db->execute("UPDATE $table SET status='review' WHERE tenant_id=? AND id=? AND connection_id=?", [$job['tenant_id'],$payload['record_id'],$job['connection_id']]);
                 }
                 $this->db->execute("UPDATE jobs SET status='review',error='Kesintiye uğramış işlem; uzak sonuç doğrulanmalı.' WHERE id=?", [$job['id']]);
+                (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
             }
             return count($rows);
         });
@@ -109,10 +110,13 @@ final class Worker {
                 return true;
             }
             // Remote outcome may be unknown. Never blindly retry a financial or publishing mutation.
+            $this->db->transaction(function()use($job){
             $this->db->execute('UPDATE jobs SET status=\'review\',error=\'İşlem sonucu doğrulanmalı.\' WHERE id=?',[$job['id']]);
+            (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
             if(in_array($job['operation'],['publish_product','update_product','unpublish_product','republish_product'],true)){$p=json_decode($job['payload'],true);$this->db->execute('UPDATE listings SET status=\'review\' WHERE tenant_id=? AND product_id=? AND connection_id=?',[$job['tenant_id'],$p['product_id'],$job['connection_id']]);}
             if(in_array($job['operation'],\KodPazar\Domain\ReturnShipments::OPERATIONS,true)){$p=json_decode($job['payload'],true);$this->db->execute("UPDATE return_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$p['record_id']]);}
             if(in_array($job['operation'],['create_document','create_shipment'],true)){$p=json_decode($job['payload'],true);$table=$job['operation']==='create_document'?'documents':'shipments';$this->db->execute("UPDATE $table SET status='review' WHERE tenant_id=? AND id=?",[$job['tenant_id'],$p['record_id']]);}
+            });
         }
         return true;
     }

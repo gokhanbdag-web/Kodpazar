@@ -61,3 +61,5 @@ Bu sürüm Core'un önemli bölümlerini uygular: çok kalemli sipariş ve stok 
 Bootstrap, MIT lisanslı yerel üçüncü taraf kütüphanesidir; dağıtım dosyalarının lisans başlıkları korunmuştur. Core için tema ve dil yönetimi yoktur.
 
 Worker ayrıca isteğe bağlı rezervasyon süresi dolmuş yerel bekleyen siparişleri, ödeme ve stok durumunu transaction içinde yeniden doğrulayarak iptal eder. Dış siparişleri otomatik iptal etmez. Süre sonu işlemi düzenli worker çalışmasına bağlıdır.
+
+Bildirim e-postaları varsayılan olarak kapalıdır; kullanıcı tercihinden açılır. CLI worker gönderim kuyruğunu işler. KODPAZAR_MAIL_FROM ve yapılandırılmış yerel MTA gereklidir. `accepted` posta taşıyıcısının kabulüdür; gerçek teslimat değildir. Kesintide `sending` kalan kayıt otomatik tekrarlanmaz.

@@ -653,6 +653,20 @@ $discLine=$db->one('SELECT discount FROM order_line_adjustments WHERE item_id=?'
 check(\KodPazar\Domain\Money::minor($db->one('SELECT refund_amount FROM order_returns WHERE id=?',[$discRefund])['refund_amount'])===1000-\KodPazar\Domain\Money::minor($discLine['discount']),'refund ceiling includes allocated discount');
 $vatReport=(new \KodPazar\Domain\FinanceBreakdown($db,$registry))->vat(2,'2000-01-01','2099-01-01');
 check(count($vatReport)>0&&isset($vatReport[0]['net_vat']),'VAT report groups historical rates');
+$noticeActor=['id'=>$mfaUser,'tenant_id'=>2,'role'=>'staff'];
+$prefs=new \KodPazar\Domain\NotificationPreferences($db);
+$prefs->save(2,$noticeActor,['stock.low'],['stock.low']);
+$db->transaction(fn()=>(new \KodPazar\Domain\Events($db))->emit(2,'stock.low',['variant_id'=>$av,'available'=>1,'minimum'=>2]));
+check(count((new \KodPazar\Domain\Notifications($db))->rows(2,$noticeActor))>0,'notification preference retained');
+$emails=[];
+$mail=new \KodPazar\Domain\NotificationMail($db);
+check($mail->tick(function($recipient,$subject,$body)use(&$emails){$emails[]=$recipient;return true;})===1,'opted-in notification accepted by fixture mail transport');
+check($mail->tick(fn()=>true)===0&&$emails===[$mfaEmail],'notification delivery not repeated');
+if($mode==='saas'){
+    $db->execute("UPDATE subscriptions SET ends_at=DATE_ADD(NOW(),INTERVAL 3 DAY) WHERE tenant_id=2");
+    $reminders=new \KodPazar\Domain\SubscriptionReminders($db);
+    check($reminders->tick()>=1&&$reminders->tick()===0,'subscription expiry reminder idempotent');
+}
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

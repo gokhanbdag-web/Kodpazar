@@ -114,7 +114,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Kargo | Fiyat/desi karşılaştırma, toplu etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
 | Finans | Otomatik sağlayıcı hakediş aktarımı, genel tahsilat ve ödeme yönetimi |
 | Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
-| Bildirim | İşlem hatası bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
+| Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Aylık/yıllık fiyat seçenekleri, plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları, duyuru, destek önceliği; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Bağımlılık ve sürüm aralığı yönetimi, modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
@@ -172,3 +172,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Parçalı hakediş tahsilatları: benzersiz referans, değiştirilemeyen kayıtlar, toplam ve fark, kesinleştirme; eski tek ödeme kaydıyla çift tahsilat engeli. Mağaza bazlı katkı ve KDV oranına göre satış/iade raporları; etkin/yetkili mağazalar dışında sağlayıcı ayrıntısı gösterilmez. Otomatik sağlayıcı mutabakat aktarımı açık. CI sonucu ayrıca doğrulanır.
 
 - Etkin mağaza ve ürün bazlı kalıcı otomatik fiyat politikası; yayın/güncelleme/fiyat senkronunda güncel maliyet ve KDV ile hesaplanır, açıkça manuel override önüne geçer. Kapatılınca manuel fiyatlar korunur. Mağaza/varyasyon bazlı stok üst sınırı, merkezi satılabilir stoktan fazla olamaz; münhasır fiziksel tahsis değildir. CI sonucu ayrıca doğrulanır.
+
+- Kullanıcı bazlı panel/e-posta bildirim tercihleri, yetki tekrar kontrolü, etkin bağlantıya özel inceleme bildirimi, kontrollü e-posta kuyruğu ve SaaS kurulumunda abonelik bitişinden önce tek hatırlatma. Posta sunucusunun kabulü teslimat doğrulaması değildir; gerçek MTA testi açık. CI sonucu ayrıca doğrulanır.
