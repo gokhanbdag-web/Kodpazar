@@ -60,5 +60,6 @@ final class AuditChanges
         $audit=$db->id();
         $db->execute('INSERT INTO audit_changes(audit_id,entity,entity_id,changes) VALUES(?,?,?,?)',
             [$audit,$entity,$id,json_encode($changes,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
+        if($user===null)ApiAudit::attach($db,$tenant,$audit);
     }
 }

@@ -71,124 +71,128 @@ final class ApiResources
         $input=ApiMutationInput::validate($resource,$input);
         return $this->db->transaction(function()use($tenant,$resource,$method,$input,$apiToken){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
-            if($apiToken!==null)ApiAudit::authorize($this->db,$tenant,$apiToken,$resource.'.write');
-            $catalog=new Catalog($this->db,$this->config);
-            $id=$method==='POST'?null:$this->id($input);
-            switch($resource){
-                case 'products':
-                    foreach(['category_id'=>'categories','brand_id'=>'brands'] as $field=>$table){
-                        if(!empty($input[$field]))$this->row($tenant,$table,(int)$input[$field]);
-                    }
-                    if($method==='POST'){
-                        foreach(['name','sku','price','cost'] as $key)if(!isset($input[$key]))throw new HttpError(422,$key.' gerekli.');
-                        $id=$catalog->create($tenant,$input);
-                    }elseif($method==='PATCH'){
-                        $row=$this->row($tenant,'products',$id);
-                        if(isset($input['specs']))$input['specs']+=(new \KodPazar\Domain\ProductSpecs($this->db))->read($tenant,$id);
-                        $catalog->update($tenant,$id,array_intersect_key($input,array_flip(['name','description','category_id','brand_id','cost','price','specs']))+$row);
-                        if(array_key_exists('active',$input)){
-                            if(!is_bool($input['active']))throw new HttpError(422,'active boolean olmalı.');
-                            (new CatalogOperations($this->db))->active($tenant,$id,$input['active']);
-                        }
-                    }else (new CatalogOperations($this->db))->active($tenant,$id,false);
-                    break;
-                case 'orders':
-                    $id=(new Orders($this->db))->recordMany($tenant,'api',(string)($input['external_id']??''),$input['lines'],$input,(string)($input['status']??'pending'));
-                    break;
-                case 'stock':
-                    $id=$this->id($input,'variant_id');
-                    $warehouse=$this->id($input,'warehouse_id');
-                    $quantity=ApiInput::integer($input['quantity']??null,'quantity',0,2147483647);
-                    $this->row($tenant,'variants',$id);
-                    $this->row($tenant,'warehouses',$warehouse);
-                    (new WarehouseOperations($this->db))->countStock($tenant,$id,$warehouse,$quantity);
-                    break;
-                case 'categories':
-                    if($method==='DELETE')(new CatalogRemoval($this->db))->named($tenant,'categories',$id);
-                    else{
-                        $row=$id?$this->row($tenant,'categories',$id):[];
-                        if($id)$row['parent_id']=$this->db->one('SELECT parent_id FROM category_parents WHERE tenant_id=? AND category_id=?',[$tenant,$id])['parent_id']??null;
-                        $values=$input+$row;
-                        $id=(new Categories($this->db))->save($tenant,$id,$this->name($values),(int)($values['parent_id']??0)?:null);
-                    }
-                    break;
-                case 'brands':
-                case 'warehouses':
-                    if($method==='DELETE')(new CatalogRemoval($this->db))->named($tenant,$resource,$id);
-                    else{
-                        $row=$id?$this->row($tenant,$resource,$id):[];
-                        if($resource==='warehouses'&&$id)$row+=($this->db->one('SELECT * FROM warehouse_profiles WHERE tenant_id=? AND warehouse_id=?',[$tenant,$id])??[]);
-                        $values=$input+$row;$name=$this->name($values);
-                        if($resource==='brands'){
-                            $id=(new \KodPazar\Domain\Brands($this->db))->save($tenant,$id,$name);
-                        }else{
-                            if(!$id){
-                                (new PlanLimits($this->db))->enforce($tenant,'warehouses');
-                                $this->db->execute('INSERT INTO warehouses(tenant_id,name) VALUES(?,?)',[$tenant,$name]);$id=$this->db->id();
-                            }
-                            (new WarehouseOperations($this->db))->save($tenant,$id,$values);
-                        }
-                    }
-                    break;
-                case 'attributes':
-                    $service=new Attributes($this->db);
-                    if($method==='POST'){
-                        if(isset($input['attribute_id'])){
-                            $attribute=$this->id($input,'attribute_id');
-                            $this->row($tenant,'catalog_attributes',$attribute);
-                            $id=$service->value($tenant,$attribute,$this->name($input));
-                        }else $id=$service->create($tenant,$this->name($input),($input['is_variant']??false)===true);
-                    }else{
-                        $kind=$input['kind']??'attribute';
-                        if(!in_array($kind,['attribute','attribute_value'],true))throw new HttpError(422,'Geçersiz nitelik türü.');
-                        if($method==='PATCH')$service->rename($tenant,$kind,$id,$this->name($input));
-                        else{
-                            // Existing assignments must not be silently removed, including category rules.
-                            $table=$kind==='attribute'?'catalog_attributes':'catalog_attribute_values';
-                            $this->row($tenant,$table,$id);
-                            $dependencies=$kind==='attribute'
-                                ? ['catalog_attribute_values'=>'attribute_id','category_attributes'=>'attribute_id','product_attribute_values'=>'attribute_id','variant_attribute_values'=>'attribute_id']
-                                : ['product_attribute_values'=>'value_id','variant_attribute_values'=>'value_id'];
-                            foreach($dependencies as $relation=>$column){
-                                if($this->db->one("SELECT 1 FROM $relation WHERE tenant_id=? AND $column=? LIMIT 1",[$tenant,$id]))throw new HttpError(409,'Nitelik kullanılıyor; silinemez.');
-                            }
-                            $service->remove($tenant,$kind,$id);
-                        }
-                    }
-                    break;
-                case 'variants':
-                    if($method==='POST'){
-                        $product=$this->id($input,'product_id');
-                        foreach(['sku','price'] as $key)if(!isset($input[$key]))throw new HttpError(422,$key.' gerekli.');
-                        if(is_array($input['attributes']??null))$input['attributes']=json_encode($input['attributes'],JSON_THROW_ON_ERROR);
-                        $catalog->addVariant($tenant,$product,$input);
-                        $id=(int)$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND sku=?',[$tenant,$product,trim((string)$input['sku'])])['id'];
-                    }else{
-                        $row=$this->row($tenant,'variants',$id);$product=(int)$row['product_id'];
-                        if($method==='DELETE')(new CatalogRemoval($this->db))->variant($tenant,$product,$id);
-                        else{
-                            if(is_array($input['attributes']??null))$input['attributes']=json_encode($input['attributes'],JSON_THROW_ON_ERROR);
-                            $catalog->updateVariant($tenant,$product,$id,$input+$row);
-                        }
-                    }
-                    break;
-                case 'returns':
-                    $id=(new ReturnRequests($this->db))->create($tenant,$this->id($input,'order_item_id'),$input['quantity'],(string)($input['reason']??''),(string)($input['note']??''));
-                    break;
-                case 'documents':
-                case 'shipments':
-                    $registry=new Registry($this->db,$this->config);
-                    $connection=$this->id($input,'connection_id');
-                    $account=null;foreach($registry->connections($tenant,$resource==='documents'?'invoice':'shipping') as $c)if((int)$c['id']===$connection)$account=$c;
-                    if(!$account)throw new HttpError(404,'Bağlantı bulunamadı.');
-                    $order=$this->id($input,'order_id');$kind=$resource==='documents'?(string)($input['kind']??''):'shipment';
-                    (new Fulfillment($this->db,$registry))->enqueue($tenant,$account['module_id'],$connection,$order,$kind);
-                    $id=(int)$this->db->one("SELECT id FROM $resource WHERE tenant_id=? AND connection_id=? AND order_id=? ORDER BY id DESC LIMIT 1",[$tenant,$connection,$order])['id'];
-                    break;
-                default:throw new HttpError(404,'API kaynağı bulunamadı.');
-            }
-            ApiAudit::record($this->db,$tenant,$apiToken,'api.'.$resource.'.'.strtolower($method),$id);
-            return ['id'=>$id];
+            return ApiAudit::within($this->db,$tenant,$apiToken,$resource.'.write',fn()=>$this->write($tenant,$resource,$method,$input));
         });
+    }
+
+    private function write(int $tenant,string $resource,string $method,array $input): array
+    {
+        $catalog=new Catalog($this->db,$this->config);
+        $id=$method==='POST'?null:$this->id($input);
+        switch($resource){
+            case 'products':
+                foreach(['category_id'=>'categories','brand_id'=>'brands'] as $field=>$table){
+                    if(!empty($input[$field]))$this->row($tenant,$table,(int)$input[$field]);
+                }
+                if($method==='POST'){
+                    foreach(['name','sku','price','cost'] as $key)if(!isset($input[$key]))throw new HttpError(422,$key.' gerekli.');
+                    $id=$catalog->create($tenant,$input);
+                }elseif($method==='PATCH'){
+                    $row=$this->row($tenant,'products',$id);
+                    if(isset($input['specs']))$input['specs']+=(new \KodPazar\Domain\ProductSpecs($this->db))->read($tenant,$id);
+                    $catalog->update($tenant,$id,array_intersect_key($input,array_flip(['name','description','category_id','brand_id','cost','price','specs']))+$row);
+                    if(array_key_exists('active',$input)){
+                        if(!is_bool($input['active']))throw new HttpError(422,'active boolean olmalı.');
+                        (new CatalogOperations($this->db))->active($tenant,$id,$input['active']);
+                    }
+                }else (new CatalogOperations($this->db))->active($tenant,$id,false);
+                break;
+            case 'orders':
+                $id=(new Orders($this->db))->recordMany($tenant,'api',(string)($input['external_id']??''),$input['lines'],$input,(string)($input['status']??'pending'));
+                break;
+            case 'stock':
+                $id=$this->id($input,'variant_id');
+                $warehouse=$this->id($input,'warehouse_id');
+                $quantity=ApiInput::integer($input['quantity']??null,'quantity',0,2147483647);
+                $this->row($tenant,'variants',$id);
+                $this->row($tenant,'warehouses',$warehouse);
+                (new WarehouseOperations($this->db))->countStock($tenant,$id,$warehouse,$quantity);
+                break;
+            case 'categories':
+                if($method==='DELETE')(new CatalogRemoval($this->db))->named($tenant,'categories',$id);
+                else{
+                    $row=$id?$this->row($tenant,'categories',$id):[];
+                    if($id)$row['parent_id']=$this->db->one('SELECT parent_id FROM category_parents WHERE tenant_id=? AND category_id=?',[$tenant,$id])['parent_id']??null;
+                    $values=$input+$row;
+                    $id=(new Categories($this->db))->save($tenant,$id,$this->name($values),(int)($values['parent_id']??0)?:null);
+                }
+                break;
+            case 'brands':
+            case 'warehouses':
+                if($method==='DELETE')(new CatalogRemoval($this->db))->named($tenant,$resource,$id);
+                else{
+                    $row=$id?$this->row($tenant,$resource,$id):[];
+                    if($resource==='warehouses'&&$id)$row+=($this->db->one('SELECT * FROM warehouse_profiles WHERE tenant_id=? AND warehouse_id=?',[$tenant,$id])??[]);
+                    $values=$input+$row;$name=$this->name($values);
+                    if($resource==='brands'){
+                        $id=(new \KodPazar\Domain\Brands($this->db))->save($tenant,$id,$name);
+                    }else{
+                        if(!$id){
+                            (new PlanLimits($this->db))->enforce($tenant,'warehouses');
+                            $this->db->execute('INSERT INTO warehouses(tenant_id,name) VALUES(?,?)',[$tenant,$name]);$id=$this->db->id();
+                        }
+                        (new WarehouseOperations($this->db))->save($tenant,$id,$values);
+                    }
+                }
+                break;
+            case 'attributes':
+                $service=new Attributes($this->db);
+                if($method==='POST'){
+                    if(isset($input['attribute_id'])){
+                        $attribute=$this->id($input,'attribute_id');
+                        $this->row($tenant,'catalog_attributes',$attribute);
+                        $id=$service->value($tenant,$attribute,$this->name($input));
+                    }else $id=$service->create($tenant,$this->name($input),($input['is_variant']??false)===true);
+                }else{
+                    $kind=$input['kind']??'attribute';
+                    if(!in_array($kind,['attribute','attribute_value'],true))throw new HttpError(422,'Geçersiz nitelik türü.');
+                    if($method==='PATCH')$service->rename($tenant,$kind,$id,$this->name($input));
+                    else{
+                        // Existing assignments must not be silently removed, including category rules.
+                        $table=$kind==='attribute'?'catalog_attributes':'catalog_attribute_values';
+                        $this->row($tenant,$table,$id);
+                        $dependencies=$kind==='attribute'
+                            ? ['catalog_attribute_values'=>'attribute_id','category_attributes'=>'attribute_id','product_attribute_values'=>'attribute_id','variant_attribute_values'=>'attribute_id']
+                            : ['product_attribute_values'=>'value_id','variant_attribute_values'=>'value_id'];
+                        foreach($dependencies as $relation=>$column){
+                            if($this->db->one("SELECT 1 FROM $relation WHERE tenant_id=? AND $column=? LIMIT 1",[$tenant,$id]))throw new HttpError(409,'Nitelik kullanılıyor; silinemez.');
+                        }
+                        $service->remove($tenant,$kind,$id);
+                    }
+                }
+                break;
+            case 'variants':
+                if($method==='POST'){
+                    $product=$this->id($input,'product_id');
+                    foreach(['sku','price'] as $key)if(!isset($input[$key]))throw new HttpError(422,$key.' gerekli.');
+                    if(is_array($input['attributes']??null))$input['attributes']=json_encode($input['attributes'],JSON_THROW_ON_ERROR);
+                    $catalog->addVariant($tenant,$product,$input);
+                    $id=(int)$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND sku=?',[$tenant,$product,trim((string)$input['sku'])])['id'];
+                }else{
+                    $row=$this->row($tenant,'variants',$id);$product=(int)$row['product_id'];
+                    if($method==='DELETE')(new CatalogRemoval($this->db))->variant($tenant,$product,$id);
+                    else{
+                        if(is_array($input['attributes']??null))$input['attributes']=json_encode($input['attributes'],JSON_THROW_ON_ERROR);
+                        $catalog->updateVariant($tenant,$product,$id,$input+$row);
+                    }
+                }
+                break;
+            case 'returns':
+                $id=(new ReturnRequests($this->db))->create($tenant,$this->id($input,'order_item_id'),$input['quantity'],(string)($input['reason']??''),(string)($input['note']??''));
+                break;
+            case 'documents':
+            case 'shipments':
+                $registry=new Registry($this->db,$this->config);
+                $connection=$this->id($input,'connection_id');
+                $account=null;foreach($registry->connections($tenant,$resource==='documents'?'invoice':'shipping') as $c)if((int)$c['id']===$connection)$account=$c;
+                if(!$account)throw new HttpError(404,'Bağlantı bulunamadı.');
+                $order=$this->id($input,'order_id');$kind=$resource==='documents'?(string)($input['kind']??''):'shipment';
+                (new Fulfillment($this->db,$registry))->enqueue($tenant,$account['module_id'],$connection,$order,$kind);
+                $id=(int)$this->db->one("SELECT id FROM $resource WHERE tenant_id=? AND connection_id=? AND order_id=? ORDER BY id DESC LIMIT 1",[$tenant,$connection,$order])['id'];
+                break;
+            default:throw new HttpError(404,'API kaynağı bulunamadı.');
+        }
+        ApiAudit::record($this->db,$tenant,'api.'.$resource.'.'.strtolower($method),$id);
+        return ['id'=>$id];
     }
 }

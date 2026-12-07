@@ -17,6 +17,11 @@ final class Audit {
             $sql.=" AND a.created_at $operator ?";
             $params[]=($field==='to'?$date->modify('+1 day'):$date)->format('Y-m-d H:i:s');
         }
+        $token=$filters['api_token_id']??'';
+        if($token!==''){
+            if((!is_string($token)&&!is_int($token))||!preg_match('/^[1-9][0-9]*$/D',(string)$token)||filter_var($token,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])===false)throw new \InvalidArgumentException('Geçersiz API anahtarı numarası.');
+            $sql.=' AND aa.token_id=?';$params[]=(int)$token;
+        }
         if((int)($filters['before']??0)>0){$sql.=' AND a.id<?';$params[]=(int)$filters['before'];}
         return $db->all($sql.' ORDER BY a.id DESC LIMIT 200',$params);
     }

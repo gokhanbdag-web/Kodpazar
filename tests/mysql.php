@@ -653,11 +653,29 @@ $resources->mutate(2,'products','PATCH',['id'=>$attributeProduct,'name'=>'API up
 $apiHistory=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'api.products.patch']);
 check((int)$apiHistory[0]['api_token_id']===$auditApiId&&!str_contains(json_encode($apiHistory),$auditApiToken),'API audit records numeric token identity without token material');
 check(!in_array($auditApiId,array_map('intval',array_column(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'api.products.patch']),'api_token_id')),true),'API actor audit tenant isolation');
+$fieldHistory=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.product','api_token_id'=>(string)$auditApiId]);
+check(count($fieldHistory)===1&&(int)$fieldHistory[0]['api_token_id']===$auditApiId,'API field-level history carries authenticated token actor');
+check(json_decode($fieldHistory[0]['changes'],true)['name']['after']==='API updated product','API actor linked to actual field change');
+check(count(\KodPazar\Core\Audit::search($db,2,['api_token_id'=>(string)$auditApiId]))===2,'API token audit filter returns mutation and field details');
+check(\KodPazar\Core\Audit::search($db,1,['api_token_id'=>(string)$auditApiId])===[],'API token filter tenant isolation');
 $beforeApiAudit=count($apiHistory);
 try{$resources->mutate(1,'products','PATCH',['id'=>$attributeProduct,'name'=>'Foreign API actor'],$auditApiId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===401;}
 check($denied,'foreign API actor rejected');
 try{$resources->mutate(2,'stock','POST',['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1],$auditApiId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
 check($denied,'API mutation rechecks actor scope');
+try{
+    $db->transaction(function()use($db,$auditApiId,$attributeProduct){
+        \KodPazar\Core\ApiAudit::within($db,2,$auditApiId,'products.write',function()use($db,$attributeProduct){
+            \KodPazar\Core\AuditChanges::record($db,2,null,'product',$attributeProduct,['name'=>'Before'],['name'=>'Rollback actor']);
+            throw new RuntimeException('Rollback API actor fixture');
+        });
+    });
+    $denied=false;
+}catch(RuntimeException $e){$denied=$e->getMessage()==='Rollback API actor fixture';}
+check($denied&&count(\KodPazar\Core\Audit::search($db,2,['api_token_id'=>(string)$auditApiId]))===2,'API actor and field audit rolled back together');
+$db->transaction(fn()=>\KodPazar\Core\AuditChanges::record($db,2,null,'product',$attributeProduct,['name'=>'Internal before'],['name'=>'Internal after']));
+$internalAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.product'])[0];
+check($internalAudit['api_token_id']===null,'API actor context cleared after rollback');
 $tokens->revoke(2,$auditApiId);
 try{$resources->mutate(2,'products','PATCH',['id'=>$attributeProduct,'name'=>'Revoked API actor'],$auditApiId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===401;}
 check($denied&&count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'api.products.patch']))===$beforeApiAudit,'revoked API actor cannot write and historical audit remains');

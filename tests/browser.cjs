@@ -158,6 +158,18 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     const archived = (await (await ctx.request.get(productRoute, {headers: fullHeaders})).json()).data.find(row => Number(row.id) === Number(productId));
     assert.equal(Number(archived.active), 0, 'archive retains product history');
     assert.equal(archived.name, 'HTTP renamed catalog');
+    await open('audit', 403);
+    await logout();
+    await login(mode === 'saas' ? 'tenant@example.invalid' : 'owner@example.invalid', mode === 'saas' ? 'BrowserPassword123!' : 'ChangedPassword123!');
+    await open('audit', 200, '&action_filter=api.products.patch');
+    const actorText = await page.locator('[data-audit-api-actor]').first().innerText();
+    assert.match(actorText, /^API anahtarı #\d+$/);
+    const actorId = actorText.split('#')[1];
+    await open('audit', 200, '&action_filter=change.product&api_token_id=' + actorId);
+    assert.ok(await page.locator('[data-audit-api-actor]').count() > 0, 'field audit shows API actor');
+    assert.ok((await page.locator('[data-audit-api-actor]').allTextContents()).every(value => value === actorText), 'audit actor filter');
+    await page.locator('[data-audit-changes] summary').first().click();
+    assert.ok(await page.getByText('Yeni: 0', {exact:true}).first().isVisible(), 'API archive field change visible');
     const category = await ctx.request.post(url('api/v1/categories'), { headers: fullHeaders, data: { name: 'API fixture category' } });
     assert.equal(category.status(), 201, 'API category creation');
     const categoryId = (await category.json()).id;

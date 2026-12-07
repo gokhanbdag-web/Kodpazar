@@ -3,9 +3,10 @@
     <h2>Denetim geçmişi</h2>
     <form class="row g-2 align-items-end mb-3" method="get">
         <input type="hidden" name="r" value="audit">
-        <div class="col-md-4"><?=V::field('action_filter','İşlem ara','text',$_GET['action_filter']??'',false)?></div>
-        <div class="col-md-3"><?=V::field('from','Başlangıç','date',$_GET['from']??'',false)?></div>
-        <div class="col-md-3"><?=V::field('to','Bitiş','date',$_GET['to']??'',false)?></div>
+        <div class="col-md-3"><?=V::field('action_filter','İşlem ara','text',$_GET['action_filter']??'',false)?></div>
+        <div class="col-md-3"><?=V::field('api_token_id','API anahtarı numarası','number',$_GET['api_token_id']??'',false)?></div>
+        <div class="col-md-2"><?=V::field('from','Başlangıç','date',$_GET['from']??'',false)?></div>
+        <div class="col-md-2"><?=V::field('to','Bitiş','date',$_GET['to']??'',false)?></div>
         <div class="col-md-2 mb-3"><button class="btn btn-primary">Filtrele</button></div>
     </form>
     <div class="table-responsive"><table class="table">
@@ -28,5 +29,5 @@
         </tr><?php endforeach;?></tbody>
     </table></div>
     <?php if(!$rows):?><div class="empty-state">Kayıt bulunamadı.</div><?php endif;?>
-    <?php if(count($rows)===200&&isset($rows[199]['id'])):?><a class="btn btn-outline-secondary" href="<?=V::e(V::url('audit',['before'=>$rows[199]['id'],'action_filter'=>$_GET['action_filter']??'','from'=>$_GET['from']??'','to'=>$_GET['to']??'']))?>Önceki kayıtlar</a><?php endif;?>
+    <?php if(count($rows)===200&&isset($rows[199]['id'])):?><a class="btn btn-outline-secondary" href="<?=V::e(V::url('audit',['before'=>$rows[199]['id'],'action_filter'=>$_GET['action_filter']??'','api_token_id'=>$_GET['api_token_id']??'','from'=>$_GET['from']??'','to'=>$_GET['to']??'']))?>Önceki kayıtlar</a><?php endif;?>
 </section>
