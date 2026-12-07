@@ -54,8 +54,12 @@ final class MetricRegistry
                     WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at>=?';
                 $params=[$tenant,$module['id'],$report['key'],$since];
             }
-            $cards[]=['label'=>$report['label'],'value'=>$this->db->one($sql,$params)['value'],'format'=>$report['format']];
+            $cards[]=['key'=>$report['key'],'label'=>$report['label'],'value'=>$this->db->one($sql,$params)['value'],'format'=>$report['format']];
         }
         return $cards;
+    }
+    public function daily(int $tenant,array $module,string $key): array
+    {
+        return $this->db->all("SELECT DATE(m.recorded_at) day,SUM(m.metric_value) value FROM module_metrics m JOIN connections c ON c.tenant_id=m.tenant_id AND c.id=m.connection_id WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at>=DATE_SUB(NOW(),INTERVAL 30 DAY) GROUP BY DATE(m.recorded_at) ORDER BY day",[$tenant,$module['id'],$key]);
     }
 }

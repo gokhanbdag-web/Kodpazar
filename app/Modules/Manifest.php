@@ -19,6 +19,7 @@ final class Manifest {
         if(!is_int($data['state_version'])||$data['state_version']<0||$data['state_version']>1000000)throw new \InvalidArgumentException('Geçersiz modül veri sürümü.');
         $data['reports']=MetricRegistry::validate($data['reports']??[]);
         $data['actions']=Actions::validate($data['actions']??[],$data['capabilities']);
+        $data['pages']=Pages::validate($data['pages']??[],$data['actions'],$data['reports']);
         return $data;
     }
     public static function safePath(string $path): bool {

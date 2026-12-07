@@ -30,6 +30,20 @@ final class TenantController {
         if(in_array($route,['packages','package-upload'],true)){PackageController::handle($db,$this->config,$this->user,$this->menu,$post,$route);return;}
         if(in_array($route,['staff','company','modules','audit','subscription','api-keys','finance'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
         if($route==='subscription'&&!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if(str_starts_with($route,'module-page:')){
+            Auth::requireRole($this->user,['owner']);
+            $parts=explode(':',$route);
+            if(count($parts)!==3)throw new HttpError(404,'Sayfa bulunamadı.');
+            $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2]);
+            if($post){
+                if(!in_array($_POST['operation']??'',array_column($page['actions'],'operation'),true))throw new HttpError(403,'Bu sayfada işlem tanımlı değil.');
+                (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[]);
+                Audit::record($db,$this->user,'module.page.action',$route);
+                View::redirect($route);
+            }
+            $this->render('module_page',['title'=>$page['page']['label']]+$page);
+            return;
+        }
         if(str_starts_with($route,'integration:')){$this->integration(substr($route,12),$post);return;}
         if($post){$params=$this->mutate($route);Audit::record($db,$this->user,'tenant.'.$route);$_SESSION['flash']='İşlem kaydedildi.';View::redirect($route,$params);}
         switch($route){
@@ -167,6 +181,12 @@ final class TenantController {
         $inbound=new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry);
         $lifecycle=new \KodPazar\Domain\FulfillmentLifecycle($this->db,$this->registry);
         $files=new \KodPazar\Domain\FulfillmentFiles($this->db,$this->registry);
+        $schedules=new \KodPazar\Modules\Schedules($this->db,$this->registry);
+        if($post&&($_POST['action']??'')==='schedule'){
+            $schedules->save($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['operation'],(int)$_POST['interval'],($_POST['enabled']??'')==='1');
+            Audit::record($this->db,$this->user,'module.schedule',$id);
+            View::redirect('integration:'.$id);
+        }
         if(!$post&&isset($_GET['file_id'])){$files->download($this->tenant,$id,(int)$_GET['file_id']);return;}
         if($post&&($_POST['action']??'')==='job-review'){
             (new \KodPazar\Modules\JobReview($this->db,$this->registry))->resolve($this->tenant,$id,(int)$_POST['job_id'],$this->user,(string)$_POST['decision'],(string)$_POST['reference'],(string)($_POST['external_id']??''));
@@ -207,7 +227,7 @@ final class TenantController {
         }
         if($post&&($_POST['action']??'')==='fulfill'){(new Fulfillment($this->db,$this->registry))->enqueue($this->tenant,$id,(int)$_POST['connection_id'],(int)$_POST['order_id'],(string)$_POST['kind']);Audit::record($this->db,$this->user,'fulfillment.queue',$id);$_SESSION['flash']='İşlem kuyruğa eklendi.';View::redirect('integration:'.$id);}
         if($post){$this->registry->addConnection($this->tenant,$id,(string)$_POST['name'],$_POST['fields']??[]);Audit::record($this->db,$this->user,'connection.create',$id);$_SESSION['flash']='Bağlantı bilgileri şifrelenerek kaydedildi.';View::redirect('integration:'.$id);}
-        $this->render('integration',['title'=>$m['name'],'module'=>$m,'manifest'=>$manifest,'fulfillmentRows'=>$lifecycle->rows($this->tenant,$id),'fulfillmentFiles'=>in_array($m['type'],['invoice','shipping'],true)?$files->rows($this->tenant,$id):[],'inbound'=>$m['type']==='marketplace'?$inbound->rows($this->tenant,$id):[],'warehouses'=>$this->rows('warehouses'),'localProducts'=>$this->db->all("SELECT id,CONCAT(sku,' — ',name) name FROM products WHERE tenant_id=? ORDER BY sku",[$this->tenant]),'settings'=>$settings->rows($this->tenant,$id),'mappings'=>$m['type']==='marketplace'?$mappings->rows($this->tenant,$id):[],'attributeMappings'=>$m['type']==='marketplace'?$this->db->all('SELECT id,name FROM catalog_attributes WHERE tenant_id=? ORDER BY name',[$this->tenant]):[],'valueMappings'=>$m['type']==='marketplace'?$this->db->all("SELECT v.id,CONCAT(a.name,' / ',v.name) name FROM catalog_attribute_values v JOIN catalog_attributes a ON a.tenant_id=v.tenant_id AND a.id=v.attribute_id WHERE v.tenant_id=? ORDER BY a.name,v.name",[$this->tenant]):[],'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'connections'=>array_values(array_filter($this->registry->connections($this->tenant),fn($c)=>$c['module_id']===$id)),'orders'=>$this->db->all("SELECT id,external_id name FROM orders WHERE tenant_id=? AND status='paid' ORDER BY id DESC LIMIT 500",[$this->tenant]),'operations'=>$this->db->all('SELECT j.id,j.operation,j.status,j.available_at,j.error,c.name account,r.result_json FROM jobs j JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id LEFT JOIN job_results r ON r.job_id=j.id AND r.tenant_id=j.tenant_id AND r.connection_id=j.connection_id WHERE j.tenant_id=? AND c.module_id=? ORDER BY j.id DESC LIMIT 100',[$this->tenant,$id])]);
+        $this->render('integration',['title'=>$m['name'],'module'=>$m,'manifest'=>$manifest,'schedules'=>$schedules->rows($this->tenant,$id),'fulfillmentRows'=>$lifecycle->rows($this->tenant,$id),'fulfillmentFiles'=>in_array($m['type'],['invoice','shipping'],true)?$files->rows($this->tenant,$id):[],'inbound'=>$m['type']==='marketplace'?$inbound->rows($this->tenant,$id):[],'warehouses'=>$this->rows('warehouses'),'localProducts'=>$this->db->all("SELECT id,CONCAT(sku,' — ',name) name FROM products WHERE tenant_id=? ORDER BY sku",[$this->tenant]),'settings'=>$settings->rows($this->tenant,$id),'mappings'=>$m['type']==='marketplace'?$mappings->rows($this->tenant,$id):[],'attributeMappings'=>$m['type']==='marketplace'?$this->db->all('SELECT id,name FROM catalog_attributes WHERE tenant_id=? ORDER BY name',[$this->tenant]):[],'valueMappings'=>$m['type']==='marketplace'?$this->db->all("SELECT v.id,CONCAT(a.name,' / ',v.name) name FROM catalog_attribute_values v JOIN catalog_attributes a ON a.tenant_id=v.tenant_id AND a.id=v.attribute_id WHERE v.tenant_id=? ORDER BY a.name,v.name",[$this->tenant]):[],'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'connections'=>array_values(array_filter($this->registry->connections($this->tenant),fn($c)=>$c['module_id']===$id)),'orders'=>$this->db->all("SELECT id,external_id name FROM orders WHERE tenant_id=? AND status='paid' ORDER BY id DESC LIMIT 500",[$this->tenant]),'operations'=>$this->db->all('SELECT j.id,j.operation,j.status,j.available_at,j.error,c.name account,r.result_json FROM jobs j JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id LEFT JOIN job_results r ON r.job_id=j.id AND r.tenant_id=j.tenant_id AND r.connection_id=j.connection_id WHERE j.tenant_id=? AND c.module_id=? ORDER BY j.id DESC LIMIT 100',[$this->tenant,$id])]);
     }
     private function dashboard(string $route): void {
         $t=$this->tenant;$db=$this->db;$days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;$since=date('Y-m-d H:i:s',strtotime('-'.$days.' days'));

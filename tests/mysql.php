@@ -370,7 +370,23 @@ check(count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'job.review.ret
 check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'job.review.retry'])===[],'audit search tenant isolated');
 
 $db->execute('DELETE FROM jobs WHERE id=?',[$reviewId]);
+$manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);
+$manifest['pages']=[['id'=>'lookup','label'=>'Lookup page','actions'=>['lookup_remote'],'reports'=>['published_count']]];
+$db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
+$pages=new \KodPazar\Modules\Pages($db,$registry);
+check(count($pages->page(1,'fixture-module','lookup')['actions'])===1,'manifest module page builds validated actions');
+try{$pages->page(2,'fixture-module','lookup');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'module page tenant authorization');
+$schedule=new \KodPazar\Modules\Schedules($db,$registry);
+$schedule->save(1,'fixture-module',(int)$targets[0],'test_connection',5,true);
+$db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');
+check($schedule->tick()===1&&$schedule->tick()===0,'due schedule enqueues once');
+while($worker->runOne()){}
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
+$db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');
+check($schedule->tick()===0,'inactive module schedule cannot enqueue');
+try{$pages->page(1,'fixture-module','lookup');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'inactive module page inaccessible');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);
 $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);

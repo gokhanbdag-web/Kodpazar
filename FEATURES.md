@@ -76,7 +76,8 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
 | Audit log | Kısmi | Panel/API/güvenlik ve ödeme kayıtları, domain event geçmişi, işlem/tarih/kullanıcı arşiv görünümü ve sayfalama; retention ve değişiklik karşılaştırması açık |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
-| Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; şifreli bağlantı state ve migration/rollback sözleşmesi; özel route sözleşmesi eksik |
+| Modül SDK | Kısmi | Manifest, adaptör, dinamik doğrulamalı işlem formları, ayrı menü/rota ve rapor sayfası (günlük metrik grafikleri), şifreli state migration/rollback; bağımlılıklar ve özel personel izinleri açık |
+| Modül zamanlanmış sorguları | Kodlandı | Bağlantı bazlı 5–10080 dakika, test/ürün/sipariş sorguları, aktif/yetkili bağlantı kontrolü; CLI worker çalıştırılması gerekli |
 | CI | Kodlandı | Güncel doğrulanmış matrisler ve başarısız test düzeltmeleri TEST-RESULTS.md'de; son head ayrı doğrulanır |
 | Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |

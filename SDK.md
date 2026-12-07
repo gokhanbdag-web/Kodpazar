@@ -93,3 +93,7 @@ Yayınlama ve senkronizasyon payload'ında product_attributes alanı nitelik ve 
 ## Katalog ve depo politikaları
 
 Ürün payload'ındaki specs alanı vat_rate, weight, length_cm, width_cm, height_cm ve desi içerir. Varyasyon available, her depodaki rezervasyon ve güvenlik stoğu düşülerek hesaplanır. Sipariş satırında warehouse_id=0 ise öncelik sırasına göre yeterli fiziksel stoku bulunan depo seçilir. Satır maliyeti varyasyon override veya ürün maliyetinden, vergi oranı girilmemişse ürün ayarından anlık kaydedilir. Otomatik seçim tek sipariş kalemini bölmez.
+
+## Bildirimli modül sayfaları ve zamanlanmış sorgular
+
+Manifest `pages`: `[{"id":"lookup","label":"Sorgulama","actions":["lookup_remote"],"reports":["published_count"]}]`. Core yalnız aktif ve yetkili modül için ayrı `module-page:modul-id:lookup` menüsü ve rotası üretir. İzinli deklaratif işlem ve metriklerden oluşur, keyfi PHP/HTML rota kodu çalıştırmaz. Sum metrikleri günlük grafiğe dönüşür. Owner yetkisi gereklidir. Bağlantı bazında `test_connection`, `import_products`, `import_orders` sorguları 5–10080 dakika aralıkla zamanlanabilir; `bin/worker.php` tick çağırır. Çalışmakta veya incelemede olan aynı iş tekrar kuyruğa alınmaz. Bu mekanizma gerçek sağlayıcının tam sayfalamasını veya otomatik içe alma onayını henüz yapmaz.
