@@ -16,8 +16,15 @@ final class SaasController
         $id=(int)($_POST['id']??0);
         if($route==='billing'){
             $billing=new SubscriptionBilling($db);
+            $invoices=new \KodPazar\Domain\SubscriptionInvoices($db);
+            if(!$post&&isset($_GET['invoice_id'])){$invoices->download($tenant,(int)$_GET['invoice_id']);return;}
             if($post){
-                if($platform&&$action==='coupon-create')(new \KodPazar\Domain\Coupons($db))->create((string)$_POST['code'],(int)$_POST['percent'],trim((string)($_POST['max_uses']??''))===''?null:(int)$_POST['max_uses'],trim((string)($_POST['expiry']??''))?:null);
+                if($platform&&$action==='invoice-attach'){
+                    $file=$_FILES['invoice']??[];
+                    if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'PDF dosyası seçiniz.');
+                    $invoices->attach($id,(string)$_POST['invoice_number'],(string)$_POST['issue_date'],$file['tmp_name']);
+                }
+                elseif($platform&&$action==='coupon-create')(new \KodPazar\Domain\Coupons($db))->create((string)$_POST['code'],(int)$_POST['percent'],trim((string)($_POST['max_uses']??''))===''?null:(int)$_POST['max_uses'],trim((string)($_POST['expiry']??''))?:null);
                 elseif($platform&&$action==='coupon-toggle')(new \KodPazar\Domain\Coupons($db))->toggle($id);
                 elseif($platform&&$action==='confirm')$billing->confirm($id,(string)($_POST['reference']??''));
                 elseif(!$platform&&$action==='request')$billing->request($tenant,(int)($_POST['plan_id']??0),(string)($_POST['coupon']??''));

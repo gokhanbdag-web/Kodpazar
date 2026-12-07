@@ -30,6 +30,13 @@ final class ApiController
     {
         try{
             if((new Migrations($this->db,$this->config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli.');
+            if($route==='billing-webhook'){
+                if(!Mode::saas($this->config)||!\KodPazar\Domain\BillingWebhook::enabled())throw new HttpError(404,'API adresi bulunamadı.');
+                if($method!=='POST')throw new HttpError(405,'POST gerekli.');
+                (new \KodPazar\Domain\BillingWebhook($this->db,(string)getenv('KODPAZAR_BILLING_WEBHOOK_KEY')))->receive((string)($_SERVER['HTTP_X_KP_TIMESTAMP']??''),(string)($_SERVER['HTTP_X_KP_SIGNATURE']??''),$this->body());
+                $this->response(['accepted'=>true]);
+                return;
+            }
             if($route==='webhook'){
                 if($method!=='POST')throw new HttpError(405,'POST gerekli.');
                 $headers=[];

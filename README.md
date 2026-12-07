@@ -36,6 +36,10 @@ Modüller web kökü dışındaki özel dizinde tutulur. Yalnızca güvenilir ge
 
 `SDK.md` adaptör sözleşmesini açıklar. Bu pakette hazır sağlayıcı modülü bulunmaz.
 
+## SaaS ödeme bildirimi
+
+İsteğe bağlı imzalı ödeme bildirimi için `KODPAZAR_BILLING_WEBHOOK_KEY` (32 rastgele baytın 64 haneli hex karşılığı) sunucu ortamında yapılandırılır. Yalnız gerçek tahsilatı doğrulayan güvenilir sunucu tarafı ödeme köprüsü bu uç noktayı kullanabilir. Sağlayıcı sözleşmesi SDK.md'de bulunur; hazır ödeme sağlayıcısı/checkout bu pakete dahil değildir. Kişisel kurulumda rota ve tablolar kapalıdır.
+
 ## Kuyruk
 
 `php bin/worker.php` en çok 100 uygun işi işler. Aynı anda ikinci worker çalışmasını dosya kilidi önler. Üretim ortamında servis yöneticisi/queue runner ile düzenli çalıştırılmalıdır; burada sunucu servisi kurulmamıştır. Cron zorunlu değildir. Sağlayıcı çağrısı sonucu belirsizse otomatik tekrar yerine `review` durumuna alınır. Bir saatten eski `running` işleri otomatik olarak `review` durumuna alınır; uzak sonuç elle doğrulanmalıdır. Bağlantı testi, doğrulanmış webhook giriş sözleşmesi, dinamik işlemler, güvenli yeniden deneme ve ürün/sipariş içe alma kuyruğu Core'da mevcuttur. Gerçek uzak API doğrulaması sağlayıcı modüllerine bağlıdır.

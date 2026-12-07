@@ -57,6 +57,14 @@ final class SyncQueue
         return $count;
     }
 
+    public function resyncTenant(int $tenant): void
+    {
+        $config=Config::read();
+        if(!$config)return;
+        $modules=(new Registry($this->db,$config))->available($tenant);
+        foreach($modules as $module)if($module['type']==='marketplace')$this->resyncModule($tenant,$module['id']);
+    }
+
     public function resyncModule(int $tenant,string $module): void
     {
         $config=Config::read();

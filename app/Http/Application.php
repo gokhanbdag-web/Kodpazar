@@ -9,7 +9,7 @@ final class Application {
         Security::start();
         try {
             $config=Config::read();$route=(string)($_GET['r']??'dashboard');$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
-            if($route==='webhook'||str_starts_with($route,'api/')){
+            if(in_array($route,['webhook','billing-webhook'],true)||str_starts_with($route,'api/')){
                 if(!$config){http_response_code(503);header('Content-Type: application/json');echo '{"error":"Not installed"}';return;}
                 session_write_close();
                 (new ApiController(new Database($config),$config))->dispatch($route,$method);

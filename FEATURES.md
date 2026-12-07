@@ -30,7 +30,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | SaaS firma başvurusu ve deneme aboneliği | Kodlandı | Varsayılan kapalı, hız sınırlı, tek kullanımlık e-posta doğrulaması ve platform onayı; posta teslimatı yapılandırılır |
 | SaaS kupon | Kodlandı | Yüzde indirim, süre, kullanım sınırı, bekleyen ödeme rezervasyonu ve iptalde serbest bırakma |
 | SaaS tanıtım ve paket ekranı | Kodlandı | Kişisel modda 404; yalnız etkin paketler, gerçek Core özellikleri ve deneme başvurusu |
-| SaaS otomatik ödeme, yasal fatura | Planlandı | Ödeme sağlayıcısı henüz seçilmedi |
+| SaaS otomatik ödeme bildirimi ve fatura arşivi | Kısmi | İmzalı tutar/para birimi/olay doğrulaması, idempotent abonelik yenileme, yetkili gerçek fatura PDF arşivi; ödeme başlatma, kart tahsilatı ve yasal belge üretimi gerçek sağlayıcı seçimi gerektirir |
 | Abonelik limitleri | Kodlandı | Ürün, bağlantı, personel, depo, varyasyon, etkin API anahtarı; işlem sırasında sınır ve aktif abonelik kontrolü; düşürülen paketler mevcut kayıtları silmez |
 | Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
 | Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; bağlı kaydı olmayan ve yayınlanmamış varyasyon güvenli silinebilir |
@@ -44,7 +44,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Manuel ödenmiş sipariş ve stok düşümü | Kodlandı | Tek satır, tekrar sipariş anahtarı; DB testi yazıldı |
 | Çok kalemli sipariş, adres, müşteri, vergi, ödeme ve iptal | Kodlandı | KDV dahil satır tutarı, anlık maliyet, depo bazlı rezervasyon, idempotent ödeme/iptal; dış belge/gönderi bulunan siparişler bloke |
 | Kısmi iade ve dış kanal iade süreçleri | Kısmi | Doğrulanmış iade kaydı, adet/referans kontrolü, isteğe bağlı fiziksel stok dönüşü ve finans düzeltmesi; gerçek ödeme, sağlayıcı ve yasal belge işlemleri eksik |
-| Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; modül yeniden aktivasyonunda resync, uzak API doğrulaması ve paket değişikliği sonrası resync eksik |
+| Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; modül aktivasyonu, abonelik yenilemesi ve paket yetki değişiminde resync; uzak API doğrulaması modül aşamasında |
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
 | Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Kısmi | Sayfalı normalize aktarım kuyruğu, firma izolasyonlu inceleme ve SKU/depo eşleştirme; yeni ürün varyasyon aktarımı ve mevcut SKU kontrolü, kesin eşleşen bekleyen siparişin ödeme/iptal senkronizasyonu; ödenmiş iptal/iade ve uzak sağlayıcı testi açık |
 | Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |

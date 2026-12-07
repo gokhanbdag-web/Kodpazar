@@ -40,6 +40,7 @@ final class SubscriptionBilling
             if(!$plan)throw new HttpError(409,'Paket artık etkin değil.');
             $this->db->execute("UPDATE subscription_payments SET status='confirmed',reference=?,confirmed_at=NOW() WHERE id=?",[$reference,$id]);
             $this->db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status,ends_at) VALUES(?,?,'active',DATE_ADD(NOW(),INTERVAL 1 MONTH)) ON DUPLICATE KEY UPDATE ends_at=DATE_ADD(GREATEST(COALESCE(ends_at,NOW()),NOW()),INTERVAL 1 MONTH),plan_id=VALUES(plan_id),status='active'",[$tenant,$payment['plan_id']]);
+            (new SyncQueue($this->db))->resyncTenant($tenant);
         });
     }
 
@@ -50,7 +51,7 @@ final class SubscriptionBilling
 
     public function rows(?int $tenant=null): array
     {
-        $sql='SELECT b.*,t.name company,p.name plan FROM subscription_payments b JOIN tenants t ON t.id=b.tenant_id JOIN plans p ON p.id=b.plan_id';
+        $sql='SELECT b.*,t.name company,p.name plan,i.id invoice_id,i.invoice_number FROM subscription_payments b JOIN tenants t ON t.id=b.tenant_id JOIN plans p ON p.id=b.plan_id LEFT JOIN subscription_invoices i ON i.payment_id=b.id AND i.tenant_id=b.tenant_id';
         return $tenant===null?$this->db->all($sql.' ORDER BY b.id DESC LIMIT 200'):$this->db->all($sql.' WHERE b.tenant_id=? ORDER BY b.id DESC LIMIT 200',[$tenant]);
     }
 }

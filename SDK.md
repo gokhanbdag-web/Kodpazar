@@ -77,3 +77,7 @@ Manifest `state_version` pozitif tam sayı ile bağlantıya özel şifreli JSON 
 ### Sağlayıcı dosyaları
 
 Belge veya gönderi oluşturma/durum/iptal sonucunda isteğe bağlı `files` nesnesi: belge için `pdf`, `ubl`; gönderi için `label_pdf`, `label_png`. Değerler Base64 kodlu gerçek sağlayıcı dosyalarıdır (dosya başına 2 MiB). Core dosya türünü ve sınırları kontrol eder, UBL'de DTD/entity reddeder, SHA-256 ile tekrarları önler ve yalnız etkin bağlantı sahibi firmanın yetkili ekranından indirmeye izin verir. UBL kontrolü yapısaldır, yasal imza veya GİB onayı yerine geçmez. Core belge ya da barkod uydurmaz.
+
+## SaaS ödeme bildirimi (yalnız SaaS)
+
+Bu sözleşme herhangi bir gerçek ödeme kuruluşu adaptörü değildir. Güvenilir ödeme köprüsü, gerçek tahsilatı doğruladıktan sonra `index.php?r=billing-webhook` adresine JSON `event_id`, `payment_id` (integer), `reference`, `currency` (`TRY`), `status` (`paid`), `amount` (decimal string) gönderir. `X-KP-Timestamp` Unix saniyesi ve `X-KP-Signature` küçük harf hex HMAC-SHA256, mesaj `timestamp + '.' + rawBody`, anahtar `KODPAZAR_BILLING_WEBHOOK_KEY` 64 hex karakterinin binary karşılığı. Beş dakika tolerans, aynı olay ve tutar doğrulaması, idempotent yenileme. Anahtar yalnız sunucularda saklanır. Ödeme köprüsü kuruluşun imza doğrulamasını ve gerçek ödeme durumunu bağımsız yapmalıdır; istemci bu anahtara erişemez. Sağlayıcı seçilmeden gerçek checkout/tahsilat yoktur. Platform yöneticisi kesilmiş gerçek fatura PDF'ini doğrulanmış ödemeye ekler; Core yasal fatura uydurmaz.

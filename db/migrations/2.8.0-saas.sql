@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS billing_webhook_events (
+ event_hash CHAR(64) PRIMARY KEY,
+ body_hash CHAR(64) NOT NULL,
+ payment_id BIGINT UNSIGNED NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(payment_id) REFERENCES subscription_payments(id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS subscription_invoices (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ payment_id BIGINT UNSIGNED NOT NULL UNIQUE,
+ tenant_id BIGINT UNSIGNED NOT NULL,
+ invoice_number VARCHAR(100) NOT NULL UNIQUE,
+ issue_date DATE NOT NULL,
+ pdf MEDIUMBLOB NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(payment_id) REFERENCES subscription_payments(id),
+ FOREIGN KEY(tenant_id) REFERENCES tenants(id)
+) ENGINE=InnoDB;

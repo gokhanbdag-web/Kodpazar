@@ -296,6 +296,26 @@ if($mode==='saas'){
     $billing->cancel(1,$couponPayment);
     $otherPayment=$billing->request(2,1,'TEST25');
     check($db->one('SELECT amount FROM subscription_payments WHERE id=?',[$otherPayment])['amount']==='75.00','cancelled payment releases coupon capacity');
+    $key=bin2hex(random_bytes(32));$gateway=new \KodPazar\Domain\BillingWebhook($db,$key);$timestamp=(string)time();
+    $data=['event_id'=>'fixture-event','payment_id'=>$otherPayment,'reference'=>'test-remote','currency'=>'TRY','status'=>'paid','amount'=>'75.00'];
+    $body=json_encode($data);
+    try{$gateway->receive($timestamp,str_repeat('0',64),$body);$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'billing webhook rejects wrong signature');
+    $data['amount']='74.00';$wrong=json_encode($data);
+    try{$gateway->receive($timestamp,hash_hmac('sha256',$timestamp.'.'.$wrong,hex2bin($key)),$wrong);$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'billing webhook rejects wrong amount');
+    $signature=hash_hmac('sha256',$timestamp.'.'.$body,hex2bin($key));
+    $gateway->receive($timestamp,$signature,$body);
+    $expiry=$db->one('SELECT ends_at FROM subscriptions WHERE tenant_id=2')['ends_at'];
+    $gateway->receive($timestamp,$signature,$body);
+    check($expiry===$db->one('SELECT ends_at FROM subscriptions WHERE tenant_id=2')['ends_at'],'signed payment webhook renews exactly once');
+    $pdf=$storage.'/invoice-fixture.pdf';file_put_contents($pdf,"%PDF-1.4\n% fixture format marker\n%%EOF");
+    $invoices=new \KodPazar\Domain\SubscriptionInvoices($db);
+    $invoices->attach($otherPayment,'TEST-INVOICE','2026-01-01',$pdf);
+    $invoiceId=(int)$billing->rows(2)[0]['invoice_id'];
+    check($invoices->read(2,$invoiceId)['pdf']===file_get_contents($pdf),'confirmed payment invoice archived');
+    try{$invoices->read(1,$invoiceId);$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'subscription invoice tenant isolated');
 }
 
 $state=new \KodPazar\Modules\ModuleState($db,$config['key']);

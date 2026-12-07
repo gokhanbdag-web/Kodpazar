@@ -49,6 +49,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await open('firms', 404);
     } else {
       await open('billing', 404);
+      assert.equal((await ctx.request.post(url('billing-webhook'), {data: {}})).status(), 404);
       await open('support', 404);
       await open('subscription', 404);
       await open('firms', 404);
