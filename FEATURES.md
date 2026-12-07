@@ -31,7 +31,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; güvenli varyasyon silme eksik |
 | Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Silme, kategori ağacı yok |
 | Ürün görselleri ve dosya yönetimi | Kodlandı | Özel depoda JPEG/PNG/WebP, varyasyon, sıra, silme; sağlayıcı aktarım sözleşmesi |
-| Toplu ürün içe/dışa aktarma | Planlandı | |
+| Toplu ürün içe/dışa aktarma | Kısmi | Temel Excel uyumlu CSV, satır hata raporu; XLSX, varyasyon ve toplu güncelleme eksik |
 | Kategori/marka eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma; otomatik uzak kategori keşfi henüz yok |
 | Depo bazlı stok ve hareket kayıtları | Kodlandı | Transaction ve satır kilidi |
 | Depolar arası transfer | Kodlandı | Stok düşme/artma tek transaction |

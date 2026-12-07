@@ -108,6 +108,10 @@ check(count($images->rows(1,$product))===1&&$images->rows(2,$product)===[],'prod
 check(is_file($images->forAdapter(1,$product)[0]['local_path']),'private image available to adapter');
 $images->remove(1,$product,$imageId);
 check($images->rows(1,$product)===[],'product image removed');
+
+$csv=$storage.'/catalog.csv';file_put_contents($csv,"sku;name;barcode;cost;price;description\nX2;Imported;;5;10;Description\nX2;Duplicate;;5;10;Description\n");
+$import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$csv);
+check($import['created']===1&&count($import['errors'])===1,'CSV import reports duplicate without overwriting');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

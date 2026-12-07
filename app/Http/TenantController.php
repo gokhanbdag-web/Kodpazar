@@ -18,6 +18,7 @@ final class TenantController {
             View::redirect('dashboard');
         }
         if($route==='product-image'&&!$post){(new \KodPazar\Domain\ProductImages($db))->send($t,(int)($_GET['id']??0));return;}
+        if($route==='products'&&!$post&&($_GET['export']??'')==='csv'){(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t);return;}
         if($route==='reports'&&!$post&&($_GET['export']??'')==='csv'){
             $days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;
             (new \KodPazar\Domain\FinancialReports($db))->exportCsv($t,date('Y-m-d H:i:s',strtotime('-'.$days.' days')));
@@ -31,7 +32,7 @@ final class TenantController {
         switch($route){
             case 'dashboard':case 'reports': $this->dashboard($route);return;
             case 'categories':case 'brands':case 'warehouses':$labels=['categories'=>'Kategoriler','brands'=>'Markalar','warehouses'=>'Depolar'];$this->render('named',['title'=>$labels[$route],'rows'=>$this->rows($route),'route'=>$route]);return;
-            case 'products':$this->render('products',['title'=>'Ürünler','rows'=>$this->rows('products'),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
+            case 'products':$import=$_SESSION['catalog_import']??null;unset($_SESSION['catalog_import']);$this->render('products',['import'=>$import,'title'=>'Ürünler','rows'=>$this->rows('products'),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
             case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT * FROM variants WHERE tenant_id=? AND product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$db->all('SELECT l.*,c.name FROM listings l JOIN connections c ON c.tenant_id=l.tenant_id AND c.id=l.connection_id WHERE l.tenant_id=? AND l.product_id=?',[$t,$id])]);return;
             case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>$db->all('SELECT * FROM stock_movements WHERE tenant_id=? ORDER BY id DESC LIMIT 100',[$t])]);return;
             case 'orders':$this->render('orders',['title'=>'Siparişler','rows'=>$this->rows('orders'),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses')]);return;
@@ -51,6 +52,12 @@ final class TenantController {
     private function mutate(string $route): array {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
         if(in_array($route,['categories','brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);return [];}
+        if($route==='products'&&$action==='import'){
+            $file=$_FILES['catalog']??[];
+            if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'CSV dosyası seçin.');
+            $_SESSION['catalog_import']=(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->import($t,$file['tmp_name']);
+            return [];
+        }
         if($route==='products'){$id=(new Catalog($db,$this->config))->create($t,$p);$targets=$p['targets']??[];if($targets)(new Publishing($db,$this->registry))->queue($t,$id,$targets,$p['prices']??[]);return [];}
         if($route==='product'&&in_array($action,['image-add','image-remove','image-position'],true)){
             $id=(int)$p['id'];$images=new \KodPazar\Domain\ProductImages($db);
