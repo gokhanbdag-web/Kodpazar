@@ -49,7 +49,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await open('subscription');
       assert.ok(await page.locator('[data-subscription-usage]').isVisible());
       assert.equal(await page.locator('[data-saas-usage]').count(), 0);
-      await open('platform', 403);
+      await open('platform', 404);
       await open('registrations', 404);
       await open('firms', 404);
     } else {
