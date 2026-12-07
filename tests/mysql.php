@@ -419,6 +419,17 @@ $receipts->close(1,$settlement);
 check($db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settlement])['paid_amount']==='17.50','settlement closes on actual receipt sum');
 $breakdown=new \KodPazar\Domain\FinanceBreakdown($db,$registry);
 check(count($breakdown->stores(1,'2000-01-01','2099-01-01'))===1,'active store report only');
+$policy=new \KodPazar\Domain\ChannelPolicies($db,$registry);
+$policy->savePrice(1,$product,(int)$targets[0],true,['fixed'=>'0','commission'=>'10','margin'=>'20']);
+$policy->saveStock(1,$product,(int)$targets[0],[$v=>'2']);
+$prepared=$policy->apply(1,$product,(int)$targets[0],['variants'=>[['id'=>$v,'available'=>9]],'channel_overrides'=>[]],'publish_product');
+check($prepared['variants'][0]['available']===2&&isset($prepared['channel_overrides']['variant_prices'][$v]),'store stock cap and automatic price applied');
+$prepared=$policy->apply(1,$product,(int)$targets[0],['variants'=>[['id'=>$v,'available'=>1]],'channel_overrides'=>[]],'sync_stock');
+check($prepared['variants'][0]['available']===1,'store cap cannot exceed central availability');
+$policy->savePrice(1,$product,(int)$targets[0],false,[]);
+$policy->saveStock(1,$product,(int)$targets[0],[$v=>'']);
+check(!$policy->read(1,$product,(int)$targets[0])['price_rule'],'persistent rule disabled');
+while($worker->runOne()){}
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 check($breakdown->stores(1,'2000-01-01','2099-01-01')===[]&&$receipts->rows(1)===[],'inactive provider financial details hidden');
 $db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');

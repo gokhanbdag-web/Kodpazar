@@ -106,10 +106,10 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Grup | Kalan işler |
 |---|---|
 | Katalog | Zengin metin editörü |
-| Depo/stok | Mağazaya özel tahsis |
+| Depo/stok | Mağazalara münhasır fiziksel stok tahsisi (mağaza stok üst sınırı hazır) |
 | Sipariş | parçalı gönderi, müşteri/adres defteri |
 | İade | Sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
-| Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, kalıcı otomatik marj/komisyon kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
+| Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
 | E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, sağlayıcıdan mükellef doğrulamasına dayalı otomatik belge seçimi |
 | Kargo | Fiyat/desi karşılaştırma, toplu etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
 | Finans | Otomatik sağlayıcı hakediş aktarımı, genel tahsilat ve ödeme yönetimi |
@@ -170,3 +170,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Sipariş geneli indirim, komisyon, kargo ve diğer giderler kuruş hassasiyetinde kalemlere dağıtılır; KDV indirim sonrası tutara göre, iade üst sınırı indirimli tutara göre hesaplanır. Yeni kayıtlar için kalem katkısı giderleri içerir, eski dağıtılmamış kalemler raporda işaretlenir. CI sonucu ayrıca doğrulanır.
 
 - Parçalı hakediş tahsilatları: benzersiz referans, değiştirilemeyen kayıtlar, toplam ve fark, kesinleştirme; eski tek ödeme kaydıyla çift tahsilat engeli. Mağaza bazlı katkı ve KDV oranına göre satış/iade raporları; etkin/yetkili mağazalar dışında sağlayıcı ayrıntısı gösterilmez. Otomatik sağlayıcı mutabakat aktarımı açık. CI sonucu ayrıca doğrulanır.
+
+- Etkin mağaza ve ürün bazlı kalıcı otomatik fiyat politikası; yayın/güncelleme/fiyat senkronunda güncel maliyet ve KDV ile hesaplanır, açıkça manuel override önüne geçer. Kapatılınca manuel fiyatlar korunur. Mağaza/varyasyon bazlı stok üst sınırı, merkezi satılabilir stoktan fazla olamaz; münhasır fiziksel tahsis değildir. CI sonucu ayrıca doğrulanır.

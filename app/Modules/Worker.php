@@ -63,6 +63,7 @@ final class Worker {
                 foreach($payload['variants'] as &$variant)$variant['attribute_values']=(new \KodPazar\Domain\Attributes($this->db))->selected($tenant,(int)$variant['id'],true);
                 unset($variant);
                 $payload['channel_overrides']=(new \KodPazar\Domain\ListingOperations($this->db,$this->registry))->overrides($tenant,(int)$p['id'],(int)$c['id']);
+                $payload=(new \KodPazar\Domain\ChannelPolicies($this->db,$this->registry))->apply($tenant,(int)$p['id'],(int)$c['id'],$payload,$job['operation']);
                 $payload['mappings']=$this->db->all('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=?',[$tenant,$c['id']]);
             }
             if(in_array($job['operation'],['create_document','create_shipment','create_return_shipment'],true)) {
