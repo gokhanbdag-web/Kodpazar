@@ -308,6 +308,14 @@ while($worker->runOne()){}
 check($returnShipments->rows(1,'shipping-fixture')[0]['status']==='delivered','return shipment status independently recorded');
 check($returnWorkflow->rows(1)[0]['status']==='approved','carrier delivery does not imply physical stock receipt');
 $returnWorkflow->advance(1,$returnRequest,(int)$userId,'reject',false);
+$rules=new \KodPazar\Domain\FulfillmentRules($db,$registry);
+$rules->save(1,'manual',$shipAccount,'shipment',true);
+$ruleOrder=$orders->recordMany(1,'manual','AUTO-SHIP-1',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20']],['customer_name'=>'Auto ship','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District','shipping_desi'=>'1'],'paid');
+check((bool)$db->one('SELECT id FROM shipments WHERE tenant_id=1 AND order_id=?',[$ruleOrder]),'paid order queues configured shipping rule');
+$rules->onPaid(1,$ruleOrder);
+check((int)$db->one('SELECT COUNT(*) n FROM shipments WHERE tenant_id=1 AND order_id=?',[$ruleOrder])['n']===1,'shipping automation idempotent');
+while($worker->runOne()){}
+$rules->save(1,'manual',$shipAccount,'shipment',false);
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
 

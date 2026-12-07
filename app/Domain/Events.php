@@ -7,7 +7,7 @@ use KodPazar\Modules\Registry;
 
 final class Events
 {
-    public const TYPES=['catalog.created','catalog.updated','catalog.variant_added','catalog.variant_updated','stock.changed','stock.reserved','stock.low','return.requested','order.created','order.paid','order.cancelled','order.returned'];
+    public const TYPES=['catalog.created','catalog.updated','catalog.variant_added','catalog.variant_updated','stock.changed','stock.reserved','stock.low','return.requested','fulfillment.review','order.created','order.paid','order.cancelled','order.returned'];
 
     public function __construct(private Database $db) {}
 

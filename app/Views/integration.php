@@ -12,3 +12,5 @@
 <?php require __DIR__.'/module_schedules.php';?>
 
 <?php if($module['type']==='shipping')require __DIR__.'/return_shipments.php';?>
+
+<?php if(in_array($module['type'],['invoice','shipping'],true))require __DIR__.'/fulfillment_rules.php';?>

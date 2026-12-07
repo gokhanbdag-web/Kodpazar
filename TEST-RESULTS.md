@@ -14,3 +14,5 @@ undefined
 Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; son head CI sonucu ayrı kontrol edilmelidir. Her grup için kalan iş listesi FEATURES.md'de açıkça belirtilmiştir. Tam Core kabulü yapılmamıştır.
 
 - ed5a41b: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47867634542), dört matris ve genişletilmiş HTTP testleri. Sonraki katalog/stok commit ayrı doğrulanır.
+
+- c4d79f9: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47869228733), dört matris (katalog/stok toplu işlemleri). MFA ve yönlendirme commitleri ayrı kontrol edilir.

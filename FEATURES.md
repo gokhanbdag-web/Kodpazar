@@ -107,11 +107,11 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 |---|---|
 | Katalog | nitelik/değer yeniden adlandırma, zengin metin editörü, çoklu görsel yükleme ve sürükle-bırak sıralama |
 | Depo/stok | mağazaya özel tahsis, rezervasyon süresi, ayrı hasarlı stok defteri |
-| Sipariş | Toplu işlem, otomatik belge/kargo kuralları, parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
+| Sipariş | Toplu sipariş durum işlemi, parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
 | İade | Kısmi tutar iadesi, sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
 | Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, marj/komisyon fiyat kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
-| E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, toplu belge, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, varsayılan sağlayıcı ve mağaza yönlendirme |
-| Kargo | Varsayılan/mağaza taşıyıcı kuralları, fiyat/desi karşılaştırma, toplu gönderi ve etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
+| E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, sağlayıcıdan mükellef doğrulamasına dayalı otomatik belge seçimi |
+| Kargo | Fiyat/desi karşılaştırma, toplu etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
 | Finans | Otomatik/parçalı hakediş, mağaza kârlılığı, sipariş geneli gider/indirim dağıtımı, tahsilat ve ödeme yönetimi, ayrıntılı vergi raporları |
 | Dashboard | Dönem karşılaştırma, özel tarih aralığı, satılmayan ürünler, doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | İşlem hatası bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
@@ -133,3 +133,7 @@ Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıc
 
 - TOTP (RFC test vektörü), şifreli anahtar, tek kullanımlık 10 kurtarma kodu, parola doğrulamalı etkinleştirme/kapatma, tekrar kod engeli ve oturum iptali kodlandı. Authenticator uygulamasına elle anahtar girilir; QR yok. CLI parola sıfırlama ikinci faktörü kapatmaz.
 - Ad soyad/telefon profil alanları ve stok değişimi, rezervasyon, politika değişiminde kritik eşik bildirimi kodlandı. Son commit test sonucu ayrıca doğrulanır.
+
+### Belge ve kargo yönlendirme
+
+- Varsayılan ve mağazaya özel kurallar, ödeme gerçekleşince kargo/e-İrsaliye kuyruğu veya fatura türü doğrulama görevi, hata inceleme bildirimi ve toplu belge/gönderi (50 sipariş, bağımsız sonuç) kodlandı. Vergi numarasından mükellef statüsü tahmin edilmez; doğrulanmış tür seçimi gerekir. Aynı sipariş için e-Fatura ve e-Arşiv çifti engellenir. Gerçek sağlayıcı testi yapılmadı.

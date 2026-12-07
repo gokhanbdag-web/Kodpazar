@@ -60,7 +60,7 @@ final class Orders
             }
             (new OrderOperations($this->db))->history($tenant,$id,null,'payment',$status);
             (new Events($this->db))->emit($tenant,'order.created',['order_id'=>$id,'status'=>$status]);
-            if($status==='paid')(new Events($this->db))->emit($tenant,'order.paid',['order_id'=>$id]);
+            if($status==='paid'){(new Events($this->db))->emit($tenant,'order.paid',['order_id'=>$id]);FulfillmentRules::paid($this->db,$tenant,$id);}
             return $id;
         });
     }
@@ -97,6 +97,7 @@ final class Orders
             if($action==='pay')$this->db->execute('UPDATE order_details SET paid_at=NOW() WHERE tenant_id=? AND order_id=?',[$tenant,$id]);
             (new OrderOperations($this->db))->history($tenant,$id,null,'payment',$action==='pay'?'paid':'cancelled');
             (new Events($this->db))->emit($tenant,$action==='pay'?'order.paid':'order.cancelled',['order_id'=>$id]);
+            if($action==='pay')FulfillmentRules::paid($this->db,$tenant,$id);
         });
     }
 }

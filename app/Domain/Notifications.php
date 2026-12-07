@@ -11,7 +11,7 @@ final class Notifications
     private function types(array $user): array
     {
         $types=[];
-        if(\KodPazar\Core\Permissions::allows($user,'orders'))$types=['order.created','order.paid','order.cancelled','order.returned','return.requested'];
+        if(\KodPazar\Core\Permissions::allows($user,'orders'))$types=['order.created','order.paid','order.cancelled','order.returned','return.requested','fulfillment.review'];
         if(\KodPazar\Core\Permissions::allows($user,'inventory'))$types=array_merge($types,['stock.changed','stock.reserved','stock.low']);
         return $types;
     }

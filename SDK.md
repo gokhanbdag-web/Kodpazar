@@ -101,3 +101,7 @@ Manifest `pages`: `[{"id":"lookup","label":"Sorgulama","actions":["lookup_remote
 ## Uzak listeleme ve iade kargosu
 
 Marketplace yetenekleri `listing_status`, `update_product`, `unpublish_product`, `republish_product`: record external_id/product_id ile işlem. Doğrulanmış durum published, unpublished, pending, submitted, rejected. Yayınlama ve güncelleme payload'ında `channel_overrides` title, description, variant_prices bulunur; boş değer merkezi kayda döner. `create_return_shipment`, `return_shipment_status`, `cancel_return_shipment` kargo yetenekleri ayrı iade kaydı üzerinde çalışır. İlk işlemde onaylı return_request, recipient_warehouse, sipariş/müşteri/kalem payload'ları vardır. Sağlayıcı external_id ve tracking_number döndürür; PDF/PNG etiketler files sözleşmesini kullanabilir. Kargo teslimi iade talebini veya satılabilir stoku otomatik tamamlamaz; fiziksel kontrol ve doğrulanmış iade gerekir.
+
+## Fulfillment routing
+
+A paid order can trigger the enabled source-specific/default shipment or explicitly configured dispatch rule. An invoice_review rule creates an operator task rather than guessing taxpayer eligibility. Bulk operations queue each order independently; remote confirmation remains the adapter's responsibility. Existing invoice records prevent issuing an alternate invoice type for the same order.
