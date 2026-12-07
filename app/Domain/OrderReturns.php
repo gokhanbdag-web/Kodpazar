@@ -12,14 +12,15 @@ final class OrderReturns
      * Record an externally confirmed refund. This does not move money or issue a tax document.
      * Stock is restored only if the operator confirms the item was physically received.
      */
-    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference): int
+    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference,?int $request=null): int
     {
         $reference=trim($reference);
         if($quantity<1||$reference===''||strlen($reference)>190)throw new \InvalidArgumentException('İade miktarı ve doğrulama referansı gerekli.');
-        return $this->db->transaction(function()use($tenant,$order,$item,$quantity,$restock,$reference){
+        return $this->db->transaction(function()use($tenant,$order,$item,$quantity,$restock,$reference,$request){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $previous=$this->db->one('SELECT * FROM order_returns WHERE tenant_id=? AND reference=?',[$tenant,$reference]);
             if($previous){
+                if($request!==null)throw new HttpError(409,'İade referansı önceden kullanıldı.');
                 if((int)$previous['order_id']!==$order||(int)$previous['item_id']!==$item||(int)$previous['quantity']!==$quantity||(bool)$previous['restocked']!==$restock)throw new HttpError(409,'İade referansı farklı bir işlemde kullanılmış.');
                 return (int)$previous['id'];
             }
@@ -28,7 +29,8 @@ final class OrderReturns
             $line=$this->db->one('SELECT i.quantity,i.unit_price,i.variant_id,d.warehouse_id,d.unit_cost,d.vat_rate FROM order_items i JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE i.tenant_id=? AND i.order_id=? AND i.id=?',[$tenant,$order,$item]);
             if(!$line)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
             $returned=(int)$this->db->one('SELECT COALESCE(SUM(quantity),0) n FROM order_returns WHERE tenant_id=? AND order_id=? AND item_id=?',[$tenant,$order,$item])['n'];
-            if($quantity>(int)$line['quantity']-$returned)throw new HttpError(422,'İade miktarı kalan sipariş adedinden fazla.');
+            $pending=(int)$this->db->one("SELECT COALESCE(SUM(quantity),0) n FROM return_requests WHERE tenant_id=? AND item_id=? AND status IN ('requested','approved','received') AND id<>?",[$tenant,$item,$request??0])['n'];
+            if($quantity>(int)$line['quantity']-$returned-$pending)throw new HttpError(422,'İade miktarı kalan sipariş adedinden fazla.');
             $unit=Money::minor($line['unit_price']);$refund=Money::multiply($unit,$quantity);$rate=Money::minor($line['vat_rate']);
             $previousGross=$returned?Money::multiply($unit,$returned):0;
             $vat=Money::includedVat($previousGross+$refund,$rate)-Money::includedVat($previousGross,$rate);

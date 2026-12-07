@@ -260,8 +260,8 @@ check($denied,'password changes invalidate issued recovery codes');
 
 $shippingArchive=$storage.'/shipping-fixture.zip';
 $z=new ZipArchive();$z->open($shippingArchive,ZipArchive::CREATE);
-$z->addFromString('manifest.json',json_encode(['id'=>'shipping-fixture','name'=>'Shipping fixture','type'=>'shipping','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['create_shipment','shipment_status','cancel_shipment'],'fields'=>[]]));
-$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
+$z->addFromString('manifest.json',json_encode(['id'=>'shipping-fixture','name'=>'Shipping fixture','type'=>'shipping','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['create_shipment','shipment_status','cancel_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment'],'fields'=>[]]));
+$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="create_return_shipment")return ["status"=>"completed","external_id"=>"return-remote","tracking_number"=>"RETURNTRACK"]; if($operation==="return_shipment_status")return ["status"=>"delivered"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
 $z->close();
 $manager->install($shippingArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($shippingArchive),sodium_crypto_sign_secretkey($pair))));
 $manager->change('shipping-fixture','activate');
@@ -294,6 +294,20 @@ check($lifecycle->rows(1,'shipping-fixture')[0]['status']==='in_transit','shipme
 $lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'cancel_shipment');
 while($worker->runOne()){}
 check($lifecycle->rows(1,'shipping-fixture')[0]['status']==='cancelled','confirmed shipment cancellation recorded');
+$shipItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$shipOrder])['id'];
+$returnWorkflow=new \KodPazar\Domain\ReturnRequests($db);
+$returnRequest=$returnWorkflow->create(1,$shipItem,1,'wrong_item','Return shipping fixture');
+$returnWorkflow->advance(1,$returnRequest,(int)$userId,'approve',false);
+(new \KodPazar\Domain\WarehouseOperations($db))->save(1,1,['name'=>'A','address'=>'Return address','city'=>'Izmir','phone'=>'123']);
+$returnShipments=new \KodPazar\Domain\ReturnShipments($db,$registry);
+$returnShipment=$returnShipments->create(1,'shipping-fixture',$shipAccount,$returnRequest,1);
+while($worker->runOne()){}
+check($returnShipments->rows(1,'shipping-fixture')[0]['tracking_number']==='RETURNTRACK','return shipment tracks provider confirmation');
+$returnShipments->queue(1,'shipping-fixture',$returnShipment,'return_shipment_status');
+while($worker->runOne()){}
+check($returnShipments->rows(1,'shipping-fixture')[0]['status']==='delivered','return shipment status independently recorded');
+check($returnWorkflow->rows(1)[0]['status']==='approved','carrier delivery does not imply physical stock receipt');
+$returnWorkflow->advance(1,$returnRequest,(int)$userId,'reject',false);
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
 

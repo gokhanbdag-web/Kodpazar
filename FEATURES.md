@@ -52,6 +52,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Kısmi iade ve dış kanal iade süreçleri | Kısmi | Doğrulanmış iade kaydı, adet/referans kontrolü, isteğe bağlı fiziksel stok dönüşü ve finans düzeltmesi; gerçek ödeme, sağlayıcı ve yasal belge işlemleri eksik |
 | Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; modül aktivasyonu, abonelik yenilemesi ve paket yetki değişiminde resync; uzak API doğrulaması modül aşamasında |
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
+| Uzak listeleme yaşam döngüsü ve kanal içeriği | Kodlandı | Mağaza başlık/açıklama/varyasyon fiyatı, durum sorgusu, güncelleme, satışa kapatma/açma; doğrulanan adaptör sonucu ve açık iş engeli; toplu yayın ve fiyat kuralları açık |
 | Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Kısmi | Sayfalı normalize aktarım kuyruğu, firma izolasyonlu inceleme ve SKU/depo eşleştirme; yeni ürün varyasyon aktarımı ve mevcut SKU kontrolü, kesin eşleşen bekleyen siparişin ödeme/iptal senkronizasyonu; ödenmiş iptal/iade ve uzak sağlayıcı testi açık |
 | Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |
 | İmzalı ZIP yükleme, güvenli path, boyut kontrolü | Kodlandı | Path birim testleri, imzalı ZIP yükleme ve sürüm geri alma MySQL fixture testleri |
@@ -60,7 +61,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri, firma bazlı aktivasyon ve kaldırma MySQL testleri; ürün listeleme ekranında aktif bağlantı filtresi |
 | Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Şifreli oluşturma/düzenleme, aktif-pasif, desteklenirse test_connection işi; gerçek sağlayıcı testi modül aşamasında |
 | Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; durum sorgulama ve iptal sözleşmesi mevcut; sağlayıcı UBL/PDF arşivi, yetkili indirme; mükellef sorgusu ve gerçek yasal doğrulama modüle bağlı |
-| Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; takip numarası, durum sorgusu ve iptal sözleşmesi; sağlayıcı PDF/PNG etiket arşivi; iade gönderisi oluşturma eksik |
+| Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; takip numarası, durum sorgusu ve iptal sözleşmesi; sağlayıcı PDF/PNG etiket arşivi; onaylı iade talebine ayrı gönderi, iade deposu, takip/iptal ve etiket sözleşmesi |
 | Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu, gerçek sipariş ve modül ölçütü MySQL testleri |
 | Dinamik modül dashboard kartları | Kodlandı | Bağlantı, iş, hata, manifest tanımlı sum/latest ölçütler; yalnız etkin ve yetkili modüller |
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, maliyet, komisyon/kargo, katkı; manuel sipariş hakediş/vade/doğrulama/fark, genel giderler, ürün/varyasyon/kategori/marka raporu ve stok değerlemesi; sağlayıcı kaynaklı otomatik hakediş, parçalı hakediş, mağaza finansı ve maliyet dağıtımı açık |

@@ -38,7 +38,7 @@ final class ReturnRequests
             $next=['requested'=>['approve'=>'approved','reject'=>'rejected'],'approved'=>['receive'=>'received','reject'=>'rejected'],'received'=>['complete'=>'completed']][$r['status']][$action]??null;
             if(!$next)throw new HttpError(409,'Geçersiz iade durum geçişi.');
             $resolution=null;
-            if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference);
+            if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference,$id);
             $this->db->execute('UPDATE return_requests SET status=?,restock=?,resolution_id=? WHERE tenant_id=? AND id=?',[$next,$next==='received'?(int)$restock:$r['restock'],$resolution,$tenant,$id]);
             (new OrderOperations($this->db))->history($tenant,(int)$r['order_id'],$user,'return.request',$id.' · '.$next);
         });

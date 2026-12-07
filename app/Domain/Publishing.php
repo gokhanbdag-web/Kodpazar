@@ -14,7 +14,7 @@ final class Publishing {
             if(!$current||!$current['active'])throw new HttpError(409,'Pasif ürün yayınlanamaz.');
             (new Attributes($this->db))->validatePublication($tenant,$product);
             foreach($targets as $id){
-            $existing=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation='publish_product' AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.product_id'))=? LIMIT 1",[$tenant,$id,(string)$product]);
+            $existing=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation IN ('publish_product','listing_status','update_product','unpublish_product','republish_product') AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.product_id'))=? LIMIT 1",[$tenant,$id,(string)$product]);
             if($existing)throw new HttpError(409,'Önce mevcut yayınlama işlemini sonuçlandırın.');
             $override=trim((string)($prices[$id]??''));$price=$override===''?null:Catalog::money($override);
             $this->db->execute('INSERT INTO listings(tenant_id,product_id,connection_id,status,price_override) VALUES(?,?,?,\'queued\',?) ON DUPLICATE KEY UPDATE status=\'queued\',price_override=VALUES(price_override)',[$tenant,$product,$id,$price]);

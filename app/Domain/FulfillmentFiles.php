@@ -9,7 +9,7 @@ final class FulfillmentFiles
 {
     private const TYPES=[
         'document'=>['pdf'=>'application/pdf','ubl'=>'application/xml'],
-        'shipment'=>['label_pdf'=>'application/pdf','label_png'=>'image/png'],
+        'shipment'=>['label_pdf'=>'application/pdf','label_png'=>'image/png'],'return_shipment'=>['label_pdf'=>'application/pdf','label_png'=>'image/png'],
     ];
 
     public function __construct(private Database $db,private Registry $registry) {}
@@ -36,8 +36,9 @@ final class FulfillmentFiles
     {
         if(!array_key_exists('files',$result))return;
         $type=in_array($job['operation'],['create_document','document_status','cancel_document'],true)?'document':(in_array($job['operation'],['create_shipment','shipment_status','cancel_shipment'],true)?'shipment':null);
+        if(in_array($job['operation'],ReturnShipments::OPERATIONS,true))$type='return_shipment';
         if(!$type||!is_array($result['files'])||count($result['files'])>2||!$this->db->pdo->inTransaction())throw new \RuntimeException('Unexpected fulfillment files.');
-        $table=$type==='document'?'documents':'shipments';
+        $table=['document'=>'documents','shipment'=>'shipments','return_shipment'=>'return_shipments'][$type];
         if(!$this->db->one("SELECT id FROM $table WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]))throw new \RuntimeException('Fulfillment record missing.');
         foreach($result['files'] as $kind=>$encoded){
             $mime=self::TYPES[$type][$kind]??null;
@@ -50,7 +51,7 @@ final class FulfillmentFiles
     public function rows(int $tenant,string $module): array
     {
         $this->registry->require($tenant,$module);
-        return $this->db->all('SELECT f.id,f.record_id,f.kind,f.created_at FROM fulfillment_files f JOIN connections c ON c.tenant_id=f.tenant_id AND c.id=f.connection_id WHERE f.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY f.id DESC LIMIT 500',[$tenant,$module]);
+        return $this->db->all('SELECT f.id,f.record_type,f.record_id,f.kind,f.created_at FROM fulfillment_files f JOIN connections c ON c.tenant_id=f.tenant_id AND c.id=f.connection_id WHERE f.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY f.id DESC LIMIT 500',[$tenant,$module]);
     }
 
     public function read(int $tenant,string $module,int $id): array
