@@ -13,7 +13,10 @@ final class ApiTokens
         $name=trim($name);
         if($name===''||strlen($name)>120||!$scopes||array_diff($scopes,self::SCOPES))throw new \InvalidArgumentException('API anahtarı bilgileri geçersiz.');
         $token='kp_'.bin2hex(random_bytes(32));
-        $this->db->execute('INSERT INTO api_tokens(tenant_id,name,token_hash,scopes) VALUES(?,?,?,?)',[$tenant,$name,hash('sha256',$token),json_encode(array_values(array_unique($scopes)),JSON_THROW_ON_ERROR)]);
+        $this->db->transaction(function()use($tenant,$name,$token,$scopes){
+            (new PlanLimits($this->db))->enforce($tenant,'api_tokens');
+            $this->db->execute('INSERT INTO api_tokens(tenant_id,name,token_hash,scopes) VALUES(?,?,?,?)',[$tenant,$name,hash('sha256',$token),json_encode(array_values(array_unique($scopes)),JSON_THROW_ON_ERROR)]);
+        });
         return $token;
     }
 

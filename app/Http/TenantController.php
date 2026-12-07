@@ -59,7 +59,7 @@ final class TenantController {
     private function mutate(string $route): array {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
         if(in_array($route,['categories','brands','warehouses'],true)&&$action==='delete'){(new \KodPazar\Domain\CatalogRemoval($db))->named($t,$route,(int)$p['id']);return [];}
-        if(in_array($route,['categories','brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);return [];}
+        if(in_array($route,['categories','brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->transaction(function()use($db,$route,$t,$name){if($route==='warehouses')(new \KodPazar\Core\PlanLimits($db))->enforce($t,'warehouses');$db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);});return [];}
         if($route==='products'&&$action==='import'){
             $file=$_FILES['catalog']??[];
             if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'CSV dosyası seçin.');
@@ -106,7 +106,7 @@ final class TenantController {
             if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[]);return [];}
             if($action==='role-assign'){$roles->assign($t,(int)$p['user_id'],(int)$p['role_id']);return [];}
             if($action==='toggle'){$db->execute("UPDATE users SET active=1-active WHERE tenant_id=? AND id=? AND role='staff'",[$t,(int)$p['id']]);return [];}
-            $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$pass=(string)($p['password']??'');if(!$email||strlen($pass)<12||strlen($pass)>72)throw new \InvalidArgumentException('E-posta ve 12–72 bayt parola gerekli.');$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'staff')",[$t,$email,password_hash($pass,PASSWORD_DEFAULT)]);return [];
+            $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$pass=(string)($p['password']??'');if(!$email||strlen($pass)<12||strlen($pass)>72)throw new \InvalidArgumentException('E-posta ve 12–72 bayt parola gerekli.');$db->transaction(function()use($db,$t,$email,$pass){(new \KodPazar\Core\PlanLimits($db))->enforce($t,'staff');$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'staff')",[$t,$email,password_hash($pass,PASSWORD_DEFAULT)]);});return [];
         }
         throw new HttpError(405,'İşlem desteklenmiyor.');
     }

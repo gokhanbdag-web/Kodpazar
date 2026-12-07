@@ -230,6 +230,26 @@ while($worker->runOne()){}
 check($lifecycle->rows(1,'shipping-fixture')[0]['status']==='cancelled','confirmed shipment cancellation recorded');
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
+
+if($mode==='saas'){
+    $limits=new \KodPazar\Core\PlanLimits($db);
+    $limits->save(1,['staff'=>'1','warehouses'=>'2','variants'=>'1','api_tokens'=>'0']);
+    try{$cat->addVariant(1,$local,['sku'=>'LIMIT','price'=>'1','attributes'=>'{}']);$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'variant plan limit enforced');
+    try{$tokens->issue(1,'Blocked',['products.read']);$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'API token plan limit enforced');
+    $limits->save(1,[]);
+    $db->execute('UPDATE plans SET monthly_price=100 WHERE id=1');
+    $coupons=new \KodPazar\Domain\Coupons($db);
+    $coupons->create('TEST25',25,1,null);
+    $couponPayment=$billing->request(1,1,'TEST25');
+    check($db->one('SELECT amount FROM subscription_payments WHERE id=?',[$couponPayment])['amount']==='75.00','coupon discount calculated');
+    try{$billing->request(2,1,'TEST25');$denied=false;}catch(Throwable $e){$denied=true;}
+    check($denied,'reserved coupon limit prevents reuse');
+    $billing->cancel(1,$couponPayment);
+    $otherPayment=$billing->request(2,1,'TEST25');
+    check($db->one('SELECT amount FROM subscription_payments WHERE id=?',[$otherPayment])['amount']==='75.00','cancelled payment releases coupon capacity');
+}
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

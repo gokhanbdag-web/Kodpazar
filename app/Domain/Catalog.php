@@ -12,6 +12,7 @@ final class Catalog {
         return $this->db->transaction(function()use($tenant,$input,$name,$sku,$cost,$price){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             if(Mode::saas($this->config)) {$limit=$this->db->one('SELECT p.product_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=? AND p.active=1 AND s.status IN (\'active\',\'trial\') AND (s.ends_at IS NULL OR s.ends_at>NOW())',[$tenant]);$count=$this->db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$tenant]);if(!$limit||($limit['product_limit']!==null&&(int)$count['n']>=(int)$limit['product_limit'])) throw new HttpError(403,'Ürün limiti veya abonelik durumu uygun değil.');}
+            (new \KodPazar\Core\PlanLimits($this->db))->enforce($tenant,'variants');
             $this->db->execute('INSERT INTO products(tenant_id,category_id,brand_id,sku,name,description,cost,price) VALUES(?,?,?,?,?,?,?,?)',[$tenant,(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$sku,$name,(string)($input['description']??''),$cost,$price]);$id=$this->db->id();
             $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$id,$sku,trim((string)($input['barcode']??''))?:null,'{}',$price]);return $id;
         });
@@ -20,6 +21,7 @@ final class Catalog {
         $sku=trim((string)$input['sku']);if($sku===''||strlen($sku)>100) throw new \InvalidArgumentException('SKU zorunlu.');
         $attrs=json_decode((string)($input['attributes']??'{}'),true,512,JSON_THROW_ON_ERROR);if(!is_array($attrs)) throw new \InvalidArgumentException('Geçersiz varyasyon.');
         $this->db->transaction(function()use($tenant,$product,$sku,$input,$attrs){
+            (new \KodPazar\Core\PlanLimits($this->db))->enforce($tenant,'variants');
             $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$product,$sku,trim((string)($input['barcode']??''))?:null,json_encode($attrs,JSON_THROW_ON_ERROR),self::money($input['price'])]);
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price');
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_stock');

@@ -17,15 +17,17 @@ final class SaasController
         if($route==='billing'){
             $billing=new SubscriptionBilling($db);
             if($post){
-                if($platform&&$action==='confirm')$billing->confirm($id,(string)($_POST['reference']??''));
-                elseif(!$platform&&$action==='request')$billing->request($tenant,(int)($_POST['plan_id']??0));
+                if($platform&&$action==='coupon-create')(new \KodPazar\Domain\Coupons($db))->create((string)$_POST['code'],(int)$_POST['percent'],trim((string)($_POST['max_uses']??''))===''?null:(int)$_POST['max_uses'],trim((string)($_POST['expiry']??''))?:null);
+                elseif($platform&&$action==='coupon-toggle')(new \KodPazar\Domain\Coupons($db))->toggle($id);
+                elseif($platform&&$action==='confirm')$billing->confirm($id,(string)($_POST['reference']??''));
+                elseif(!$platform&&$action==='request')$billing->request($tenant,(int)($_POST['plan_id']??0),(string)($_POST['coupon']??''));
                 elseif(!$platform&&$action==='cancel')$billing->cancel($tenant,$id);
                 else throw new HttpError(405,'İşlem desteklenmiyor.');
                 Audit::record($db,$user,'billing.'.$action);
                 $_SESSION['flash']='Ödeme kaydı güncellendi.';
                 View::redirect('billing');
             }
-            View::render('billing',['title'=>'Abonelik ödemeleri','platform'=>$platform,'rows'=>$billing->rows($tenant),'plans'=>$platform?[]:$db->all("SELECT id,CONCAT(name,' - ',monthly_price,' TL') name FROM plans WHERE active=1 ORDER BY id")],$menu,$user);
+            View::render('billing',['title'=>'Abonelik ödemeleri','platform'=>$platform,'coupons'=>$platform?(new \KodPazar\Domain\Coupons($db))->rows():[],'rows'=>$billing->rows($tenant),'plans'=>$platform?[]:$db->all("SELECT id,CONCAT(name,' - ',monthly_price,' TL') name FROM plans WHERE active=1 ORDER BY id")],$menu,$user);
             return;
         }
         $support=new SupportTickets($db);

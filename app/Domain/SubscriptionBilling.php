@@ -8,16 +8,19 @@ final class SubscriptionBilling
 {
     public function __construct(private Database $db) {}
 
-    public function request(int $tenant,int $plan): int
+    public function request(int $tenant,int $plan,string $code=''): int
     {
-        return $this->db->transaction(function()use($tenant,$plan){
+        return $this->db->transaction(function()use($tenant,$plan,$code){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $package=$this->db->one('SELECT monthly_price FROM plans WHERE id=? AND active=1',[$plan]);
             if(!$package)throw new HttpError(404,'Paket bulunamadı.');
             $existing=$this->db->one("SELECT id FROM subscription_payments WHERE tenant_id=? AND status='pending'",[$tenant]);
             if($existing)throw new HttpError(409,'Bekleyen ödeme talebiniz bulunmaktadır.');
-            $this->db->execute('INSERT INTO subscription_payments(tenant_id,plan_id,amount) VALUES(?,?,?)',[$tenant,$plan,$package['monthly_price']]);
-            return $this->db->id();
+            $coupon=trim($code)!==''?(new Coupons($this->db))->reserve($code,$tenant,$package['monthly_price']):null;
+            $this->db->execute('INSERT INTO subscription_payments(tenant_id,plan_id,amount) VALUES(?,?,?)',[$tenant,$plan,$coupon['amount']??$package['monthly_price']]);
+            $id=$this->db->id();
+            if($coupon)$this->db->execute('INSERT INTO coupon_redemptions(payment_id,coupon_id,tenant_id,original_amount,discount_amount) VALUES(?,?,?,?,?)',[$id,$coupon['id'],$tenant,$coupon['original'],$coupon['discount']]);
+            return $id;
         });
     }
 
