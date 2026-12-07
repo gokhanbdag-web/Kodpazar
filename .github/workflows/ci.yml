@@ -16,7 +16,7 @@ jobs:
         ports: ['3306:3306']
         options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=10
     env:
-      KODPAZAR_STORAGE: ${{ runner.temp }}/kodpazar-browser
+      KODPAZAR_STORAGE: /tmp/kodpazar-browser
       KP_BROWSER_FIXTURE: '1'
     steps:
       - uses: actions/checkout@v4
