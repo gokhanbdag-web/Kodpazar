@@ -63,7 +63,9 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; takip numarası, durum sorgusu ve iptal sözleşmesi; sağlayıcı PDF/PNG etiket arşivi; iade gönderisi oluşturma eksik |
 | Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu, gerçek sipariş ve modül ölçütü MySQL testleri |
 | Dinamik modül dashboard kartları | Kodlandı | Bağlantı, iş, hata, manifest tanımlı sum/latest ölçütler; yalnız etkin ve yetkili modüller |
-| Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, kayıtlı maliyet/komisyon/kargo ve tahmini katkı; hakediş/mutabakat ve ayrıntılı maliyet modeli eksik |
+| Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, maliyet, komisyon/kargo, katkı; manuel sipariş hakediş/vade/doğrulama/fark, genel giderler, ürün/varyasyon/kategori/marka raporu ve stok değerlemesi; sağlayıcı kaynaklı otomatik hakediş, parçalı hakediş, mağaza finansı ve maliyet dağıtımı açık |
+| Bildirim merkezi | Kısmi | Domain olaylarından yetkiye göre sipariş/stok bildirimi, kullanıcı bazlı okundu; hata, kritik stok, e-posta ve SaaS süre bildirimleri açık |
+| Modül yükleme ve yönetimi ayrı sayfalar | Kodlandı | Yönetim ve imzalı ZIP yükleme ayrı rotalar, kişiselde owner ve SaaS platform yetkisi |
 | Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | CSV, gerçek XLSX, tarayıcıdan PDF kaydetme, kart sıralama/gizleme ve üç genişlik seçeneği; doğrudan PDF dosyası eksik |
 | Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Yerel Bootstrap ve ortak stil; Chromium davranış testleri var, görsel tasarım onayı açık |
 | Responsive yan menü | Kodlandı | Chromium menü kapatma hatası bulundu ve 7ba112f commit'inde düzeltildi; d5e215b matrisi başarılı |

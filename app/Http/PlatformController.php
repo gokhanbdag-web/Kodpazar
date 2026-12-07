@@ -9,7 +9,7 @@ final class PlatformController {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
         if(in_array($route,['billing','support'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}
         if($route==='registrations'){RegistrationController::platformPage($this->db,$this->user,$this->menu,$post);return;}
-        if($route==='packages'){PackageController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}
+        if(in_array($route,['packages','package-upload'],true)){PackageController::handle($this->db,$this->config,$this->user,$this->menu,$post,$route);return;}
         if($post){$this->mutate($route);Audit::record($this->db,$this->user,'platform.'.$route);$_SESSION['flash']='Kaydedildi.';View::redirect($route);}
         switch($route){
             case 'platform': $data=['title'=>'Platform genel bakış','metrics'=>['Firmalar'=>$this->db->one('SELECT COUNT(*) n FROM tenants')['n'],'Aktif abonelikler'=>$this->db->one("SELECT COUNT(*) n FROM subscriptions WHERE status IN ('active','trial') AND (ends_at IS NULL OR ends_at>NOW())")['n'],'Kurulu modüller'=>$this->db->one('SELECT COUNT(*) n FROM modules WHERE installed=1')['n']]];$view='platform';break;

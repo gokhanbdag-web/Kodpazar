@@ -60,6 +60,10 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('products');
     assert.ok(await page.getByText('Fixture item', { exact: true }).count(), 'tenant product visible');
     await open('orders');
+    await open('attributes');
+    await open('returns');
+    await open('notifications');
+    await open('finance');
     await page.setViewportSize({ width: 390, height: 844 });
     await open('dashboard');
     await page.locator('[data-menu]').click();

@@ -19,7 +19,7 @@ final class Permissions
     {
         if (($user['role'] ?? '') === 'owner') return true;
         if (($user['role'] ?? '') !== 'staff') return false;
-        if ($route === 'profile') return true;
+        if (in_array($route,['profile','notifications'],true)) return true;
         $group = [
             'dashboard'=>'dashboard','reports'=>'reports',
             'products'=>'catalog','product'=>'catalog','product-image'=>'catalog','categories'=>'catalog','brands'=>'catalog','attributes'=>'catalog',

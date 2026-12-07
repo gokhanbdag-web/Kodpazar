@@ -10,7 +10,7 @@ final class TenantController {
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
         if(in_array($route,['billing','support'],true)){SaasController::handle($db,$this->config,$this->user,$this->menu,$route,$post);return;}
-        \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&($_POST['action']??'')==='dashboard-layout'));
+        \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&($_POST['action']??'')==='dashboard-layout')&&$route!=='notifications');
         if($post&&Mode::saas($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
         if($route==='dashboard'&&$post&&($_POST['action']??'')==='dashboard-layout'){
             \KodPazar\Core\Permissions::enforce($this->user,'dashboard',false);
@@ -27,12 +27,14 @@ final class TenantController {
             if($_GET['export']==='xlsx')$reports->exportXlsx($t,$since);else $reports->exportCsv($t,$since);
             return;
         }
-        if($route==='packages'){PackageController::handle($db,$this->config,$this->user,$this->menu,$post);return;}
-        if(in_array($route,['staff','company','modules','audit','subscription','api-keys'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
+        if(in_array($route,['packages','package-upload'],true)){PackageController::handle($db,$this->config,$this->user,$this->menu,$post,$route);return;}
+        if(in_array($route,['staff','company','modules','audit','subscription','api-keys','finance'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
         if($route==='subscription'&&!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(str_starts_with($route,'integration:')){$this->integration(substr($route,12),$post);return;}
         if($post){$params=$this->mutate($route);Audit::record($db,$this->user,'tenant.'.$route);$_SESSION['flash']='İşlem kaydedildi.';View::redirect($route,$params);}
         switch($route){
+            case 'notifications':$this->render('notifications',['title'=>'Bildirimler','rows'=>(new \KodPazar\Domain\Notifications($db))->rows($t,$this->user)]);return;
+            case 'finance':$settlements=new \KodPazar\Domain\Settlements($db,$this->registry);$this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t)]);return;
             case 'dashboard':case 'reports': $this->dashboard($route);return;
             case 'attributes':$attributes=new \KodPazar\Domain\Attributes($db);$this->render('attributes',['title'=>'Ürün nitelikleri','attributes'=>$attributes->rows($t),'rules'=>$attributes->rules($t),'categories'=>$this->rows('categories')]);return;
             case 'categories':$this->render('categories',['title'=>'Kategoriler','rows'=>$this->rows('categories')]);return;
@@ -66,6 +68,15 @@ final class TenantController {
     private function mutate(string $route): array {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
         if(in_array($route,['categories','brands','warehouses'],true)&&$action==='delete'){(new \KodPazar\Domain\CatalogRemoval($db))->named($t,$route,(int)$p['id']);return [];}
+        if($route==='notifications'&&$action==='read'){(new \KodPazar\Domain\Notifications($db))->read($t,$this->user,(int)$p['id']);return [];}
+        if($route==='finance'){
+            $settlements=new \KodPazar\Domain\Settlements($db,$this->registry);
+            if($action==='settlement-add')$settlements->create($t,(int)$p['order_id'],(string)$p['reference'],(string)$p['amount'],(string)$p['date'],(string)($p['description']??''));
+            elseif($action==='settlement-confirm')$settlements->confirm($t,(int)$p['id'],(string)$p['amount'],(string)$p['date']);
+            elseif($action==='expense-add')(new \KodPazar\Domain\Expenses($db))->add($t,(string)$p['category'],(string)$p['amount'],(string)$p['date'],(string)$p['description']);
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return [];
+        }
         if($route==='attributes'){
             $attributes=new \KodPazar\Domain\Attributes($db);
             if($action==='attribute-add')$attributes->create($t,(string)$p['name'],($p['variation']??'')==='1');
@@ -208,6 +219,13 @@ final class TenantController {
         $layout=new \KodPazar\Domain\DashboardPreferences($db);
         $preferences=$layout->read($t,(int)$this->user['id']);
         $modules=$layout->arrange($modules,$preferences);
-        $this->render('dashboard',['finance'=>$finance,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'route'=>$route]);
+        $analytics=new \KodPazar\Domain\Analytics($db);
+        $breakdowns=[];$stock=[];$returnReport=[];$expenseTotals=[];
+        if(\KodPazar\Core\Permissions::allows($this->user,'reports')){
+            foreach(['product'=>'Ürün','variant'=>'Varyasyon','category'=>'Kategori','brand'=>'Marka'] as $key=>$label)$breakdowns[$label]=$analytics->sales($t,$since,$key);
+            $stock=$analytics->stock($t);$returnReport=$analytics->returns($t,$since);
+            $expenseTotals=(new \KodPazar\Domain\Expenses($db))->totals($t,$since);
+        }
+        $this->render('dashboard',['finance'=>\KodPazar\Core\Permissions::allows($this->user,'reports')?$finance:null,'breakdowns'=>$breakdowns,'stockReport'=>$stock,'returnReport'=>$returnReport,'expenseTotals'=>$expenseTotals,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'route'=>$route]);
     }
 }

@@ -443,6 +443,19 @@ $returnRequests->advance(2,$requestId,$opsUser,'receive',false);
 $returnRequests->advance(2,$requestId,$opsUser,'complete',false,'attr-return-fixture');
 check($returnRequests->rows(2)[0]['status']==='completed','return workflow recorded');
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===7,'damaged return does not increase sellable stock');
+$expenses=new \KodPazar\Domain\Expenses($db);
+$expenses->add(2,'advertising','25','2026-01-01','Fixture advertising');
+check(count($expenses->rows(2))===1&&$expenses->rows(1)===[],'operating expenses tenant isolated');
+$analytics=new \KodPazar\Domain\Analytics($db);
+check(count($analytics->stock(2))===1&&count($analytics->sales(2,date('Y-m-d H:i:s',strtotime('-1 day')),'product'))>=1,'stock and product analytics use actual records');
+$notify=new \KodPazar\Domain\Notifications($db);
+$noticeUser=['id'=>$userId,'role'=>'owner'];
+$notices=$notify->rows(2,$noticeUser);
+check(count($notices)>0,'domain notifications available');
+$notify->read(2,$noticeUser,(int)$notices[0]['id']);
+check($notify->rows(2,$noticeUser)[0]['read_at']!==null,'notification read state saved');
+try{$notify->read(1,$noticeUser,(int)$notices[0]['id']);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'notification tenant scope');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
