@@ -36,7 +36,7 @@ final class TenantController {
             case 'products':$import=$_SESSION['catalog_import']??null;unset($_SESSION['catalog_import']);$this->render('products',['import'=>$import,'title'=>'Ürünler','rows'=>$this->rows('products'),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
             case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT * FROM variants WHERE tenant_id=? AND product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$db->all('SELECT l.*,c.name FROM listings l JOIN connections c ON c.tenant_id=l.tenant_id AND c.id=l.connection_id WHERE l.tenant_id=? AND l.product_id=?',[$t,$id])]);return;
             case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>$db->all('SELECT * FROM stock_movements WHERE tenant_id=? ORDER BY id DESC LIMIT 100',[$t])]);return;
-            case 'orders':$this->render('orders',['title'=>'Siparişler','rows'=>$this->rows('orders'),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses')]);return;
+            case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$this->render('orders',['title'=>'Siparişler','rows'=>$this->rows('orders'),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
             case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
             case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>$db->one('SELECT * FROM tenants WHERE id=?',[$t])]);return;
@@ -74,7 +74,13 @@ final class TenantController {
         if($route==='inventory'){$stock=new Inventory($db);if($action==='reserve'||$action==='release'){ $quantity=(int)$p['quantity'];if($quantity<1)throw new \InvalidArgumentException('Miktar pozitif olmalıdır.');(new Reservations($db))->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],$action==='reserve'?$quantity:-$quantity);return [];}if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}
         if($route==='orders'){
             $orders=new Orders($db);
-            if(in_array($action,['pay','cancel'],true))$orders->transition($t,(int)$p['id'],$action);
+            if($action==='return'){
+                $item=(int)($p['item_id']??0);
+                $line=$db->one('SELECT order_id FROM order_items WHERE tenant_id=? AND id=?',[$t,$item]);
+                if(!$line)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
+                (new \KodPazar\Domain\OrderReturns($db))->record($t,(int)$line['order_id'],$item,(int)($p['quantity']??0),($p['restock']??'')==='1',(string)($p['reference']??''));
+            }
+            elseif(in_array($action,['pay','cancel'],true))$orders->transition($t,(int)$p['id'],$action);
             elseif($action==='create')$orders->recordMany($t,'manual',(string)$p['external_id'],$p['lines']??[],$p,(string)($p['status']??'pending'));
             else throw new HttpError(405,'İşlem desteklenmiyor.');
             return [];

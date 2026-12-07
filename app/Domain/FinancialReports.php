@@ -27,6 +27,11 @@ final class FinancialReports
             [$tenant,$tenant,$since]
         );
         $all=$this->db->one("SELECT COUNT(*) n FROM orders o LEFT JOIN order_details d ON d.tenant_id=o.tenant_id AND d.order_id=o.id WHERE o.tenant_id=? AND o.status='paid' AND COALESCE(d.paid_at,o.created_at)>=?",[$tenant,$since]);
+        $returns=$this->db->one('SELECT COALESCE(SUM(refund_amount),0) refund,COALESCE(SUM(vat_adjustment),0) return_vat,COALESCE(SUM(recovered_cost),0) recovered_cost FROM order_returns WHERE tenant_id=? AND created_at>=?',[$tenant,$since]);
+        $rows['refund']=$returns['refund'];
+        $rows['return_vat']=$returns['return_vat'];
+        $rows['recovered_cost']=$returns['recovered_cost'];
+        $rows['contribution']=round((float)$rows['contribution']-(float)$returns['refund']+(float)$returns['return_vat']+(float)$returns['recovered_cost'],2);
         $rows['excluded']=max(0,(int)$all['n']-(int)$rows['orders']);
         return $rows;
     }

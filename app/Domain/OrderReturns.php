@@ -1,0 +1,52 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\{Database,HttpError};
+
+final class OrderReturns
+{
+    public function __construct(private Database $db) {}
+
+    /**
+     * Record an externally confirmed refund. This does not move money or issue a tax document.
+     * Stock is restored only if the operator confirms the item was physically received.
+     */
+    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference): int
+    {
+        $reference=trim($reference);
+        if($quantity<1||$reference===''||strlen($reference)>190)throw new \InvalidArgumentException('İade miktarı ve doğrulama referansı gerekli.');
+        return $this->db->transaction(function()use($tenant,$order,$item,$quantity,$restock,$reference){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $previous=$this->db->one('SELECT * FROM order_returns WHERE tenant_id=? AND reference=?',[$tenant,$reference]);
+            if($previous){
+                if((int)$previous['order_id']!==$order||(int)$previous['item_id']!==$item||(int)$previous['quantity']!==$quantity||(bool)$previous['restocked']!==$restock)throw new HttpError(409,'İade referansı farklı bir işlemde kullanılmış.');
+                return (int)$previous['id'];
+            }
+            $current=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]);
+            if(!$current||$current['status']!=='paid')throw new HttpError(409,'İade yalnız ödenmiş siparişe kaydedilebilir.');
+            $line=$this->db->one('SELECT i.quantity,i.unit_price,i.variant_id,d.warehouse_id,d.unit_cost,d.vat_rate FROM order_items i JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE i.tenant_id=? AND i.order_id=? AND i.id=?',[$tenant,$order,$item]);
+            if(!$line)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
+            $returned=(int)$this->db->one('SELECT COALESCE(SUM(quantity),0) n FROM order_returns WHERE tenant_id=? AND order_id=? AND item_id=?',[$tenant,$order,$item])['n'];
+            if($quantity>(int)$line['quantity']-$returned)throw new HttpError(422,'İade miktarı kalan sipariş adedinden fazla.');
+            $unit=Money::minor($line['unit_price']);$refund=Money::multiply($unit,$quantity);$rate=Money::minor($line['vat_rate']);
+            $previousGross=$returned?Money::multiply($unit,$returned):0;
+            $vat=Money::includedVat($previousGross+$refund,$rate)-Money::includedVat($previousGross,$rate);
+            $cost=$restock?Money::multiply(Money::minor($line['unit_cost']),$quantity):0;
+            $this->db->execute('INSERT INTO order_returns(tenant_id,order_id,item_id,quantity,refund_amount,vat_adjustment,recovered_cost,restocked,reference) VALUES(?,?,?,?,?,?,?,?,?)',[$tenant,$order,$item,$quantity,Money::decimal($refund),Money::decimal($vat),Money::decimal($cost),(int)$restock,$reference]);
+            $id=$this->db->id();
+            if($restock)(new Inventory($this->db))->change($tenant,(int)$line['variant_id'],(int)$line['warehouse_id'],$quantity,'return:'.$id);
+            return $id;
+        });
+    }
+
+    public function lines(int $tenant): array
+    {
+        return $this->db->all("SELECT i.id,i.order_id,i.quantity,i.unit_price,o.external_id,v.sku,i.quantity-COALESCE((SELECT SUM(r.quantity) FROM order_returns r WHERE r.tenant_id=i.tenant_id AND r.item_id=i.id),0) remaining FROM order_items i JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.order_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.item_id=i.id AND d.order_id=i.order_id WHERE i.tenant_id=? AND o.status='paid' HAVING remaining>0 ORDER BY i.id DESC LIMIT 500",[$tenant]);
+    }
+
+    public function rows(int $tenant): array
+    {
+        return $this->db->all('SELECT r.*,o.external_id,v.sku FROM order_returns r JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=? ORDER BY r.id DESC LIMIT 200',[$tenant]);
+    }
+}

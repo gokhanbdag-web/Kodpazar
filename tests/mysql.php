@@ -159,6 +159,21 @@ check($imported===$inbound->apply(1,'fixture-module',(int)$inboundRow['id']),'in
 check($db->one('SELECT sku FROM products WHERE tenant_id=1 AND id=?',[$imported])['sku']==='X3','normalized inbound catalog');
 try{$inbound->apply(2,'fixture-module',(int)$inboundRow['id']);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'inbound tenant isolation');
+
+$returnService=new \KodPazar\Domain\OrderReturns($db);
+$item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$a])['id'];
+$before=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity'];
+$returnId=$returnService->record(1,$a,$item,1,true,'fixture-return');
+check($returnId===$returnService->record(1,$a,$item,1,true,'fixture-return'),'return idempotent');
+check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$before+1,'restocked return increases stock once');
+try{$returnService->record(1,$a,$item,2,true,'too-many');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'return cannot exceed remaining quantity');
+try{$returnService->record(2,$a,$item,1,true,'wrong-tenant');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'return is tenant-scoped');
+try{$orders->transition(1,$a,'cancel');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'cannot fully cancel partially returned order');
+$totals=(new \KodPazar\Domain\FinancialReports($db))->totals(1,date('Y-m-d H:i:s',strtotime('-1 day')));
+check((float)$totals['refund']===20.0&&(float)$totals['recovered_cost']===10.0&&(float)$totals['contribution']===10.0,'returns adjust contribution');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

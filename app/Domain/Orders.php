@@ -65,6 +65,7 @@ final class Orders
             if(!$order)throw new HttpError(404,'Sipariş bulunamadı.');
             if(($action==='pay'&&$order['status']==='paid')||($action==='cancel'&&$order['status']==='cancelled'))return;
             if(($action==='pay'&&$order['status']!=='pending')||($action==='cancel'&&!in_array($order['status'],['pending','paid'],true)))throw new HttpError(409,'Sipariş durumu işleme uygun değil.');
+            if($action==='cancel'&&$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$id]))throw new HttpError(409,'İade kaydı bulunan sipariş bütünüyle iptal edilemez.');
             if($action==='cancel'&&($this->db->one('SELECT id FROM documents WHERE tenant_id=? AND order_id=?',[$tenant,$id])||$this->db->one('SELECT id FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$id])))throw new HttpError(409,'Belge veya gönderi işlemi bulunan sipariş önce uzlaştırılmalıdır.');
             $items=$this->db->all('SELECT i.id,i.variant_id,i.quantity,d.warehouse_id,d.reserved FROM order_items i LEFT JOIN order_line_details d ON d.item_id=i.id AND d.tenant_id=i.tenant_id AND d.order_id=i.order_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.variant_id,d.warehouse_id,i.id',[$tenant,$id]);
             if(!$items)throw new HttpError(409,'Sipariş kalemleri eksik.');
