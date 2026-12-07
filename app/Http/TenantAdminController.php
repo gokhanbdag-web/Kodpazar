@@ -10,7 +10,7 @@ final class TenantAdminController extends TenantContext
         switch($route){
             case 'system-health':$this->render('system_health',['title'=>'Sistem durumu','health'=>(new \KodPazar\Core\SystemHealth($db,$this->config))->snapshot($t)]);return;
             case 'notifications':$this->render('notifications',['title'=>'Bildirimler','preferences'=>(new \KodPazar\Domain\NotificationPreferences($db))->rows($this->user),'rows'=>(new \KodPazar\Domain\Notifications($db))->rows($t,$this->user)]);return;
-            case 'finance':$settlements=new \KodPazar\Domain\Settlements($db,$this->registry);$this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'receipts'=>(new \KodPazar\Domain\SettlementReceipts($db,$this->registry))->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t)]);return;
+            case 'finance':$settlements=new \KodPazar\Domain\Settlements($db,$this->registry);$this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'receipts'=>(new \KodPazar\Domain\SettlementReceipts($db,$this->registry))->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t),'obligations'=>(new \KodPazar\Domain\FinanceObligations($db))->rows($t),'obligationTotals'=>(new \KodPazar\Domain\FinanceObligations($db))->totals($t),'financePayments'=>(new \KodPazar\Domain\FinancePayments($db))->rows($t)]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
             case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
             case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>(new \KodPazar\Domain\CompanyProfile($db))->read($t)]);return;
@@ -39,6 +39,8 @@ final class TenantAdminController extends TenantContext
             elseif($action==='settlement-confirm')$settlements->confirm($t,(int)$p['id'],(string)$p['amount'],(string)$p['date']);
             elseif($action==='settlement-receipt')(new \KodPazar\Domain\SettlementReceipts($db,$this->registry))->add($t,(int)$p['id'],(string)$p['receipt_reference'],(string)$p['amount'],(string)$p['date']);
             elseif($action==='settlement-close')(new \KodPazar\Domain\SettlementReceipts($db,$this->registry))->close($t,(int)$p['id']);
+            elseif($action==='obligation-add')(new \KodPazar\Domain\FinanceObligations($db))->create($t,(string)$p['direction'],(string)$p['reference'],(string)$p['counterparty'],(string)$p['amount'],(string)$p['date'],(string)($p['description']??''));
+            elseif($action==='obligation-payment')(new \KodPazar\Domain\FinancePayments($db))->record($t,(int)$p['id'],(string)$p['reference'],(string)$p['amount'],(string)$p['date'],(string)$p['method']);
             elseif($action==='expense-add')(new \KodPazar\Domain\Expenses($db))->add($t,(string)$p['category'],(string)$p['amount'],(string)$p['date'],(string)$p['description']);
             else throw new HttpError(405,'İşlem desteklenmiyor.');
             return [];

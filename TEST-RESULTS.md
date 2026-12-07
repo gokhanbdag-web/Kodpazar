@@ -36,3 +36,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - db1c060: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47915781002), dört matris; parçalı gönderi ve etiketler.
 
 - 9a2b728: [CI başarısız](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47916695147), dört matris uzak iade testinden önce stokun tükenmesi nedeniyle durdu. Yeni fixture stok sayımı ve yetersiz stokta inceleme testi eklendi; yeni head ayrı doğrulanır.
+
+- `f1827c0`: PR CI 47917517620 dört matris başarılı; stok yetersizliği geri alma, uzak kayıt ve otomatik içe alma testleri dahil.

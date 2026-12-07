@@ -865,6 +865,23 @@ check($outbound->deliveries(1)===[],'webhook tenant isolation');
 $outbound->disable(2,(int)$webhook['id']);
 $db->transaction(fn()=>(new \KodPazar\Domain\Events($db))->emit(2,'stock.low',['variant_id'=>$av]));
 check($delivery->tick(fn()=>204)===0,'disabled webhook receives no new events');
+$obligations=new \KodPazar\Domain\FinanceObligations($db);
+$payments=new \KodPazar\Domain\FinancePayments($db);
+$obligation=$obligations->create(2,'receivable','FIN-FIXTURE','Fixture customer','100.00','2020-01-01','Independent receivable');
+check($obligation===$obligations->create(2,'receivable','FIN-FIXTURE','Fixture customer','100.00','2020-01-01','Independent receivable'),'obligation idempotency');
+$payment=$payments->record(2,$obligation,'PAY-FIXTURE','40.00','2020-01-01','bank');
+check($payment===$payments->record(2,$obligation,'PAY-FIXTURE','40.00','2020-01-01','bank'),'payment idempotency');
+try{$payments->record(2,$obligation,'PAY-OVER','60.01','2020-01-01','cash');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'payment cannot exceed outstanding amount');
+try{$payments->record(1,$obligation,'PAY-CROSS','1.00','2020-01-01','cash');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied&&$obligations->rows(1)===[],'finance tenant isolation');
+check($obligations->totals(2)[0]['overdue']==='60.00','overdue balance calculated');
+$payments->record(2,$obligation,'PAY-FINAL','60.00','2020-01-02','cash');
+check($obligations->rows(2)[0]['remaining']==='0.00','partial payments settle obligation');
+$payable=$obligations->create(2,'payable','FIN-PAYABLE','Fixture supplier','20.00','2020-01-02','Independent payable');
+$payments->record(2,$payable,'PAY-OUT','20.00','2020-01-02','bank');
+check(count($payments->rows(2))===3,'receipts and payments recorded independently');
+
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

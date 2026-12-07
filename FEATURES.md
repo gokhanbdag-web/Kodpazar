@@ -112,7 +112,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Pazaryeri ortak altyapısı | Keşif/eşleştirme, otomatik aktarım ve soru-cevap/kampanya nihai görsel/işlevsel kabulü |
 | E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
 | Kargo | Fiyat/desi karşılaştırma, kapıda ödeme, maliyet ve performans |
-| Finans | Genel tahsilat ve ödeme yönetimi |
+| Finans | Genel tahsilat/ödeme görsel ve işlevsel kabulü |
 | Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
@@ -198,3 +198,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Fiziksel stok yetersizliği 409 iş kuralı hatası olarak iletilir; otomatik sipariş aktarımı geri alınır ve inceleme kaydı korunur. Stok sınırı değişmedi.
 
 - Firma sahibi için imzalı dış webhook: opt-in olaylar, şifreli tek gösterim anahtarı, transactional outbox, aynı teslimat kimliğiyle en fazla 5 deneme, etkin firma/abonelik/endpoint kontrolü, HTTPS 443, özel IP/DNS engeli ve IP sabitleme, yönlendirme/proxy kapalı. Yalnız izinli olay metadata alanları gönderilir. Gerçek uzak teslimat değil fixture transport test edilir; sunucu egress politikası ayrıca gereklidir.
+
+- Bağımsız alacak/borç defteri: cari, belge referansı, vade, kalan/gecikmiş tutar, nakit/banka/diğer yöntemle doğrulanmış parçalı tahsilat/ödeme, değişmez ve idempotent kayıt, aşım ve firma izolasyonu. Gerçek para hareketi başlatmaz, sipariş/hakediş/gider raporlarına ikinci kez gelir/gider eklemez. CI sonucu ayrıca doğrulanır.

@@ -7,3 +7,5 @@
 <section class="panel"><h2>İşletme giderleri</h2><div class="table-responsive"><table class="table"><thead><tr><th>Tarih</th><th>Tür</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody><?php foreach($expenses as $e):?><tr><td><?=V::e($e['incurred_on'])?></td><td><?=V::e(Expenses::CATEGORIES[$e['category']])?></td><td><?=V::e($e['description'])?></td><td><?=V::e($e['amount'])?> TL</td></tr><?php endforeach;?></tbody></table></div><?php if(!$expenses):?><div class="empty-state">Henüz gider yok.</div><?php endif;?></section>
 
 <?php if($receipts):?><section class="panel mt-4"><h2>Parçalı tahsilat geçmişi</h2><div class="table-responsive"><table class="table"><thead><tr><th>Hakediş</th><th>Referans</th><th>Tutar</th><th>Tarih</th></tr></thead><tbody><?php foreach($receipts as $r):?><tr><?php foreach(['external_reference','reference','amount','paid_on'] as $key):?><td><?=V::e($r[$key])?></td><?php endforeach;?></tr><?php endforeach;?></tbody></table></div></section><?php endif;?>
+
+<?php require __DIR__.'/finance_obligations.php'; ?>
