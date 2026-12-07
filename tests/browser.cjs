@@ -63,8 +63,9 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('dashboard');
     await page.locator('[data-menu]').click();
     assert.ok(await page.locator('.sidebar').evaluate(el => el.classList.contains('open')), 'mobile menu opens');
-    await page.locator('[data-menu]').click();
+    await page.locator('[data-menu-close]').click();
     assert.ok(!await page.locator('.sidebar').evaluate(el => el.classList.contains('open')), 'mobile menu closes');
+    assert.equal(await page.locator('[data-menu]').getAttribute('aria-expanded'), 'false');
     await logout();
     await login('staff@example.invalid', 'ExamplePassword123!');
     await open('orders');

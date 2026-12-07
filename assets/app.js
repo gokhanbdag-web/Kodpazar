@@ -2,9 +2,20 @@
 const sidebar = document.querySelector('.sidebar');
 const menu = document.querySelector('[data-menu]');
 if (menu && sidebar) {
-  menu.addEventListener('click', () => { sidebar.classList.toggle('open'); });
+  const close = sidebar.querySelector('[data-menu-close]');
+  const setOpen = (open, restoreFocus = false) => {
+    sidebar.classList.toggle('open', open);
+    menu.setAttribute('aria-expanded', String(open));
+    if (open && close) close.focus();
+    if (!open && restoreFocus) menu.focus();
+  };
+  menu.addEventListener('click', () => setOpen(!sidebar.classList.contains('open')));
+  if (close) close.addEventListener('click', () => setOpen(false, true));
   document.addEventListener('click', (event) => {
-    if (sidebar.classList.contains('open') && !sidebar.contains(event.target) && !menu.contains(event.target)) sidebar.classList.remove('open');
+    if (sidebar.classList.contains('open') && !sidebar.contains(event.target) && !menu.contains(event.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && sidebar.classList.contains('open')) setOpen(false, true);
   });
 }
 const personal = document.querySelector('[data-personal]');
