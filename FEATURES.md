@@ -119,7 +119,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri; sağlayıcı doğrulaması modül aşamasında |
-| Sistem/kalite | Core güncelleme, hata ekranı iyileştirmeleri, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
+| Sistem/kalite | Core güncelleme, hata ekranı nihai görsel kabulü, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
 Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıcı değildir. Main'e birleştirme ve modül geliştirme onayı verilmemiştir.
 
@@ -200,3 +200,6 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Firma sahibi için imzalı dış webhook: opt-in olaylar, şifreli tek gösterim anahtarı, transactional outbox, aynı teslimat kimliğiyle en fazla 5 deneme, etkin firma/abonelik/endpoint kontrolü, HTTPS 443, özel IP/DNS engeli ve IP sabitleme, yönlendirme/proxy kapalı. Yalnız izinli olay metadata alanları gönderilir. Gerçek uzak teslimat değil fixture transport test edilir; sunucu egress politikası ayrıca gereklidir.
 
 - Bağımsız alacak/borç defteri: cari, belge referansı, vade, kalan/gecikmiş tutar, nakit/banka/diğer yöntemle doğrulanmış parçalı tahsilat/ödeme, değişmez ve idempotent kayıt, aşım ve firma izolasyonu. Gerçek para hareketi başlatmaz, sipariş/hakediş/gider raporlarına ikinci kez gelir/gider eklemez. CI sonucu ayrıca doğrulanır.
+
+- REST API nitelik/nitelik değeri PATCH ve DELETE: mevcut merkezi nitelik yeniden adlandırma sözleşmesi, firma kapsamı, bağlı değer/kategori kuralı/ürün/varyasyon/eşleştirme silme koruması, bulunamayan üst kayıt 404. Marka ve nitelik mutasyonları için HTTP kabul testleri eklendi. Diğer mutasyonlar ve tam OpenAPI şeması açık.
+- Hata ekranları: HTTP durumuna göre Türkçe başlık, oturum ve mevcut yetkili navigasyonun korunması, güvenli dönüş bağlantısı, 503 Retry-After ve beklenmeyen hatalarda rastgele sunucu log referansı. API başlangıç hataları JSON biçimini korur. 403 tarayıcı regresyonu eklendi. Nihai görsel kabul ve son CI doğrulaması açık.

@@ -8,6 +8,8 @@ final class Application {
         header('X-Content-Type-Options: nosniff');header('X-Frame-Options: DENY');header('Referrer-Policy: same-origin');header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");header('Cache-Control: no-store');
         Security::start();
         $maintenance=null;
+        $user=null;
+        $menu=[];
         try {
             $maintenance=\KodPazar\Core\Maintenance::enter();
             $config=Config::read();$route=(string)($_GET['r']??'dashboard');$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
@@ -87,9 +89,15 @@ final class Application {
             if($route==='dashboard'&&!$post&&!\KodPazar\Core\Permissions::allows($user,'dashboard')) View::redirect('profile');
             $tenant=Auth::tenant($user);$menu=Navigation::build($user,$saas,$registry->available($tenant));
             (new TenantController($db,$config,$user,$menu,$registry))->dispatch($route,$post);
-        }catch(HttpError $e){http_response_code($e->status);if($e->status===503){header('Retry-After: 60');$r=(string)($_GET['r']??'');if(str_starts_with($r,'api/')||in_array($r,['webhook','billing-webhook'],true)){header('Content-Type: application/json; charset=utf-8');echo json_encode(['error'=>$e->getMessage()],JSON_UNESCAPED_UNICODE);return;}}View::render('error',['title'=>'İşlem tamamlanamadı','message'=>$e->getMessage()]);}
-        catch(\InvalidArgumentException|\JsonException $e){http_response_code(422);View::render('error',['title'=>'Bilgileri kontrol edin','message'=>$e->getMessage()]);}
-        catch(\Throwable $e){error_log('KodPazar: '.get_class($e));http_response_code(500);View::render('error',['title'=>'İşlem tamamlanamadı','message'=>'Sistem işlemi tamamlayamadı. Kurulum gereksinimlerini ve sunucu kayıtlarını kontrol edin.']);}
+        }catch(HttpError $e){
+            ErrorResponse::send($e->status,$e->getMessage(),$menu,$user);
+        }catch(\InvalidArgumentException|\JsonException $e){
+            ErrorResponse::send(422,$e instanceof \JsonException?'Geçersiz veri biçimi.':$e->getMessage(),$menu,$user);
+        }catch(\Throwable $e){
+            $reference=bin2hex(random_bytes(8));
+            error_log('KodPazar ['.$reference.']: '.get_class($e));
+            ErrorResponse::send(500,'Sistem işlemi tamamlayamadı. Hata kodunu sistem yöneticisine iletin.',$menu,$user,$reference);
+        }
         finally{if(is_resource($maintenance))fclose($maintenance);}
     }
 }

@@ -11,7 +11,7 @@ final class ApiResources
     public const METHODS=[
         'products'=>['GET','POST','PATCH','DELETE'],'orders'=>['GET','POST'],'stock'=>['GET','POST'],
         'categories'=>['GET','POST','PATCH','DELETE'],'brands'=>['GET','POST','PATCH','DELETE'],
-        'attributes'=>['GET','POST'],'variants'=>['GET','POST','PATCH','DELETE'],
+        'attributes'=>['GET','POST','PATCH','DELETE'],'variants'=>['GET','POST','PATCH','DELETE'],
         'warehouses'=>['GET','POST','PATCH','DELETE'],'returns'=>['GET','POST'],
         'documents'=>['GET','POST'],'shipments'=>['GET','POST'],
     ];
@@ -70,6 +70,7 @@ final class ApiResources
     public function mutate(int $tenant,string $resource,string $method,array $input): array
     {
         if($method==='GET'||!in_array($method,self::METHODS[$resource]??[],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
+        if(isset($input['name'])&&!is_string($input['name']))throw new HttpError(422,'Ad metin olmalıdır.');
         return $this->db->transaction(function()use($tenant,$resource,$method,$input){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $catalog=new Catalog($this->db,$this->config);
@@ -121,8 +122,29 @@ final class ApiResources
                     break;
                 case 'attributes':
                     $service=new Attributes($this->db);
-                    if(isset($input['attribute_id']))$id=$service->value($tenant,$this->id($input,'attribute_id'),$this->name($input));
-                    else $id=$service->create($tenant,$this->name($input),($input['is_variant']??false)===true);
+                    if($method==='POST'){
+                        if(isset($input['attribute_id'])){
+                            $attribute=$this->id($input,'attribute_id');
+                            $this->row($tenant,'catalog_attributes',$attribute);
+                            $id=$service->value($tenant,$attribute,$this->name($input));
+                        }else $id=$service->create($tenant,$this->name($input),($input['is_variant']??false)===true);
+                    }else{
+                        $kind=$input['kind']??'attribute';
+                        if(!in_array($kind,['attribute','attribute_value'],true))throw new HttpError(422,'Geçersiz nitelik türü.');
+                        if($method==='PATCH')$service->rename($tenant,$kind,$id,$this->name($input));
+                        else{
+                            // Existing assignments must not be silently removed, including category rules.
+                            $table=$kind==='attribute'?'catalog_attributes':'catalog_attribute_values';
+                            $this->row($tenant,$table,$id);
+                            $dependencies=$kind==='attribute'
+                                ? ['catalog_attribute_values'=>'attribute_id','category_attributes'=>'attribute_id','product_attribute_values'=>'attribute_id','variant_attribute_values'=>'attribute_id']
+                                : ['product_attribute_values'=>'value_id','variant_attribute_values'=>'value_id'];
+                            foreach($dependencies as $relation=>$column){
+                                if($this->db->one("SELECT 1 FROM $relation WHERE tenant_id=? AND $column=? LIMIT 1",[$tenant,$id]))throw new HttpError(409,'Nitelik kullanılıyor; silinemez.');
+                            }
+                            $service->remove($tenant,$kind,$id);
+                        }
+                    }
                     break;
                 case 'variants':
                     if($method==='POST'){
