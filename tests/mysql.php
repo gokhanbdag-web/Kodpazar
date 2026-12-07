@@ -522,6 +522,20 @@ check((bool)$db->one("SELECT id FROM domain_events WHERE tenant_id=2 AND event_t
 try{$stockTransfer->import(2,$stockFile);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid XLSX rolls back count');
 unlink($stockFile);
+$mfaEmail='mfa-fixture@example.invalid';$mfaPassword='MfaFixturePassword123!';
+$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(2,?,?,'staff')",[$mfaEmail,password_hash($mfaPassword,PASSWORD_DEFAULT)]);
+$mfaUser=$db->id();
+$mfa=new \KodPazar\Core\Mfa($db,$config['key']);$secret=\KodPazar\Core\Totp::generate();
+$code=\KodPazar\Core\Totp::code($secret,intdiv(time(),30));
+$codes=$mfa->enable($mfaUser,$mfaPassword,$secret,$code);
+check(count($codes)===10&&$mfa->enabled($mfaUser),'MFA enrollment and recovery');
+check(!$mfa->verify($mfaUser,$code),'MFA code replay denied');
+check(!$mfa->verify($mfaUser,'bad')&&$mfa->verify($mfaUser,$codes[0])&&!$mfa->verify($mfaUser,$codes[0]),'MFA recovery code one use');
+check(!str_contains($db->one('SELECT secret FROM user_mfa WHERE user_id=?',[$mfaUser])['secret'],$secret),'MFA secret encrypted');
+$mfa->disable($mfaUser,$mfaPassword,$codes[1]);
+check(!$mfa->enabled($mfaUser),'MFA removal requires valid recovery code');
+$profiles=new \KodPazar\Core\UserProfile($db);$profiles->save($mfaUser,'Test user','123');
+check($profiles->read($mfaUser)['display_name']==='Test user','profile display fields saved');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

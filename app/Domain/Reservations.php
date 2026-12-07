@@ -31,6 +31,7 @@ final class Reservations
         if($next<$protected||$next>(int)$row['quantity'])throw new HttpError(422,'Rezervasyon miktarı stok veya sipariş rezervasyonu sınırını aşıyor.');
         $this->db->execute('UPDATE inventory SET reserved=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$keys]);
         (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');
+        (new StockThresholds($this->db))->crossing($tenant,$variant,$warehouse,(int)$row['quantity']-(int)$row['reserved'],(int)$row['quantity']-$next);
         (new Events($this->db))->emit($tenant,'stock.reserved',['variant_id'=>$variant,'warehouse_id'=>$warehouse,'delta'=>$delta,'reserved'=>$next,'available'=>(int)$row['quantity']-$next]);
     }
 }

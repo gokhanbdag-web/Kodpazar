@@ -42,7 +42,11 @@ final class WarehouseOperations
     {
         if($minimum<0||$safety<0)throw new \InvalidArgumentException('Stok sınırı negatif olamaz.');
         $this->db->transaction(function()use($tenant,$variant,$warehouse,$minimum,$safety){
+            $old=(int)($this->db->one('SELECT minimum_stock FROM inventory_policies WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$variant,$warehouse])['minimum_stock']??0);
+            $stock=$this->db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=? FOR UPDATE',[$tenant,$variant,$warehouse]);
+            $available=$stock?(int)$stock['quantity']-(int)$stock['reserved']:0;
             $this->db->execute('INSERT INTO inventory_policies(tenant_id,variant_id,warehouse_id,minimum_stock,safety_stock) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE minimum_stock=VALUES(minimum_stock),safety_stock=VALUES(safety_stock)',[$tenant,$variant,$warehouse,$minimum,$safety]);
+            (new StockThresholds($this->db))->crossing($tenant,$variant,$warehouse,$available,$available,$old);
             (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');
         });
     }

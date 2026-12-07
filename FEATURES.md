@@ -106,7 +106,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Grup | Kalan işler |
 |---|---|
 | Katalog | nitelik/değer yeniden adlandırma, zengin metin editörü, çoklu görsel yükleme ve sürükle-bırak sıralama |
-| Depo/stok | mağazaya özel tahsis, rezervasyon süresi, ayrı hasarlı stok defteri; kritik stok için rezervasyon/politika kaynaklı eşik uyarıları |
+| Depo/stok | mağazaya özel tahsis, rezervasyon süresi, ayrı hasarlı stok defteri |
 | Sipariş | Toplu işlem, otomatik belge/kargo kuralları, parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
 | İade | Kısmi tutar iadesi, sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
 | Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, marj/komisyon fiyat kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
@@ -114,8 +114,8 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Kargo | Varsayılan/mağaza taşıyıcı kuralları, fiyat/desi karşılaştırma, toplu gönderi ve etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
 | Finans | Otomatik/parçalı hakediş, mağaza kârlılığı, sipariş geneli gider/indirim dağıtımı, tahsilat ve ödeme yönetimi, ayrıntılı vergi raporları |
 | Dashboard | Dönem karşılaştırma, özel tarih aralığı, satılmayan ürünler, doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
-| Bildirim | Rezervasyon/politika kaynaklı kritik stok ve işlem hatası bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
-| Kullanıcı/yetki | Profil alanları, yönetici parola sıfırlama, depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı, oturum listesi, 2FA |
+| Bildirim | İşlem hatası bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
+| Kullanıcı/yetki | Yönetici parola sıfırlama, depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı, oturum listesi |
 | SaaS | Aylık/yıllık fiyat seçenekleri, plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları, duyuru, destek önceliği; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Bağımlılık ve sürüm aralığı yönetimi, modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri, dış sisteme imzalı olay teslimi/yeniden deneme; sağlayıcı doğrulaması modül aşamasında |
@@ -128,3 +128,8 @@ Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıc
 - Ürün kopyalama (arşivli, yeni SKU, nitelikler/varyasyon/maliyet; görsel, barkod, stok ve uzak geçmiş kopyalanmaz), güvenli tek/toplu fiziksel silme ve toplu arşiv/aktivasyon kodlandı. Bağlı kayıtlar korunur.
 - Etkin mağazalara toplu yayınlama (250 çift sınırı), çift bazlı hata sonucu ve mevcut uzak kaydı tekrar oluşturmayı engelleme kodlandı.
 - XLSX fiziksel stok sayımı (1000 satır, atomik), sayım dışa aktarımı, stok hareketi filtre/sayfalama, fiziksel stok kritik eşiği ve yeni iade talebi bildirimi kodlandı. Test sonucu son commit için kontrol edilir.
+
+### Hesap güvenliği ve kritik stok
+
+- TOTP (RFC test vektörü), şifreli anahtar, tek kullanımlık 10 kurtarma kodu, parola doğrulamalı etkinleştirme/kapatma, tekrar kod engeli ve oturum iptali kodlandı. Authenticator uygulamasına elle anahtar girilir; QR yok. CLI parola sıfırlama ikinci faktörü kapatmaz.
+- Ad soyad/telefon profil alanları ve stok değişimi, rezervasyon, politika değişiminde kritik eşik bildirimi kodlandı. Son commit test sonucu ayrıca doğrulanır.
