@@ -716,6 +716,24 @@ try{
     check((bool)$db->one("SELECT id FROM audit_log WHERE action='system.audit_retention'"),'audit purge recorded');
 }finally{\KodPazar\Core\Maintenance::set(false);}
 $maintenance=\KodPazar\Core\Maintenance::enter();check(is_resource($maintenance),'maintenance disabled permits entry');fclose($maintenance);
+$depManifest=['id'=>'dep-base','name'=>'Dependency base','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>[],'fields'=>[]];
+$childManifest=array_replace($depManifest,['id'=>'dep-child','name'=>'Dependency child','dependencies'=>['dep-base'=>['min'=>'1.0.0','max_exclusive'=>'2.0.0']]]);
+try{\KodPazar\Modules\Dependencies::candidate($db,$childManifest);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'missing installed dependency rejected');
+foreach([$depManifest,$childManifest] as $m){
+    \KodPazar\Modules\Dependencies::candidate($db,$m);
+    $db->execute('INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,?,?,?,1,1)',[$m['id'],$m['name'],$m['type'],$m['version'],json_encode($m)]);
+    if($mode==='saas')$db->execute('INSERT INTO plan_modules(plan_id,module_id) VALUES(1,?)',[$m['id']]);
+}
+try{$registry->toggle(1,'dep-child',true);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'tenant dependency activation order');
+$registry->toggle(1,'dep-base',true);$registry->toggle(1,'dep-child',true);
+check(in_array('dep-child',array_column($registry->available(1),'id'),true),'entitled active dependency visible');
+try{$manager->change('dep-base','deactivate');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'active dependent prevents global deactivation');
+$registry->toggle(1,'dep-child',false);$registry->toggle(1,'dep-base',false);
+$manager->change('dep-child','deactivate');$manager->change('dep-base','deactivate');
+$db->execute("UPDATE modules SET installed=0 WHERE id IN ('dep-base','dep-child')");
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

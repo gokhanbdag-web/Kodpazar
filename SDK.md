@@ -1,6 +1,6 @@
 # Core modül sözleşmesi (geliştirme sürümü)
 
-Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık çözümleme henüz yoktur. Bağlantıya özel şifreli modül state migration sözleşmesi aşağıdadır. Manifest ile dinamik işlem formu ve dashboard ölçütü bildirme desteklenir; özel sayfa sözleşmesi henüz yoktur.
+Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık bildirimi ve sürüm aralığı kontrolü desteklenir. Bağlantıya özel şifreli modül state migration sözleşmesi aşağıdadır. Manifest ile dinamik işlem formu ve dashboard ölçütü bildirme desteklenir; bildirimli özel sayfa sözleşmesi desteklenir.
 
 ```json
 {
@@ -111,3 +111,7 @@ Order details may carry `discount` (gross order discount in TRY); `items[].disco
 When a persistent channel price rule is enabled, publication/update/price sync payloads contain computed channel_overrides.variant_prices and a null price_override. The adapter must prefer the per-variant override. Stock caps reduce variants[].available without changing physical inventory; caps are shared-stock ceilings, not exclusive reserves.
 
 Invoice adapters may declare `taxpayer_lookup`. Payload contains task_id, order_id, tax_number. Return `status: completed`, `taxpayer_status: registered | not_registered | unknown`, and provider `reference` (mandatory for conclusive result). A verified registered result selects e_invoice, not_registered selects e_archive only for an explicitly enabled auto-lookup rule still active for the order and connection. Unknown or failed results leave an operator review. Never infer status from the identifier's format. The adapter is responsible for the actual authorized query and legal compliance.
+
+## Modül bağımlılıkları
+
+`dependencies`: `{"base-module":{"min":"1.0.0","max_exclusive":"2.0.0"}}`. Maksimum isteğe bağlıdır. Bağımlılık önce kurulmalı, uyumlu sürümde olmalı ve global/tenant düzeyinde etkin, SaaS planında yetkili olmalıdır. Döngüler ve uyumsuz yükleme/geri alma reddedilir. Etkin bağımlı modül kapatılmadan gereken modül kapatılamaz. Kaldırma için kurulu bağımlılar önce kaldırılmalıdır. Yetki değişikliği sırasında eksik bağımlılığı olan modül gizlenir ve çalıştırılmaz. Otomatik ağdan paket yükleme yoktur.

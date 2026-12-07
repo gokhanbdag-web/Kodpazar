@@ -49,4 +49,13 @@ check(\KodPazar\Domain\AmountAllocation::share(99999999999999,99999999999999,999
 $markup=\KodPazar\Domain\DescriptionMarkup::sanitize('<p onclick="evil()">Türkçe <b>kalın</b><script>alert(1)</script><img src=x onerror=evil()><svg><script>evil()</script></svg></p>');
 check($markup==='<p>Türkçe <b>kalın</b></p>','description allowlist strips active content and attributes');
 check(\KodPazar\Domain\DescriptionMarkup::sanitize($markup)===$markup,'rich description sanitization idempotent');
+$dep=\KodPazar\Modules\Dependencies::validate('child-module',['base-module'=>['min'=>'1.0.0','max_exclusive'=>'2.0.0']]);
+check(\KodPazar\Modules\Dependencies::matches('1.9.0',$dep['base-module'])&&!\KodPazar\Modules\Dependencies::matches('2.0.0',$dep['base-module']),'dependency version bounds');
+check(rejects(fn()=>\KodPazar\Modules\Dependencies::validate('base-module',['base-module'=>['min'=>'1.0.0']])),'self dependency denied');
+$base=['id'=>'base-module','version'=>'1.0.0','manifest'=>'{}'];
+$child=['id'=>'child-module','version'=>'1.0.0','manifest'=>json_encode(['dependencies'=>$dep])];
+check(count(\KodPazar\Modules\Dependencies::filter([$base,$child]))===2,'active dependency resolved');
+check(\KodPazar\Modules\Dependencies::filter([$child])===[],'missing entitlement hides child');
+$base['manifest']=json_encode(['dependencies'=>['child-module'=>['min'=>'1.0.0']]]);
+check(\KodPazar\Modules\Dependencies::filter([$base,$child])===[],'cyclic modules fail closed');
 echo "$count checks passed\n";

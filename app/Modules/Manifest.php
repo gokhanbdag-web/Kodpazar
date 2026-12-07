@@ -7,7 +7,7 @@ final class Manifest {
         if(!preg_match('/^[a-z][a-z0-9-]{1,79}$/D',$data['id'])||!preg_match('/^\d+\.\d+\.\d+$/D',$data['version'])||strlen($data['name'])>180) throw new \InvalidArgumentException('Geçersiz modül kimliği veya sürümü.');
         if(!in_array($data['type'],['marketplace','invoice','shipping'],true)||$data['entrypoint']!=='adapter.php') throw new \InvalidArgumentException('Geçersiz modül türü veya giriş dosyası.');
         if(version_compare('1.0.0',$data['core_min'],'<')||version_compare(PHP_VERSION,$data['php_min'],'<')) throw new \InvalidArgumentException('Modül sistemle uyumlu değil.');
-        if(!empty($data['dependencies'])) throw new \InvalidArgumentException('Harici modül bağımlılıkları henüz desteklenmiyor.');
+        $data['dependencies']=Dependencies::validate($data['id'],$data['dependencies']??[]);
         $data['capabilities']=$data['capabilities']??[]; $data['fields']=$data['fields']??[];
         if(!is_array($data['capabilities'])||!is_array($data['fields'])) throw new \InvalidArgumentException('Geçersiz modül şeması.');
         foreach($data['capabilities'] as $cap) if(!is_string($cap)||!preg_match('/^[a-z][a-z0-9_]{1,59}$/D',$cap)) throw new \InvalidArgumentException('Geçersiz modül yeteneği.');

@@ -117,7 +117,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
-| Modül SDK | Bağımlılık ve sürüm aralığı yönetimi, modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
+| Modül SDK | Modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri, dış sisteme imzalı olay teslimi/yeniden deneme; sağlayıcı doğrulaması modül aşamasında |
 | Sistem/kalite | Güvenli yedekleme/geri yükleme, Core güncelleme, hata ekranı iyileştirmeleri, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
@@ -184,3 +184,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - SaaS aylık/yıllık ücret seçenekleri, ödeme dönemi ve teklif tutarı snapshot'ı, onayda dönem bazlı uzatma; platform duyuruları ve destek talebi önceliklendirme. SaaS dışı kurulumda ilgili tablolar oluşturulmaz. Plan değişikliği oransal hesaplama ve gerçek tahsilat açık. CI sonucu ayrıca doğrulanır.
 
 - Sunucu yöneticisi için bakım modu CLI: web/API/webhook ve worker ortak kilidi, 503/Retry-After, mevcut işlemleri bitirmeden bakım açılmaz. SaaS firması platform geneli bakımı açamaz. Denetim kaydı saklama CLI: varsayılan kuru çalıştırma, en az 365 gün, bakımda açık --apply, 10000 kayıtlık sınır ve silme denetimi. Finansal kayıtları silmez. Son CI sonucu ayrıca doğrulanır.
+
+- SDK modül bağımlılıkları: minimum/dışlayıcı maksimum sürüm, yükleme/güncelleme/rollback önkoşulu, döngü reddi, etkin bağımlı varken global ve firma bazında kapatma koruması, bağımlılık yetkisi yoksa çalışma/menü engeli. Otomatik harici paket indirme yapılmaz. CI sonucu ayrıca doğrulanır.

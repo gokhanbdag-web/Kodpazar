@@ -9,13 +9,25 @@ final class Registry {
         $sql='SELECT m.*,COALESCE(tm.active,0) AS tenant_active FROM modules m LEFT JOIN tenant_modules tm ON tm.module_id=m.id AND tm.tenant_id=?';$params=[$tenant];
         if(Mode::saas($this->config)) {$sql.=' JOIN plan_modules pm ON pm.module_id=m.id JOIN plans p ON p.id=pm.plan_id AND p.active=1 JOIN subscriptions s ON s.plan_id=p.id AND s.tenant_id=? AND s.status IN (\'active\',\'trial\') AND (s.ends_at IS NULL OR s.ends_at>NOW())';$params[]=$tenant;}
         $sql.=' WHERE m.installed=1 AND m.active=1'; if($activeOnly) $sql.=' AND tm.active=1';
-        return $this->db->all($sql.' ORDER BY m.type,m.name',$params);
+        $rows=$this->db->all($sql.' ORDER BY m.type,m.name',$params);
+        return $activeOnly?Dependencies::filter($rows):$rows;
     }
     public function require(int $tenant,string $id): array {foreach($this->available($tenant) as $m) if($m['id']===$id) return $m;throw new HttpError(404,'Entegrasyon bulunamadı.');}
     public function toggle(int $tenant,string $id,bool $active): void {
         foreach($this->available($tenant,false) as $m) if($m['id']===$id) {
             $this->db->transaction(function()use($tenant,$id,$active){
                 $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+                if($active){
+                    $rows=$this->available($tenant);
+                    $candidate=null;
+                    foreach($this->available($tenant,false) as $m)if($m['id']===$id)$candidate=$m;
+                    if(!$candidate||!in_array($id,array_column(Dependencies::filter(array_merge($rows,[$candidate])),'id'),true))throw new HttpError(409,'Önce gerekli modülleri etkinleştirin.');
+                }else{
+                    foreach($this->available($tenant) as $m){
+                        $manifest=json_decode($m['manifest'],true);
+                        if(isset($manifest['dependencies'][$id]))throw new HttpError(409,'Önce bağımlı modülü pasifleştirin.');
+                    }
+                }
                 $this->db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,?) ON DUPLICATE KEY UPDATE active=VALUES(active)',[$tenant,$id,(int)$active]);
                 if($active)(new \KodPazar\Domain\SyncQueue($this->db))->resyncModule($tenant,$id);
             });

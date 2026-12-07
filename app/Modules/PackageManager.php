@@ -20,6 +20,7 @@ final class PackageManager {
             if($zip->numFiles>500) throw new \RuntimeException('Çok fazla paket dosyası.');
             $raw=$zip->getFromName('manifest.json',65537); if($raw===false||strlen($raw)>65536) throw new \RuntimeException('Manifest eksik veya çok büyük.');
             $m=Manifest::validate(json_decode($raw,true,512,JSON_THROW_ON_ERROR));
+            Dependencies::candidate($this->db,$m);
             $total=0;$paths=[];
             for($i=0;$i<$zip->numFiles;$i++) {
                 $s=$zip->statIndex($i); $name=$s['name']; $total+=$s['size'];
@@ -55,14 +56,15 @@ final class PackageManager {
     }
     public function change(string $id,string $action,?string $version=null): void {
         $m=$this->db->one('SELECT * FROM modules WHERE id=? AND installed=1',[$id]); if(!$m) throw new \RuntimeException('Modül bulunamadı.');
-        if($action==='activate') $this->db->execute('UPDATE modules SET active=1 WHERE id=?',[$id]);
-        elseif($action==='deactivate') $this->db->execute('UPDATE modules SET active=0 WHERE id=?',[$id]);
+        if($action==='activate'){Dependencies::candidate($this->db,Manifest::validate(json_decode($m['manifest'],true,512,JSON_THROW_ON_ERROR)),true);$this->db->execute('UPDATE modules SET active=1 WHERE id=?',[$id]);}
+        elseif($action==='deactivate'){Dependencies::preventRemoval($this->db,$id,true);$this->db->execute('UPDATE modules SET active=0 WHERE id=?',[$id]);}
         elseif($action==='rollback') {
             if((int)$m['active']) throw new \RuntimeException('Önce modülü pasifleştirin.');
             $saved=$this->db->one('SELECT manifest FROM module_versions WHERE module_id=? AND version=?',[$id,$version]);
             if(!$saved||$version===$m['version']||!is_file(self::location($id,(string)$version).'/adapter.php'))throw new \RuntimeException('Modül sürümü bulunamadı.');
             $manifest=Manifest::validate(json_decode($saved['manifest'],true,512,JSON_THROW_ON_ERROR));
             if($manifest['id']!==$id||$manifest['type']!==$m['type']||$manifest['version']!==$version)throw new \RuntimeException('Sürüm kaydı uyumsuz.');
+            Dependencies::candidate($this->db,$manifest);
             $this->db->transaction(function()use($manifest,$version,$saved,$id){
                 ModuleState::migrate($this->db,$manifest,self::location($id,$version));
                 $this->db->execute('UPDATE modules SET version=?,name=?,manifest=? WHERE id=? AND active=0',[$version,$manifest['name'],$saved['manifest'],$id]);
@@ -70,6 +72,7 @@ final class PackageManager {
         }
         elseif($action==='uninstall') {
             if((int)$m['active']) throw new \RuntimeException('Önce modülü pasifleştirin.');
+            Dependencies::preventRemoval($this->db,$id,false);
             $this->db->transaction(function()use($id){
                 $this->db->execute('UPDATE modules SET installed=0,active=0 WHERE id=?',[$id]);
                 $this->db->execute('UPDATE tenant_modules SET active=0 WHERE module_id=?',[$id]);
