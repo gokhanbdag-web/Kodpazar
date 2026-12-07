@@ -22,7 +22,7 @@ final class Mappings
     public function save(int $tenant, string $module, int $connection, string $kind, int $local, string $external): void
     {
         $this->connection($tenant, $module, $connection);
-        $table = ['category' => 'categories', 'brand' => 'brands'][$kind] ?? null;
+        $table = ['category' => 'categories', 'brand' => 'brands', 'attribute' => 'catalog_attributes', 'attribute_value' => 'catalog_attribute_values'][$kind] ?? null;
         $external = trim($external);
         if (!$table || $external === '' || strlen($external) > 190) {
             throw new \InvalidArgumentException('Eşleştirme bilgileri geçersiz.');

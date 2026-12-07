@@ -388,6 +388,23 @@ $db->execute('DELETE FROM module_state WHERE tenant_id=1 AND connection_id=?',[$
 $manager->change('fixture-module','rollback','1.0.0');
 check($db->one("SELECT version FROM modules WHERE id='fixture-module'")['version']==='1.0.0','module rollback restores recorded manifest');
 $manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');
+$attributes=new \KodPazar\Domain\Attributes($db);
+$color=$attributes->create(2,'Color',true);$red=$attributes->value(2,$color,'Red');$blue=$attributes->value(2,$color,'Blue');
+$size=$attributes->create(2,'Size',true);$small=$attributes->value(2,$size,'S');$large=$attributes->value(2,$size,'L');
+$material=$attributes->create(2,'Material',false);$cotton=$attributes->value(2,$material,'Cotton');
+$attributeProduct=$cat->create(2,['name'=>'Attribute fixture','sku'=>'ATTR-1','cost'=>'3','price'=>'9']);
+$attributes->saveProduct(2,$attributeProduct,[$material=>$cotton]);
+check((int)$attributes->selected(2,$attributeProduct)[$material]===$cotton,'central product attribute saved');
+$generator=new \KodPazar\Domain\VariantGenerator($db,$cat);
+check($generator->generate(2,$attributeProduct,[$color=>[$red,$blue],$size=>[$small,$large]])===4,'cartesian variant generation');
+check((int)$db->one('SELECT COUNT(*) n FROM variants WHERE tenant_id=2 AND product_id=?',[$attributeProduct])['n']===4,'base variant reused instead of extra sellable row');
+check($generator->generate(2,$attributeProduct,[$color=>[$red,$blue],$size=>[$small,$large]])===0,'duplicate combinations skipped');
+try{$attributes->saveProduct(1,$attributeProduct,[$material=>$cotton]);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'foreign product attribute denied');
+try{$attributes->remove(2,'attribute_value',$red);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'used attribute value cannot be deleted');
+try{$generator->generate(2,$attributeProduct,[$color=>[$cotton]]);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'wrong attribute value rejected');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

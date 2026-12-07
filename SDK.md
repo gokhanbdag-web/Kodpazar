@@ -85,3 +85,7 @@ Bu sözleşme herhangi bir gerçek ödeme kuruluşu adaptörü değildir. Güven
 ## Domain olayları
 
 Manifest `events` listesi ile `catalog.created`, `catalog.updated`, `catalog.variant_added`, `catalog.variant_updated`, `stock.changed`, `stock.reserved`, `order.created`, `order.paid`, `order.cancelled`, `order.returned` olaylarına abone olunabilir. `domain_event` yeteneği zorunludur. İş payload'ı `event_id`, `event_type`, `data` içerir; kullanıcı kişisel bilgileri veya API parolası gönderilmez. Olay ve etkin bağlantılara teslim işleri kaynak değişiklikle aynı transaction'da kaydedilir. Adaptör doğrulanmış işlem için `status=completed` döndürür, yeniden denemelerde idempotency anahtarını kullanır. Kapalı bağlantılara eski olaylar otomatik replay edilmez; stok/fiyat resync ayrı sözleşmedir.
+
+## Merkezi nitelikler
+
+Yayınlama ve senkronizasyon payload'ında product_attributes alanı nitelik ve değer ID/ad çiftlerini, variants[].attribute_values alanı merkezi nitelik ID → değer ID eşlemelerini taşır. variants[].attributes eski etiket JSON sözleşmesini korur. mappings içinde category, brand yanında attribute ve attribute_value türleri kullanılabilir. Kategori kuralı gerekli nitelikleri yayın öncesinde doğrular. Eski serbest JSON değerleri silinmez; merkezi eşleştirme yapılmadıkça ID içermez. Sağlayıcıya özel zorunlu alanlar ve uzak nitelik keşfi modülün sorumluluğundadır.

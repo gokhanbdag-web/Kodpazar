@@ -57,6 +57,9 @@ final class Worker {
                 }
                 $p=$this->db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$tenant,$payload['product_id']]);if(!$p)throw new \RuntimeException('Product missing');
                 $payload['product']=$p;if($job['operation']==='publish_product')$payload['images']=(new \KodPazar\Domain\ProductImages($this->db))->forAdapter($tenant,(int)$p['id']);$payload['variants']=$this->db->all('SELECT v.*,COALESCE(SUM(i.quantity-i.reserved),0) available FROM variants v LEFT JOIN inventory i ON i.tenant_id=v.tenant_id AND i.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=? GROUP BY v.id,v.tenant_id,v.product_id,v.sku,v.barcode,v.attributes,v.price',[$tenant,$p['id']]);
+                $payload['product_attributes']=$this->db->all('SELECT a.id attribute_id,a.name,v.id value_id,v.name value FROM product_attribute_values p JOIN catalog_attributes a ON a.tenant_id=p.tenant_id AND a.id=p.attribute_id JOIN catalog_attribute_values v ON v.tenant_id=p.tenant_id AND v.id=p.value_id WHERE p.tenant_id=? AND p.product_id=?',[$tenant,$p['id']]);
+                foreach($payload['variants'] as &$variant)$variant['attribute_values']=(new \KodPazar\Domain\Attributes($this->db))->selected($tenant,(int)$variant['id'],true);
+                unset($variant);
                 $payload['mappings']=$this->db->all('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=?',[$tenant,$c['id']]);
             }
             if(in_array($job['operation'],['create_document','create_shipment'],true)) {

@@ -22,8 +22,15 @@ final class Catalog {
         $sku=trim((string)$input['sku']);if($sku===''||strlen($sku)>100) throw new \InvalidArgumentException('SKU zorunlu.');
         $attrs=json_decode((string)($input['attributes']??'{}'),true,512,JSON_THROW_ON_ERROR);if(!is_array($attrs)) throw new \InvalidArgumentException('Geçersiz varyasyon.');
         $this->db->transaction(function()use($tenant,$product,$sku,$input,$attrs){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            if(!$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]))throw new HttpError(404,'Ürün bulunamadı.');
+            $attributes=new Attributes($this->db);
+            $selection=isset($input['attribute_values'])?$attributes->normalize($tenant,$product,$input['attribute_values'],true):null;
+            if($selection){$attrs=$selection['labels'];$attributes->assertUnique($tenant,$product,$attrs);}
             (new \KodPazar\Core\PlanLimits($this->db))->enforce($tenant,'variants');
             $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$product,$sku,trim((string)($input['barcode']??''))?:null,json_encode($attrs,JSON_THROW_ON_ERROR),self::money($input['price'])]);
+            $variantId=$this->db->id();
+            if($selection)$attributes->replace($tenant,$variantId,$selection['ids'],true);
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price');
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_stock');
             (new Events($this->db))->emit($tenant,'catalog.variant_added',['product_id'=>$product]);
@@ -40,10 +47,25 @@ final class Catalog {
             throw new HttpError(404, 'Varyasyon bulunamadı.');
         }
         $this->db->transaction(function()use($sku,$barcode,$attributes,$input,$tenant,$product,$variant){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]);
+            $previous=$this->db->one('SELECT attributes FROM variants WHERE tenant_id=? AND product_id=? AND id=? FOR UPDATE',[$tenant,$product,$variant]);
+            if(!$previous)throw new HttpError(404,'Varyasyon bulunamadı.');
+            $service=new Attributes($this->db);
+            $selection=isset($input['attribute_values'])?$service->normalize($tenant,$product,$input['attribute_values'],true):null;
+            $managed=$service->selected($tenant,$variant,true);
+            if($selection){
+                if(!$selection['ids']&&!$managed)$attributes=json_decode($previous['attributes'],true,512,JSON_THROW_ON_ERROR);
+                else $attributes=$selection['labels'];
+                $service->assertUnique($tenant,$product,$attributes,$variant);
+            }elseif($managed&&$attributes!==json_decode($previous['attributes'],true,512,JSON_THROW_ON_ERROR)){
+                throw new HttpError(422,'Merkezi nitelikler ürün ekranından değiştirilmelidir.');
+            }
             $this->db->execute(
                 'UPDATE variants SET sku=?,barcode=?,attributes=?,price=? WHERE tenant_id=? AND product_id=? AND id=?',
                 [$sku, $barcode ?: null, json_encode($attributes, JSON_THROW_ON_ERROR), self::money($input['price']), $tenant, $product, $variant]
             );
+            if($selection)$service->replace($tenant,$variant,$selection['ids'],true);
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price');
             (new Events($this->db))->emit($tenant,'catalog.variant_updated',['product_id'=>$product,'variant_id'=>$variant]);
         });

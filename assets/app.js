@@ -78,3 +78,14 @@ if (layoutList) {
 }
 
 document.querySelectorAll('[data-print-report]').forEach(button => button.addEventListener('click', () => window.print()));
+
+document.querySelectorAll('[data-variant-generator]').forEach(form => {
+  const update = () => {
+    const counts = [...form.querySelectorAll('[data-variant-axis]')].map(axis => axis.querySelectorAll('input:checked').length).filter(Boolean);
+    const count = counts.length ? counts.reduce((total, n) => total * n, 1) : 0;
+    form.querySelector('[data-variant-count]').textContent = count + ' kombinasyon';
+    form.querySelector('button[type=submit], button:not([type])').disabled = count === 0 || count > 100;
+  };
+  form.addEventListener('change', update);
+  update();
+});

@@ -1,7 +1,7 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
 <section class="panel mt-4">
-    <h2>Kategori ve marka eşleştirmeleri</h2>
-    <?php foreach(['category'=>['Kategori',$categories],'brand'=>['Marka',$brands]] as $kind=>[$label,$items]): ?>
+    <h2>Kategori, marka ve nitelik eşleştirmeleri</h2>
+    <?php foreach(['category'=>['Kategori',$categories],'brand'=>['Marka',$brands],'attribute'=>['Nitelik',$attributeMappings],'attribute_value'=>['Nitelik değeri',$valueMappings]] as $kind=>[$label,$items]): ?>
     <?php if(!$items) continue; ?>
     <form method="post" class="border-bottom pb-3 mb-3">
         <?=V::csrf()?>
