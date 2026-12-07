@@ -14,7 +14,7 @@ final class WarehouseOperations
         return $this->db->all('SELECT w.*,p.address,p.city,p.district,p.postcode,p.phone,COALESCE(p.priority,100) priority FROM warehouses w LEFT JOIN warehouse_profiles p ON p.tenant_id=w.tenant_id AND p.warehouse_id=w.id WHERE w.tenant_id=? ORDER BY priority,w.id',[$tenant]);
     }
 
-    public function save(int $tenant,int $warehouse,array $input): void
+    public function save(int $tenant,int $warehouse,array $input,?int $actor=null): void
     {
         $name=trim((string)($input['name']??''));
         if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Depo adı gerekli.');
@@ -25,10 +25,15 @@ final class WarehouseOperations
             $values[]=$value;
         }
         $priority=self::quantity($input['priority']??'100');
-        $this->db->transaction(function()use($tenant,$warehouse,$name,$values,$priority){
-            if(!$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$warehouse]))throw new HttpError(404,'Depo bulunamadı.');
+        $this->db->transaction(function()use($tenant,$warehouse,$name,$values,$priority,$actor){
+            $before=$this->db->one('SELECT name FROM warehouses WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$warehouse]);
+            if(!$before)throw new HttpError(404,'Depo bulunamadı.');
+            $before+=($this->db->one('SELECT address,city,district,postcode,phone,priority FROM warehouse_profiles WHERE tenant_id=? AND warehouse_id=?',[$tenant,$warehouse])??[]);
+            $before+=array_fill_keys(array_keys(self::FIELDS),'')+['priority'=>100];
             $this->db->execute('UPDATE warehouses SET name=? WHERE tenant_id=? AND id=?',[$name,$tenant,$warehouse]);
             $this->db->execute('INSERT INTO warehouse_profiles(tenant_id,warehouse_id,address,city,district,postcode,phone,priority) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE address=VALUES(address),city=VALUES(city),district=VALUES(district),postcode=VALUES(postcode),phone=VALUES(phone),priority=VALUES(priority)',[$tenant,$warehouse,...$values,$priority]);
+            $after=['name'=>$name,'priority'=>$priority]+array_combine(array_keys(self::FIELDS),$values);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'warehouse',$warehouse,$before,$after);
         });
     }
 

@@ -943,6 +943,14 @@ $fixtureProduct=$db->one("SELECT * FROM products WHERE tenant_id=1 AND sku='X1'"
 $cat->update(1,(int)$fixtureProduct['id'],['price'=>'23.45']+$fixtureProduct,$auditActor);
 $history=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.product']);
 check(json_decode($history[0]['changes'],true)['price']['after']==='23.45','product price change recorded');
+$auditWarehouses=new \KodPazar\Domain\WarehouseOperations($db);
+$auditWarehouse=$auditWarehouses->rows(1)[0];
+$auditPriority=(int)$auditWarehouse['priority']+1;
+$auditWarehouses->save(1,(int)$auditWarehouse['id'],['priority'=>$auditPriority,'phone'=>'fixture-private-phone']+$auditWarehouse,$auditActor);
+$warehouseHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.warehouse']);
+$warehouseDiff=json_decode($warehouseHistory[0]['changes'],true);
+check($warehouseDiff['priority']['after']===(string)$auditPriority&&$warehouseDiff['phone']===['redacted'=>true]&&!str_contains($warehouseHistory[0]['changes'],'fixture-private-phone'),'warehouse audit priority and redaction');
+check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.warehouse'])===[],'warehouse audit tenant isolation');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

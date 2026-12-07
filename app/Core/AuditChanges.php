@@ -8,6 +8,7 @@ final class AuditChanges
     private const FIELDS=[
         'product'=>['name','category_id','brand_id','cost','price'],
         'category'=>['name','parent_id'],
+        'warehouse'=>['name','priority'],
         'company'=>[],
         'role'=>['permissions'],
         'staff_role'=>['role_id'],
@@ -15,6 +16,7 @@ final class AuditChanges
     private const REDACTED=[
         'product'=>['description'],
         'category'=>[],
+        'warehouse'=>['address','city','district','postcode','phone'],
         'company'=>['name','legal_name','tax_number','tax_office','email','phone','address','city','district','postcode','country'],
         'role'=>['name'],
         'staff_role'=>[],
