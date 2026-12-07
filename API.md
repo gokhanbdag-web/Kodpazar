@@ -1,0 +1,19 @@
+# KodPazar API v1
+
+All routes use `index.php?r=api/v1/<resource>`. HTTPS and `Authorization: Bearer kp_...` are required. Tokens have explicit `resource.read` and `resource.write` grants. Writes require an active SaaS subscription when installed in SaaS mode. GET supports `after` (ascending numeric ID cursor, up to 100 records). PATCH and DELETE accept a JSON body with id. DELETE products archives rather than erases historical data. Other deletion operations refuse linked records. Authenticated requests are limited to 120 per token per minute. Metadata is recorded without request bodies or credentials.
+
+| Resource | Methods | Body details |
+|---|---|---|
+| products | GET POST PATCH DELETE | name, sku, cost, price; optional category_id, brand_id, description; PATCH accepts id and active boolean |
+| categories | GET POST PATCH DELETE | name, parent_id, id for update/delete |
+| brands | GET POST PATCH DELETE | name, id for update/delete |
+| attributes | GET POST | name, is_variant boolean; attribute_id for adding a value |
+| variants | GET POST PATCH DELETE | product_id, sku, price, optional barcode, attributes or attribute_values; id for update/delete |
+| warehouses | GET POST PATCH DELETE | name, address, city, district, postcode, phone, priority; id for update/delete |
+| stock | GET POST | variant_id, warehouse_id, quantity (absolute physical count) |
+| orders | GET POST | external_id, lines, status, order details; existing order contract |
+| returns | GET POST | order_item_id, quantity, reason, note; opens request, does not refund |
+| documents | GET POST | connection_id, order_id, kind (e_invoice/e_archive/e_dispatch); queues only |
+| shipments | GET POST | connection_id, order_id; queues only |
+
+Successful write returns id; GET returns data and next_after. HTTP 401/403/404/405/409/422/429/500 as appropriate. No provider action is reported as completed merely because a job was queued.

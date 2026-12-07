@@ -486,6 +486,23 @@ $notify->read(2,$noticeUser,(int)$notices[0]['id']);
 check($notify->rows(2,$noticeUser)[0]['read_at']!==null,'notification read state saved');
 try{$notify->read(1,$noticeUser,(int)$notices[0]['id']);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'notification tenant scope');
+$resources=new \KodPazar\Http\ApiResources($db,$config);
+check(count($resources->rows(2,'attributes',0))===3,'API central attribute reads');
+check(!in_array($attributeProduct,array_map('intval',array_column($resources->rows(1,'products',0),'id')),true),'API product tenant isolation');
+$resources->mutate(2,'products','PATCH',['id'=>$attributeProduct,'name'=>'API updated product']);
+check($db->one('SELECT name FROM products WHERE tenant_id=2 AND id=?',[$attributeProduct])['name']==='API updated product','API partial product update');
+$resources->mutate(2,'stock','POST',['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>9]);
+check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===9,'API physical stock count');
+$apiRateToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Rate fixture',['products.read']);
+$rateAuth=(new \KodPazar\Core\ApiTokens($db))->authenticate('Bearer '.$apiRateToken,'products.read');
+$traffic=new \KodPazar\Core\ApiTraffic($db);
+check($traffic->allow((int)$rateAuth['id']),'API rate first request');
+$db->execute('UPDATE api_rate_buckets SET requests=120 WHERE token_id=?',[$rateAuth['id']]);
+check(!$traffic->allow((int)$rateAuth['id']),'API rate rejects over quota');
+$traffic->record($rateAuth,'products','GET',429);
+$health=(new \KodPazar\Core\SystemHealth($db,$config))->snapshot(1);
+check($health['pending']===0&&count($health['api'])===1,'system health API metadata');
+check((new \KodPazar\Core\SystemHealth($db,$config))->snapshot(2)['api']===[],'system health tenant isolation');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

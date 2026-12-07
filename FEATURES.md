@@ -73,7 +73,9 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
 | İşlem kuyruğu ve CLI worker | Kodlandı | Eski/şüpheli işler review, SafeRetry ile 5 deneme ve gecikme, pasif işlerin kuyruğu tıkamaması; yetkili ve referanslı inceleme, salt sorgu tekrar denemesi, doğrulanmış yayın/belge/gönderi sonuçları |
 | Olay sistemi | Kodlandı | Transaction içinde katalog, stok, rezervasyon, sipariş, ödeme/iptal/iade olay kaydı ve manifest aboneliğine göre etkin bağlantılara idempotent kuyruk teslimi |
-| REST API | Kodlandı | Hash'li firma tokeni, kapsam, iptal, ürün/sipariş GET/POST, stok GET; HTTP test paketi ve dört matris doğrulaması mevcut; genişletilmiş uçlar açık |
+| REST API | Kısmi | Firma tokeni, kapsam, iptal; ürün GET/POST/PATCH/arşiv, kategori/marka/depo CRUD, nitelik ve varyasyon, sipariş, stok sayımı, iade talebi, etkin sağlayıcı belge/gönderi uçları; tüm uçlar için HTTP regresyonu ve tam OpenAPI şemaları açık |
+| API istek sınırlama ve kayıtları | Kodlandı | Kimliği doğrulanmış token başına dakikada 120 istek, yalnız metadata ve HTTP durum kaydı; kötüye kullanım için IP/edge sınırı ayrı |
+| Sistem durumu | Kısmi | Owner ekranında PHP/DB, disk, bileşenler, etkin bağlantı kuyruk sayıları, API metadata; yedekleme/geri yükleme, bakım modu ve çekirdek güncelleme açık |
 | Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
 | Audit log | Kısmi | Panel/API/güvenlik ve ödeme kayıtları, domain event geçmişi, işlem/tarih/kullanıcı arşiv görünümü ve sayfalama; retention ve değişiklik karşılaştırması açık |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |

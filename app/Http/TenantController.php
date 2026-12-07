@@ -28,7 +28,7 @@ final class TenantController {
             return;
         }
         if(in_array($route,['packages','package-upload'],true)){PackageController::handle($db,$this->config,$this->user,$this->menu,$post,$route);return;}
-        if(in_array($route,['staff','company','modules','audit','subscription','api-keys','finance'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
+        if(in_array($route,['staff','company','modules','audit','subscription','api-keys','finance','system-health'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
         if($route==='subscription'&&!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(str_starts_with($route,'module-page:')){
             Auth::requireRole($this->user,['owner']);
@@ -47,6 +47,7 @@ final class TenantController {
         if(str_starts_with($route,'integration:')){$this->integration(substr($route,12),$post);return;}
         if($post){$params=$this->mutate($route);Audit::record($db,$this->user,'tenant.'.$route);$_SESSION['flash']='İşlem kaydedildi.';View::redirect($route,$params);}
         switch($route){
+            case 'system-health':$this->render('system_health',['title'=>'Sistem durumu','health'=>(new \KodPazar\Core\SystemHealth($db,$this->config))->snapshot($t)]);return;
             case 'notifications':$this->render('notifications',['title'=>'Bildirimler','rows'=>(new \KodPazar\Domain\Notifications($db))->rows($t,$this->user)]);return;
             case 'finance':$settlements=new \KodPazar\Domain\Settlements($db,$this->registry);$this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t)]);return;
             case 'dashboard':case 'reports': $this->dashboard($route);return;

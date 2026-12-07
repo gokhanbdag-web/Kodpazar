@@ -4,7 +4,7 @@ namespace KodPazar\Core;
 
 final class ApiTokens
 {
-    public const SCOPES=['products.read','products.write','orders.read','orders.write','stock.read'];
+    public const SCOPES=['products.read','products.write','orders.read','orders.write','stock.read','stock.write','categories.read','categories.write','brands.read','brands.write','attributes.read','attributes.write','variants.read','variants.write','warehouses.read','warehouses.write','returns.read','returns.write','documents.read','documents.write','shipments.read','shipments.write'];
 
     public function __construct(private Database $db) {}
 
