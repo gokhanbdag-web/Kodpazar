@@ -1,0 +1,74 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Modules;
+
+use KodPazar\Core\{Database,HttpError};
+
+final class Actions
+{
+    private const RESERVED=['publish_product','sync_stock','sync_price','create_document','create_shipment','webhook_event','test_connection'];
+
+    public function __construct(private Database $db,private Registry $registry) {}
+
+    public static function validate($actions,array $capabilities): array
+    {
+        if(!is_array($actions)||count($actions)>40)throw new \InvalidArgumentException('Geçersiz modül işlemleri.');
+        $keys=[];
+        foreach($actions as $action){
+            $operation=$action['operation']??null;
+            if(!is_array($action)||!is_string($operation)||isset($keys[$operation])||!in_array($operation,$capabilities,true)||in_array($operation,self::RESERVED,true)||!is_string($action['label']??null)||trim($action['label'])===''||strlen($action['label'])>120)throw new \InvalidArgumentException('Geçersiz modül işlem tanımı.');
+            $fields=$action['fields']??[];
+            if(!is_array($fields)||count($fields)>20)throw new \InvalidArgumentException('Geçersiz işlem alanı.');
+            foreach($fields as $key=>$field){
+                if(!is_string($key)||!preg_match('/^[a-z][a-z0-9_]{1,39}$/D',$key)||!is_array($field)||!is_string($field['label']??null)||strlen($field['label'])>120||!in_array($field['type']??'text',['text','number','date'],true))throw new \InvalidArgumentException('Geçersiz işlem alanı.');
+            }
+            $keys[$operation]=true;
+        }
+        return array_values($actions);
+    }
+
+    public function queue(int $tenant,string $module,int $connection,string $operation,array $values): int
+    {
+        $manifest=json_decode($this->registry->require($tenant,$module)['manifest'],true,512,JSON_THROW_ON_ERROR);
+        $allowed=false;
+        foreach($this->registry->connections($tenant) as $row)if((int)$row['id']===$connection&&$row['module_id']===$module&&in_array($operation,$row['capabilities'],true))$allowed=true;
+        if(!$allowed)throw new HttpError(403,'Bağlantı veya işlem yetkisi bulunamadı.');
+        $definition=null;
+        if($operation==='test_connection')$definition=['fields'=>[]];
+        else foreach($manifest['actions']??[] as $action)if($action['operation']===$operation)$definition=$action;
+        if($definition===null)throw new HttpError(404,'Modül işlemi bulunamadı.');
+        $payload=[];
+        foreach($definition['fields']??[] as $key=>$field){
+            $value=trim((string)($values[$key]??''));
+            if((($field['required']??true)&&$value==='')||strlen($value)>4096)throw new \InvalidArgumentException('Geçersiz işlem alanı: '.$field['label']);
+            if($value!==''&&($field['type']??'text')==='number'&&!preg_match('/^-?\d{1,12}(\.\d{1,4})?$/D',$value))throw new \InvalidArgumentException('Geçersiz sayı.');
+            if($value!==''&&($field['type']??'text')==='date'){
+                $date=\DateTimeImmutable::createFromFormat('!Y-m-d',$value);
+                if(!$date||$date->format('Y-m-d')!==$value)throw new \InvalidArgumentException('Geçersiz tarih.');
+            }
+            $payload[$key]=$value;
+        }
+        $key=hash('sha256',$tenant.'|'.$connection.'|'.$operation.'|'.bin2hex(random_bytes(32)));
+        $this->db->execute('INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,json_encode($payload,JSON_THROW_ON_ERROR),$key]);
+        return $this->db->id();
+    }
+
+    public static function resultData(array $result): array
+    {
+        $data=$result['data']??[];
+        if(!is_array($data)||count($data)>50)throw new \InvalidArgumentException('Geçersiz işlem sonucu.');
+        foreach($data as $key=>$value){
+            if(!is_string($key)||strlen($key)>100||(!is_string($value)&&!is_int($value)&&!is_bool($value)&&$value!==null)||strlen((string)$value)>2000)throw new \InvalidArgumentException('Geçersiz sonuç alanı.');
+        }
+        return $data;
+    }
+
+    public function record(array $job,array $manifest,array $result): void
+    {
+        $operations=array_column($manifest['actions']??[],'operation');
+        if($job['operation']!=='test_connection'&&!in_array($job['operation'],$operations,true))return;
+        if(($result['status']??null)!=='completed')throw new \RuntimeException('Modül işlemi doğrulanmadı.');
+        $data=self::resultData($result);
+        $this->db->execute('INSERT INTO job_results(job_id,tenant_id,connection_id,result_json) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE result_json=VALUES(result_json)',[$job['id'],$job['tenant_id'],$job['connection_id'],json_encode($data,JSON_THROW_ON_ERROR)]);
+    }
+}

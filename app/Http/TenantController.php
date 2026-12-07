@@ -71,6 +71,18 @@ final class TenantController {
     private function integration(string $id,bool $post): void {
         $m=$this->registry->require($this->tenant,$id);$manifest=json_decode($m['manifest'],true);
         $mappings = new Mappings($this->db, $this->registry);
+        $settings=new \KodPazar\Modules\ConnectionSettings($this->db,$this->config,$this->registry);
+        $actions=new \KodPazar\Modules\Actions($this->db,$this->registry);
+        if($post&&in_array($_POST['action']??'',['connection-update','connection-toggle','module-action'],true)){
+            $connection=(int)$_POST['connection_id'];
+            $action=(string)$_POST['action'];
+            if($action==='connection-update')$settings->update($this->tenant,$id,$connection,(string)$_POST['name'],$_POST['fields']??[]);
+            elseif($action==='connection-toggle')$settings->toggle($this->tenant,$id,$connection,($_POST['enabled']??'')==='1');
+            else $actions->queue($this->tenant,$id,$connection,(string)$_POST['operation'],$_POST['values']??[]);
+            Audit::record($this->db,$this->user,$action,$id);
+            $_SESSION['flash']='İşlem kaydedildi.';
+            View::redirect('integration:'.$id);
+        }
         if ($post && in_array($_POST['action'] ?? '', ['mapping-save','mapping-remove'], true)) {
             $connection = (int)$_POST['connection_id'];
             if ($_POST['action'] === 'mapping-save') {
@@ -84,7 +96,7 @@ final class TenantController {
         }
         if($post&&($_POST['action']??'')==='fulfill'){(new Fulfillment($this->db,$this->registry))->enqueue($this->tenant,$id,(int)$_POST['connection_id'],(int)$_POST['order_id'],(string)$_POST['kind']);Audit::record($this->db,$this->user,'fulfillment.queue',$id);$_SESSION['flash']='İşlem kuyruğa eklendi.';View::redirect('integration:'.$id);}
         if($post){$this->registry->addConnection($this->tenant,$id,(string)$_POST['name'],$_POST['fields']??[]);Audit::record($this->db,$this->user,'connection.create',$id);$_SESSION['flash']='Bağlantı bilgileri şifrelenerek kaydedildi.';View::redirect('integration:'.$id);}
-        $this->render('integration',['title'=>$m['name'],'module'=>$m,'manifest'=>$manifest,'mappings'=>$m['type']==='marketplace'?$mappings->rows($this->tenant,$id):[],'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'connections'=>array_values(array_filter($this->registry->connections($this->tenant),fn($c)=>$c['module_id']===$id)),'orders'=>$this->db->all("SELECT id,external_id name FROM orders WHERE tenant_id=? AND status='paid' ORDER BY id DESC LIMIT 500",[$this->tenant]),'operations'=>$this->db->all('SELECT j.operation,j.status,j.available_at FROM jobs j JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id WHERE j.tenant_id=? AND c.module_id=? ORDER BY j.id DESC LIMIT 100',[$this->tenant,$id])]);
+        $this->render('integration',['title'=>$m['name'],'module'=>$m,'manifest'=>$manifest,'settings'=>$settings->rows($this->tenant,$id),'mappings'=>$m['type']==='marketplace'?$mappings->rows($this->tenant,$id):[],'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'connections'=>array_values(array_filter($this->registry->connections($this->tenant),fn($c)=>$c['module_id']===$id)),'orders'=>$this->db->all("SELECT id,external_id name FROM orders WHERE tenant_id=? AND status='paid' ORDER BY id DESC LIMIT 500",[$this->tenant]),'operations'=>$this->db->all('SELECT j.id,j.operation,j.status,j.available_at,j.error,c.name account,r.result_json FROM jobs j JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id LEFT JOIN job_results r ON r.job_id=j.id AND r.tenant_id=j.tenant_id AND r.connection_id=j.connection_id WHERE j.tenant_id=? AND c.module_id=? ORDER BY j.id DESC LIMIT 100',[$this->tenant,$id])]);
     }
     private function dashboard(string $route): void {
         $t=$this->tenant;$db=$this->db;$days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;$since=date('Y-m-d H:i:s',strtotime('-'.$days.' days'));

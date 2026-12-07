@@ -45,3 +45,7 @@ Manifestte isteğe bağlı `reports` listesi: örneğin `[{"key":"sent_count","l
 ## Güvenli yeniden deneme
 
 Adaptör yalnız isteğin uzak sisteme ulaşmadığından emin olduğunda veya sağlayıcı aynı idempotency anahtarıyla güvenli tekrarı garanti ettiğinde `KodPazar\\Modules\\SafeRetry` atabilir. Core aynı iş anahtarıyla en fazla beş deneme yapar. Diğer hatalar ve belirsiz işlemler incelemeye alınır. Modül sürüm geri alma sadece pasif modülde, kayıtlı ve yerel paketi bulunan sürümlere yapılır. Modül veri migration sözleşmesi henüz tamamlanmamıştır.
+
+## Dinamik modül işlemleri
+
+`actions` manifest listesi örneği: `[{"operation":"lookup_remote","label":"Sorgula","fields":{"query":{"label":"Kimlik","type":"text"}}}]`. İşlem adı capabilities içinde bulunmalıdır; Core'a ayrılmış adlar yeniden tanımlanamaz. Alan türleri text, number, date; required varsayılan true. Core formu yalnız yetkili, aktif modülde üretir. Sonuç `{"status":"completed","data":{"Durum":"Başarılı"}}` gibi, yalnız gösterilmesi güvenli skaler değerler içermelidir; kimlik doğrulama bilgilerini veya kişisel verileri data içinde döndürmeyin. `test_connection` yeteneği varsa hesap başına test butonu görünür. Test işi gerçekten adapter çalıştırır, sahte başarı yoktur.

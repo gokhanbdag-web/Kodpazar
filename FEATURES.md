@@ -46,7 +46,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Modül global ve firma aktivasyonları | Kodlandı | Paket izinleri dahil |
 | Modül güncelleme ve kaldırma | Kısmi | İmzalı sürüm geçmişi, pasifken rollback ve dosya kaldırma; modüle özel veri migration eksik |
 | Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri; gerçek DB testleri bekliyor |
-| Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Manifestten; gerçek bağlantı doğrulama/düzenleme eksik |
+| Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Şifreli oluşturma/düzenleme, aktif-pasif, desteklenirse test_connection işi; gerçek sağlayıcı testi modül aşamasında |
 | Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; mükellef sorgusu, UBL/PDF ve durum yönetimi eksik |
 | Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; barkod, takip ve iade süreci eksik |
 | Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu; DB testleri bekliyor |
@@ -60,7 +60,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Olay sistemi, webhook, genel REST API | Planlandı | |
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; modül migration ve SaaS özel yükseltme dosyaları eksik |
-| Modül SDK | Kısmi | Manifest + adapter sözleşmesi, özel route/widget/migration hook yok |
+| Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; özel route ve veri migration sözleşmeleri eksik |
 | CI | Kodlandı | Önceki commit 8c398e5: dört PHP/MySQL matrisi başarılı; bu commit için CI bekleniyor |
 | PHPStan/PHPCS/Stylelint/Playwright, güvenlik kabul testleri | Planlandı | |
 
