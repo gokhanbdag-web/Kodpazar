@@ -24,13 +24,19 @@ final class Orders
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);
             if($existing)return (int)$existing['id'];
-            $normalized=[];$total=0;
+            $normalized=[];$total=0;$allocated=[];
             foreach($lines as $line){
                 $variant=(int)($line['variant_id']??0);$warehouse=(int)($line['warehouse_id']??0);$qty=(int)($line['quantity']??0);
                 if($qty<1||$qty>100000)throw new \InvalidArgumentException('Geçersiz sipariş adedi.');
-                $item=$this->db->one('SELECT p.cost FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]);
+                $item=$this->db->one('SELECT COALESCE(vc.cost,p.cost) cost,COALESCE(s.vat_rate,0) vat_rate FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id LEFT JOIN product_specs s ON s.tenant_id=p.tenant_id AND s.product_id=p.id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]);
+                if($warehouse===0){
+                    $candidates=$this->db->all('SELECT i.warehouse_id,i.quantity-i.reserved available FROM inventory i LEFT JOIN warehouse_profiles wp ON wp.tenant_id=i.tenant_id AND wp.warehouse_id=i.warehouse_id WHERE i.tenant_id=? AND i.variant_id=? ORDER BY COALESCE(wp.priority,100),i.warehouse_id FOR UPDATE',[$tenant,$variant]);
+                    foreach($candidates as $candidate){$key=$variant.':'.$candidate['warehouse_id'];if((int)$candidate['available']-($allocated[$key]??0)>=$qty){$warehouse=(int)$candidate['warehouse_id'];break;}}
+                    if($warehouse===0)throw new HttpError(409,'Yeterli stoklu depo bulunamadı.');
+                }
+                $key=$variant.':'.$warehouse;$allocated[$key]=($allocated[$key]??0)+$qty;
                 if(!$item||!$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,$warehouse]))throw new HttpError(404,'Ürün veya depo bulunamadı.');
-                $unit=Money::minor($line['price']??'');$gross=Money::multiply($unit,$qty);$vat=Money::minor($line['vat_rate']??'0');
+                $unit=Money::minor($line['price']??'');$gross=Money::multiply($unit,$qty);$vat=Money::minor(($line['vat_rate']??'')===''?$item['vat_rate']:$line['vat_rate']);
                 $tax=Money::includedVat($gross,$vat);
                 Money::multiply(Money::minor($item['cost']),$qty);
                 $total+=$gross;Money::decimal($total);

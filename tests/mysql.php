@@ -405,6 +405,25 @@ try{$attributes->remove(2,'attribute_value',$red);$denied=false;}catch(Throwable
 check($denied,'used attribute value cannot be deleted');
 try{$generator->generate(2,$attributeProduct,[$color=>[$cotton]]);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'wrong attribute value rejected');
+$specs=new \KodPazar\Domain\ProductSpecs($db);
+$specs->save(2,$attributeProduct,['vat_rate'=>'20','weight'=>'1.250','desi'=>'2.5']);
+check($specs->read(2,$attributeProduct)['vat_rate']==='20.00','product tax metadata saved');
+$av=(int)$db->one('SELECT id FROM variants WHERE tenant_id=2 AND product_id=? ORDER BY id',[$attributeProduct])['id'];
+$specs->cost(2,$av,'4.50');
+$warehouses=new \KodPazar\Domain\WarehouseOperations($db);
+$warehouses->save(2,3,['name'=>'Other','city'=>'Izmir','priority'=>'1']);
+$warehouses->countStock(2,$av,3,8);
+$warehouses->policy(2,$av,3,2,1);
+check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===8,'physical count sets inventory');
+$allocatedOrder=$orders->recordMany(2,'manual','ATTR-ORDER',[['variant_id'=>$av,'warehouse_id'=>0,'quantity'=>1,'price'=>'12']],[],'paid');
+$line=$db->one('SELECT warehouse_id,unit_cost,vat_rate FROM order_line_details WHERE tenant_id=2 AND order_id=?',[$allocatedOrder]);
+check((int)$line['warehouse_id']===3&&$line['unit_cost']==='4.50'&&$line['vat_rate']==='20.00','automatic warehouse allocation and variant cost snapshot');
+$operations=new \KodPazar\Domain\CatalogOperations($db);
+check(count($operations->search(2,['q'=>'ATTR-1']))===1,'catalog search matches SKU');
+$operations->price(2,[$attributeProduct],'15');
+check((int)$db->one("SELECT COUNT(*) n FROM variants WHERE tenant_id=2 AND product_id=? AND price=15",[$attributeProduct])['n']===4,'bulk price updates all variants');
+$operations->active(2,$attributeProduct,false);
+check(count($operations->search(2,['active'=>'0','q'=>'ATTR-1']))===1,'archive state and filter');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

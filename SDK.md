@@ -89,3 +89,7 @@ Manifest `events` listesi ile `catalog.created`, `catalog.updated`, `catalog.var
 ## Merkezi nitelikler
 
 Yayınlama ve senkronizasyon payload'ında product_attributes alanı nitelik ve değer ID/ad çiftlerini, variants[].attribute_values alanı merkezi nitelik ID → değer ID eşlemelerini taşır. variants[].attributes eski etiket JSON sözleşmesini korur. mappings içinde category, brand yanında attribute ve attribute_value türleri kullanılabilir. Kategori kuralı gerekli nitelikleri yayın öncesinde doğrular. Eski serbest JSON değerleri silinmez; merkezi eşleştirme yapılmadıkça ID içermez. Sağlayıcıya özel zorunlu alanlar ve uzak nitelik keşfi modülün sorumluluğundadır.
+
+## Katalog ve depo politikaları
+
+Ürün payload'ındaki specs alanı vat_rate, weight, length_cm, width_cm, height_cm ve desi içerir. Varyasyon available, her depodaki rezervasyon ve güvenlik stoğu düşülerek hesaplanır. Sipariş satırında warehouse_id=0 ise öncelik sırasına göre yeterli fiziksel stoku bulunan depo seçilir. Satır maliyeti varyasyon override veya ürün maliyetinden, vergi oranı girilmemişse ürün ayarından anlık kaydedilir. Otomatik seçim tek sipariş kalemini bölmez.

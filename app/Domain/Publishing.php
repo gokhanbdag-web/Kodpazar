@@ -10,7 +10,8 @@ final class Publishing {
         $allowed=[];foreach($this->registry->connections($tenant,'marketplace') as $c)if(in_array('publish_product',$c['capabilities'],true))$allowed[(int)$c['id']]=$c;
         $targets=array_unique(array_map('intval',$targets));foreach($targets as $id)if(!isset($allowed[$id])) throw new HttpError(403,'Bu mağazada yayınlama yapılamaz.');
         return $this->db->transaction(function()use($tenant,$product,$targets,$prices){
-            $this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]);
+            $current=$this->db->one('SELECT active FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]);
+            if(!$current||!$current['active'])throw new HttpError(409,'Pasif ürün yayınlanamaz.');
             (new Attributes($this->db))->validatePublication($tenant,$product);
             foreach($targets as $id){
             $existing=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation='publish_product' AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.product_id'))=? LIMIT 1",[$tenant,$id,(string)$product]);

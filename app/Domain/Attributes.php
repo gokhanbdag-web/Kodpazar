@@ -130,7 +130,9 @@ final class Attributes
     {
         $p=$this->db->one('SELECT category_id FROM products WHERE tenant_id=? AND id=?',[$tenant,$product]);
         $productSelection=$this->selected($tenant,$product);
+        $this->normalize($tenant,$product,$productSelection,false);
         $variants=$this->db->all('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$product]);
+        foreach($variants as $v)$this->normalize($tenant,$product,$this->selected($tenant,(int)$v['id'],true),true);
         foreach($this->rules($tenant) as $rule){
             if((int)$rule['category_id']!==(int)$p['category_id']||!$rule['required'])continue;
             $attribute=(int)$rule['attribute_id'];
