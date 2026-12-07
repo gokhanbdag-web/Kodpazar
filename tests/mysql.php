@@ -734,6 +734,36 @@ check($denied,'active dependent prevents global deactivation');
 $registry->toggle(1,'dep-child',false);$registry->toggle(1,'dep-base',false);
 $manager->change('dep-child','deactivate');$manager->change('dep-base','deactivate');
 $db->execute("UPDATE modules SET installed=0 WHERE id IN ('dep-base','dep-child')");
+$backupKey=bin2hex(random_bytes(32));
+\KodPazar\Core\Maintenance::set(true);
+try{
+    $archive=(new \KodPazar\Core\InstallationBackup())->create('ci-fixture',$backupKey);
+    check(is_file($archive)&&substr(file_get_contents($archive),0,10)==="KPBACKUP1\n",'encrypted installation backup created');
+    $restoredDb='kodpazar_restore_fixture';
+    $db->pdo->exec('CREATE DATABASE '.$restoredDb.' CHARACTER SET utf8mb4');
+    $restoreConfig=$config;$restoreConfig['database']=$restoredDb;
+    $restoreStorage=$storage.'-restore';
+    putenv('KODPAZAR_STORAGE='.$restoreStorage);
+    try{
+        \KodPazar\Core\Maintenance::set(true);
+        (new \KodPazar\Core\InstallationBackup())->restore($archive,$restoreConfig,$backupKey);
+        $restored=new \KodPazar\Core\Database(\KodPazar\Core\Config::read());
+        check(\KodPazar\Core\Config::read()['key']===$config['key'],'backup preserves application encryption key');
+        check($restored->one('SELECT COUNT(*) n FROM products')===$db->one('SELECT COUNT(*) n FROM products'),'restored product count matches');
+        check($restored->one('SELECT COUNT(*) n FROM order_items')===$db->one('SELECT COUNT(*) n FROM order_items'),'restored order rows match');
+        check($restored->one('SELECT content FROM fulfillment_files LIMIT 1')===$db->one('SELECT content FROM fulfillment_files LIMIT 1'),'binary document archive preserved');
+        check(is_file($restoreStorage.'/module-public.key'),'module public verification key restored');
+        check(\KodPazar\Core\Maintenance::enabled(),'restored instance stays in maintenance');
+        try{(new \KodPazar\Core\InstallationBackup())->restore($archive,$restoreConfig,$backupKey);$denied=false;}catch(Throwable $e){$denied=true;}
+        check($denied,'restore refuses existing installation');
+        unset($restored);
+    }finally{
+        putenv('KODPAZAR_STORAGE='.$storage);
+        \KodPazar\Core\BackupFiles::clean($restoreStorage);
+        $db->pdo->exec('DROP DATABASE '.$restoredDb);
+    }
+    unlink($archive);
+}finally{\KodPazar\Core\Maintenance::set(false);}
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

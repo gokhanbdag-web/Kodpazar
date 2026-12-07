@@ -1,0 +1,76 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Core;
+
+final class InstallationBackup
+{
+    private static function stage(): string
+    {
+        $path=Config::directory().'/backup-stage-'.bin2hex(random_bytes(16));
+        if(!mkdir($path,0700))throw new \RuntimeException('Backup staging failed.');
+        return $path;
+    }
+
+    public function create(string $name,string $key): string
+    {
+        BackupCipher::key($key);
+        if(!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$name))throw new \InvalidArgumentException('Invalid backup name.');
+        $lock=Maintenance::exclusive();$stage=null;$zip=null;
+        try{
+            $config=Config::read();if(!$config)throw new \RuntimeException('Not installed.');
+            $db=new Database($config);
+            if((new Migrations($db,$config['mode']))->pending())throw new \RuntimeException('Run migrations before creating backup.');
+            $root=Config::directory();$dir=$root.'/backups';
+            if(is_link($dir)||!is_dir($dir)&&!mkdir($dir,0700))throw new \RuntimeException('Backup directory unavailable.');
+            $target=$dir.'/'.$name.'.kpb';
+            if(file_exists($target))throw new \RuntimeException('Backup already exists.');
+            $stage=self::stage();$plain=$stage.'/archive.zip';$zip=new \ZipArchive();
+            if($zip->open($plain,\ZipArchive::CREATE|\ZipArchive::EXCL)!==true)throw new \RuntimeException('Cannot create backup ZIP.');
+            $zip->addFromString('installation.json',json_encode(['format'=>1,'mode'=>$config['mode'],'key'=>$config['key']],JSON_THROW_ON_ERROR));
+            (new BackupDatabase($db))->dump($zip,$stage);
+            BackupFiles::add($zip,$root);
+            if(!$zip->close())throw new \RuntimeException('Cannot finalize backup ZIP.');
+            $zip=null;chmod($plain,0600);
+            BackupCipher::seal($plain,$target,$key);
+            return $target;
+        }finally{
+            if($zip!==null)@$zip->close();
+            if($stage!==null)BackupFiles::clean($stage);
+            fclose($lock);
+        }
+    }
+
+    /** Restore only into a fresh database and a fresh private storage directory. */
+    public function restore(string $archive,array $target,string $key): void
+    {
+        BackupCipher::key($key);
+        $lock=Maintenance::exclusive();$stage=null;$zip=null;
+        try{
+            $root=Config::directory();
+            $allowed=['maintenance.flag','maintenance.lock'];
+            foreach(new \FilesystemIterator($root,\FilesystemIterator::SKIP_DOTS) as $entry)
+                if(!in_array($entry->getFilename(),$allowed,true))throw new \RuntimeException('Restore target private storage must be empty.');
+            $target=array_intersect_key($target,array_flip(['host','port','database','username','password']));
+            foreach(['host','database','username','password'] as $field)if(!isset($target[$field]))throw new \InvalidArgumentException('Missing target database configuration.');
+            $db=new Database($target);
+            if($db->all('SHOW FULL TABLES'))throw new \RuntimeException('Restore target database must be empty.');
+            $stage=self::stage();$plain=$stage.'/archive.zip';
+            BackupCipher::open($archive,$plain,$key);
+            $zip=new \ZipArchive();
+            if($zip->open($plain,\ZipArchive::RDONLY)!==true)throw new \RuntimeException('Invalid backup ZIP.');
+            $meta=json_decode((string)$zip->getFromName('installation.json'),true,512,JSON_THROW_ON_ERROR);
+            if(($meta['format']??null)!==1)throw new \RuntimeException('Unsupported backup format.');
+            Mode::validate($meta['mode']);
+            if(!is_string($meta['key']??null)||strlen((string)base64_decode($meta['key'],true))!==32)throw new \RuntimeException('Invalid installation key.');
+            (new BackupDatabase($db))->restore($zip);
+            BackupFiles::restore($zip,$root);
+            $target['mode']=$meta['mode'];$target['key']=$meta['key'];
+            if((new Migrations($db,$target['mode']))->pending())throw new \RuntimeException('Restore with the matching Core version before migration.');
+            Config::write($target);
+        }finally{
+            if($zip!==null)@$zip->close();
+            if($stage!==null)BackupFiles::clean($stage);
+            fclose($lock);
+        }
+    }
+}

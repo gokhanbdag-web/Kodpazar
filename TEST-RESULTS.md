@@ -28,3 +28,6 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - 6213b20: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47874986808), dört matris; oturum, personel parola sıfırlama ve yerel sipariş rezervasyon süreleri.
 
 - 60df583: [PR CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47883163057), [push CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47883151522), dört + dört matris; yıllık ödeme, duyuru ve destek önceliği dahil.
+
+- 78c287a: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47913941544), dört matris; bakım ve denetim saklama.
+- 4af3563: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47914306054), dört matris; modül bağımlılıkları. Yedekleme commit'i ayrı doğrulanır.

@@ -58,4 +58,16 @@ check(count(\KodPazar\Modules\Dependencies::filter([$base,$child]))===2,'active 
 check(\KodPazar\Modules\Dependencies::filter([$child])===[],'missing entitlement hides child');
 $base['manifest']=json_encode(['dependencies'=>['child-module'=>['min'=>'1.0.0']]]);
 check(\KodPazar\Modules\Dependencies::filter([$base,$child])===[],'cyclic modules fail closed');
+$cipherDir=sys_get_temp_dir().'/kp-cipher-'.bin2hex(random_bytes(8));mkdir($cipherDir,0700);
+try{
+    $bytes=random_bytes(1048593);file_put_contents($cipherDir.'/plain',$bytes);$backupKey=bin2hex(random_bytes(32));
+    \KodPazar\Core\BackupCipher::seal($cipherDir.'/plain',$cipherDir.'/encrypted',$backupKey);
+    \KodPazar\Core\BackupCipher::open($cipherDir.'/encrypted',$cipherDir.'/restored',$backupKey);
+    check(file_get_contents($cipherDir.'/restored')===$bytes,'encrypted multi-block backup round trip');
+    check(rejects(fn()=>\KodPazar\Core\BackupCipher::open($cipherDir.'/encrypted',$cipherDir.'/wrong',bin2hex(random_bytes(32))))&&!is_file($cipherDir.'/wrong'),'wrong key rejected without plaintext');
+    $bad=file_get_contents($cipherDir.'/encrypted');$bad[100]=chr(ord($bad[100])^1);file_put_contents($cipherDir.'/tampered',$bad);
+    check(rejects(fn()=>\KodPazar\Core\BackupCipher::open($cipherDir.'/tampered',$cipherDir.'/bad',$backupKey))&&!is_file($cipherDir.'/bad'),'tampered backup denied');
+    file_put_contents($cipherDir.'/truncated',substr($bad,0,-50));
+    check(rejects(fn()=>\KodPazar\Core\BackupCipher::open($cipherDir.'/truncated',$cipherDir.'/short',$backupKey)),'truncated backup denied');
+}finally{\KodPazar\Core\BackupFiles::clean($cipherDir);}
 echo "$count checks passed\n";

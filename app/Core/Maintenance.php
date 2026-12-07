@@ -40,6 +40,14 @@ final class Maintenance
         }finally{fclose($file);}
     }
 
+    public static function exclusive()
+    {
+        if(PHP_SAPI!=='cli')throw new \LogicException('CLI only.');
+        $file=self::lock(LOCK_EX);
+        if(!self::enabled()){fclose($file);throw new \RuntimeException('Enable maintenance first.');}
+        return $file;
+    }
+
     public static function enabled(): bool
     {
         return is_file(Config::directory().'/maintenance.flag');

@@ -119,7 +119,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri, dış sisteme imzalı olay teslimi/yeniden deneme; sağlayıcı doğrulaması modül aşamasında |
-| Sistem/kalite | Güvenli yedekleme/geri yükleme, Core güncelleme, hata ekranı iyileştirmeleri, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
+| Sistem/kalite | Core güncelleme, hata ekranı iyileştirmeleri, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
 Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıcı değildir. Main'e birleştirme ve modül geliştirme onayı verilmemiştir.
 
@@ -186,3 +186,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Sunucu yöneticisi için bakım modu CLI: web/API/webhook ve worker ortak kilidi, 503/Retry-After, mevcut işlemleri bitirmeden bakım açılmaz. SaaS firması platform geneli bakımı açamaz. Denetim kaydı saklama CLI: varsayılan kuru çalıştırma, en az 365 gün, bakımda açık --apply, 10000 kayıtlık sınır ve silme denetimi. Finansal kayıtları silmez. Son CI sonucu ayrıca doğrulanır.
 
 - SDK modül bağımlılıkları: minimum/dışlayıcı maksimum sürüm, yükleme/güncelleme/rollback önkoşulu, döngü reddi, etkin bağımlı varken global ve firma bazında kapatma koruması, bağımlılık yetkisi yoksa çalışma/menü engeli. Otomatik harici paket indirme yapılmaz. CI sonucu ayrıca doğrulanır.
+
+- Kurulum yedekleme/geri yükleme CLI: bakım kilidi altında MySQL InnoDB tabloları (binary dahil), uygulama şifreleme anahtarı, modül paketleri ve ürün görselleri; libsodium XChaCha20-Poly1305 akış şifrelemesi. Yalnız boş hedef DB ve özel depolama dizinine geri yüklenir, yapılandırma son aşamada yazılır ve bakım açık kalır. Harici DB nesneleri/posta sunucusu/env sırları ayrı yedeklenir. CI round-trip sonucu ayrıca doğrulanır.
