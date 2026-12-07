@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Http;
+use KodPazar\Core\{Database,Auth,Audit,Mode,HttpError};use KodPazar\Modules\Registry;use KodPazar\Domain\{Catalog,Inventory,Orders,Publishing,Fulfillment,Reservations,Mappings};
+final class OrderController extends TenantContext
+{
+    public function read(string $route): void
+    {
+        $t=$this->tenant;$db=$this->db;
+        switch($route){
+            case 'order-detail':$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,(int)($_GET['id']??0)));return;
+            case 'returns':$this->render('returns',['title'=>'İade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t)]);return;
+            case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders',['bulkResult'=>$bulkResult,'title'=>'Siparişler','rows'=>(new \KodPazar\Domain\OrderOperations($db))->search($t,$_GET),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
+            default:throw new HttpError(404,'Sayfa bulunamadı.');
+        }
+    }
+
+    public function mutate(string $route): array
+    {
+        $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if($route==='order-detail'){
+            $id=(int)$p['id'];$ops=new \KodPazar\Domain\OrderOperations($db);
+            if($action==='note')$ops->note($t,$id,(int)$this->user['id'],(string)$p['body']);
+            elseif($action==='stage')$ops->stage($t,$id,(int)$this->user['id'],(string)$p['stage']);
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return ['id'=>$id];
+        }
+        if($route==='returns'){
+            $requests=new \KodPazar\Domain\ReturnRequests($db);
+            if($action==='create')$requests->create($t,(int)$p['item_id'],(int)$p['quantity'],(string)$p['reason'],(string)($p['description']??''));
+            else $requests->advance($t,(int)$p['id'],(int)$this->user['id'],$action,($p['restock']??'')==='1',(string)($p['reference']??''));
+            return [];
+        }
+        if($route==='orders'){
+            $orders=new Orders($db);
+            if($action==='bulk-stage'){
+                $_SESSION['order_bulk']=(new \KodPazar\Domain\OrderOperations($db))->bulkStage($t,(int)$this->user['id'],$p['ids']??[],(string)$p['stage']);
+                return [];
+            }
+            if($action==='return'){
+                $item=(int)($p['item_id']??0);
+                $line=$db->one('SELECT order_id FROM order_items WHERE tenant_id=? AND id=?',[$t,$item]);
+                if(!$line)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
+                (new \KodPazar\Domain\OrderReturns($db))->record($t,(int)$line['order_id'],$item,(int)($p['quantity']??0),($p['restock']??'')==='1',(string)($p['reference']??''));
+            }
+            elseif(in_array($action,['pay','cancel'],true))$orders->transition($t,(int)$p['id'],$action);
+            elseif($action==='create')$orders->recordMany($t,'manual',(string)$p['external_id'],$p['lines']??[],$p,(string)($p['status']??'pending'));
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return [];
+        }
+        throw new HttpError(405,'İşlem desteklenmiyor.');
+    }
+}

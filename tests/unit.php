@@ -32,3 +32,10 @@ check(\KodPazar\Domain\Money::includedVat(12000,2000)===2000,'VAT inclusive inte
 check(rejects(fn()=>\KodPazar\Modules\MetricRegistry::validate([['key'=>'unsafe','label'=>'X','aggregate'=>'sql','format'=>'money']])),'arbitrary metric query rejected');
 check(\KodPazar\Domain\FinancialReports::csvCell('=1+1')==="'=1+1",'CSV formula injection neutralized');
 echo "$count checks passed\n";
+
+foreach(['TenantController','TenantContext','CatalogController','InventoryController','OrderController','TenantAdminController','IntegrationController','ReportsController'] as $controller){
+    $name='KodPazar\\Http\\'.$controller;
+    $reflection=new ReflectionClass($name);
+    check(basename($reflection->getFileName())===$controller.'.php','controller file identity: '.$controller);
+    check(count(file($reflection->getFileName()))<=200,'controller size: '.$controller);
+}

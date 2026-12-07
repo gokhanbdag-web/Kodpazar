@@ -151,3 +151,7 @@ Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıc
 - Ayrı hasarlı stok defteri: fiziksel iade tesliminde satılamaz ürün kaydı, karantina, geri kazanım ve imha hareketleri. Satılabilir stoktan ayrıdır; muhasebe değer düzeltmesi ayrı kalır. Son CI sonucu ayrıca doğrulanır.
 
 - Dönem karşılaştırmasında aynı saniyede kaydedilen ödemelerin kapsam dışında kalmasına neden olan zaman sınırı düzeltildi; hasarlı stok geçmişi silme korumasına dahil edildi, 2FA kapatma denemeleri sınırlandırıldı. Son CI sonucu ayrı kontrol edilir.
+
+### Controller mimarisi
+
+TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipariş/iade, firma yönetimi, entegrasyon ve rapor controller'ları ayrı dosyalara ayrıldı. Davranış korunarak çıkarım yapıldı; bütün kaynak kodu için nihai kalite denetimi henüz açık.

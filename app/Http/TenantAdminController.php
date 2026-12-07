@@ -1,0 +1,56 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Http;
+use KodPazar\Core\{Database,Auth,Audit,Mode,HttpError};use KodPazar\Modules\Registry;use KodPazar\Domain\{Catalog,Inventory,Orders,Publishing,Fulfillment,Reservations,Mappings};
+final class TenantAdminController extends TenantContext
+{
+    public function read(string $route): void
+    {
+        $t=$this->tenant;$db=$this->db;
+        switch($route){
+            case 'system-health':$this->render('system_health',['title'=>'Sistem durumu','health'=>(new \KodPazar\Core\SystemHealth($db,$this->config))->snapshot($t)]);return;
+            case 'notifications':$this->render('notifications',['title'=>'Bildirimler','rows'=>(new \KodPazar\Domain\Notifications($db))->rows($t,$this->user)]);return;
+            case 'finance':$settlements=new \KodPazar\Domain\Settlements($db,$this->registry);$this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t)]);return;
+            case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
+            case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
+            case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>(new \KodPazar\Domain\CompanyProfile($db))->read($t)]);return;
+            case 'api-keys':
+                $token=$_SESSION['issued_api_token']??null;unset($_SESSION['issued_api_token']);
+                $this->render('api_keys',['title'=>'API erişimi','rows'=>(new \KodPazar\Core\ApiTokens($db))->rows($t),'issued'=>$token]);return;
+            case 'audit':$this->render('audit',['title'=>'İşlem kayıtları','rows'=>Audit::search($db,$t,$_GET)]);return;
+            case 'subscription':$this->render('subscription',['title'=>'Aboneliğim','subscription'=>$db->one('SELECT s.*,p.name,p.product_limit,p.connection_limit FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.tenant_id=?',[$t])]);return;
+            default:throw new HttpError(404,'Sayfa bulunamadı.');
+        }
+    }
+
+    public function mutate(string $route): array
+    {
+        $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if($route==='notifications'&&$action==='read'){(new \KodPazar\Domain\Notifications($db))->read($t,$this->user,(int)$p['id']);return [];}
+        if($route==='finance'){
+            $settlements=new \KodPazar\Domain\Settlements($db,$this->registry);
+            if($action==='settlement-add')$settlements->create($t,(int)$p['order_id'],(string)$p['reference'],(string)$p['amount'],(string)$p['date'],(string)($p['description']??''));
+            elseif($action==='settlement-confirm')$settlements->confirm($t,(int)$p['id'],(string)$p['amount'],(string)$p['date']);
+            elseif($action==='expense-add')(new \KodPazar\Domain\Expenses($db))->add($t,(string)$p['category'],(string)$p['amount'],(string)$p['date'],(string)$p['description']);
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return [];
+        }
+        if($route==='modules'){$this->registry->toggle($t,(string)$p['module_id'],$action==='activate');return [];}
+        if($route==='api-keys'){
+            $tokens=new \KodPazar\Core\ApiTokens($db);
+            if($action==='issue')$_SESSION['issued_api_token']=$tokens->issue($t,(string)$p['name'],$p['scopes']??[]);
+            elseif($action==='revoke')$tokens->revoke($t,(int)$p['id']);
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return [];
+        }
+        if($route==='company'){(new \KodPazar\Domain\CompanyProfile($db))->save($t,$p);return [];}
+        if($route==='staff'){
+            $roles=new \KodPazar\Core\Roles($db);
+            if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[]);return [];}
+            if($action==='role-assign'){$roles->assign($t,(int)$p['user_id'],(int)$p['role_id']);return [];}
+            if($action==='toggle'){$db->execute("UPDATE users SET active=1-active WHERE tenant_id=? AND id=? AND role='staff'",[$t,(int)$p['id']]);return [];}
+            $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$pass=(string)($p['password']??'');if(!$email||strlen($pass)<12||strlen($pass)>72)throw new \InvalidArgumentException('E-posta ve 12–72 bayt parola gerekli.');$db->transaction(function()use($db,$t,$email,$pass){(new \KodPazar\Core\PlanLimits($db))->enforce($t,'staff');$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'staff')",[$t,$email,password_hash($pass,PASSWORD_DEFAULT)]);});return [];
+        }
+        throw new HttpError(405,'İşlem desteklenmiyor.');
+    }
+}

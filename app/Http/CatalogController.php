@@ -1,0 +1,76 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Http;
+use KodPazar\Core\{Database,Auth,Audit,Mode,HttpError};use KodPazar\Modules\Registry;use KodPazar\Domain\{Catalog,Inventory,Orders,Publishing,Fulfillment,Reservations,Mappings};
+final class CatalogController extends TenantContext
+{
+    public function read(string $route): void
+    {
+        $t=$this->tenant;$db=$this->db;
+        switch($route){
+            case 'attributes':$attributes=new \KodPazar\Domain\Attributes($db);$this->render('attributes',['title'=>'Ürün nitelikleri','attributes'=>$attributes->rows($t),'rules'=>$attributes->rules($t),'categories'=>$this->rows('categories')]);return;
+            case 'categories':$this->render('categories',['title'=>'Kategoriler','rows'=>$this->rows('categories')]);return;
+            case 'brands':$labels=['categories'=>'Kategoriler','brands'=>'Markalar','warehouses'=>'Depolar'];$this->render('named',['title'=>$labels[$route],'rows'=>$this->rows($route),'route'=>$route]);return;
+            case 'products':$import=$_SESSION['catalog_import']??null;$publication=$_SESSION['bulk_publication']??null;unset($_SESSION['catalog_import'],$_SESSION['bulk_publication']);$this->render('products',['publication'=>$publication,'import'=>$import,'title'=>'Ürünler','rows'=>(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
+            case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'channelOverrides'=>array_map(fn($c)=>['connection'=>$c,'data'=>(new \KodPazar\Domain\ListingOperations($db,$this->registry))->overrides($t,$id,(int)$c['id'])],$this->publishTargets()),'specs'=>(new \KodPazar\Domain\ProductSpecs($db))->read($t,$id),'attributeDefinitions'=>(new \KodPazar\Domain\Attributes($db))->eligible($t,$product['category_id']===null?null:(int)$product['category_id']),'productSelection'=>(new \KodPazar\Domain\Attributes($db))->selected($t,$id),'variantSelections'=>$db->all('SELECT a.* FROM variant_attribute_values a JOIN variants v ON v.tenant_id=a.tenant_id AND v.id=a.variant_id WHERE a.tenant_id=? AND v.product_id=?',[$t,$id]),'imageResult'=>$_SESSION['image_upload_result']??null,'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT v.*,vc.cost variant_cost FROM variants v LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$this->visibleListings($id)]);unset($_SESSION['image_upload_result']);return;
+            default:throw new HttpError(404,'Sayfa bulunamadı.');
+        }
+    }
+
+    public function mutate(string $route): array
+    {
+        $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if(in_array($route,['categories','brands'],true)&&$action==='delete'){(new \KodPazar\Domain\CatalogRemoval($db))->named($t,$route,(int)$p['id']);return [];}
+        if($route==='attributes'){
+            $attributes=new \KodPazar\Domain\Attributes($db);
+            if($action==='attribute-add')$attributes->create($t,(string)$p['name'],($p['variation']??'')==='1');
+            elseif($action==='value-add')$attributes->value($t,(int)$p['attribute_id'],(string)$p['name']);
+            elseif($action==='rename')$attributes->rename($t,(string)$p['kind'],(int)$p['id'],(string)$p['name']);
+            elseif($action==='remove')$attributes->remove($t,(string)$p['kind'],(int)$p['id']);
+            elseif(in_array($action,['rule-save','rule-remove'],true))$attributes->rule($t,(int)$p['category_id'],(int)$p['attribute_id'],($p['required']??'')==='1',$action==='rule-remove');
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return [];
+        }
+        if($route==='categories'){(new \KodPazar\Domain\Categories($db))->save($t,$action==='rename'?(int)$p['id']:null,(string)$p['name'],(int)($p['parent_id']??0)?:null);return [];}
+        if(in_array($route,['brands'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->transaction(function()use($db,$route,$t,$name){if($route==='warehouses')(new \KodPazar\Core\PlanLimits($db))->enforce($t,'warehouses');$db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);});return [];}
+        if($route==='products'&&in_array($action,['bulk-archive','bulk-activate','bulk-delete','bulk-publish'],true)){
+            $bulk=new \KodPazar\Domain\BulkCatalog($db,$this->config);
+            if($action==='bulk-delete')(new \KodPazar\Domain\CatalogRemoval($db))->products($t,$p['ids']??[]);
+            elseif($action==='bulk-publish')$_SESSION['bulk_publication']=$bulk->publish($t,$p['ids']??[],$p['targets']??[]);
+            else $bulk->archive($t,$p['ids']??[],$action==='bulk-activate');
+            return [];
+        }
+        if($route==='product'&&$action==='duplicate'){
+            $new=(new \KodPazar\Domain\BulkCatalog($db,$this->config))->duplicate($t,(int)$p['id'],(string)$p['copy_sku']);
+            return ['id'=>$new];
+        }
+        if($route==='products'&&$action==='bulk-price'){(new \KodPazar\Domain\CatalogOperations($db))->price($t,$p['ids']??[],(string)$p['bulk_price']);return [];}
+        if($route==='products'&&$action==='import'){
+            $file=$_FILES['catalog']??[];
+            if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'CSV dosyası seçin.');
+            $_SESSION['catalog_import']=(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->import($t,$file['tmp_name'],strtolower(pathinfo((string)$file['name'],PATHINFO_EXTENSION))==='xlsx'?'xlsx':'csv',($p['import_mode']??'create')==='update',($p['import_kind']??'')==='variants');
+            return [];
+        }
+        if($route==='products'){$id=(new Catalog($db,$this->config))->create($t,$p);$targets=$p['targets']??[];if($targets)(new Publishing($db,$this->registry))->queue($t,$id,$targets,$p['prices']??[]);return [];}
+        if($route==='product'&&in_array($action,['image-add','image-remove','image-position','image-reorder'],true)){
+            $id=(int)$p['id'];$images=new \KodPazar\Domain\ProductImages($db);
+            if($action==='image-add'){
+                $file=$_FILES['image']??[];$paths=$file['tmp_name']??[];$errors=$file['error']??[];
+                if(!is_array($paths)||!$paths||count($paths)>10)throw new HttpError(422,'1–10 görsel seçin.');
+                $result=['uploaded'=>0,'errors'=>[]];
+                foreach($paths as $i=>$path){
+                    try{
+                        if(($errors[$i]??1)!==UPLOAD_ERR_OK||!is_uploaded_file($path))throw new HttpError(422,'Dosya yüklenemedi.');
+                        $images->add($t,$id,(int)($p['variant_id']??0)?:null,$path);$result['uploaded']++;
+                    }catch(HttpError|\InvalidArgumentException $e){$result['errors'][]='Dosya '.($i+1).': '.$e->getMessage();}
+                }
+                $_SESSION['image_upload_result']=$result;
+            }elseif($action==='image-reorder')$images->reorder($t,$id,$p['image_ids']??[]);
+            elseif($action==='image-remove')$images->remove($t,$id,(int)$p['image_id']);
+            else $images->position($t,$id,(int)$p['image_id'],(int)$p['position']);
+            return ['id'=>$id];
+        }
+        if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='channel-price')(new \KodPazar\Domain\ChannelPricing($db,$this->registry))->apply($t,$id,(int)$p['connection_id'],(string)$p['fixed'],(string)$p['commission'],(string)$p['margin']);elseif($action==='listing-content')(new \KodPazar\Domain\ListingOperations($db,$this->registry))->content($t,$id,(int)$p['connection_id'],(string)$p['title'],(string)$p['description'],$p['variant_prices']??[]);elseif($action==='listing-operation')(new \KodPazar\Domain\ListingOperations($db,$this->registry))->queue($t,$id,(int)$p['connection_id'],(string)$p['operation']);elseif($action==='active')(new \KodPazar\Domain\CatalogOperations($db))->active($t,$id,($p['active']??'')==='1');elseif($action==='attribute-save')(new \KodPazar\Domain\Attributes($db))->saveProduct($t,$id,$p['attribute_values']??[]);elseif($action==='variant-generate')(new \KodPazar\Domain\VariantGenerator($db,$catalog))->generate($t,$id,$p['axes']??[]);elseif($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='variant-delete')(new \KodPazar\Domain\CatalogRemoval($db))->variant($t,$id,(int)$p['variant_id']);elseif($action==='variant-update'){$p['attribute_values']=$p['attribute_values']??[];$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p);}elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
+        throw new HttpError(405,'İşlem desteklenmiyor.');
+    }
+}
