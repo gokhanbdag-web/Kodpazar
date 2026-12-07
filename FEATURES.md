@@ -107,12 +107,12 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 |---|---|
 | Katalog | Zengin metin editörü |
 | Depo/stok | Mağazaya özel tahsis |
-| Sipariş | parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
+| Sipariş | parçalı gönderi, müşteri/adres defteri |
 | İade | Sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
 | Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, kalıcı otomatik marj/komisyon kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
 | E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, sağlayıcıdan mükellef doğrulamasına dayalı otomatik belge seçimi |
 | Kargo | Fiyat/desi karşılaştırma, toplu etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
-| Finans | Otomatik/parçalı hakediş, mağaza kârlılığı, sipariş geneli gider/indirim dağıtımı, tahsilat ve ödeme yönetimi, ayrıntılı vergi raporları |
+| Finans | Otomatik/parçalı hakediş, mağaza kârlılığı, tahsilat ve ödeme yönetimi, ayrıntılı vergi raporları |
 | Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | İşlem hatası bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
@@ -166,3 +166,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 
 - Bağımsız süreli manuel stok rezervasyonu (5–10080 dakika), kayıt bazlı bırakma ve worker ile sona erme; süresiz ve sipariş rezervasyonlarından ayrı koruma. Fiziksel stok değişmez.
 - Doğrulanmış kısmi tutarlı ürün iadesi: seçilen iade adedinin tutarını aşamaz, gerçek iade tutarı üzerinden KDV düzeltmesi, referans tekrarı kontrolü. Aynı adet ikinci kez iade edilemez; bağımsız bedel düzeltmeleri ve indirim dağıtımı açık. CI doğrulaması son commit için gereklidir.
+
+- Sipariş geneli indirim, komisyon, kargo ve diğer giderler kuruş hassasiyetinde kalemlere dağıtılır; KDV indirim sonrası tutara göre, iade üst sınırı indirimli tutara göre hesaplanır. Yeni kayıtlar için kalem katkısı giderleri içerir, eski dağıtılmamış kalemler raporda işaretlenir. CI sonucu ayrıca doğrulanır.

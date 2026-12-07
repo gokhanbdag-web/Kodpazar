@@ -22,8 +22,8 @@
         <details class="border rounded p-3 mb-3">
             <summary>Gönderi ve maliyet bilgileri</summary>
             <div class="row g-2 mt-2">
-                <?php foreach(['shipping_address'=>'Teslimat adresi','shipping_city'=>'İl','shipping_district'=>'İlçe','shipping_postcode'=>'Posta kodu','shipping_country'=>'Ülke kodu','shipping_desi'=>'Desi','shipping_weight'=>'Ağırlık (kg)','commission'=>'Komisyon (TL)','shipping_cost'=>'Kargo maliyeti (TL)','other_cost'=>'Diğer maliyet (TL)'] as $key=>$label):?>
-                <div class="col-md-4"><?=V::field($key,$label,'text',$key==='shipping_country'?'TR':(in_array($key,['shipping_desi','shipping_weight','commission','shipping_cost','other_cost'],true)?'0':''),false)?></div>
+                <?php foreach(['shipping_address'=>'Teslimat adresi','shipping_city'=>'İl','shipping_district'=>'İlçe','shipping_postcode'=>'Posta kodu','shipping_country'=>'Ülke kodu','shipping_desi'=>'Desi','shipping_weight'=>'Ağırlık (kg)','discount'=>'Sipariş indirimi (KDV dahil TL)','commission'=>'Komisyon (TL)','shipping_cost'=>'Kargo maliyeti (TL)','other_cost'=>'Diğer maliyet (TL)'] as $key=>$label):?>
+                <div class="col-md-4"><?=V::field($key,$label,'text',$key==='shipping_country'?'TR':(in_array($key,['shipping_desi','shipping_weight','discount','commission','shipping_cost','other_cost'],true)?'0':''),false)?></div>
                 <?php endforeach;?>
             </div>
         </details>

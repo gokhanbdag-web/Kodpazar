@@ -617,6 +617,15 @@ check($denied,'refund amount exceeds line ceiling');
 $partial=$returnService->record(2,$pendingPaid,$refundItem,1,false,'partial-value',null,'5.50');
 check($db->one('SELECT refund_amount FROM order_returns WHERE id=?',[$partial])['refund_amount']==='5.50','confirmed partial refund amount stored');
 check($partial===$returnService->record(2,$pendingPaid,$refundItem,1,false,'partial-value',null,'5.50'),'partial refund idempotent');
+(new \KodPazar\Domain\WarehouseOperations($db))->countStock(2,$av,3,10);
+$discountOrder=$orders->recordMany(2,'manual','DISCOUNT-FIXTURE',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'10','vat_rate'=>'20'],['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>2,'price'=>'10','vat_rate'=>'20']],['discount'=>'3.01','commission'=>'1.01','shipping_cost'=>'2.00'],'paid');
+$allocated=$db->one('SELECT SUM(discount) discount,SUM(commission) commission,SUM(shipping_cost) shipping FROM order_line_adjustments WHERE tenant_id=2 AND order_id=?',[$discountOrder]);
+check($allocated['discount']==='3.01'&&$allocated['commission']==='1.01'&&$allocated['shipping']==='2.00','adjustments distribute every kurus');
+check($db->one('SELECT total FROM orders WHERE id=?',[$discountOrder])['total']==='26.99','discounted order total');
+$discItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=2 AND order_id=? AND quantity=1',[$discountOrder])['id'];
+$discRefund=$returnService->record(2,$discountOrder,$discItem,1,false,'discount-refund');
+$discLine=$db->one('SELECT discount FROM order_line_adjustments WHERE item_id=?',[$discItem]);
+check(\KodPazar\Domain\Money::minor($db->one('SELECT refund_amount FROM order_returns WHERE id=?',[$discRefund])['refund_amount'])===1000-\KodPazar\Domain\Money::minor($discLine['discount']),'refund ceiling includes allocated discount');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

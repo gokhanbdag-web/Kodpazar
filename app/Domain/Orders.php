@@ -20,8 +20,9 @@ final class Orders
             throw new \InvalidArgumentException('Geçersiz sipariş.');
         }
         $minutes=ReservationExpiry::minutes($details,$source,$status);
+        $discount=Money::minor(($details['discount']??'')===''?'0':$details['discount']);
         $details=OrderData::normalize($details);
-        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes){
+        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes,$discount){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);
             if($existing)return (int)$existing['id'];
@@ -44,7 +45,8 @@ final class Orders
                 $normalized[]=['variant'=>$variant,'warehouse'=>$warehouse,'qty'=>$qty,'unit'=>Money::decimal($unit),'cost'=>$item['cost'],'vat'=>Money::decimal($vat),'tax'=>Money::decimal($tax)];
             }
             usort($normalized,static fn($a,$b)=>[$a['variant'],$a['warehouse']]<=>[$b['variant'],$b['warehouse']]);
-            $this->db->execute('INSERT INTO orders(tenant_id,source,external_id,status,total) VALUES(?,?,?,?,?)',[$tenant,$source,$external,$status,Money::decimal($total)]);
+            $normalized=OrderAdjustments::allocate($normalized,$discount,$details);
+            $this->db->execute('INSERT INTO orders(tenant_id,source,external_id,status,total) VALUES(?,?,?,?,?)',[$tenant,$source,$external,$status,Money::decimal($total-$discount)]);
             $id=$this->db->id();
             $columns=array_keys($details);
             $this->db->execute(
@@ -56,6 +58,7 @@ final class Orders
                 $this->db->execute('INSERT INTO order_items(tenant_id,order_id,variant_id,quantity,unit_price) VALUES(?,?,?,?,?)',[$tenant,$id,$line['variant'],$line['qty'],$line['unit']]);
                 $itemId=$this->db->id();
                 $this->db->execute('INSERT INTO order_line_details(item_id,tenant_id,order_id,warehouse_id,unit_cost,vat_rate,vat_total,reserved) VALUES(?,?,?,?,?,?,?,?)',[$itemId,$tenant,$id,$line['warehouse'],$line['cost'],$line['vat'],$line['tax'],(int)($status==='pending')]);
+                (new OrderAdjustments($this->db))->save($tenant,$id,$itemId,$line['adjustments']);
                 if($status==='pending')$reservations->change($tenant,$line['variant'],$line['warehouse'],$line['qty']);
                 else $inventory->change($tenant,$line['variant'],$line['warehouse'],-$line['qty'],'order:'.$id);
             }

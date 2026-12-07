@@ -69,7 +69,7 @@ final class Worker {
                 $payload['order']=$this->db->one('SELECT * FROM orders WHERE tenant_id=? AND id=?',[$tenant,$payload['order_id']]);
                 $payload['seller']=(new \KodPazar\Domain\CompanyProfile($this->db))->read($tenant);
                 $payload['details']=$this->db->one('SELECT * FROM order_details WHERE tenant_id=? AND order_id=?',[$tenant,$payload['order_id']]);
-                $payload['items']=$this->db->all('SELECT oi.*,v.sku,p.name,d.warehouse_id,d.vat_rate,d.vat_total FROM order_items oi JOIN variants v ON v.tenant_id=oi.tenant_id AND v.id=oi.variant_id JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id LEFT JOIN order_line_details d ON d.item_id=oi.id AND d.tenant_id=oi.tenant_id AND d.order_id=oi.order_id WHERE oi.tenant_id=? AND oi.order_id=?',[$tenant,$payload['order_id']]);
+                $payload['items']=$this->db->all('SELECT oi.*,v.sku,p.name,d.warehouse_id,d.vat_rate,d.vat_total,COALESCE(a.discount,0) discount FROM order_items oi JOIN variants v ON v.tenant_id=oi.tenant_id AND v.id=oi.variant_id JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id LEFT JOIN order_line_details d ON d.item_id=oi.id AND d.tenant_id=oi.tenant_id AND d.order_id=oi.order_id LEFT JOIN order_line_adjustments a ON a.item_id=oi.id AND a.tenant_id=oi.tenant_id AND a.order_id=oi.order_id WHERE oi.tenant_id=? AND oi.order_id=?',[$tenant,$payload['order_id']]);
             }
             $payload=(new \KodPazar\Domain\ReturnShipments($this->db,$this->registry))->payload($job,$payload);
             if(($manifest['state_version']??0)>0){

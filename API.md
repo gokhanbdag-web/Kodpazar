@@ -19,3 +19,5 @@ All routes use `index.php?r=api/v1/<resource>`. HTTPS and `Authorization: Bearer
 Successful write returns id; GET returns data and next_after. HTTP 401/403/404/405/409/422/429/500 as appropriate. No provider action is reported as completed merely because a job was queued.
 
 Pending local API orders may specify optional `reservation_minutes` (5–10080). The CLI worker cancels still-pending expired local orders and releases their reservations; no external order is cancelled. Payment recorded before the worker processes the expiry clears the deadline. A late payment after cancellation requires operator reconciliation.
+
+Order creation accepts optional `discount` in the order details (VAT-inclusive TRY). It is allocated to line totals with exact minor-unit rounding, and the recorded order total is discounted. A return amount is limited to the discounted line quantity value.

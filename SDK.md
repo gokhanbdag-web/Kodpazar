@@ -105,3 +105,5 @@ Marketplace yetenekleri `listing_status`, `update_product`, `unpublish_product`,
 ## Fulfillment routing
 
 A paid order can trigger the enabled source-specific/default shipment or explicitly configured dispatch rule. An invoice_review rule creates an operator task rather than guessing taxpayer eligibility. Bulk operations queue each order independently; remote confirmation remains the adapter's responsibility. Existing invoice records prevent issuing an alternate invoice type for the same order.
+
+Order details may carry `discount` (gross order discount in TRY); `items[].discount` in fulfillment payload is the allocated gross line discount, not unit discount. `order.total` and `items[].vat_total` already reflect discounts. Historical orders without allocation use zero discount.

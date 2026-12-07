@@ -27,12 +27,13 @@ final class OrderReturns
             }
             $current=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]);
             if(!$current||$current['status']!=='paid')throw new HttpError(409,'İade yalnız ödenmiş siparişe kaydedilebilir.');
-            $line=$this->db->one('SELECT i.quantity,i.unit_price,i.variant_id,d.warehouse_id,d.unit_cost,d.vat_rate FROM order_items i JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE i.tenant_id=? AND i.order_id=? AND i.id=?',[$tenant,$order,$item]);
+            $line=$this->db->one('SELECT i.quantity,i.unit_price,i.variant_id,d.warehouse_id,d.unit_cost,d.vat_rate,COALESCE(a.discount,0) discount FROM order_items i JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id LEFT JOIN order_line_adjustments a ON a.item_id=i.id AND a.tenant_id=i.tenant_id AND a.order_id=i.order_id WHERE i.tenant_id=? AND i.order_id=? AND i.id=?',[$tenant,$order,$item]);
             if(!$line)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
             $returned=(int)$this->db->one('SELECT COALESCE(SUM(quantity),0) n FROM order_returns WHERE tenant_id=? AND order_id=? AND item_id=?',[$tenant,$order,$item])['n'];
             $pending=(int)$this->db->one("SELECT COALESCE(SUM(quantity),0) n FROM return_requests WHERE tenant_id=? AND item_id=? AND status IN ('requested','approved','received') AND id<>?",[$tenant,$item,$request??0])['n'];
             if($quantity>(int)$line['quantity']-$returned-$pending)throw new HttpError(422,'İade miktarı kalan sipariş adedinden fazla.');
-            $unit=Money::minor($line['unit_price']);$maximum=Money::multiply($unit,$quantity);
+            $unit=Money::minor($line['unit_price']);$net=Money::multiply($unit,(int)$line['quantity'])-Money::minor($line['discount']);
+            $maximum=AmountAllocation::share($net,$returned+$quantity,(int)$line['quantity'])-AmountAllocation::share($net,$returned,(int)$line['quantity']);
             $refund=$amount===null||$amount===''?$maximum:Money::minor($amount);
             if($refund>$maximum)throw new HttpError(422,'İade tutarı iade edilen kalemin tutarını aşamaz.');
             $rate=Money::minor($line['vat_rate']);
