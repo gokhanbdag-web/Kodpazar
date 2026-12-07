@@ -46,4 +46,7 @@ check(rejects(fn()=>\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2026-02-3
 check(rejects(fn()=>\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2026-02-03','to'=>'2026-02-01'])),'reversed report dates denied');
 check(\KodPazar\Domain\AmountAllocation::distribute(301,[1000,2000])===[100,201],'exact discount allocation');
 check(\KodPazar\Domain\AmountAllocation::share(99999999999999,99999999999999,99999999999999)===99999999999999,'large amount allocation without overflow');
+$markup=\KodPazar\Domain\DescriptionMarkup::sanitize('<p onclick="evil()">Türkçe <b>kalın</b><script>alert(1)</script><img src=x onerror=evil()><svg><script>evil()</script></svg></p>');
+check($markup==='<p>Türkçe <b>kalın</b></p>','description allowlist strips active content and attributes');
+check(\KodPazar\Domain\DescriptionMarkup::sanitize($markup)===$markup,'rich description sanitization idempotent');
 echo "$count checks passed\n";

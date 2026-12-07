@@ -114,3 +114,31 @@ document.querySelectorAll('[data-image-list]').forEach(list => {
   });
   list.addEventListener('dragend', () => { dragged = null; });
 });
+
+document.querySelectorAll('[data-rich-editor]').forEach(wrapper => {
+  const source = wrapper.querySelector('[data-rich-source]');
+  const editor = wrapper.querySelector('[data-rich-content]');
+  const toolbar = wrapper.querySelector('[data-rich-toolbar]');
+  const sync = () => { source.value = editor.innerHTML; };
+  source.hidden = true;
+  editor.hidden = false;
+  toolbar.hidden = false;
+  editor.addEventListener('input', sync);
+  editor.addEventListener('paste', event => {
+    event.preventDefault();
+    document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+    sync();
+  });
+  editor.addEventListener('drop', event => event.preventDefault());
+  toolbar.addEventListener('mousedown', event => {
+    if (event.target.closest('[data-rich-command]')) event.preventDefault();
+  });
+  toolbar.addEventListener('click', event => {
+    const button = event.target.closest('[data-rich-command]');
+    if (!button) return;
+    editor.focus();
+    document.execCommand(button.dataset.richCommand, false, button.dataset.richCommand === 'formatBlock' ? 'h3' : null);
+    sync();
+  });
+  wrapper.closest('form')?.addEventListener('submit', sync);
+});

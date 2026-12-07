@@ -105,7 +105,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 
 | Grup | Kalan işler |
 |---|---|
-| Katalog | Zengin metin editörü |
+| Katalog | Nihai görsel/işlevsel kabul (zengin metin editörü dahil kodlandı) |
 | Depo/stok | Mağazalara münhasır fiziksel stok tahsisi (mağaza stok üst sınırı hazır) |
 | Sipariş | Parçalı gönderi |
 | İade | Sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
@@ -176,3 +176,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Kullanıcı bazlı panel/e-posta bildirim tercihleri, yetki tekrar kontrolü, etkin bağlantıya özel inceleme bildirimi, kontrollü e-posta kuyruğu ve SaaS kurulumunda abonelik bitişinden önce tek hatırlatma. Posta sunucusunun kabulü teslimat doğrulaması değildir; gerçek MTA testi açık. CI sonucu ayrıca doğrulanır.
 
 - Firma bazlı müşteri ve çoklu adres defteri: arama, düzenleme, aktif/pasif, yerel siparişe kayıtlı adres seçimi ve değişmez sipariş anlık kaydı. Dış sipariş müşterileri otomatik deftere eklenmez. Tüm app PHP dosyalarında 300 satır üst sınırı ve isimli sınıf/interface/trait dosya eşleşmesi için CI mimari kontrolü eklendi; statik analiz ve genel kalite incelemesi açık.
+
+- Merkezi ve mağazaya özel açıklama için Bootstrap uyumlu zengin metin editörü; biçimlendirme, listeler ve başlıklar. Sunucu DOM etiket izin listesi tüm nitelikleri ve aktif içeriği kaldırır; API/CSV/uzak içe aktarma da aynı temizlemeyi kullanır. Gerçek tarayıcı ve tüm ekranlar görsel kabulü açık.

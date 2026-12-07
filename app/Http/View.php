@@ -14,6 +14,17 @@ final class View {
     public static function field(string $name,string $label,string $type='text',$value='',bool $required=true): string {
         return '<div class="mb-3"><label class="form-label" for="'.self::e($name).'">'.self::e($label).'</label><input class="form-control" id="'.self::e($name).'" name="'.self::e($name).'" type="'.self::e($type).'" value="'.self::e($value).'"'.($required?' required':'').($type==='password'?' autocomplete="new-password"':'').'></div>';
     }
+    public static function richText(string $name,string $label,string $value): string {
+        $id='rich-'.bin2hex(random_bytes(8));
+        $safe=\KodPazar\Domain\DescriptionMarkup::sanitize($value);
+        $s='<div data-rich-editor class="mb-3"><label class="form-label" for="'.$id.'">'.self::e($label).'</label>';
+        $s.='<textarea class="form-control" id="'.$id.'" name="'.self::e($name).'" rows="4" data-rich-source>'.self::e($safe).'</textarea>';
+        $s.='<div data-rich-toolbar hidden class="d-flex flex-wrap gap-1 mb-2">';
+        foreach(['bold'=>'Kalın','italic'=>'İtalik','underline'=>'Altı çizili','insertUnorderedList'=>'Madde listesi','insertOrderedList'=>'Numaralı liste','formatBlock'=>'Başlık','removeFormat'=>'Biçimi temizle'] as $cmd=>$text){
+            $s.='<button type="button" class="btn btn-sm btn-outline-secondary" data-rich-command="'.$cmd.'">'.self::e($text).'</button>';
+        }
+        return $s.'</div><div data-rich-content hidden contenteditable="true" class="form-control p-3" role="textbox" aria-multiline="true" aria-label="'.self::e($label).'" style="min-height:9rem;white-space:pre-wrap">'.$safe.'</div></div>';
+    }
     public static function options(string $name,string $label,array $rows,$selected=null,bool $optional=false): string {
         $s='<div class="mb-3"><label class="form-label" for="'.self::e($name).'">'.self::e($label).'</label><select class="form-select" name="'.self::e($name).'" id="'.self::e($name).'"'.($optional?'':' required').'>';
         if($optional)$s.='<option value="">Seçiniz</option>';foreach($rows as $row)$s.='<option value="'.self::e($row['id']).'"'.((string)$selected===(string)$row['id']?' selected':'').'>'.self::e($row['name']).'</option>';return $s.'</select></div>';

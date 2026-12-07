@@ -19,6 +19,7 @@ final class ListingOperations
     public function content(int $tenant,int $product,int $connection,string $title,string $description,array $prices): void
     {
         $this->account($tenant,$connection);
+        $description=DescriptionMarkup::sanitize($description);
         if(strlen($title)>240||strlen($description)>60000)throw new \InvalidArgumentException('Mağaza içerik sınırı aşıldı.');
         $this->db->transaction(function()use($tenant,$product,$connection,$title,$description,$prices){
             if(!$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]))throw new HttpError(404,'Ürün bulunamadı.');
