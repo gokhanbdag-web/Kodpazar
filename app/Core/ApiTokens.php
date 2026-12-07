@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Core;
+
+final class ApiTokens
+{
+    public const SCOPES=['products.read','products.write','orders.read','orders.write','stock.read'];
+
+    public function __construct(private Database $db) {}
+
+    public function issue(int $tenant,string $name,array $scopes): string
+    {
+        $name=trim($name);
+        if($name===''||strlen($name)>120||!$scopes||array_diff($scopes,self::SCOPES))throw new \InvalidArgumentException('API anahtarı bilgileri geçersiz.');
+        $token='kp_'.bin2hex(random_bytes(32));
+        $this->db->execute('INSERT INTO api_tokens(tenant_id,name,token_hash,scopes) VALUES(?,?,?,?)',[$tenant,$name,hash('sha256',$token),json_encode(array_values(array_unique($scopes)),JSON_THROW_ON_ERROR)]);
+        return $token;
+    }
+
+    public function authenticate(string $authorization,string $scope): array
+    {
+        if(!preg_match('/^Bearer (kp_[a-f0-9]{64})$/D',$authorization,$match))throw new HttpError(401,'API anahtarı gerekli.');
+        $row=$this->db->one('SELECT a.id,a.tenant_id,a.scopes FROM api_tokens a JOIN tenants t ON t.id=a.tenant_id AND t.active=1 WHERE a.token_hash=? AND a.revoked_at IS NULL',[hash('sha256',$match[1])]);
+        if(!$row)throw new HttpError(401,'API anahtarı geçersiz.');
+        if(!in_array($scope,json_decode($row['scopes'],true,512,JSON_THROW_ON_ERROR),true))throw new HttpError(403,'API kapsamı yetersiz.');
+        $this->db->execute('UPDATE api_tokens SET last_used_at=NOW() WHERE id=?',[$row['id']]);
+        return $row;
+    }
+
+    public function revoke(int $tenant,int $id): void
+    {
+        $this->db->execute('UPDATE api_tokens SET revoked_at=NOW() WHERE tenant_id=? AND id=? AND revoked_at IS NULL',[$tenant,$id]);
+    }
+
+    public function rows(int $tenant): array
+    {
+        return $this->db->all('SELECT id,name,scopes,created_at,last_used_at,revoked_at FROM api_tokens WHERE tenant_id=? ORDER BY id DESC',[$tenant]);
+    }
+}

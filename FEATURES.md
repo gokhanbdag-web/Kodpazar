@@ -57,7 +57,9 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Responsive yan menü | Kodlandı | JS sözdizimi geçti, tarayıcı testi bekliyor |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
 | İşlem kuyruğu ve CLI worker | Kodlandı | Eski/şüpheli işler review, SafeRetry ile 5 deneme ve gecikme, pasif işlerin kuyruğu tıkamaması; mutabakat ekranı eksik |
-| Olay sistemi, webhook, genel REST API | Planlandı | |
+| Olay sistemi | Kısmi | İşlem içinde stok/fiyat olayları, doğrulanmış webhook kuyruğu; genel domain event dispatcher eksik |
+| REST API | Kodlandı | Hash'li firma tokeni, kapsam, iptal, ürün/sipariş GET/POST, stok GET; HTTP testleri ve genişletilmiş uçlar eksik |
+| Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; modül migration ve SaaS özel yükseltme dosyaları eksik |
 | Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; özel route ve veri migration sözleşmeleri eksik |

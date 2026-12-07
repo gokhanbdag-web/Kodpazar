@@ -88,6 +88,18 @@ $testJob=$actions->queue(1,'fixture-module',(int)$targets[0],'test_connection',[
 $lookupJob=$actions->queue(1,'fixture-module',(int)$targets[0],'lookup_remote',['query'=>'123']);
 while($worker->runOne()){}
 check((int)$db->one('SELECT COUNT(*) n FROM job_results WHERE tenant_id=1 AND job_id IN (?,?)',[$testJob,$lookupJob])['n']===2,'declared actions and connection test executed');
+
+$tokens=new \KodPazar\Core\ApiTokens($db);
+$token=$tokens->issue(1,'Fixture',['products.read']);
+check((int)$tokens->authenticate('Bearer '.$token,'products.read')['tenant_id']===1,'API token tenant binding');
+try{$tokens->authenticate('Bearer '.$token,'orders.write');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'API token rejects ungranted scope');
+$tokenId=(int)$tokens->rows(1)[0]['id'];
+$tokens->revoke(2,$tokenId);
+check((int)$tokens->authenticate('Bearer '.$token,'products.read')['tenant_id']===1,'cross-tenant revoke rejected');
+$tokens->revoke(1,$tokenId);
+try{$tokens->authenticate('Bearer '.$token,'products.read');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'revoked API token denied');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

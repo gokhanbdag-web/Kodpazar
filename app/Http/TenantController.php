@@ -23,7 +23,7 @@ final class TenantController {
             return;
         }
         if($route==='packages'){PackageController::handle($db,$this->config,$this->user,$this->menu,$post);return;}
-        if(in_array($route,['staff','company','modules','audit','subscription'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
+        if(in_array($route,['staff','company','modules','audit','subscription','api-keys'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
         if($route==='subscription'&&!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(str_starts_with($route,'integration:')){$this->integration(substr($route,12),$post);return;}
         if($post){$params=$this->mutate($route);Audit::record($db,$this->user,'tenant.'.$route);$_SESSION['flash']='İşlem kaydedildi.';View::redirect($route,$params);}
@@ -37,6 +37,9 @@ final class TenantController {
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
             case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
             case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>$db->one('SELECT * FROM tenants WHERE id=?',[$t])]);return;
+            case 'api-keys':
+                $token=$_SESSION['issued_api_token']??null;unset($_SESSION['issued_api_token']);
+                $this->render('api_keys',['title'=>'API erişimi','rows'=>(new \KodPazar\Core\ApiTokens($db))->rows($t),'issued'=>$token]);return;
             case 'audit':$this->render('audit',['title'=>'İşlem kayıtları','rows'=>$db->all('SELECT created_at,action,detail FROM audit_log WHERE tenant_id=? ORDER BY id DESC LIMIT 200',[$t])]);return;
             case 'subscription':$this->render('subscription',['title'=>'Aboneliğim','subscription'=>$db->one('SELECT s.*,p.name,p.product_limit,p.connection_limit FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.tenant_id=?',[$t])]);return;
             default:throw new HttpError(404,'Sayfa bulunamadı.');
@@ -58,6 +61,13 @@ final class TenantController {
             return [];
         }
         if($route==='modules'){$this->registry->toggle($t,(string)$p['module_id'],$action==='activate');return [];}
+        if($route==='api-keys'){
+            $tokens=new \KodPazar\Core\ApiTokens($db);
+            if($action==='issue')$_SESSION['issued_api_token']=$tokens->issue($t,(string)$p['name'],$p['scopes']??[]);
+            elseif($action==='revoke')$tokens->revoke($t,(int)$p['id']);
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return [];
+        }
         if($route==='company'){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Firma adı zorunlu.');$db->execute('UPDATE tenants SET name=? WHERE id=?',[$name,$t]);return [];}
         if($route==='staff'){
             $roles=new \KodPazar\Core\Roles($db);

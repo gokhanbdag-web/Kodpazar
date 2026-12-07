@@ -8,7 +8,14 @@ final class Application {
         header('X-Content-Type-Options: nosniff');header('X-Frame-Options: DENY');header('Referrer-Policy: same-origin');header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");header('Cache-Control: no-store');
         Security::start();
         try {
-            $config=Config::read();$route=(string)($_GET['r']??'dashboard');$post=($_SERVER['REQUEST_METHOD']??'GET')==='POST';if($post)Security::verifyCsrf();
+            $config=Config::read();$route=(string)($_GET['r']??'dashboard');$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
+            if($route==='webhook'||str_starts_with($route,'api/')){
+                if(!$config){http_response_code(503);header('Content-Type: application/json');echo '{"error":"Not installed"}';return;}
+                session_write_close();
+                (new ApiController(new Database($config),$config))->dispatch($route,$method);
+                return;
+            }
+            if($post)Security::verifyCsrf();
             if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!hash_equals(trim((string)file_get_contents($secret)),(string)($_POST['setup_key']??'')))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
             $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
             if(!$user){if($post&&$route==='login'){if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??'')))View::redirect('dashboard');throw new HttpError(401,'Giriş bilgileri hatalı.');}View::render('login',['title'=>'Giriş']);return;}

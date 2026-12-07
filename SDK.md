@@ -49,3 +49,7 @@ Adaptör yalnız isteğin uzak sisteme ulaşmadığından emin olduğunda veya s
 ## Dinamik modül işlemleri
 
 `actions` manifest listesi örneği: `[{"operation":"lookup_remote","label":"Sorgula","fields":{"query":{"label":"Kimlik","type":"text"}}}]`. İşlem adı capabilities içinde bulunmalıdır; Core'a ayrılmış adlar yeniden tanımlanamaz. Alan türleri text, number, date; required varsayılan true. Core formu yalnız yetkili, aktif modülde üretir. Sonuç `{"status":"completed","data":{"Durum":"Başarılı"}}` gibi, yalnız gösterilmesi güvenli skaler değerler içermelidir; kimlik doğrulama bilgilerini veya kişisel verileri data içinde döndürmeyin. `test_connection` yeteneği varsa hesap başına test butonu görünür. Test işi gerçekten adapter çalıştırır, sahte başarı yoktur.
+
+## Webhook ve REST API
+
+`webhook_event` yeteneği bildiren adaptör `WebhookAdapter` arayüzünü uygulamalıdır. `verifyWebhook($credentials,$headers,$rawBody)` sağlayıcının gerçek imzasını, hesap kapsamını ve tekrar saldırısı kurallarını doğrular; geçersizde null, başarılıysa event_id ve payload döndürür. Core aynı bağlantı/olay kimliğini yalnız bir kez kuyruğa alır. URL `index.php?r=webhook&connection_id=...`. Ürün/sipariş/stok REST uçları `index.php?r=api/v1/products`, `api/v1/orders`, `api/v1/stock`; Authorization: Bearer kp_... başlığı, sahip tarafından üretilen kapsamlı firma tokeni gerekir. GET için after ile 100 kayıt sayfalama, ürün/sipariş POST için JSON. Token yalnız oluşturulurken gösterilir.

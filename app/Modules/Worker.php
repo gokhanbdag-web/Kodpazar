@@ -66,6 +66,7 @@ final class Worker {
             }
             $adapter=require PackageManager::location($m['id'],$m['version']).'/adapter.php';if(!$adapter instanceof Adapter)throw new \RuntimeException('Adapter contract invalid');
             $result=$adapter->execute($job['operation'],$credentials,$payload,$job['dedupe_key']);
+            if($job['operation']==='webhook_event'&&($result['status']??null)!=='completed')throw new \RuntimeException('Webhook processing not confirmed');
             if(in_array($job['operation'],['sync_stock','sync_price'],true)&&($result['status']??null)!=='completed') {
                 throw new \RuntimeException('Synchronization outcome requires confirmation');
             }
