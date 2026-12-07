@@ -799,11 +799,34 @@ $customerBook=new \KodPazar\Domain\CustomerBook($db);
 $customer=$customerBook->save(2,0,['customer_name'=>'Fixture customer','customer_email'=>'customer@example.invalid']);
 $address=$customerBook->address(2,$customer,0,['label'=>'Office','billing_address'=>'Old billing','shipping_address'=>'Old delivery']);
 $customerOrder=$orders->recordMany(2,'manual','CUSTOMER-FIXTURE',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'10']],['customer_address_id'=>$address],'pending');
-$customerBook->address(2,$customer,$address,['label'=>'Office','billing_address'=>'New billing','shipping_address'=>'New delivery']);
+$customerBook->address(2,$customer,$address,['label'=>'Office','billing_address'=>'New billing','shipping_address'=>'New delivery'],$opsUser);
+$customerAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.customer_address']);
+$addressDiff=json_decode($customerAudit[0]['changes'],true,32,JSON_THROW_ON_ERROR);
+check($addressDiff['billing_address']===['redacted'=>true]&&$addressDiff['shipping_address']===['redacted'=>true]&&!str_contains($customerAudit[0]['changes'],'New delivery'),'address audit records change without copying personal data');
+$customerBook->save(2,$customer,['customer_name'=>'Fixture customer','customer_email'=>'changed@example.invalid'],$opsUser);
+$customerAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.customer']);
+check(json_decode($customerAudit[0]['changes'],true)['customer_email']===['redacted'=>true]&&!str_contains($customerAudit[0]['changes'],'changed@example.invalid'),'customer email audit redacted');
+$countAddressAudit=count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.customer_address']));
+$customerBook->address(2,$customer,$address,['label'=>'Office','billing_address'=>'New billing','shipping_address'=>'New delivery'],$opsUser);
+check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.customer_address']))===$countAddressAudit,'address no-op does not write audit');
+try{$customerBook->address(2,$customer,$address,['label'=>'Office','billing_address'=>'Rollback billing','shipping_address'=>'Rollback delivery'],$staff);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&$customerBook->snapshot(2,$address)['shipping_address']==='New delivery'&&count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.customer_address']))===$countAddressAudit,'foreign audit actor rolls back address and audit');
 check($db->one('SELECT shipping_address FROM order_details WHERE tenant_id=2 AND order_id=?',[$customerOrder])['shipping_address']==='Old delivery','order keeps original customer address snapshot');
 try{$customerBook->snapshot(1,$address);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'customer address tenant isolated');
-$customerBook->toggle(2,'customer',$customer);
+$customerBook->toggle(2,'customer',$customer,$opsUser);
+$customerAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.customer']);
+check(json_decode($customerAudit[0]['changes'],true)['active']===['before'=>'1','after'=>'0'],'customer deactivation audit');
+try{$customerBook->toggle(1,'customer',$customer);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'foreign customer toggle denied');
+$brands=new \KodPazar\Domain\Brands($db);
+$auditBrand=$brands->save(2,null,'Audit brand old',$opsUser);
+$brands->save(2,$auditBrand,'Audit brand new',$opsUser);
+$brandHistory=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.brand']);
+$brandDiff=json_decode($brandHistory[0]['changes'],true)['name'];
+check($brandDiff['before']==='Audit brand old'&&$brandDiff['after']==='Audit brand new','brand change audit recorded');
+try{$brands->save(1,$auditBrand,'Foreign rename',$staff);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'foreign brand update denied');
 try{$customerBook->snapshot(2,$address);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'inactive customer cannot be selected');
 $orders->transition(2,$customerOrder,'cancel');

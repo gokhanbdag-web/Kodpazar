@@ -118,12 +118,15 @@ final class ApiResources
                         $row=$id?$this->row($tenant,$resource,$id):[];
                         if($resource==='warehouses'&&$id)$row+=($this->db->one('SELECT * FROM warehouse_profiles WHERE tenant_id=? AND warehouse_id=?',[$tenant,$id])??[]);
                         $values=$input+$row;$name=$this->name($values);
-                        if(!$id){
-                            if($resource==='warehouses')(new PlanLimits($this->db))->enforce($tenant,'warehouses');
-                            $this->db->execute("INSERT INTO $resource(tenant_id,name) VALUES(?,?)",[$tenant,$name]);$id=$this->db->id();
+                        if($resource==='brands'){
+                            $id=(new \KodPazar\Domain\Brands($this->db))->save($tenant,$id,$name);
+                        }else{
+                            if(!$id){
+                                (new PlanLimits($this->db))->enforce($tenant,'warehouses');
+                                $this->db->execute('INSERT INTO warehouses(tenant_id,name) VALUES(?,?)',[$tenant,$name]);$id=$this->db->id();
+                            }
+                            (new WarehouseOperations($this->db))->save($tenant,$id,$values);
                         }
-                        if($resource==='warehouses')(new WarehouseOperations($this->db))->save($tenant,$id,$values);
-                        else $this->db->execute('UPDATE brands SET name=? WHERE tenant_id=? AND id=?',[$name,$tenant,$id]);
                     }
                     break;
                 case 'attributes':

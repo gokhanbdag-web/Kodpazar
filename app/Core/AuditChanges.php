@@ -15,6 +15,9 @@ final class AuditChanges
         'company'=>[],
         'role'=>['permissions'],
         'staff_role'=>['role_id'],
+        'brand'=>['name'],
+        'customer'=>['active'],
+        'customer_address'=>['active'],
     ];
     private const REDACTED=[
         'product'=>['description'],
@@ -26,6 +29,9 @@ final class AuditChanges
         'company'=>['name','legal_name','tax_number','tax_office','email','phone','address','city','district','postcode','country'],
         'role'=>['name'],
         'staff_role'=>[],
+        'brand'=>[],
+        'customer'=>['customer_name','customer_email','customer_phone','tax_number','tax_office'],
+        'customer_address'=>['label','billing_address','shipping_address','shipping_city','shipping_district','shipping_postcode','shipping_country'],
     ];
 
     public static function diff(string $entity,array $before,array $after): array

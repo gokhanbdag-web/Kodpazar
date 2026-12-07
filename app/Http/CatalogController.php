@@ -32,7 +32,11 @@ final class CatalogController extends TenantContext
             return [];
         }
         if($route==='categories'){(new \KodPazar\Domain\Categories($db))->save($t,$action==='rename'?(int)$p['id']:null,(string)$p['name'],(int)($p['parent_id']??0)?:null,(int)$this->user['id']);return [];}
-        if(in_array($route,['brands'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->transaction(function()use($db,$route,$t,$name){if($route==='warehouses')(new \KodPazar\Core\PlanLimits($db))->enforce($t,'warehouses');$db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);});return [];}
+        if($route==='brands'){
+            if(!in_array($action,['','create','add','rename'],true))throw new HttpError(405,'İşlem desteklenmiyor.');
+            (new \KodPazar\Domain\Brands($db))->save($t,$action==='rename'?(int)$p['id']:null,(string)$p['name'],(int)$this->user['id']);
+            return [];
+        }
         if($route==='products'&&in_array($action,['bulk-archive','bulk-activate','bulk-delete','bulk-publish'],true)){
             $bulk=new \KodPazar\Domain\BulkCatalog($db,$this->config);
             if($action==='bulk-delete')(new \KodPazar\Domain\CatalogRemoval($db))->products($t,$p['ids']??[]);

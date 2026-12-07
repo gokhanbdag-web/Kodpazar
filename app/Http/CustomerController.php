@@ -18,11 +18,11 @@ final class CustomerController extends TenantContext
 
     public function mutate(string $route): array
     {
-        $p=$_POST;$book=new CustomerBook($this->db);
+        $p=$_POST;$book=new CustomerBook($this->db);$actor=(int)$this->user['id'];
         switch($p['action']??''){
-            case 'save':$book->save($this->tenant,(int)($p['id']??0),$p);break;
-            case 'address':$book->address($this->tenant,(int)$p['customer_id'],(int)($p['id']??0),$p);break;
-            case 'toggle':$book->toggle($this->tenant,(string)$p['kind'],(int)$p['id']);break;
+            case 'save':$book->save($this->tenant,(int)($p['id']??0),$p,$actor);break;
+            case 'address':$book->address($this->tenant,(int)$p['customer_id'],(int)($p['id']??0),$p,$actor);break;
+            case 'toggle':$book->toggle($this->tenant,(string)$p['kind'],(int)$p['id'],$actor);break;
             default:throw new HttpError(405,'İşlem desteklenmiyor.');
         }
         return [];

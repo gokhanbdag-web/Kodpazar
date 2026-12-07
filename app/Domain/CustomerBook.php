@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace KodPazar\Domain;
 
-use KodPazar\Core\{Database,HttpError};
+use KodPazar\Core\{AuditChanges,Database,HttpError};
 
 final class CustomerBook
 {
@@ -10,43 +10,58 @@ final class CustomerBook
     public const ADDRESS_FIELDS=['billing_address'=>'Fatura adresi','shipping_address'=>'Teslimat adresi','shipping_city'=>'İl','shipping_district'=>'İlçe','shipping_postcode'=>'Posta kodu','shipping_country'=>'Ülke kodu'];
     public function __construct(private Database $db) {}
 
-    public function save(int $tenant,int $id,array $input): int
+    public function save(int $tenant,int $id,array $input,?int $actor=null): int
     {
         $values=array_intersect_key(OrderData::normalize($input),self::CUSTOMER_FIELDS);
         if($values['customer_name']==='')throw new \InvalidArgumentException('Müşteri adı gerekli.');
-        return $this->db->transaction(function()use($tenant,$id,$values){
+        return $this->db->transaction(function()use($tenant,$id,$values,$actor){
             if($id){
-                if(!$this->db->one('SELECT id FROM customers WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]))throw new HttpError(404,'Müşteri bulunamadı.');
+                $before=$this->db->one('SELECT * FROM customers WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
+                if(!$before)throw new HttpError(404,'Müşteri bulunamadı.');
                 $this->db->execute('UPDATE customers SET customer_name=?,customer_email=?,customer_phone=?,tax_number=?,tax_office=? WHERE tenant_id=? AND id=?',[...array_values($values),$tenant,$id]);
+                AuditChanges::record($this->db,$tenant,$actor,'customer',$id,$before,$values+$before);
                 return $id;
             }
             $this->db->execute('INSERT INTO customers(tenant_id,customer_name,customer_email,customer_phone,tax_number,tax_office) VALUES(?,?,?,?,?,?)',[$tenant,...array_values($values)]);
-            return $this->db->id();
+            $id=$this->db->id();
+            AuditChanges::record($this->db,$tenant,$actor,'customer',$id,[],$values+['active'=>1]);
+            return $id;
         });
     }
 
-    public function address(int $tenant,int $customer,int $id,array $input): int
+    public function address(int $tenant,int $customer,int $id,array $input,?int $actor=null): int
     {
         $label=trim((string)($input['label']??''));
         $values=array_intersect_key(OrderData::normalize($input),self::ADDRESS_FIELDS);
         if($label===''||strlen($label)>120||$values['billing_address']===''||$values['shipping_address']==='')throw new \InvalidArgumentException('Adres adı, fatura ve teslimat adresi gerekli.');
-        return $this->db->transaction(function()use($tenant,$customer,$id,$label,$values){
+        return $this->db->transaction(function()use($tenant,$customer,$id,$label,$values,$actor){
             if(!$this->db->one('SELECT id FROM customers WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$customer]))throw new HttpError(404,'Müşteri bulunamadı.');
             if($id){
-                if(!$this->db->one('SELECT id FROM customer_addresses WHERE tenant_id=? AND customer_id=? AND id=? FOR UPDATE',[$tenant,$customer,$id]))throw new HttpError(404,'Adres bulunamadı.');
+                $before=$this->db->one('SELECT * FROM customer_addresses WHERE tenant_id=? AND customer_id=? AND id=? FOR UPDATE',[$tenant,$customer,$id]);
+                if(!$before)throw new HttpError(404,'Adres bulunamadı.');
                 $this->db->execute('UPDATE customer_addresses SET label=?,billing_address=?,shipping_address=?,shipping_city=?,shipping_district=?,shipping_postcode=?,shipping_country=? WHERE tenant_id=? AND id=?',[$label,...array_values($values),$tenant,$id]);
+                AuditChanges::record($this->db,$tenant,$actor,'customer_address',$id,['label'=>$before['label']]+$before,['label'=>$label]+$values+$before);
                 return $id;
             }
             $this->db->execute('INSERT INTO customer_addresses(tenant_id,customer_id,label,billing_address,shipping_address,shipping_city,shipping_district,shipping_postcode,shipping_country) VALUES(?,?,?,?,?,?,?,?,?)',[$tenant,$customer,$label,...array_values($values)]);
-            return $this->db->id();
+            $id=$this->db->id();
+            AuditChanges::record($this->db,$tenant,$actor,'customer_address',$id,[],['label'=>$label]+$values+['active'=>1]);
+            return $id;
         });
     }
 
-    public function toggle(int $tenant,string $kind,int $id): void
+    public function toggle(int $tenant,string $kind,int $id,?int $actor=null): void
     {
         $table=['customer'=>'customers','address'=>'customer_addresses'][$kind]??null;
         if(!$table)throw new HttpError(422,'Geçersiz kayıt türü.');
-        $this->db->execute("UPDATE $table SET active=1-active WHERE tenant_id=? AND id=?",[$tenant,$id]);
+        $entity=$kind==='customer'?'customer':'customer_address';
+        $this->db->transaction(function()use($tenant,$table,$entity,$id,$actor){
+            $before=$this->db->one("SELECT active FROM $table WHERE tenant_id=? AND id=? FOR UPDATE",[$tenant,$id]);
+            if(!$before)throw new HttpError(404,'Kayıt bulunamadı.');
+            $active=1-(int)$before['active'];
+            $this->db->execute("UPDATE $table SET active=? WHERE tenant_id=? AND id=?",[$active,$tenant,$id]);
+            AuditChanges::record($this->db,$tenant,$actor,$entity,$id,$before,['active'=>$active]);
+        });
     }
 
     public function rows(int $tenant,string $q=''): array
