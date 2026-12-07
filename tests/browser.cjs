@@ -122,6 +122,8 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('staff');
     await open('reports', 200, '&from=2000-01-01&to=2000-01-02');
     assert.equal(await page.locator('[data-report-charts]').count(), 1, 'advanced charts visible');
+    assert.equal(await page.locator('[data-shipping-report]').count(),1,'central recorded shipping cost report visible');
+    assert.equal(await page.locator('[data-shipping-performance]').count(),0,'uninstalled shipping account report hidden');
     assert.equal(await page.locator('[data-report-daily] tbody tr').count(), 2, 'quiet calendar days included');
     const detailCsv = await page.locator('[data-report-detail-csv]').getAttribute('href');
     const detailXlsx = await page.locator('[data-report-detail-xlsx]').getAttribute('href');

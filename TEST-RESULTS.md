@@ -63,3 +63,6 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `8c10c91acf3081dad473a3efcacbe89c11c3dd63`: Push [47942824730](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942824730) and PR [47942832785](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942832785), observed 3 successes and 5 running, no failures at inspection. New revision tests require CI verification.
 
 - `98f32ddc5f74a66f8adb06fff5f2581ea44c5b17`: Push [47943404073](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47943404073) and PR [47943416271](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47943416271), 8/8 completed successfully. Earlier `8c10c91` observed 7/8 successful, one PR SaaS job running. New finance ledger tests require separate CI verification.
+
+- `8c10c91acf3081dad473a3efcacbe89c11c3dd63`: Push [47942824730](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942824730) and PR [47942832785](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942832785) completed 8/8 successfully.
+- `f3a0298b7423a40d5d1e7024452fa38a3380669d`: Push [47944124199](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47944124199), PR [47944134158](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47944134158) completed 8/8 successfully. Shipping report tests on new head need separate verification.

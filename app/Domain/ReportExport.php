@@ -54,6 +54,14 @@ final class ReportExport
         $expenses=array_map(static fn($row)=>['category'=>Expenses::CATEGORIES[$row['category']]??$row['category'],'total'=>$row['total']],$data['expenseTotals']);
         self::section($rows,'İşletme giderleri',['Kategori','Tutar'],$expenses,['category','total'],['total']);
         self::section($rows,'Satılmayan aktif ürünler',['SKU','Ürün'],$data['unsold'],['sku','name'],[]);
+        $shipping=$data['shippingReport']??null;
+        if($shipping!==null){
+            $rows[]=[];$rows[]=['Sipariş bazında kayıtlı kargo maliyeti'];
+            $rows[]=['Ödenmiş sipariş','Pozitif maliyetli sipariş','Kayıtlı maliyet (TL)','Sipariş desisi'];
+            $rows[]=array_map(static fn($key)=>(float)$shipping['cost'][$key],['orders','cost_orders','cost','desi']);
+            if($shipping['accounts'])self::section($rows,'Etkin kargo bağlantılarının gönderi durumu',['Bağlantı','Paket','Tam','Parçalı','Teslim','İptal / ret / geri dönüş','Sonuçlanmamış','Teslim oranı (%)'],$shipping['accounts'],['name','packages','full_packages','partial_packages','delivered','unsuccessful','unresolved','delivered_percent'],['packages','full_packages','partial_packages','delivered','unsuccessful','unresolved','delivered_percent']);
+            $rows[]=['Maliyet ödeme tarihine, paketler oluşturma tarihine göre seçilir; durumlar güncel kayıttır. İade kargoları ve sağlayıcı tarifeleri dahil değildir.'];
+        }
         if(count($rows)>10001)throw new \InvalidArgumentException('Rapor en fazla 10000 veri satırı içerebilir.');
         return $rows;
     }

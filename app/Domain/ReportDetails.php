@@ -33,6 +33,7 @@ final class ReportDetails
             'storeFinance'=>$breakdown->stores($tenant,$from,$to),
             'vatReport'=>$breakdown->vat($tenant,$from,$to),
             'unsold'=>$comparison->unsold($tenant,$from,$to),
+            'shippingReport'=>(new ShippingReport($this->db,$this->registry))->read($tenant,$from,$to),
         ];
     }
 }

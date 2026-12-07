@@ -376,7 +376,17 @@ check((int)$parts->candidates(1,$partOrder)[0]['remaining']===2,'confirmed parti
 $part2=$parts->create(1,'shipping-fixture',$shipAccount,$partOrder,[$partItem=>2],'2','0');while($worker->runOne()){}
 $parts->queue(1,'shipping-fixture',$part2,'partial_shipment_status');while($worker->runOne()){}
 check($parts->rows(1,'shipping-fixture')[0]['status']==='delivered','partial shipment lifecycle tracked');
+$shippingReport=new \KodPazar\Domain\ShippingReport($db,$registry);
+$shippingStart=date('Y-m-d H:i:s',strtotime('-1 day'));$shippingEnd=date('Y-m-d H:i:s',strtotime('+1 day'));
+$shipSummary=$shippingReport->read(1,$shippingStart,$shippingEnd);
+check(count($shipSummary['accounts'])===1,'only active shipping account reported');
+$shipStats=$shipSummary['accounts'][0];
+check((int)$shipStats['packages']===4&&(int)$shipStats['full_packages']===2&&(int)$shipStats['partial_packages']===2,'shipping report counts full and partial packages separately');
+check((int)$shipStats['delivered']===1&&(int)$shipStats['unsuccessful']===2&&(int)$shipStats['unresolved']===1&&$shipStats['delivered_percent']===25.0,'shipping report status breakdown');
+check($shippingReport->read(2,$shippingStart,$shippingEnd)['accounts']===[],'shipping report tenant isolated');
+check($shippingReport->read(1,'2000-01-01','2000-01-02')['accounts']===[],'shipping report creation date boundary');
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);
+check($shippingReport->read(1,$shippingStart,$shippingEnd)['accounts']===[],'disabled shipping account hidden from report');
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
 $taxZip=$storage.'/tax-fixture.zip';$z=new ZipArchive();$z->open($taxZip,ZipArchive::CREATE);
@@ -824,6 +834,9 @@ check($partial===$returnService->record(2,$pendingPaid,$refundItem,1,false,'part
 (new \KodPazar\Domain\WarehouseOperations($db))->countStock(2,$av,3,10);
 $discountOrder=$orders->recordMany(2,'manual','DISCOUNT-FIXTURE',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'10','vat_rate'=>'20'],['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>2,'price'=>'10','vat_rate'=>'20']],['discount'=>'3.01','commission'=>'1.01','shipping_cost'=>'2.00'],'paid');
 $allocated=$db->one('SELECT SUM(discount) discount,SUM(commission) commission,SUM(shipping_cost) shipping FROM order_line_adjustments WHERE tenant_id=2 AND order_id=?',[$discountOrder]);
+$shippingCosts=(new \KodPazar\Domain\ShippingReport($db,$registry))->read(2,$shippingStart,$shippingEnd)['cost'];
+$expectedShipping=$db->one("SELECT COALESCE(SUM(d.shipping_cost),0) cost FROM order_details d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id WHERE d.tenant_id=2 AND o.status='paid' AND d.paid_at>=? AND d.paid_at<?",[$shippingStart,$shippingEnd]);
+check((float)$shippingCosts['cost']===(float)$expectedShipping['cost']&&(float)$shippingCosts['cost']>=2.0,'shipping costs counted once per paid order');
 check($allocated['discount']==='3.01'&&$allocated['commission']==='1.01'&&$allocated['shipping']==='2.00','adjustments distribute every kurus');
 check($db->one('SELECT total FROM orders WHERE id=?',[$discountOrder])['total']==='26.99','discounted order total');
 $discItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=2 AND order_id=? AND quantity=1',[$discountOrder])['id'];
