@@ -349,6 +349,18 @@ try{$db->transaction(function()use($events,$v){$events->emit(1,'stock.changed',[
 check((int)$db->one('SELECT COUNT(*) n FROM domain_events')['n']===$beforeEvents,'event rolls back with mutation');
 while($worker->runOne()){}
 check((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE operation='domain_event' AND status='done'")['n']===count($activeAccounts),'event adapter deliveries completed');
+$review=new \KodPazar\Modules\JobReview($db,$registry);
+$db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,status,dedupe_key) VALUES(1,?,'test_connection','{}','review',?)",[(int)$targets[0],hash('sha256','review-fixture')]);
+$reviewId=$db->id();
+$reviewUser=['id'=>$userId,'tenant_id'=>1,'role'=>'owner'];
+try{$review->resolve(2,'fixture-module',$reviewId,$reviewUser,'retry','fixture');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'foreign job review denied');
+$review->resolve(1,'fixture-module',$reviewId,$reviewUser,'retry','fixture provider query');
+check($db->one('SELECT status FROM jobs WHERE id=?',[$reviewId])['status']==='queued','read-only review can retry');
+$db->execute("UPDATE jobs SET status='review',operation='create_document' WHERE id=?",[$reviewId]);
+try{$review->resolve(1,'fixture-module',$reviewId,$reviewUser,'retry','fixture');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'ambiguous document retry denied');
+$db->execute('DELETE FROM jobs WHERE id=?',[$reviewId]);
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

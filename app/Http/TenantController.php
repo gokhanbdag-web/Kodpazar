@@ -122,6 +122,11 @@ final class TenantController {
         $lifecycle=new \KodPazar\Domain\FulfillmentLifecycle($this->db,$this->registry);
         $files=new \KodPazar\Domain\FulfillmentFiles($this->db,$this->registry);
         if(!$post&&isset($_GET['file_id'])){$files->download($this->tenant,$id,(int)$_GET['file_id']);return;}
+        if($post&&($_POST['action']??'')==='job-review'){
+            (new \KodPazar\Modules\JobReview($this->db,$this->registry))->resolve($this->tenant,$id,(int)$_POST['job_id'],$this->user,(string)$_POST['decision'],(string)$_POST['reference'],(string)($_POST['external_id']??''));
+            $_SESSION['flash']='Mutabakat kaydedildi.';
+            View::redirect('integration:'.$id);
+        }
         if($post&&($_POST['action']??'')==='fulfillment-lifecycle'){
             $lifecycle->queue($this->tenant,$id,(int)$_POST['record_id'],(string)$_POST['operation']);
             Audit::record($this->db,$this->user,'fulfillment.lifecycle',$id);
