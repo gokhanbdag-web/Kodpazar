@@ -1,0 +1,1 @@
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?><section class="panel"><form method="post"><?=V::csrf()?><?=V::field('name','Firma adı','text',$company['name'])?><button class="btn btn-primary">Kaydet</button></form></section>

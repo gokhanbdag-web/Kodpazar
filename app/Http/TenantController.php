@@ -1,0 +1,62 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Http;
+use KodPazar\Core\{Database,Auth,Audit,Mode,HttpError};use KodPazar\Modules\Registry;use KodPazar\Domain\{Catalog,Inventory,Orders,Publishing,Fulfillment};
+final class TenantController {
+    private Database $db;private array $config,$user,$menu;private Registry $registry;private int $tenant;
+    public function __construct(Database $db,array $config,array $user,array $menu,Registry $registry){$this->db=$db;$this->config=$config;$this->user=$user;$this->menu=$menu;$this->registry=$registry;$this->tenant=Auth::tenant($user);}
+    private function rows(string $table): array {return $this->db->all('SELECT * FROM '.$table.' WHERE tenant_id=? ORDER BY id DESC',[$this->tenant]);}
+    private function render(string $view,array $data): void {View::render($view,$data,$this->menu,$this->user);}
+    public function dispatch(string $route,bool $post): void {
+        $t=$this->tenant;$db=$this->db;
+        if($route==='packages'){PackageController::handle($db,$this->config,$this->user,$this->menu,$post);return;}
+        if(in_array($route,['staff','company','modules','audit','subscription'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
+        if($route==='subscription'&&!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if(str_starts_with($route,'integration:')){$this->integration(substr($route,12),$post);return;}
+        if($post){$params=$this->mutate($route);Audit::record($db,$this->user,'tenant.'.$route);$_SESSION['flash']='İşlem kaydedildi.';View::redirect($route,$params);}
+        switch($route){
+            case 'dashboard':case 'reports': $this->dashboard($route);return;
+            case 'categories':case 'brands':case 'warehouses':$labels=['categories'=>'Kategoriler','brands'=>'Markalar','warehouses'=>'Depolar'];$this->render('named',['title'=>$labels[$route],'rows'=>$this->rows($route),'route'=>$route]);return;
+            case 'products':$this->render('products',['title'=>'Ürünler','rows'=>$this->rows('products'),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
+            case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'variants'=>$db->all('SELECT * FROM variants WHERE tenant_id=? AND product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$db->all('SELECT l.*,c.name FROM listings l JOIN connections c ON c.tenant_id=l.tenant_id AND c.id=l.connection_id WHERE l.tenant_id=? AND l.product_id=?',[$t,$id])]);return;
+            case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>$db->all('SELECT * FROM stock_movements WHERE tenant_id=? ORDER BY id DESC LIMIT 100',[$t])]);return;
+            case 'orders':$this->render('orders',['title'=>'Siparişler','rows'=>$this->rows('orders'),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses')]);return;
+            case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
+            case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT id,email,role,active FROM users WHERE tenant_id=? ORDER BY id',[$t])]);return;
+            case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>$db->one('SELECT * FROM tenants WHERE id=?',[$t])]);return;
+            case 'audit':$this->render('audit',['title'=>'İşlem kayıtları','rows'=>$db->all('SELECT created_at,action,detail FROM audit_log WHERE tenant_id=? ORDER BY id DESC LIMIT 200',[$t])]);return;
+            case 'subscription':$this->render('subscription',['title'=>'Aboneliğim','subscription'=>$db->one('SELECT s.*,p.name,p.product_limit,p.connection_limit FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.tenant_id=?',[$t])]);return;
+            default:throw new HttpError(404,'Sayfa bulunamadı.');
+        }
+    }
+    private function variants(): array {return $this->db->all('SELECT id,sku name FROM variants WHERE tenant_id=? ORDER BY sku',[$this->tenant]);}
+    private function publishTargets(): array {return array_values(array_filter($this->registry->connections($this->tenant,'marketplace'),fn($c)=>in_array('publish_product',$c['capabilities'],true)));}
+    private function mutate(string $route): array {
+        $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if(in_array($route,['categories','brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);return [];}
+        if($route==='products'){$id=(new Catalog($db,$this->config))->create($t,$p);$targets=$p['targets']??[];if($targets)(new Publishing($db,$this->registry))->queue($t,$id,$targets,$p['prices']??[]);return [];}
+        if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
+        if($route==='inventory'){$stock=new Inventory($db);if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}
+        if($route==='orders'){(new Orders($db))->record($t,'manual',(string)$p['external_id'],(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['quantity'],(string)$p['price']);return [];}
+        if($route==='modules'){$this->registry->toggle($t,(string)$p['module_id'],$action==='activate');return [];}
+        if($route==='company'){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Firma adı zorunlu.');$db->execute('UPDATE tenants SET name=? WHERE id=?',[$name,$t]);return [];}
+        if($route==='staff'){
+            if($action==='toggle'){$db->execute("UPDATE users SET active=1-active WHERE tenant_id=? AND id=? AND role='staff'",[$t,(int)$p['id']]);return [];}
+            $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$pass=(string)($p['password']??'');if(!$email||strlen($pass)<12||strlen($pass)>72)throw new \InvalidArgumentException('E-posta ve 12–72 bayt parola gerekli.');$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'staff')",[$t,$email,password_hash($pass,PASSWORD_DEFAULT)]);return [];
+        }
+        throw new HttpError(405,'İşlem desteklenmiyor.');
+    }
+    private function integration(string $id,bool $post): void {
+        $m=$this->registry->require($this->tenant,$id);$manifest=json_decode($m['manifest'],true);
+        if($post&&($_POST['action']??'')==='fulfill'){(new Fulfillment($this->db,$this->registry))->enqueue($this->tenant,$id,(int)$_POST['connection_id'],(int)$_POST['order_id'],(string)$_POST['kind']);Audit::record($this->db,$this->user,'fulfillment.queue',$id);$_SESSION['flash']='İşlem kuyruğa eklendi.';View::redirect('integration:'.$id);}
+        if($post){$this->registry->addConnection($this->tenant,$id,(string)$_POST['name'],$_POST['fields']??[]);Audit::record($this->db,$this->user,'connection.create',$id);$_SESSION['flash']='Bağlantı bilgileri şifrelenerek kaydedildi.';View::redirect('integration:'.$id);}
+        $this->render('integration',['title'=>$m['name'],'module'=>$m,'manifest'=>$manifest,'connections'=>array_values(array_filter($this->registry->connections($this->tenant),fn($c)=>$c['module_id']===$id)),'orders'=>$this->db->all("SELECT id,external_id name FROM orders WHERE tenant_id=? AND status='paid' ORDER BY id DESC LIMIT 500",[$this->tenant]),'operations'=>$this->db->all('SELECT j.operation,j.status,j.available_at FROM jobs j JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id WHERE j.tenant_id=? AND c.module_id=? ORDER BY j.id DESC LIMIT 100',[$this->tenant,$id])]);
+    }
+    private function dashboard(string $route): void {
+        $t=$this->tenant;$db=$this->db;$days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;$since=date('Y-m-d H:i:s',strtotime('-'.$days.' days'));
+        $metrics=['Ürünler'=>$db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$t])['n'],'Siparişler'=>$db->one('SELECT COUNT(*) n FROM orders WHERE tenant_id=? AND created_at>=?',[$t,$since])['n'],'Ciro (TL)'=>$db->one("SELECT COALESCE(SUM(total),0) n FROM orders WHERE tenant_id=? AND status='paid' AND created_at>=?",[$t,$since])['n'],'Kullanılabilir stok'=>$db->one('SELECT COALESCE(SUM(quantity-reserved),0) n FROM inventory WHERE tenant_id=?',[$t])['n']];
+        $series=$db->all("SELECT DATE(created_at) day,SUM(total) total FROM orders WHERE tenant_id=? AND status='paid' AND created_at>=? GROUP BY DATE(created_at) ORDER BY day",[$t,$since]);
+        $modules=[];foreach($this->registry->available($t) as $m){$counts=$db->one("SELECT COUNT(DISTINCT c.id) accounts,COUNT(j.id) jobs,COALESCE(SUM(j.status='review'),0) errors FROM connections c LEFT JOIN jobs j ON j.tenant_id=c.tenant_id AND j.connection_id=c.id AND j.available_at>=? WHERE c.tenant_id=? AND c.module_id=? AND c.active=1",[$since,$t,$m['id']]);$modules[]=['name'=>$m['name'],'type'=>$m['type']]+$counts;}
+        $this->render('dashboard',['title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'route'=>$route]);
+    }
+}

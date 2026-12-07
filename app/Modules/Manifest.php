@@ -1,0 +1,20 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Modules;
+final class Manifest {
+    public static function validate(array $data): array {
+        foreach (['id','name','type','version','core_min','php_min','entrypoint'] as $k) if(!isset($data[$k])||!is_string($data[$k])) throw new \InvalidArgumentException('Eksik modül alanı: '.$k);
+        if(!preg_match('/^[a-z][a-z0-9-]{1,79}$/D',$data['id'])||!preg_match('/^\d+\.\d+\.\d+$/D',$data['version'])||strlen($data['name'])>180) throw new \InvalidArgumentException('Geçersiz modül kimliği veya sürümü.');
+        if(!in_array($data['type'],['marketplace','invoice','shipping'],true)||$data['entrypoint']!=='adapter.php') throw new \InvalidArgumentException('Geçersiz modül türü veya giriş dosyası.');
+        if(version_compare('1.0.0',$data['core_min'],'<')||version_compare(PHP_VERSION,$data['php_min'],'<')) throw new \InvalidArgumentException('Modül sistemle uyumlu değil.');
+        if(!empty($data['dependencies'])) throw new \InvalidArgumentException('Harici modül bağımlılıkları henüz desteklenmiyor.');
+        $data['capabilities']=$data['capabilities']??[]; $data['fields']=$data['fields']??[];
+        if(!is_array($data['capabilities'])||!is_array($data['fields'])) throw new \InvalidArgumentException('Geçersiz modül şeması.');
+        foreach($data['capabilities'] as $cap) if(!is_string($cap)||!preg_match('/^[a-z][a-z0-9_]{1,59}$/D',$cap)) throw new \InvalidArgumentException('Geçersiz modül yeteneği.');
+        foreach($data['fields'] as $key=>$field) if(!is_string($key)||!preg_match('/^[a-z][a-z0-9_]{1,39}$/D',$key)||!is_array($field)||!is_string($field['label']??null)) throw new \InvalidArgumentException('Geçersiz bağlantı alanı.');
+        return $data;
+    }
+    public static function safePath(string $path): bool {
+        return $path!=='' && !str_contains($path,'\\') && !str_contains($path,':') && !str_starts_with($path,'/') && !preg_match('/[\x00-\x1f]/',$path) && !in_array('..',explode('/',$path),true) && !in_array('.',explode('/',$path),true);
+    }
+}

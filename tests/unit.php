@@ -1,0 +1,22 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
+require dirname(__DIR__).'/app/bootstrap.php';
+use KodPazar\Core\{Mode,Security};use KodPazar\Http\{Navigation,View};use KodPazar\Modules\Manifest;use KodPazar\Domain\Catalog;
+$count=0;
+function check(bool $condition,string $message): void {global $count;if(!$condition)throw new RuntimeException($message);$count++;echo "PASS $message\n";}
+function rejects(callable $call): bool {try{$call();return false;}catch(Throwable $e){return true;}}
+$owner=['role'=>'owner','tenant_id'=>1,'email'=>'test@example.invalid'];$platform=['role'=>'platform_admin','tenant_id'=>null];
+check(Mode::validate('personal')==='personal','personal mode');check(Mode::validate('saas')==='saas','SaaS mode');check(rejects(fn()=>Mode::validate('other')),'invalid mode rejected');
+$personal=Navigation::build($owner,false);$serialized=json_encode($personal);check(!str_contains($serialized,'subscription')&&!str_contains($serialized,'plans')&&!str_contains($serialized,'platform'),'personal navigation excludes SaaS');
+check(isset($personal['Yönetim']['packages']),'personal owner can install');check(Navigation::build($platform,false)===[],'platform navigation unavailable in personal mode');
+$tenant=Navigation::build($owner,true);check(!isset($tenant['Yönetim']['packages'])&&isset($tenant['Hesabım']['subscription']),'SaaS tenant cannot install code');check(isset(Navigation::build($platform,true)['Platform']['packages']),'platform admin can install');
+$module=['id'=>'fixture-module','name'=>'Test Fixture','type'=>'marketplace'];$with=Navigation::build($owner,false,[$module]);check(isset($with['Pazaryerleri']['integration:fixture-module']),'new module contributes navigation');check(!isset($personal['Pazaryerleri']),'empty module category absent');check(!isset(Navigation::build(['role'=>'staff'],false,[$module])['Pazaryerleri']),'staff cannot see owner integration settings');
+$key=base64_encode(random_bytes(32));$cipher=Security::encrypt('secret-token',$key);check(Security::decrypt($cipher,$key)==='secret-token'&&$cipher!=='secret-token','secret encryption round trip');check(rejects(fn()=>Security::decrypt($cipher,base64_encode(random_bytes(32)))),'wrong key rejected');
+$manifest=['id'=>'fixture-module','name'=>'Test Fixture','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product'],'fields'=>['token'=>['label'=>'API key']]];
+check(Manifest::validate($manifest)['id']==='fixture-module','valid manifest');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['id'=>'../escape']))),'unsafe module id rejected');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['core_min'=>'99.0.0']))),'incompatible module rejected');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['entrypoint'=>'../adapter.php']))),'unsafe entrypoint rejected');
+foreach(['../escape','/absolute','a/../../b','a\\b','C:/bad',"a\0b"] as $path)check(!Manifest::safePath($path),'unsafe archive path rejected '.json_encode($path));
+check(Manifest::safePath('src/Adapter.php'),'safe archive path');check(Catalog::money('1250.25')==='1250.25','decimal money accepted');check(rejects(fn()=>Catalog::money('-1'))&&rejects(fn()=>Catalog::money('1.234')),'invalid money rejected');check(View::e('<script>')==='&lt;script&gt;','HTML escaping');
+$_SESSION=[];ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[],'days'=>30,'route'=>'dashboard'],$personal,$owner);$html=ob_get_clean();check(!str_contains($html,'Etkin entegrasyonlar')&&!str_contains($html,'Abonelik'),'empty dashboard omits modules and SaaS');
+ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[['name'=>'Test Fixture','type'=>'marketplace','accounts'=>1,'jobs'=>2,'errors'=>0]],'days'=>30,'route'=>'dashboard'],$with,$owner);$html=ob_get_clean();check(str_contains($html,'Test Fixture')&&str_contains($html,'Etkin entegrasyonlar'),'new module dashboard contribution');
+echo "$count checks passed\n";

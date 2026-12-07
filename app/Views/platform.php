@@ -1,0 +1,1 @@
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?><div class="row g-3"><?php foreach($metrics as $label=>$value):?><div class="col-md-4"><section class="panel metric"><div class="metric-label"><?=V::e($label)?></div><strong><?=V::e($value)?></strong></section></div><?php endforeach;?></div>

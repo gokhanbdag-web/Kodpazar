@@ -1,0 +1,49 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Modules;
+use KodPazar\Core\{Database,Security};
+final class Worker {
+    private Database $db;private array $config;private Registry $registry;
+    public function __construct(Database $db,array $config){$this->db=$db;$this->config=$config;$this->registry=new Registry($db,$config);}
+    public function runOne(): bool {
+        $job=$this->db->transaction(function(){
+            $rows=$this->db->all('SELECT j.* FROM jobs j JOIN tenants t ON t.id=j.tenant_id AND t.active=1 WHERE j.status=\'queued\' AND j.available_at<=NOW() ORDER BY j.id LIMIT 100 FOR UPDATE');
+            foreach($rows as $j) { $allowed=array_column($this->registry->connections((int)$j['tenant_id']),'id');if(!in_array((int)$j['connection_id'],array_map('intval',$allowed),true))continue;
+                $this->db->execute('UPDATE jobs SET status=\'running\',attempts=attempts+1,claimed_at=NOW() WHERE id=?',[$j['id']]);return $j; }
+            return null;
+        });
+        if(!$job)return false;
+        try {
+            $tenant=(int)$job['tenant_id'];$c=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1',[$tenant,$job['connection_id']]);if(!$c)throw new \RuntimeException('Connection disabled');
+            $m=$this->registry->require($tenant,$c['module_id']);$manifest=json_decode($m['manifest'],true);if(!in_array($job['operation'],$manifest['capabilities'],true))throw new \RuntimeException('Unsupported operation');
+            $credentials=json_decode(Security::decrypt($c['credentials'],$this->config['key']),true,512,JSON_THROW_ON_ERROR);
+            $payload=json_decode($job['payload'],true,512,JSON_THROW_ON_ERROR);
+            if($job['operation']==='publish_product') {
+                $p=$this->db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$tenant,$payload['product_id']]);if(!$p)throw new \RuntimeException('Product missing');
+                $payload['product']=$p;$payload['variants']=$this->db->all('SELECT v.*,COALESCE(SUM(i.quantity-i.reserved),0) available FROM variants v LEFT JOIN inventory i ON i.tenant_id=v.tenant_id AND i.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=? GROUP BY v.id,v.tenant_id,v.product_id,v.sku,v.barcode,v.attributes,v.price',[$tenant,$p['id']]);
+                $payload['mappings']=$this->db->all('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=?',[$tenant,$c['id']]);
+            }
+            if(in_array($job['operation'],['create_document','create_shipment'],true)) {
+                $payload['order']=$this->db->one('SELECT * FROM orders WHERE tenant_id=? AND id=?',[$tenant,$payload['order_id']]);
+                $payload['items']=$this->db->all('SELECT oi.*,v.sku,p.name FROM order_items oi JOIN variants v ON v.tenant_id=oi.tenant_id AND v.id=oi.variant_id JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id WHERE oi.tenant_id=? AND oi.order_id=?',[$tenant,$payload['order_id']]);
+            }
+            $adapter=require PackageManager::location($m['id'],$m['version']).'/adapter.php';if(!$adapter instanceof Adapter)throw new \RuntimeException('Adapter contract invalid');
+            $result=$adapter->execute($job['operation'],$credentials,$payload,$job['dedupe_key']);
+            $this->db->transaction(function()use($job,$payload,$result,$tenant){
+                if($job['operation']==='publish_product'){$state=$result['status']??'submitted';if(!in_array($state,['submitted','published','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');$this->db->execute('UPDATE listings SET status=?,external_id=COALESCE(?,external_id) WHERE tenant_id=? AND product_id=? AND connection_id=?',[$state,$result['external_id']??null,$tenant,$payload['product_id'],$job['connection_id']]);}
+                if(in_array($job['operation'],['create_document','create_shipment'],true)) {
+                    $state=$result['status']??'submitted';if(!in_array($state,['submitted','completed','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');
+                    if($job['operation']==='create_document')$this->db->execute('UPDATE documents SET status=?,external_id=? WHERE tenant_id=? AND id=?',[$state,$result['external_id']??null,$tenant,$payload['record_id']]);
+                    else $this->db->execute('UPDATE shipments SET status=?,external_id=?,tracking_number=? WHERE tenant_id=? AND id=?',[$state,$result['external_id']??null,$result['tracking_number']??null,$tenant,$payload['record_id']]);
+                }
+                $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL WHERE id=?',[$job['id']]);
+            });
+        }catch(\Throwable $e){
+            // Remote outcome may be unknown. Never blindly retry a financial or publishing mutation.
+            $this->db->execute('UPDATE jobs SET status=\'review\',error=\'İşlem sonucu doğrulanmalı.\' WHERE id=?',[$job['id']]);
+            if($job['operation']==='publish_product'){$p=json_decode($job['payload'],true);$this->db->execute('UPDATE listings SET status=\'review\' WHERE tenant_id=? AND product_id=? AND connection_id=?',[$job['tenant_id'],$p['product_id'],$job['connection_id']]);}
+            if(in_array($job['operation'],['create_document','create_shipment'],true)){$p=json_decode($job['payload'],true);$table=$job['operation']==='create_document'?'documents':'shipments';$this->db->execute("UPDATE $table SET status='review' WHERE tenant_id=? AND id=?",[$job['tenant_id'],$p['record_id']]);}
+        }
+        return true;
+    }
+}

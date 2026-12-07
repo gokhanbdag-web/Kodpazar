@@ -1,0 +1,18 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Core;
+use PDO;
+final class Database {
+    public PDO $pdo;
+    public function __construct(array $config) {
+        foreach (['host','database'] as $k) if (!preg_match('/^[A-Za-z0-9_.:-]+$/D', (string)$config[$k])) throw new \InvalidArgumentException('Geçersiz veritabanı adresi veya adı.');
+        $port = (int)($config['port'] ?? 3306);
+        if ($port < 1 || $port > 65535) throw new \InvalidArgumentException('Geçersiz port.');
+        $this->pdo = new PDO('mysql:host='.$config['host'].';port='.$port.';dbname='.$config['database'].';charset=utf8mb4', $config['username'], $config['password'], [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
+    }
+    public function execute(string $sql, array $params=[]): \PDOStatement { $stmt=$this->pdo->prepare($sql); $stmt->execute($params); return $stmt; }
+    public function one(string $sql, array $params=[]): ?array { return $this->execute($sql,$params)->fetch() ?: null; }
+    public function all(string $sql,array $params=[]): array { return $this->execute($sql,$params)->fetchAll(); }
+    public function id(): int { return (int)$this->pdo->lastInsertId(); }
+    public function transaction(callable $action) { $this->pdo->beginTransaction(); try { $result=$action(); $this->pdo->commit(); return $result; } catch(\Throwable $e) { if($this->pdo->inTransaction()) $this->pdo->rollBack(); throw $e; } }
+}

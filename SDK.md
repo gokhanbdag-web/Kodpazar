@@ -1,0 +1,31 @@
+# Core modül sözleşmesi (geliştirme sürümü)
+
+Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık çözümleme, modül migration ve özel sayfa/widget SDK'sı henüz yoktur.
+
+```json
+{
+  "id": "example-module",
+  "name": "Örnek modül",
+  "type": "marketplace",
+  "version": "1.0.0",
+  "core_min": "1.0.0",
+  "php_min": "8.0",
+  "entrypoint": "adapter.php",
+  "capabilities": ["publish_product"],
+  "fields": {"api_key": {"label": "API anahtarı", "secret": true, "required": true}}
+}
+```
+
+`type`: `marketplace`, `invoice`, `shipping`. Kimlik küçük ASCII harf, sayı, tire içermeli ve harfle başlamalı. Entegrasyon ayar alanları manifestten üretilir. Core, kurulu ve etkin modülleri sorgulayıp menü, bağlantı ekranı, ürün yayınlama hedefleri ve genel dashboard istatistiklerini otomatik oluşturur.
+
+`adapter.php` dosyası `KodPazar\Modules\Adapter` arayüzünü uygulayan bir nesne döndürmelidir. Arayüz:
+
+```php
+public function execute(string $operation, array $credentials, array $payload, string $idempotencyKey): array;
+```
+
+- `publish_product`: `product`, `variants` (kullanılabilir stok), `price_override`, `mappings` ve `product_id` alanları. Dönüş: `status` (`submitted`, `published`, `pending`, `rejected`) ve isteğe bağlı `external_id`.
+- `create_document`: `record_id`, `order_id`, `kind`, `order`, `items`. Dönüş: `status` (`submitted`, `completed`, `pending`, `rejected`), `external_id`. Bu erken sözleşme gerçek fatura kesmek için henüz yeterli müşteri/vergisel alanları içermez.
+- `create_shipment`: `record_id`, `order_id`, `order`, `items`, `kind`. Dönüş: `status`, `external_id`, `tracking_number`. Alıcı adresi/desi alanları henüz genişletilmelidir.
+
+Başarısız veya belirsiz dış işlemde exception atın. Gerçek API çağrıları için idempotency anahtarını kullanın veya sağlayıcının sorgulama/uzlaştırma kurallarına uygun güvenli mekanizma geliştirin. Üretimde sahte başarılı sonuç döndürmeyin. Test adaptörü yalnız test dosyasında oluşturulur ve dağıtımda kurulu değildir. Core veritabanına doğrudan müdahale etmeyin.

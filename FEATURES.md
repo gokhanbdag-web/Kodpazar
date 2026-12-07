@@ -1,0 +1,72 @@
+# KodPazar — tek yetkili özellik envanteri
+
+Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmadı; **Yerel test** = ilgili birim/görünüm kontrolleri geçti; **Kısmi** = yalnız belirtilen alt işlevler hazır; **Planlandı** = uygulanmadı; **Kapsam dışı** = talep edilmiyor. Sürüm üretime hazır değildir.
+
+| Modül / alt özellik | Durum | Not |
+|---|---|---|
+| Standalone PHP, kök index.php, query routing | Kodlandı | Rewrite gerekmez |
+| MySQL PDO, hazırlanmış sorgular, InnoDB | Kodlandı | Gerçek DB testi bekliyor |
+| Tek kullanımlık kurulum anahtarı | Kodlandı | CLI üretimi, web formu |
+| Kişisel ve SaaS mod seçimi | Yerel test / Kodlandı | Mod doğrulama ve menü testleri geçti; DB kurulumu doğrulanmadı |
+| Kişisel tek firma ve yönetici | Kodlandı | Installer |
+| SaaS tablolarının kişiselde oluşturulmaması | Kodlandı | Entegrasyon testi yazıldı |
+| SaaS rotalarının kişisel modda kapatılması | Kodlandı | Menü birim testi var; HTTP yetki testi eksik |
+| Firma veri izolasyonu | Kodlandı | Tenant filtreleri ve bileşik FK; entegrasyon/güvenlik testi bekliyor |
+| Platform/firma ayrık paneller | Yerel test / Kodlandı | Menü kontrolü |
+| Oturum, giriş/çıkış, parola hashleme | Kodlandı | Sabit roller |
+| Giriş hızı sınırlama | Kısmi | E-posta/IP kovası; genel IP rate limit yok |
+| CSRF, çıktı kaçışlama, temel güvenlik başlıkları | Kodlandı | HTML kaçış testi geçti |
+| API gizli veri şifreleme | Yerel test | Sodium secretbox, yanlış anahtar testi |
+| Personel oluşturma ve askıya alma | Kodlandı | Owner/staff sabit rolleri |
+| Özel rol/ayrıntılı izin yönetimi, parola değiştirme/sıfırlama | Planlandı | |
+| Firma bilgileri | Kısmi | Ad düzenleme; tam profil yok |
+| SaaS firma oluşturma, askıya alma | Kodlandı | Platform yönetici ekranı |
+| SaaS paket oluşturma ve modül yetkisi | Kodlandı | Ürün ve bağlantı limiti |
+| SaaS manuel abonelik tanımlama ve süre | Kodlandı | Aktif/deneme/askıda/iptal |
+| SaaS ödeme, yenileme, kupon, fatura, destek, müşteri kaydı, tanıtım sitesi | Planlandı | |
+| Abonelik limitleri | Kısmi | Ürün ve bağlantı oluşturma; tüm operasyonlara kapsamlı enforcement yok |
+| Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
+| Ürün varyasyonları | Kısmi | Oluşturma/liste, JSON nitelikler; tam varyasyon editörü yok |
+| Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Silme, kategori ağacı yok |
+| Ürün görselleri, dosya yönetimi, toplu içe/dışa aktarma | Planlandı | |
+| Kategori/marka eşleştirme | Kısmi | Tablo ve iş payloadı; eşleştirme ekranı yok |
+| Depo bazlı stok ve hareket kayıtları | Kodlandı | Transaction ve satır kilidi |
+| Depolar arası transfer | Kodlandı | Stok düşme/artma tek transaction |
+| Stok rezervasyonu | Kısmi | Alan ve stok alt sınırı; rezervasyon yaşam döngüsü yok |
+| Manuel ödenmiş sipariş ve stok düşümü | Kodlandı | Tek satır, tekrar sipariş anahtarı; DB testi yazıldı |
+| Çok kalemli sipariş, adres, müşteri, vergi, iade, iptal | Planlandı | |
+| Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Planlandı | |
+| Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
+| Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Planlandı | |
+| Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |
+| İmzalı ZIP yükleme, güvenli path, boyut kontrolü | Kodlandı | Path birim testleri geçti; ZIP testleri bekliyor |
+| Modül global ve firma aktivasyonları | Kodlandı | Paket izinleri dahil |
+| Modül güncelleme ve kaldırma | Kısmi | Yeni sürüm, pasif zorunlu; rollback ve migration yok |
+| Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri; gerçek DB testleri bekliyor |
+| Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Manifestten; gerçek bağlantı doğrulama/düzenleme eksik |
+| Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Temel belge oluşturma isteği, mükellef/vergi/UBL/PDF henüz yok |
+| Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Temel gönderi isteği, adres/desi/barkod/takip detayları yok |
+| Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu; DB testleri bekliyor |
+| Dinamik modül dashboard kartları | Yerel test / Kodlandı | Bağlantı, iş, hata sayıları; sağlayıcı özel rapor SDK yok |
+| Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Planlandı | |
+| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Planlandı | |
+| Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Görsel tarayıcı kabul testi yapılmadı |
+| Responsive yan menü | Kodlandı | JS sözdizimi geçti, tarayıcı testi bekliyor |
+| Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
+| İşlem kuyruğu ve CLI worker | Kodlandı | Belirsiz sonuç review, güvenli otomatik retry/çökme recovery yok |
+| Olay sistemi, webhook, genel REST API | Planlandı | |
+| Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
+| Veritabanı migration sistemi | Kısmi | Başlangıç şeması/sürüm kaydı; yükseltme yok |
+| Modül SDK | Kısmi | Manifest + adapter sözleşmesi, özel route/widget/migration hook yok |
+| CI | Kodlandı | Workflow var; GitHub'da çalıştırılmadı |
+| PHPStan/PHPCS/Stylelint/Playwright, güvenlik kabul testleri | Planlandı | |
+
+## Onaylanan 32 bağımsız entegrasyon hedefi (tamamı planlandı)
+
+**Pazaryeri (12):** Trendyol, N11, Pazarama, ÇiçekSepeti, idefix, Koçtaş, Teknosa, Beymen, Turkcell Pasaj, Trendruum, ToptanTR, Allesgo.
+
+**E-belge (10):** Nilvera, NES e-Dönüşüm, İzibiz, QNB eSolutions (eFinans), Uyumsoft, Sovos Foriba, EDM Bilişim, Turkcell e-Şirket, Trendyol e-Faturam, BirFatura.
+
+**Kargo (10):** Yurtiçi Kargo, Aras Kargo, DHL eCommerce (MNG), Sürat Kargo, PTT Kargo, hepsiJET, Kolay Gelsin, Scotty, Horoz Lojistik, UPS Türkiye.
+
+Hiçbiri bu Core paketine gömülmedi. Gerçek API erişimi, SaaS ticari izinleri ve her özellik modül bazında ayrı doğrulanacak. Uluslararası pazaryerleri ve zorunlu entegratör onayı olan pazaryerleri kapsam dışı. Aracı kargo platformları, ön muhasebe/ERP henüz onaylanmadı.

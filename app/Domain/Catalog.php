@@ -1,0 +1,28 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+use KodPazar\Core\{Database,Mode,HttpError};
+final class Catalog {
+    private Database $db;private array $config;
+    public function __construct(Database $db,array $config){$this->db=$db;$this->config=$config;}
+    public static function money($v): string { $s=trim((string)$v);if(!preg_match('/^\d{1,12}(\.\d{1,2})?$/D',$s)) throw new \InvalidArgumentException('Geçersiz fiyat.');return $s; }
+    public function create(int $tenant,array $input): int {
+        $name=trim((string)$input['name']);$sku=trim((string)$input['sku']);if($name===''||$sku===''||strlen($name)>240||strlen($sku)>100) throw new \InvalidArgumentException('Ürün adı ve SKU zorunlu.');
+        $cost=self::money($input['cost']);$price=self::money($input['price']);
+        return $this->db->transaction(function()use($tenant,$input,$name,$sku,$cost,$price){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            if(Mode::saas($this->config)) {$limit=$this->db->one('SELECT p.product_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=? AND p.active=1 AND s.status IN (\'active\',\'trial\') AND (s.ends_at IS NULL OR s.ends_at>NOW())',[$tenant]);$count=$this->db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$tenant]);if(!$limit||($limit['product_limit']!==null&&(int)$count['n']>=(int)$limit['product_limit'])) throw new HttpError(403,'Ürün limiti veya abonelik durumu uygun değil.');}
+            $this->db->execute('INSERT INTO products(tenant_id,category_id,brand_id,sku,name,description,cost,price) VALUES(?,?,?,?,?,?,?,?)',[$tenant,(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$sku,$name,(string)($input['description']??''),$cost,$price]);$id=$this->db->id();
+            $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$id,$sku,trim((string)($input['barcode']??''))?:null,'{}',$price]);return $id;
+        });
+    }
+    public function addVariant(int $tenant,int $product,array $input): void {
+        $sku=trim((string)$input['sku']);if($sku===''||strlen($sku)>100) throw new \InvalidArgumentException('SKU zorunlu.');
+        $attrs=json_decode((string)($input['attributes']??'{}'),true,512,JSON_THROW_ON_ERROR);if(!is_array($attrs)) throw new \InvalidArgumentException('Geçersiz varyasyon.');
+        $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$product,$sku,trim((string)($input['barcode']??''))?:null,json_encode($attrs,JSON_THROW_ON_ERROR),self::money($input['price'])]);
+    }
+    public function update(int $tenant,int $id,array $input): void {
+        $name=trim((string)$input['name']);if($name===''||strlen($name)>240) throw new \InvalidArgumentException('Ürün adı zorunlu.');
+        $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,(string)$input['description'],(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,self::money($input['cost']),self::money($input['price']),$tenant,$id]);
+    }
+}

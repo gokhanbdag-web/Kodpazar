@@ -1,0 +1,22 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Core;
+final class Auth {
+    private Database $db;
+    public function __construct(Database $db) {$this->db=$db;}
+    public function user(): ?array {
+        $id=(int)($_SESSION['uid']??0); if(!$id) return null;
+        return $this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$id]);
+    }
+    public function login(string $email,string $password): bool {
+        $bucket=hash('sha256',strtolower($email).'|'.($_SERVER['REMOTE_ADDR']??''));
+        $this->db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);
+        $limit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket]); if((int)$limit['attempts']>10) throw new HttpError(429,'Çok fazla giriş denemesi.');
+        $user=$this->db->one('SELECT u.* FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$email]);
+        if(!$user||!password_verify($password,$user['password_hash'])) return false;
+        $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]); session_regenerate_id(true); $_SESSION=['uid'=>(int)$user['id']]; return true;
+    }
+    public static function requireRole(array $user,array $roles): void { if(!in_array($user['role'],$roles,true)) throw new HttpError(403,'Bu işlem için yetkiniz yok.'); }
+    public static function tenant(array $user): int { if(empty($user['tenant_id'])) throw new HttpError(403,'Firma oturumu gerekli.'); return (int)$user['tenant_id']; }
+    public static function logout(): void { $_SESSION=[]; session_destroy(); }
+}

@@ -1,0 +1,1 @@
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?><div class="alert alert-warning"><?=V::e($message)?></div><a class="btn btn-primary" href="<?=V::url('dashboard')?>">Ana sayfaya dön</a>
