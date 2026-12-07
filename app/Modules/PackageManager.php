@@ -39,12 +39,13 @@ final class PackageManager {
             if(!is_dir(dirname($target))) mkdir(dirname($target),0700,true);
             if(!rename($stage,$target)) throw new \RuntimeException('Modül taşınamadı.');
             try {
-                $this->db->transaction(function()use($old,$m){
+                $this->db->transaction(function()use($old,$m,$target){
                     if($old&&(int)$old['installed']){
                         $this->db->execute('INSERT IGNORE INTO module_versions(module_id,version,manifest) VALUES(?,?,?)',[$old['id'],$old['version'],$old['manifest']]);
                     }
                     $manifest=json_encode($m,JSON_THROW_ON_ERROR);
                     $this->db->execute('INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,?,?,?,1,0) ON DUPLICATE KEY UPDATE name=VALUES(name),version=VALUES(version),manifest=VALUES(manifest),installed=1,active=0',[$m['id'],$m['name'],$m['type'],$m['version'],$manifest]);
+                    ModuleState::migrate($this->db,$m,$target);
                     $this->db->execute('INSERT INTO module_versions(module_id,version,manifest) VALUES(?,?,?)',[$m['id'],$m['version'],$manifest]);
                 });
             }
@@ -62,7 +63,10 @@ final class PackageManager {
             if(!$saved||$version===$m['version']||!is_file(self::location($id,(string)$version).'/adapter.php'))throw new \RuntimeException('Modül sürümü bulunamadı.');
             $manifest=Manifest::validate(json_decode($saved['manifest'],true,512,JSON_THROW_ON_ERROR));
             if($manifest['id']!==$id||$manifest['type']!==$m['type']||$manifest['version']!==$version)throw new \RuntimeException('Sürüm kaydı uyumsuz.');
-            $this->db->execute('UPDATE modules SET version=?,name=?,manifest=? WHERE id=? AND active=0',[$version,$manifest['name'],$saved['manifest'],$id]);
+            $this->db->transaction(function()use($manifest,$version,$saved,$id){
+                ModuleState::migrate($this->db,$manifest,self::location($id,$version));
+                $this->db->execute('UPDATE modules SET version=?,name=?,manifest=? WHERE id=? AND active=0',[$version,$manifest['name'],$saved['manifest'],$id]);
+            });
         }
         elseif($action==='uninstall') {
             if((int)$m['active']) throw new \RuntimeException('Önce modülü pasifleştirin.');

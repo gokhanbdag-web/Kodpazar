@@ -1,6 +1,6 @@
 # Core modül sözleşmesi (geliştirme sürümü)
 
-Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık çözümleme ve modül veri migration'ı henüz yoktur. Manifest ile dinamik işlem formu ve dashboard ölçütü bildirme desteklenir; özel sayfa sözleşmesi henüz yoktur.
+Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık çözümleme henüz yoktur. Bağlantıya özel şifreli modül state migration sözleşmesi aşağıdadır. Manifest ile dinamik işlem formu ve dashboard ölçütü bildirme desteklenir; özel sayfa sözleşmesi henüz yoktur.
 
 ```json
 {
@@ -44,7 +44,7 @@ Manifestte isteğe bağlı `reports` listesi: örneğin `[{"key":"sent_count","l
 
 ## Güvenli yeniden deneme
 
-Adaptör yalnız isteğin uzak sisteme ulaşmadığından emin olduğunda veya sağlayıcı aynı idempotency anahtarıyla güvenli tekrarı garanti ettiğinde `KodPazar\\Modules\\SafeRetry` atabilir. Core aynı iş anahtarıyla en fazla beş deneme yapar. Diğer hatalar ve belirsiz işlemler incelemeye alınır. Modül sürüm geri alma sadece pasif modülde, kayıtlı ve yerel paketi bulunan sürümlere yapılır. Modül veri migration sözleşmesi henüz tamamlanmamıştır.
+Adaptör yalnız isteğin uzak sisteme ulaşmadığından emin olduğunda veya sağlayıcı aynı idempotency anahtarıyla güvenli tekrarı garanti ettiğinde `KodPazar\\Modules\\SafeRetry` atabilir. Core aynı iş anahtarıyla en fazla beş deneme yapar. Diğer hatalar ve belirsiz işlemler incelemeye alınır. Modül sürüm geri alma sadece pasif modülde, kayıtlı ve yerel paketi bulunan sürümlere yapılır. Modül state sürümü değişirse migration/rollback sözleşmesi uygulanır.
 
 ## Dinamik modül işlemleri
 
@@ -69,3 +69,7 @@ Yayınlama payload'ındaki `images` alanı sıralı ürün/varyasyon görsel kay
 ### Sipariş durum uzlaştırması ve varyasyonlar
 
 Ürün içe alımında isteğe bağlı `variants` (sku, barcode, price, attributes nesnesi) listesi kabul edilir. Mevcut ürüne bağlamada her SKU açıkça eşleşmelidir; yerel ürün üzerine yazılmaz. Daha önce aktarılmış siparişin güncel durumu, kaynak kimliği ve tüm SKU/adet/fiyat/KDV satırları eşleşirse bekleyen sipariş otomatik ödenir veya iptal edilir. Ödenmiş siparişin kanal iptali, para iadesi ve fiziksel ürün durumu bilinmediğinden incelemeye alınır; otomatik stok dönüşü yoktur. Adaptör doğrulanmış güncel durumu bildirmelidir.
+
+## Modül veri saklama ve migration
+
+Manifest `state_version` pozitif tam sayı ile bağlantıya özel şifreli JSON state kullanır. Worker `module_state` payload alanında mevcut state'i verir; başarılı sonuçta `module_state` nesnesi döndürülürse aynı iş transaction'ında saklanır (256 KiB sınırı). Kimlik bilgileri ayrı şifreli bağlantı alanlarındadır. Sürüm yükleme/geri alma sırasında hedef paketin `StateMigrationAdapter::migrateState(array $state,int $fromVersion,int $toVersion):array` işlevi tüm bağlantıların state'ini atomik dönüştürür. Bu saf dönüşüm uzak API veya SQL çağırmamalıdır. Desteklenmeyen geri alma veya dönüşüm hatası eski sürümü/veriyi korur. Kaldırma bağlantı state'ini korur; yeni kurulum farklı şemayla gelirse aynı sözleşme geçerlidir. İmzalı PHP modülleri güvenilir olmalıdır; bu sözleşme PHP sandbox değildir.

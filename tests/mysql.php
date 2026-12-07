@@ -280,17 +280,27 @@ if($mode==='saas'){
     $otherPayment=$billing->request(2,1,'TEST25');
     check($db->one('SELECT amount FROM subscription_payments WHERE id=?',[$otherPayment])['amount']==='75.00','cancelled payment releases coupon capacity');
 }
+
+$state=new \KodPazar\Modules\ModuleState($db,$config['key']);
+$db->transaction(fn()=>$state->save(1,(int)$targets[0],1,['cursor'=>'secret-cursor']));
+check($state->read(1,(int)$targets[0],1)===['cursor'=>'secret-cursor'],'module state round trip');
+check($state->read(2,(int)$targets[0],1)===[],'module state tenant isolated');
+check(!str_contains($db->one('SELECT encrypted_state FROM module_state WHERE tenant_id=1 AND connection_id=?',[$targets[0]])['encrypted_state'],'secret-cursor'),'module state encrypted');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);
 $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);
-$manifest['version']='1.1.0';
+$manifest['version']='1.1.0';$manifest['state_version']=2;
 $z->addFromString('manifest.json',json_encode($manifest));
-$z->addFromString('adapter.php',file_get_contents(PackageManager::location('fixture-module','1.0.0').'/adapter.php'));
+$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\StateMigrationAdapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array {return ["status"=>"completed"];} public function migrateState(array $state,int $fromVersion,int $toVersion):array {return ["next"=>$state["cursor"]];}};');
 $z->close();
 $signature2=base64_encode(sodium_crypto_sign_detached(file_get_contents($secondArchive),sodium_crypto_sign_secretkey($pair)));
 $manager->install($secondArchive,$signature2);
 check(count($manager->versions('fixture-module'))===2,'version history retained');
+check($state->read(1,(int)$targets[0],2)===['next'=>'secret-cursor'],'module data migration applied');
+try{$manager->change('fixture-module','rollback','1.0.0');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied&&$db->one("SELECT version FROM modules WHERE id='fixture-module'")['version']==='1.1.0','incompatible rollback preserves current version and state');
+$db->execute('DELETE FROM module_state WHERE tenant_id=1 AND connection_id=?',[$targets[0]]);
 $manager->change('fixture-module','rollback','1.0.0');
 check($db->one("SELECT version FROM modules WHERE id='fixture-module'")['version']==='1.0.0','module rollback restores recorded manifest');
 $manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');

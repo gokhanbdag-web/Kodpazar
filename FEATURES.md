@@ -50,7 +50,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |
 | İmzalı ZIP yükleme, güvenli path, boyut kontrolü | Kodlandı | Path birim testleri, imzalı ZIP yükleme ve sürüm geri alma MySQL fixture testleri |
 | Modül global ve firma aktivasyonları | Kodlandı | Paket izinleri dahil |
-| Modül güncelleme ve kaldırma | Kısmi | İmzalı sürüm geçmişi, pasifken rollback ve dosya kaldırma; modüle özel veri migration eksik |
+| Modül güncelleme ve kaldırma | Kısmi | İmzalı sürüm geçmişi, pasifken rollback ve dosya kaldırma; şifreli bağlantı verisi için atomik sürüm migration ve rollback sözleşmesi mevcut |
 | Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri, firma bazlı aktivasyon ve kaldırma MySQL testleri; ürün listeleme ekranında aktif bağlantı filtresi |
 | Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Şifreli oluşturma/düzenleme, aktif-pasif, desteklenirse test_connection işi; gerçek sağlayıcı testi modül aşamasında |
 | Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; durum sorgulama ve iptal sözleşmesi mevcut; mükellef sorgusu ve UBL/PDF dosya yönetimi eksik |
@@ -67,8 +67,8 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | REST API | Kodlandı | Hash'li firma tokeni, kapsam, iptal, ürün/sipariş GET/POST, stok GET; HTTP test paketi eklendi; genişletilmiş uçlar ve son CI doğrulaması eksik |
 | Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
-| Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül migration eksik |
-| Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; özel route ve veri migration sözleşmeleri eksik |
+| Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
+| Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; şifreli bağlantı state ve migration/rollback sözleşmesi; özel route sözleşmesi eksik |
 | CI | Kodlandı | 54e61e7: dört PHP/JS/birim/MySQL matrisi başarılı, tarayıcıda mobil kapatma kusuru; 7ba112f ve d5e215b dört matris başarılı; yeni commit ayrı doğrulanır. TEST-RESULTS.md |
 | Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
