@@ -42,3 +42,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `4c405a722021aade66009d7b9087ac891f2bc1f0`: PR run 47920191053 ve push run 47920172391, PHP 8.0/8.3 × personal/SaaS toplam 8 iş başarılı. Sonraki denetim karşılaştırması commit'i ayrı doğrulanmalıdır.
 
 - 07c34ce: [PR CI başarısız](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47922271339), 4/4 MySQL matrisinde kategori değişiklik karşılaştırması. JSON nesne anahtarlarının MySQL tarafından yeniden sıralanabilmesi nedeniyle testler önce/sonra alanlarını ayrı ve strict karşılaştıracak şekilde düzeltildi; değer veya firma güvenliği kontrolü gevşetilmedi. Rol ve kategori regresyonları yeni head ile doğrulanmalıdır.
+
+- 9437915: PR 47922950415 MySQL kabulünde warehouse audit tenant isolation başarısız; diğer firmanın kendi meşru depo denetim kayıtları olabileceği dikkate alınarak hedef kaydın izolasyonu ve yabancı yazma reddi doğrulanır. Yeni CI gerekli.

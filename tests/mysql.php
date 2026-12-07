@@ -950,7 +950,10 @@ $auditWarehouses->save(1,(int)$auditWarehouse['id'],['priority'=>$auditPriority,
 $warehouseHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.warehouse']);
 $warehouseDiff=json_decode($warehouseHistory[0]['changes'],true);
 check($warehouseDiff['priority']['after']===(string)$auditPriority&&$warehouseDiff['phone']===['redacted'=>true]&&!str_contains($warehouseHistory[0]['changes'],'fixture-private-phone'),'warehouse audit priority and redaction');
-check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.warehouse'])===[],'warehouse audit tenant isolation');
+$foreignWarehouseHistory=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.warehouse']);
+check(!array_filter($foreignWarehouseHistory,static fn($entry)=>(int)$entry['entity_id']===(int)$auditWarehouse['id']),'warehouse audit tenant isolation');
+try{$auditWarehouses->save(2,(int)$auditWarehouse['id'],$auditWarehouse);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'foreign warehouse profile write rejected');
 $auditVariant=$db->one('SELECT * FROM variants WHERE tenant_id=1 AND product_id=? ORDER BY id LIMIT 1',[$fixtureProduct['id']]);
 $cat->updateVariant(1,(int)$fixtureProduct['id'],(int)$auditVariant['id'],['price'=>'24.56']+$auditVariant,$auditActor);
 $variantHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.variant']);
