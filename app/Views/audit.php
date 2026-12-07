@@ -9,9 +9,9 @@
         <div class="col-md-2 mb-3"><button class="btn btn-primary">Filtrele</button></div>
     </form>
     <div class="table-responsive"><table class="table">
-        <thead><tr><th>Tarih</th><th>Kullanıcı</th><th>İşlem</th><th>Açıklama / değişiklikler</th></tr></thead>
+        <thead><tr><th>Tarih</th><th>İşlemi yapan</th><th>İşlem</th><th>Açıklama / değişiklikler</th></tr></thead>
         <tbody><?php foreach($rows as $r):?><tr>
-            <?php foreach(['created_at','email','action'] as $key):?><td><?=V::e($r[$key]??'—')?></td><?php endforeach;?>
+            <td><?=V::e($r['created_at'])?></td><td><?php if(!empty($r['api_token_id'])):?><span data-audit-api-actor>API anahtarı #<?=V::e($r['api_token_id'])?></span><?php else:?><?=V::e($r['email']??'—')?><?php endif;?></td><td><?=V::e($r['action'])?></td>
             <td><?=V::e($r['detail']??'—')?>
                 <?php if(!empty($r['changes'])):$changes=json_decode($r['changes'],true,32,JSON_THROW_ON_ERROR);?>
                     <details class="mt-2" data-audit-changes><summary>Değişen alanlar (<?=count($changes)?>)</summary>

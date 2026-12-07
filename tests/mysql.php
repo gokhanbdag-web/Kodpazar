@@ -646,7 +646,22 @@ check($denied,'notification tenant scope');
 $resources=new \KodPazar\Http\ApiResources($db,$config);
 check(count($resources->rows(2,'attributes',0))===3,'API central attribute reads');
 check(!in_array($attributeProduct,array_map('intval',array_column($resources->rows(1,'products',0),'id')),true),'API product tenant isolation');
-$resources->mutate(2,'products','PATCH',['id'=>$attributeProduct,'name'=>'API updated product']);
+$auditApiToken=$tokens->issue(2,'Audit API fixture',['products.write']);
+$auditApiAuth=$tokens->authenticate('Bearer '.$auditApiToken,'products.write');
+$auditApiId=(int)$auditApiAuth['id'];
+$resources->mutate(2,'products','PATCH',['id'=>$attributeProduct,'name'=>'API updated product'], $auditApiId);
+$apiHistory=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'api.products.patch']);
+check((int)$apiHistory[0]['api_token_id']===$auditApiId&&!str_contains(json_encode($apiHistory),$auditApiToken),'API audit records numeric token identity without token material');
+check(!in_array($auditApiId,array_map('intval',array_column(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'api.products.patch']),'api_token_id')),true),'API actor audit tenant isolation');
+$beforeApiAudit=count($apiHistory);
+try{$resources->mutate(1,'products','PATCH',['id'=>$attributeProduct,'name'=>'Foreign API actor'],$auditApiId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===401;}
+check($denied,'foreign API actor rejected');
+try{$resources->mutate(2,'stock','POST',['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1],$auditApiId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied,'API mutation rechecks actor scope');
+$tokens->revoke(2,$auditApiId);
+try{$resources->mutate(2,'products','PATCH',['id'=>$attributeProduct,'name'=>'Revoked API actor'],$auditApiId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===401;}
+check($denied&&count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'api.products.patch']))===$beforeApiAudit,'revoked API actor cannot write and historical audit remains');
+
 check($db->one('SELECT name FROM products WHERE tenant_id=2 AND id=?',[$attributeProduct])['name']==='API updated product','API partial product update');
 $resources->mutate(2,'stock','POST',['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>9]);
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===9,'API physical stock count');

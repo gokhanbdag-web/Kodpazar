@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace KodPazar\Http;
 
-use KodPazar\Core\{Database,HttpError,PlanLimits};
+use KodPazar\Core\{ApiAudit,Database,HttpError,PlanLimits};
 use KodPazar\Domain\{Attributes,Catalog,CatalogOperations,CatalogRemoval,Categories,Fulfillment,Orders,ReturnRequests,WarehouseOperations};
 use KodPazar\Modules\Registry;
 
@@ -65,12 +65,13 @@ final class ApiResources
         return $row;
     }
 
-    public function mutate(int $tenant,string $resource,string $method,array $input): array
+    public function mutate(int $tenant,string $resource,string $method,array $input,?int $apiToken=null): array
     {
         if($method==='GET'||!in_array($method,self::METHODS[$resource]??[],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
         $input=ApiMutationInput::validate($resource,$input);
-        return $this->db->transaction(function()use($tenant,$resource,$method,$input){
+        return $this->db->transaction(function()use($tenant,$resource,$method,$input,$apiToken){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            if($apiToken!==null)ApiAudit::authorize($this->db,$tenant,$apiToken,$resource.'.write');
             $catalog=new Catalog($this->db,$this->config);
             $id=$method==='POST'?null:$this->id($input);
             switch($resource){
@@ -186,7 +187,7 @@ final class ApiResources
                     break;
                 default:throw new HttpError(404,'API kaynağı bulunamadı.');
             }
-            $this->db->execute('INSERT INTO audit_log(tenant_id,user_id,action,detail) VALUES(?,NULL,?,?)',[$tenant,'api.'.$resource.'.'.strtolower($method),(string)$id]);
+            ApiAudit::record($this->db,$tenant,$apiToken,'api.'.$resource.'.'.strtolower($method),$id);
             return ['id'=>$id];
         });
     }

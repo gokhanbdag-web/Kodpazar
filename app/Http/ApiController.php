@@ -60,7 +60,7 @@ final class ApiController
             if($method!=='GET'){
                 if(Mode::saas($this->config)&&!$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]))throw new HttpError(403,'Aktif abonelik gerekli.');
                 $input=ApiInput::object($this->body());
-                $this->response($service->mutate($tenant,$resource,$method,$input),$method==='POST'?201:200);
+                $this->response($service->mutate($tenant,$resource,$method,$input,(int)$token['id']),$method==='POST'?201:200);
                 return;
             }
             $rows=$service->rows($tenant,$resource,ApiInput::integer($_GET['after']??0,'after',0));
