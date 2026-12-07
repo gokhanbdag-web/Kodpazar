@@ -30,6 +30,30 @@ final class CatalogRemoval
         });
     }
 
+    public function products(int $tenant,array $ids): void
+    {
+        $ids=BulkCatalog::ids($ids);
+        $this->db->transaction(function()use($tenant,$ids){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            foreach($ids as $id){
+                $p=$this->db->one('SELECT active FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
+                if(!$p)throw new HttpError(404,'Ürün bulunamadı.');
+                if($p['active'])throw new HttpError(409,'Silmeden önce ürünü arşivleyin.');
+                foreach(['listings','product_images','listing_content'] as $table){
+                    if($this->db->one("SELECT 1 FROM $table WHERE tenant_id=? AND product_id=? LIMIT 1",[$tenant,$id]))throw new HttpError(409,'Ürüne bağlı kayıt var; silinemez.');
+                }
+                if($this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.product_id'))=? LIMIT 1",[$tenant,(string)$id]))throw new HttpError(409,'İş geçmişi bulunan ürün silinemez.');
+                foreach($this->db->all('SELECT id FROM variants WHERE tenant_id=? AND product_id=? FOR UPDATE',[$tenant,$id]) as $v){
+                    foreach(['inventory','stock_movements','order_items','inventory_policies','listing_variant_prices'] as $table){
+                        if($this->db->one("SELECT 1 FROM $table WHERE tenant_id=? AND variant_id=? LIMIT 1",[$tenant,$v['id']]))throw new HttpError(409,'Varyasyon geçmişi bulunan ürün silinemez.');
+                    }
+                }
+                $this->db->execute('DELETE FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$id]);
+                $this->db->execute('DELETE FROM products WHERE tenant_id=? AND id=?',[$tenant,$id]);
+            }
+        });
+    }
+
     public function variant(int $tenant,int $product,int $variant): void
     {
         $this->db->transaction(function()use($tenant,$product,$variant){

@@ -503,6 +503,25 @@ $traffic->record($rateAuth,'products','GET',429);
 $health=(new \KodPazar\Core\SystemHealth($db,$config))->snapshot(1);
 check($health['pending']===0&&count($health['api'])===1,'system health API metadata');
 check((new \KodPazar\Core\SystemHealth($db,$config))->snapshot(2)['api']===[],'system health tenant isolation');
+$bulkCatalog=new \KodPazar\Domain\BulkCatalog($db,$config);
+$copy=$bulkCatalog->duplicate(2,$attributeProduct,'ATTR-COPY');
+check((int)$db->one('SELECT active FROM products WHERE tenant_id=2 AND id=?',[$copy])['active']===0,'copy is archived');
+check((int)$db->one('SELECT COUNT(*) n FROM variants WHERE tenant_id=2 AND product_id=?',[$copy])['n']===4,'copy retains variations');
+check((int)$db->one('SELECT COUNT(*) n FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE v.product_id=?',[$copy])['n']===0,'copy has no stock');
+(new \KodPazar\Domain\CatalogRemoval($db))->products(2,[$copy]);
+check(!$db->one('SELECT id FROM products WHERE id=?',[$copy]),'unused archived copy safely deleted');
+try{(new \KodPazar\Domain\CatalogRemoval($db))->products(2,[$attributeProduct]);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'stock history prevents physical deletion');
+$stockFile=$storage.'/stock-bulk.xlsx';
+$stockTransfer=new \KodPazar\Domain\StockTransfer($db);
+$avSku=$db->one('SELECT sku FROM variants WHERE id=?',[$av])['sku'];
+\KodPazar\Domain\Xlsx::write($stockFile,[['sku','warehouse_id','quantity'],[$avSku,3,2]]);
+check($stockTransfer->import(2,$stockFile)===1,'XLSX count applies');
+check((bool)$db->one("SELECT id FROM domain_events WHERE tenant_id=2 AND event_type='stock.low'"),'critical stock crossing event');
+\KodPazar\Domain\Xlsx::write($stockFile,[['sku','warehouse_id','quantity'],[$avSku,3,6],['MISSING',3,7]]);
+try{$stockTransfer->import(2,$stockFile);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid XLSX rolls back count');
+unlink($stockFile);
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

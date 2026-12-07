@@ -12,3 +12,5 @@ undefined
 | 51e6d81 | [Çalışma](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47867175186) | Bu kayıt hazırlanırken devam ediyor: genişletilmiş API, hız sınırlama, sistem durumu |
 
 Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; son head CI sonucu ayrı kontrol edilmelidir. Her grup için kalan iş listesi FEATURES.md'de açıkça belirtilmiştir. Tam Core kabulü yapılmamıştır.
+
+- ed5a41b: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47867634542), dört matris ve genişletilmiş HTTP testleri. Sonraki katalog/stok commit ayrı doğrulanır.

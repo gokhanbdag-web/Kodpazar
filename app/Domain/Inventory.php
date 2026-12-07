@@ -18,6 +18,9 @@ final class Inventory {
         $this->db->execute('UPDATE inventory SET quantity=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$p]);
         $this->db->execute('INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(?,?,?,?,?)',[$tenant,$variant,$warehouse,$delta,$reason]);
         (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');
+        $minimum=(int)($this->db->one('SELECT minimum_stock FROM inventory_policies WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',$p)['minimum_stock']??0);
+        $available=$next-(int)$row['reserved'];
+        if($minimum>0&&(int)$row['quantity']-(int)$row['reserved']>$minimum&&$available<=$minimum)(new Events($this->db))->emit($tenant,'stock.low',['variant_id'=>$variant,'warehouse_id'=>$warehouse,'available'=>$available,'minimum'=>$minimum]);
         (new Events($this->db))->emit($tenant,'stock.changed',['variant_id'=>$variant,'warehouse_id'=>$warehouse,'delta'=>$delta,'quantity'=>$next,'available'=>$next-(int)$row['reserved']]);
     }
 }

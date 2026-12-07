@@ -25,7 +25,9 @@ final class ReturnRequests
             $pending=(int)$this->db->one("SELECT COALESCE(SUM(quantity),0) n FROM return_requests WHERE tenant_id=? AND item_id=? AND status IN ('requested','approved','received')",[$tenant,$item])['n'];
             if($returned+$pending+$quantity>(int)$line['quantity'])throw new HttpError(409,'İade adedi siparişin kalan adedini aşıyor.');
             $this->db->execute('INSERT INTO return_requests(tenant_id,order_id,item_id,quantity,reason,description) VALUES(?,?,?,?,?,?)',[$tenant,$line['order_id'],$item,$quantity,$reason,$description]);
-            return $this->db->id();
+            $id=$this->db->id();
+            (new Events($this->db))->emit($tenant,'return.requested',['order_id'=>(int)$line['order_id'],'request_id'=>$id]);
+            return $id;
         });
     }
 

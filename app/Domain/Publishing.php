@@ -14,6 +14,8 @@ final class Publishing {
             if(!$current||!$current['active'])throw new HttpError(409,'Pasif ürün yayınlanamaz.');
             (new Attributes($this->db))->validatePublication($tenant,$product);
             foreach($targets as $id){
+            $listing=$this->db->one('SELECT status,external_id FROM listings WHERE tenant_id=? AND product_id=? AND connection_id=? FOR UPDATE',[$tenant,$product,$id]);
+            if($listing&&($listing['external_id']||!in_array($listing['status'],['rejected'],true)))throw new HttpError(409,'Mevcut uzak kayıt için listeleme işlemlerini kullanın.');
             $existing=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation IN ('publish_product','listing_status','update_product','unpublish_product','republish_product') AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.product_id'))=? LIMIT 1",[$tenant,$id,(string)$product]);
             if($existing)throw new HttpError(409,'Önce mevcut yayınlama işlemini sonuçlandırın.');
             $override=trim((string)($prices[$id]??''));$price=$override===''?null:Catalog::money($override);
