@@ -46,3 +46,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - 9437915: PR 47922950415 MySQL kabulünde warehouse audit tenant isolation başarısız; diğer firmanın kendi meşru depo denetim kayıtları olabileceği dikkate alınarak hedef kaydın izolasyonu ve yabancı yazma reddi doğrulanır. Yeni CI gerekli.
 
 - `0f0bd638063a78e0cdc51ae2effaaf5c1f7eecb1`: GitHub Actions Core checks, push run [47923261971](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47923261971) and PR run [47923269638](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47923269638), all four PHP 8.0/8.3 × personal/SaaS jobs successful in each (8/8). Subsequent changes require separate CI verification.
+
+- `b5bafe63add1e9fd8071f26fb04e449682a832de`: Push [47930361435](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47930361435) ve PR [47930375469](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47930375469) Core checks, 8/8 matrix jobs passed. New changes require separate verification.

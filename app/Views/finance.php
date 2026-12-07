@@ -4,6 +4,7 @@
         <h2 class="mb-0">Finansal performans</h2>
         <?php if(\KodPazar\Core\Permissions::allows($user,'reports')):?>
         <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary btn-sm" href="<?=V::e(V::url('reports',(isset($period)?$period->query():['days'=>$days])+['export'=>'csv']))?>">CSV indir</a><a class="btn btn-outline-primary btn-sm" href="<?=V::e(V::url('reports',(isset($period)?$period->query():['days'=>$days])+['export'=>'xlsx']))?>">Excel indir</a><button class="btn btn-outline-secondary btn-sm" type="button" data-print-report>Yazdır / PDF kaydet</button></div>
+        <?php if(($route??'')==='reports'):?><div class="d-flex flex-wrap gap-2 mt-2"><a data-report-detail-csv class="btn btn-outline-secondary btn-sm" href="<?=V::e(V::url('reports',$period->query()+['export'=>'csv','detail'=>'1']))?>">Gelişmiş CSV</a><a data-report-detail-xlsx class="btn btn-outline-primary btn-sm" href="<?=V::e(V::url('reports',$period->query()+['export'=>'xlsx','detail'=>'1']))?>">Gelişmiş Excel</a></div><?php endif;?>
         <?php endif;?>
     </div>
     <p class="text-secondary small">Ödeme tarihi bazında, maliyet ve vergi kaydı bulunan siparişler. İadeler kayıt tarihine göre düşülür. Katkı tutarı muhasebe net kârı değildir.</p>

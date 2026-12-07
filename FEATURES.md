@@ -67,7 +67,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, maliyet, komisyon/kargo, katkı; manuel sipariş hakediş/vade/doğrulama/fark, genel giderler, ürün/varyasyon/kategori/marka raporu ve stok değerlemesi; sağlayıcı kaynaklı otomatik hakediş, parçalı hakediş, mağaza finansı ve maliyet dağıtımı açık |
 | Bildirim merkezi | Kısmi | Domain olaylarından yetkiye göre sipariş/stok bildirimi, kullanıcı bazlı okundu; hata, kritik stok, e-posta ve SaaS süre bildirimleri açık |
 | Modül yükleme ve yönetimi ayrı sayfalar | Kodlandı | Yönetim ve imzalı ZIP yükleme ayrı rotalar, kişiselde owner ve SaaS platform yetkisi |
-| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | CSV, gerçek XLSX, tarayıcıdan PDF kaydetme, kart sıralama/gizleme ve üç genişlik seçeneği; doğrudan PDF dosyası eksik |
+| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | CSV, gerçek XLSX, gelişmiş rapor CSV/XLSX, tarayıcıdan PDF kaydetme, kart sıralama/gizleme ve üç genişlik seçeneği; doğrudan PDF dosyası eksik |
 | Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Yerel Bootstrap ve ortak stil; Chromium davranış testleri var, görsel tasarım onayı açık |
 | Responsive yan menü | Kodlandı | Chromium menü kapatma hatası bulundu ve 7ba112f commit'inde düzeltildi; d5e215b matrisi başarılı |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
@@ -113,7 +113,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
 | Kargo | Fiyat/desi karşılaştırma, kapıda ödeme, maliyet ve performans |
 | Finans | Genel tahsilat/ödeme görsel ve işlevsel kabulü |
-| Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
+| Dashboard | Doğrudan PDF, diğer gelişmiş grafikler ve nihai kabul; günlük sipariş/iade grafikleri ile kapsamlı CSV/XLSX kodlandı |
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, sözleşme geçmişine dayalı MRR/ARR/churn raporları; paket kullanımı ve onaylı tahsilat raporları kodlandı, görsel/işlevsel kabul açık; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
@@ -225,3 +225,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - REST API katalog ve sipariş veri tipleri sıkılaştırıldı: cursor, nullable kategori/marka/üst kategori kimlikleri, metin, boolean, tutar, ölçü, varyasyon nitelikleri, depo önceliği ve iade adedi doğrulaması; ürün kategori/marka bağlantıları firma kapsamıyla kontrol edilir. Kısmi ürün ölçüsü PATCH mevcut diğer ölçüleri korur. Benzersiz kayıt çakışması HTTP 409 döndürür. Ürün oluşturma/güncelleme/arşivleme ve varyasyon oluşturma/güncelleme/silme/son varyasyon koruması için HTTP regresyonları, ölçü birleştirme için MySQL testi eklendi. Tam OpenAPI, olumlu iade ve etkin belge/gönderi HTTP kabulü açık; yeni head CI doğrulanmalıdır.
 
 - OpenAPI 3.1 JSON sözleşmesi: 11 token korumalı Core kaynağının gerçek `/index.php?r=api/v1/...` query routing adresi, yöntem/rota listeleri, istek ve liste yanıtı şemaları, Bearer kimlik doğrulaması ve hata durumları. `x-resource-schemas` ile rota bazlı doğru şema seçimi açıklanır; yöntem/rota ve token kapsamı eşleşmesi birim testine bağlandı. Sağlayıcı ingress, billing ve outbound webhook şemaları, bağımsız OpenAPI conformance doğrulaması ve diğer HTTP kabulü açık. SaaS test fixture ürün limiti mükerrer SKU 409 testine yer açacak şekilde düzenlendi (üretim limitleri değişmedi). CI yeni commit için ayrıca doğrulanmalıdır.
+
+- Raporlama: seçilen tarih aralığında hareket olmayan günler dahil günlük ciro/sipariş/iade tutarı ve adedi; kısmi günlerde gerçek başlangıç/bitiş uygulanır. Günlük sipariş ve iade grafikleri, açılabilir günlük değer tablosu; ürün/kategori/marka performansı kimlik bazında gruplanır. Gelişmiş CSV ve gerçek XLSX çıktıları aynı rapor veri kaynağını kullanır: günlük döküm, dönem karşılaştırması, finans, ilk 20 katalog/iade kırılımı, anlık depo değerlemesi, etkin mağazalar, KDV, genel giderler, en fazla 100 satılmayan ürün. Mevcut özet dışa aktarım korunur, rapor yetkisi zorunlu, CSV formül enjeksiyonu koruması; XLSX metinler formül değildir. Doğrudan PDF ve nihai görsel kabul açık; son CI doğrulanmalıdır.

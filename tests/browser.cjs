@@ -73,6 +73,18 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     assert.ok(await page.getByText('Mevcut oturum', {exact:true}).isVisible(), 'current session shown');
     await open('staff');
     await open('reports', 200, '&from=2000-01-01&to=2000-01-02');
+    assert.equal(await page.locator('[data-report-charts]').count(), 1, 'advanced charts visible');
+    assert.equal(await page.locator('[data-report-daily] tbody tr').count(), 2, 'quiet calendar days included');
+    const detailCsv = await page.locator('[data-report-detail-csv]').getAttribute('href');
+    const detailXlsx = await page.locator('[data-report-detail-xlsx]').getAttribute('href');
+    const csvResponse = await ctx.request.get(new URL(detailCsv, base).href);
+    assert.equal(csvResponse.status(), 200, 'advanced CSV downloads');
+    assert.match(csvResponse.headers()['content-type'], /text\/csv/);
+    assert.ok((await csvResponse.text()).includes('2000-01-01;0;0;0;0'), 'CSV includes quiet day');
+    const xlsxResponse = await ctx.request.get(new URL(detailXlsx, base).href);
+    assert.equal(xlsxResponse.status(), 200, 'advanced Excel downloads');
+    assert.match(xlsxResponse.headers()['content-type'], /spreadsheetml/);
+    assert.equal((await xlsxResponse.body()).subarray(0,2).toString(), 'PK');
     await open('system-health');
     await open('audit', 200, '&action_filter=change.staff_role');
     assert.ok(await page.locator('[data-audit-changes]').count() > 0, 'staff role audit visible');
@@ -94,6 +106,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await login('staff@example.invalid', 'ExamplePassword123!');
     await open('orders');
     await open('products', 403);
+    assert.equal((await ctx.request.get(url('reports','&export=csv&detail=1'))).status(),403,'advanced export requires report permission');
     await open('api-keys', 403);
     assert.equal(await page.locator('[data-error-status]').innerText(), '403');
     assert.ok(await page.getByRole('link', {name: 'Ana sayfaya dön'}).isVisible());

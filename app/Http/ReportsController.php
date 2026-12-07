@@ -8,24 +8,23 @@ final class ReportsController extends TenantContext
         $t=$this->tenant;$db=$this->db;$period=\KodPazar\Domain\ReportPeriod::fromQuery($_GET);$days=$period->days;$since=$period->start;$until=$period->end;
         $metrics=['Ürünler'=>$db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$t])['n'],'Siparişler'=>$db->one('SELECT COUNT(*) n FROM orders WHERE tenant_id=? AND created_at>=? AND created_at<?',[$t,$since,$until])['n'],'Ciro (TL)'=>(new \KodPazar\Domain\PeriodComparison($db))->totals($t,$since,$until)['gross'],'Kullanılabilir stok'=>$db->one('SELECT COALESCE(SUM(quantity-reserved),0) n FROM inventory WHERE tenant_id=?',[$t])['n']];
         $financial=new \KodPazar\Domain\FinancialReports($db);
-        $series=$financial->daily($t,$since,$until);
+        $series=\KodPazar\Domain\ReportSeries::calendar($period,$financial->daily($t,$since,$until));
         $comparison=(new \KodPazar\Domain\PeriodComparison($db))->comparePeriod($t,$period);
         $finance=$financial->totals($t,$since,$until);
         $modules=[];foreach($this->registry->available($t) as $m){$counts=$db->one("SELECT COUNT(DISTINCT c.id) accounts,COUNT(j.id) jobs,COALESCE(SUM(j.status='review'),0) errors FROM connections c LEFT JOIN jobs j ON j.tenant_id=c.tenant_id AND j.connection_id=c.id AND j.available_at>=? AND j.available_at<? WHERE c.tenant_id=? AND c.module_id=? AND c.active=1",[$since,$until,$t,$m['id']]);$modules[]=['id'=>$m['id'],'name'=>$m['name'],'type'=>$m['type'],'reports'=>(new \KodPazar\Modules\MetricRegistry($db))->cards($t,$m,$since,$until)]+$counts;}
         $layout=new \KodPazar\Domain\DashboardPreferences($db);
         $preferences=$layout->read($t,(int)$this->user['id']);
         $modules=$layout->arrange($modules,$preferences);
-        $analytics=new \KodPazar\Domain\Analytics($db);
-        $breakdowns=[];$stock=[];$returnReport=[];$expenseTotals=[];$storeFinance=[];$vatReport=[];
+        $breakdowns=[];$stock=[];$returnReport=[];$expenseTotals=[];$storeFinance=[];$vatReport=[];$dailyDetails=[];$unsold=[];
         if(\KodPazar\Core\Permissions::allows($this->user,'reports')){
-            foreach(['product'=>'Ürün','variant'=>'Varyasyon','category'=>'Kategori','brand'=>'Marka'] as $key=>$label)$breakdowns[$label]=$analytics->sales($t,$since,$key,$until);
-            $stock=$analytics->stock($t);$returnReport=$analytics->returns($t,$since,$until);
             if($route==='reports'){
-                $breakdown=new \KodPazar\Domain\FinanceBreakdown($db,$this->registry);
-                $storeFinance=$breakdown->stores($t,$since,$until);$vatReport=$breakdown->vat($t,$since,$until);
+                $details=(new \KodPazar\Domain\ReportDetails($db,$this->registry))->read($t,$period);
+                $breakdowns=$details['breakdowns'];$stock=$details['stockReport'];$returnReport=$details['returnReport'];
+                $storeFinance=$details['storeFinance'];$vatReport=$details['vatReport'];$expenseTotals=$details['expenseTotals'];
+                $dailyDetails=$details['daily'];$unsold=$details['unsold'];
+                $series=$dailyDetails;$comparison=$details['comparison'];$finance=$details['finance'];
             }
-            $expenseTotals=(new \KodPazar\Domain\Expenses($db))->totals($t,$since,$until);
         }
-        $this->render('dashboard',['finance'=>\KodPazar\Core\Permissions::allows($this->user,'reports')?$finance:null,'comparison'=>$comparison,'unsold'=>$route==='reports'?(new \KodPazar\Domain\PeriodComparison($db))->unsold($t,$since,$until):[],'storeFinance'=>$storeFinance,'vatReport'=>$vatReport,'breakdowns'=>$breakdowns,'stockReport'=>$stock,'returnReport'=>$returnReport,'expenseTotals'=>$expenseTotals,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'period'=>$period,'route'=>$route]);
+        $this->render('dashboard',['finance'=>\KodPazar\Core\Permissions::allows($this->user,'reports')?$finance:null,'comparison'=>$comparison,'unsold'=>$unsold,'dailyDetails'=>$dailyDetails,'storeFinance'=>$storeFinance,'vatReport'=>$vatReport,'breakdowns'=>$breakdowns,'stockReport'=>$stock,'returnReport'=>$returnReport,'expenseTotals'=>$expenseTotals,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'period'=>$period,'route'=>$route]);
     }
 }

@@ -21,6 +21,11 @@ final class TenantController extends TenantContext
         if($route==='products'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t,(string)$_GET['export'],($_GET['kind']??'')==='variants');return;}
         if($route==='reports'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){
             $period=\KodPazar\Domain\ReportPeriod::fromQuery($_GET);
+            if(($_GET['detail']??'')==='1'){
+                $details=(new \KodPazar\Domain\ReportDetails($db,$this->registry))->read($t,$period);
+                \KodPazar\Domain\ReportExport::download((string)$_GET['export'],$period,$details);
+                return;
+            }
             $reports=new \KodPazar\Domain\FinancialReports($db);
             if($_GET['export']==='xlsx')$reports->exportXlsx($t,$period->start,$period->end);else $reports->exportCsv($t,$period->start,$period->end);
             return;

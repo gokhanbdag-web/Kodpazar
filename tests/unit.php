@@ -90,6 +90,9 @@ foreach([['category_id'=>true],['price'=>[]],['active'=>1],['specs'=>['weight'=>
 check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('returns',['quantity'=>true])),'API boolean return quantity rejected');
 check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('variants',['attributes'=>['Size'=>true]])),'API invalid variant label rejected');
 
+$calendarPeriod=new \KodPazar\Domain\ReportPeriod('2026-01-01 12:00:00','2026-01-04 00:00:00',3);
+$calendar=\KodPazar\Domain\ReportSeries::calendar($calendarPeriod,[['day'=>'2026-01-01','total'=>'10.00','orders'=>1],['day'=>'2026-01-03','total'=>'30.00','orders'=>2]],[['day'=>'2026-01-02','refund'=>'5.00','quantity'=>1]]);
+check(count($calendar)===3&&$calendar[1]['orders']===0&&$calendar[1]['refund']==='5.00'&&$calendar[2]['orders']===2,'report calendar includes quiet and return-only days with exclusive end');
 $openApi=json_decode(file_get_contents(KP_ROOT.'/openapi.json'),true,512,JSON_THROW_ON_ERROR);
 $documented=$openApi['paths']['/index.php'];
 foreach(\KodPazar\Http\ApiResources::METHODS as $resource=>$verbs){
