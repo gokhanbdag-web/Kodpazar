@@ -29,4 +29,11 @@ try{$mapping->save(1,'fixture-module',(int)$targets[0],'category',2,'forbidden')
 check($denied,'cross-tenant mapping rejected');
 $mapping->remove(1,'fixture-module',(int)$targets[0],(int)$mapping->rows(1,'fixture-module')[0]['id']);
 check($mapping->rows(1,'fixture-module')===[],'mapping removed');
+
+$db->execute("UPDATE jobs SET status='running',claimed_at=DATE_SUB(NOW(),INTERVAL 2 HOUR) WHERE id=(SELECT MIN(id) FROM (SELECT id FROM jobs) AS j)");
+check($worker->recoverStale()===1,'stale job requires reconciliation');
+check((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE status='review'")['n']===1,'stale mutation not blindly retried');
+$userId=(int)$db->one('SELECT id FROM users WHERE email=?',['owner@example.invalid'])['id'];
+(new \KodPazar\Core\Password($db))->change($userId,'TestPassword123!','ChangedPassword123!');
+check(password_verify('ChangedPassword123!',$db->one('SELECT password_hash FROM users WHERE id=?',[$userId])['password_hash']),'password changed');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');$manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');echo "MySQL integration suite passed: $mode\n";

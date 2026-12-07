@@ -14,11 +14,12 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Firma veri izolasyonu | Kodlandı | Tenant filtreleri ve bileşik FK; entegrasyon/güvenlik testi bekliyor |
 | Platform/firma ayrık paneller | Yerel test / Kodlandı | Menü kontrolü |
 | Oturum, giriş/çıkış, parola hashleme | Kodlandı | Sabit roller |
-| Giriş hızı sınırlama | Kısmi | E-posta/IP kovası; genel IP rate limit yok |
+| Giriş hızı sınırlama | Kodlandı | E-posta/IP ve genel IP kovası; HTTP yük testi bekliyor |
 | CSRF, çıktı kaçışlama, temel güvenlik başlıkları | Kodlandı | HTML kaçış testi geçti |
 | API gizli veri şifreleme | Yerel test | Sodium secretbox, yanlış anahtar testi |
 | Personel oluşturma ve askıya alma | Kodlandı | Owner/staff sabit rolleri |
-| Özel rol/ayrıntılı izin yönetimi, parola değiştirme/sıfırlama | Planlandı | |
+| Özel rol/ayrıntılı izin yönetimi, parola sıfırlama | Planlandı | |
+| Profil ve mevcut parola ile parola değiştirme | Kodlandı | Her iki kurulum; MySQL testi eklendi |
 | Firma bilgileri | Kısmi | Ad düzenleme; tam profil yok |
 | SaaS firma oluşturma, askıya alma | Kodlandı | Platform yönetici ekranı |
 | SaaS paket oluşturma ve modül yetkisi | Kodlandı | Ürün ve bağlantı limiti |
@@ -53,7 +54,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Görsel tarayıcı kabul testi yapılmadı |
 | Responsive yan menü | Kodlandı | JS sözdizimi geçti, tarayıcı testi bekliyor |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
-| İşlem kuyruğu ve CLI worker | Kodlandı | Belirsiz sonuç review, güvenli otomatik retry/çökme recovery yok |
+| İşlem kuyruğu ve CLI worker | Kodlandı | Belirsiz sonuç ve eski running işleri review; güvenli otomatik retry ve mutabakat ekranı eksik |
 | Olay sistemi, webhook, genel REST API | Planlandı | |
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
 | Veritabanı migration sistemi | Kısmi | Başlangıç şeması/sürüm kaydı; yükseltme yok |

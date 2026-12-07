@@ -5,7 +5,28 @@ use KodPazar\Core\{Database,Security};
 final class Worker {
     private Database $db;private array $config;private Registry $registry;
     public function __construct(Database $db,array $config){$this->db=$db;$this->config=$config;$this->registry=new Registry($db,$config);}
+    /**
+     * Call only while holding the worker lock. Never repeat an ambiguous remote mutation.
+     */
+    public function recoverStale(int $minutes = 60): int {
+        if ($minutes < 1 || $minutes > 1440) throw new \InvalidArgumentException('Invalid recovery interval');
+        return $this->db->transaction(function () use ($minutes) {
+            $rows = $this->db->all("SELECT * FROM jobs WHERE status='running' AND claimed_at < DATE_SUB(NOW(), INTERVAL $minutes MINUTE) FOR UPDATE");
+            foreach ($rows as $job) {
+                $payload = json_decode($job['payload'], true, 512, JSON_THROW_ON_ERROR);
+                if ($job['operation'] === 'publish_product') {
+                    $this->db->execute("UPDATE listings SET status='review' WHERE tenant_id=? AND product_id=? AND connection_id=?", [$job['tenant_id'],$payload['product_id'],$job['connection_id']]);
+                } elseif (in_array($job['operation'], ['create_document','create_shipment'], true)) {
+                    $table = $job['operation'] === 'create_document' ? 'documents' : 'shipments';
+                    $this->db->execute("UPDATE $table SET status='review' WHERE tenant_id=? AND id=? AND connection_id=?", [$job['tenant_id'],$payload['record_id'],$job['connection_id']]);
+                }
+                $this->db->execute("UPDATE jobs SET status='review',error='Kesintiye uğramış işlem; uzak sonuç doğrulanmalı.' WHERE id=?", [$job['id']]);
+            }
+            return count($rows);
+        });
+    }
     public function runOne(): bool {
+        $this->recoverStale();
         $job=$this->db->transaction(function(){
             $rows=$this->db->all('SELECT j.* FROM jobs j JOIN tenants t ON t.id=j.tenant_id AND t.active=1 WHERE j.status=\'queued\' AND j.available_at<=NOW() ORDER BY j.id LIMIT 100 FOR UPDATE');
             foreach($rows as $j) { $allowed=array_column($this->registry->connections((int)$j['tenant_id']),'id');if(!in_array((int)$j['connection_id'],array_map('intval',$allowed),true))continue;

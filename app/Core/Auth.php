@@ -11,6 +11,10 @@ final class Auth {
     public function login(string $email,string $password): bool {
         $bucket=hash('sha256',strtolower($email).'|'.($_SERVER['REMOTE_ADDR']??''));
         $this->db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);
+        $ipBucket=hash('sha256','ip|'.($_SERVER['REMOTE_ADDR']??''));
+        $this->db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$ipBucket]);
+        $ipLimit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$ipBucket]);
+        if ((int)$ipLimit['attempts'] > 100) throw new HttpError(429,'Çok fazla giriş denemesi.');
         $limit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket]); if((int)$limit['attempts']>10) throw new HttpError(429,'Çok fazla giriş denemesi.');
         $user=$this->db->one('SELECT u.* FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$email]);
         if(!$user||!password_verify($password,$user['password_hash'])) return false;

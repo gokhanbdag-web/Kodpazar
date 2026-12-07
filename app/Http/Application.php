@@ -14,6 +14,22 @@ final class Application {
             if(!$user){if($post&&$route==='login'){if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??'')))View::redirect('dashboard');throw new HttpError(401,'Giriş bilgileri hatalı.');}View::render('login',['title'=>'Giriş']);return;}
             if($route==='logout'&&$post){Auth::logout();View::redirect('login');}
             $saas=Mode::saas($config);$registry=new Registry($db,$config);
+            if ($user['role'] === 'platform_admin' && !$saas) throw new HttpError(403,'Platform kapalı.');
+            if ($route === 'profile') {
+                $menu = Navigation::build($user,$saas,$user['tenant_id'] ? $registry->available((int)$user['tenant_id']) : []);
+                if ($post) {
+                    if (($_POST['new_password'] ?? '') !== ($_POST['confirmation'] ?? '')) {
+                        throw new \InvalidArgumentException('Parolalar eşleşmiyor.');
+                    }
+                    (new \KodPazar\Core\Password($db))->change((int)$user['id'],(string)($_POST['current_password']??''),(string)($_POST['new_password']??''));
+                    \KodPazar\Core\Audit::record($db,$user,'account.password_change');
+                    session_regenerate_id(true);
+                    $_SESSION['flash']='Parola değiştirildi.';
+                    View::redirect('profile');
+                }
+                View::render('profile',['title'=>'Profilim'],$menu,$user);
+                return;
+            }
             if($user['role']==='platform_admin') {
                 if(!$saas)throw new HttpError(403,'Platform kapalı.');
                 $controller=new PlatformController($db,$config,$user,Navigation::build($user,true));$controller->dispatch($route==='dashboard'?'platform':$route,$post);return;
