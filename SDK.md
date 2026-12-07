@@ -1,6 +1,6 @@
 # Core modül sözleşmesi (geliştirme sürümü)
 
-Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık çözümleme, modül migration ve özel sayfa/widget SDK'sı henüz yoktur.
+Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık çözümleme ve modül veri migration'ı henüz yoktur. Manifest ile dinamik işlem formu ve dashboard ölçütü bildirme desteklenir; özel sayfa sözleşmesi henüz yoktur.
 
 ```json
 {
@@ -25,14 +25,14 @@ public function execute(string $operation, array $credentials, array $payload, s
 ```
 
 - `publish_product`: `product`, `variants` (kullanılabilir stok), `price_override`, `mappings` ve `product_id` alanları. Dönüş: `status` (`submitted`, `published`, `pending`, `rejected`) ve isteğe bağlı `external_id`.
-- `create_document`: `record_id`, `order_id`, `kind`, `order`, `items`. Dönüş: `status` (`submitted`, `completed`, `pending`, `rejected`), `external_id`. Bu erken sözleşme gerçek fatura kesmek için henüz yeterli müşteri/vergisel alanları içermez.
-- `create_shipment`: `record_id`, `order_id`, `order`, `items`, `kind`. Dönüş: `status`, `external_id`, `tracking_number`. Alıcı adresi/desi alanları henüz genişletilmelidir.
+- `create_document`: `record_id`, `order_id`, `kind`, `order`, `items`. Dönüş: `status` (`submitted`, `completed`, `pending`, `rejected`), `external_id`. Aşağıdaki sipariş veri sözleşmesi müşteri ve vergi alanlarını açıklar; gerçek fatura kesme için yasal/sağlayıcı doğrulaması gereklidir.
+- `create_shipment`: `record_id`, `order_id`, `order`, `items`, `kind`. Dönüş: `status`, `external_id`, `tracking_number`. Alıcı adresi/desi alanları aşağıdaki sipariş veri sözleşmesinde yer alır.
 
 Başarısız veya belirsiz dış işlemde exception atın. Gerçek API çağrıları için idempotency anahtarını kullanın veya sağlayıcının sorgulama/uzlaştırma kurallarına uygun güvenli mekanizma geliştirin. Üretimde sahte başarılı sonuç döndürmeyin. Test adaptörü yalnız test dosyasında oluşturulur ve dağıtımda kurulu değildir. Core veritabanına doğrudan müdahale etmeyin.
 
 ## Stok ve fiyat değişiklikleri
 
-Modül manifestinde `sync_stock` ve/veya `sync_price` yeteneği bildirilirse etkin ve yayında olan ilgili mağaza listeleri için Core otomatik iş oluşturur. Payload, güncel `product`, `variants`, `external_id`, `price_override`, `product_id` ve `mappings` alanlarını içerir. Adaptör yalnızca uzak güncellemenin tamamlandığı doğrulanınca `{"status":"completed"}` döndürür. Belirsiz sonuçlar incelemeye alınır; kör yeniden deneme yapılmaz. Pasif dönemde kaçan değişikliklerin yeniden senkronizasyonu henüz tamamlanmadı.
+Modül manifestinde `sync_stock` ve/veya `sync_price` yeteneği bildirilirse etkin ve yayında olan ilgili mağaza listeleri için Core otomatik iş oluşturur. Payload, güncel `product`, `variants`, `external_id`, `price_override`, `product_id` ve `mappings` alanlarını içerir. Adaptör yalnızca uzak güncellemenin tamamlandığı doğrulanınca `{"status":"completed"}` döndürür. Belirsiz sonuçlar incelemeye alınır; kör yeniden deneme yapılmaz. Modül ve bağlantı yeniden etkinleştirildiğinde yayımlanmış listeler için yeni senkronizasyon işleri oluşturulur. Paket değişiklikleri sonrasındaki yeniden senkronizasyon henüz tamamlanmadı.
 
 ## Sipariş veri sözleşmesi
 

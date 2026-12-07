@@ -28,13 +28,13 @@ Modüller web kökü dışındaki özel dizinde tutulur. Yalnızca güvenilir ge
 - Sadece `module-public.key` dosyasını uygulamanın özel depolama dizinine kopyalayın.
 - Paketi `php bin/sign-module.php module.zip /private/module-keys/module-secret.key` ile imzalayın.
 - Yönetim panelinden ZIP ve üretilen Base64 imzayı yükleyin. Modül pasif kurulur; etkinleştirme ayrı işlemdir. SaaS modunda yalnız platform yöneticisi yükleyebilir; firma bazında paket izni ve aktivasyon gerekir.
-- Güncelleme için modülü pasifleştirin ve daha yüksek sürümü yükleyin. Eski paket sürümü depoda kalır. Otomatik rollback/migration henüz yoktur. Kaldırma mevcut bağlantı ve iş kayıtlarını korur; paket görünmez olur.
+- Güncelleme için modülü pasifleştirin ve daha yüksek sürümü yükleyin. Eski paket sürümü depoda kalır. Pasif modül, kayıtlı ve yerel dosyası bulunan önceki sürüme geri alınabilir. Modüle özgü veri migration sözleşmesi henüz yoktur. Kaldırma mevcut bağlantı ve iş kayıtlarını korur; paket görünmez olur.
 
 `SDK.md` adaptör sözleşmesini açıklar. Bu pakette hazır sağlayıcı modülü bulunmaz.
 
 ## Kuyruk
 
-`php bin/worker.php` en çok 100 uygun işi işler. Aynı anda ikinci worker çalışmasını dosya kilidi önler. Üretim ortamında servis yöneticisi/queue runner ile düzenli çalıştırılmalıdır; burada sunucu servisi kurulmamıştır. Cron zorunlu değildir. Sağlayıcı çağrısı sonucu belirsizse otomatik tekrar yerine `review` durumuna alınır. Bir saatten eski `running` işleri otomatik olarak `review` durumuna alınır; uzak sonuç elle doğrulanmalıdır. Sağlayıcı kimlik doğrulama testi, webhook ve sorgulama süreçleri gerçek modüllerle geliştirilmelidir.
+`php bin/worker.php` en çok 100 uygun işi işler. Aynı anda ikinci worker çalışmasını dosya kilidi önler. Üretim ortamında servis yöneticisi/queue runner ile düzenli çalıştırılmalıdır; burada sunucu servisi kurulmamıştır. Cron zorunlu değildir. Sağlayıcı çağrısı sonucu belirsizse otomatik tekrar yerine `review` durumuna alınır. Bir saatten eski `running` işleri otomatik olarak `review` durumuna alınır; uzak sonuç elle doğrulanmalıdır. Bağlantı testi, doğrulanmış webhook giriş sözleşmesi, dinamik işlemler, güvenli yeniden deneme ve ürün/sipariş içe alma kuyruğu Core'da mevcuttur. Gerçek uzak API doğrulaması sağlayıcı modüllerine bağlıdır.
 
 ## Testler
 
@@ -44,10 +44,10 @@ node --check assets/app.js
 php tests/unit.php
 ```
 
-Ayrı **boş** test veritabanlarında `MYSQL_HOST`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` ortam değişkenlerini vererek `php tests/mysql.php personal` ve `php tests/mysql.php saas` çalıştırın. Aynı veritabanını iki kurulum için kullanmayın. GitHub Actions dosyası PHP 8.0/8.3 ve her iki mod için MySQL testi çalıştıracak şekilde hazırdır; henüz CI çalışması yoktur.
+Ayrı **boş** test veritabanlarında `MYSQL_HOST`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` ortam değişkenlerini vererek `php tests/mysql.php personal` ve `php tests/mysql.php saas` çalıştırın. Aynı veritabanını iki kurulum için kullanmayın. GitHub Actions PHP 8.0/8.3 ve her iki mod için sözdizimi, birim, MySQL ve Playwright Chromium HTTP/tarayıcı kontrollerini çalıştırır. Doğrulanmış sonuç ve son commit durumunu TEST-RESULTS.md ile PR #1 üzerinden takip edin.
 
 ## Durum
 
-Bu sürüm Core'un önemli bölümlerini uygular, fakat ticari SaaS ödeme/abonelik tahsilatı, tam sipariş/fatura/gönderi veri modeli, gelişmiş raporlama, güvenlik denetimi, tam ürün/stok senkronizasyonu, webhook, genel REST API, migration/rollback ve diğer eksikler sebebiyle üretime alınmamalıdır. Entegrasyonlara geçiş için önce bu eksikler ve gerçek MySQL kabul testleri kapatılmalıdır.
+Bu sürüm Core'un önemli bölümlerini uygular: çok kalemli sipariş ve stok rezervasyonu, özel roller, dinamik modül işlemleri/raporları, sürümlü Core ve SaaS migration'ları, temel REST API, doğrulanmış webhook giriş sözleşmesi, modül rollback, ürün görselleri, CSV, gelen veri inceleme kuyruğu, manuel doğrulanmış iade, SaaS ödeme kaydı ve deneme başvurusu. Otomatik tahsilat, tam fatura/gönderi/iade durum akışı, gelişmiş veri aktarımı, rapor dışa aktarımı, modül veri migration'ı ve kapsamlı güvenlik/kalite kabulü açık olduğundan üretime hazır değildir. FEATURES.md yetkili kapsam ve eksik listesi olarak kullanılmalıdır.
 
 Bootstrap, MIT lisanslı yerel üçüncü taraf kütüphanesidir; dağıtım dosyalarının lisans başlıkları korunmuştur. Core için tema ve dil yönetimi yoktur.

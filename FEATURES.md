@@ -1,24 +1,24 @@
 # KodPazar — tek yetkili özellik envanteri
 
-Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmadı; **Yerel test** = ilgili birim/görünüm kontrolleri geçti; **Kısmi** = yalnız belirtilen alt işlevler hazır; **Planlandı** = uygulanmadı; **Kapsam dışı** = talep edilmiyor. Sürüm üretime hazır değildir.
+Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış sayılmaz; **Yerel test** = ilgili birim/görünüm kontrolleri geçti; **Kısmi** = yalnız belirtilen alt işlevler hazır; **Planlandı** = uygulanmadı; **Kapsam dışı** = talep edilmiyor. Sürüm üretime hazır değildir.
 
 | Modül / alt özellik | Durum | Not |
 |---|---|---|
 | Standalone PHP, kök index.php, query routing | Kodlandı | Rewrite gerekmez |
-| MySQL PDO, hazırlanmış sorgular, InnoDB | Kodlandı | Gerçek DB testi bekliyor |
+| MySQL PDO, hazırlanmış sorgular, InnoDB | Kodlandı | PHP 8.0/8.3 ve iki modda MySQL CI doğrulaması mevcut; son commit ayrı kontrol edilir |
 | Tek kullanımlık kurulum anahtarı | Kodlandı | CLI üretimi, web formu |
-| Kişisel ve SaaS mod seçimi | Yerel test / Kodlandı | Mod doğrulama ve menü testleri geçti; DB kurulumu doğrulanmadı |
+| Kişisel ve SaaS mod seçimi | Yerel test / Kodlandı | Mod doğrulama, menü ve MySQL kurulum testleri mevcut |
 | Kişisel tek firma ve yönetici | Kodlandı | Installer |
-| SaaS tablolarının kişiselde oluşturulmaması | Kodlandı | Entegrasyon testi yazıldı |
-| SaaS rotalarının kişisel modda kapatılması | Kodlandı | Menü birim testi var; HTTP yetki testi eksik |
-| Firma veri izolasyonu | Kodlandı | Tenant filtreleri ve bileşik FK; entegrasyon/güvenlik testi bekliyor |
+| SaaS tablolarının kişiselde oluşturulmaması | Kodlandı | MySQL CI testi iki modda çalıştırıldı |
+| SaaS rotalarının kişisel modda kapatılması | Kodlandı | Menü ve HTTP rota testleri eklendi; bütün tarayıcı matrisi henüz onaylanmadı |
+| Firma veri izolasyonu | Kodlandı | Tenant filtreleri, bileşik FK ve negatif MySQL testleri; bağımsız güvenlik denetimi açık |
 | Platform/firma ayrık paneller | Yerel test / Kodlandı | Menü kontrolü |
 | Oturum, giriş/çıkış, parola hashleme | Kodlandı | Sabit roller |
 | Giriş hızı sınırlama | Kodlandı | E-posta/IP ve genel IP kovası; HTTP yük testi bekliyor |
 | CSRF, çıktı kaçışlama, temel güvenlik başlıkları | Kodlandı | HTML kaçış testi geçti |
 | API gizli veri şifreleme | Yerel test | Sodium secretbox, yanlış anahtar testi |
 | Personel oluşturma ve askıya alma | Kodlandı | Owner/staff sabit rolleri |
-| Özel rol/ayrıntılı izin yönetimi | Kodlandı | Firma bazlı rol, personel atama, menü ve sunucu rotası kontrolü; HTTP kabul testi bekliyor |
+| Özel rol/ayrıntılı izin yönetimi | Kodlandı | Firma bazlı rol, personel atama, menü ve sunucu rotası kontrolü; tarayıcı test paketi eklendi |
 | Parola sıfırlama | Planlandı | |
 | Profil ve mevcut parola ile parola değiştirme | Kodlandı | Her iki kurulum; MySQL testi eklendi |
 | Firma bilgileri | Kısmi | Ad düzenleme; tam profil yok |
@@ -46,29 +46,29 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
 | Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Kısmi | Sayfalı normalize aktarım kuyruğu, firma izolasyonlu inceleme ve SKU/depo eşleştirme; otomatik durum geçişleri, varyasyon eşleme ve uzak sağlayıcı testleri eksik |
 | Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |
-| İmzalı ZIP yükleme, güvenli path, boyut kontrolü | Kodlandı | Path birim testleri geçti; ZIP testleri bekliyor |
+| İmzalı ZIP yükleme, güvenli path, boyut kontrolü | Kodlandı | Path birim testleri, imzalı ZIP yükleme ve sürüm geri alma MySQL fixture testleri |
 | Modül global ve firma aktivasyonları | Kodlandı | Paket izinleri dahil |
 | Modül güncelleme ve kaldırma | Kısmi | İmzalı sürüm geçmişi, pasifken rollback ve dosya kaldırma; modüle özel veri migration eksik |
-| Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri; gerçek DB testleri bekliyor |
+| Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri, firma bazlı aktivasyon ve kaldırma MySQL testleri; ürün listeleme ekranında aktif bağlantı filtresi |
 | Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Şifreli oluşturma/düzenleme, aktif-pasif, desteklenirse test_connection işi; gerçek sağlayıcı testi modül aşamasında |
 | Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; mükellef sorgusu, UBL/PDF ve durum yönetimi eksik |
 | Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; barkod, takip ve iade süreci eksik |
-| Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu; DB testleri bekliyor |
+| Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu, gerçek sipariş ve modül ölçütü MySQL testleri |
 | Dinamik modül dashboard kartları | Kodlandı | Bağlantı, iş, hata, manifest tanımlı sum/latest ölçütler; yalnız etkin ve yetkili modüller |
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, kayıtlı maliyet/komisyon/kargo ve tahmini katkı; hakediş/mutabakat ve ayrıntılı maliyet modeli eksik |
 | Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | Excel uyumlu CSV, modül kartlarını sıralama/gizleme; gerçek XLSX/PDF ve boyutlandırma eksik |
-| Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Görsel tarayıcı kabul testi yapılmadı |
-| Responsive yan menü | Kodlandı | JS sözdizimi geçti, tarayıcı testi bekliyor |
+| Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Yerel Bootstrap ve ortak stil; Chromium davranış testleri var, görsel tasarım onayı açık |
+| Responsive yan menü | Kodlandı | Chromium menü kapatma hatası bulundu ve 7ba112f commit'inde düzeltildi; yeniden test gerekli |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
 | İşlem kuyruğu ve CLI worker | Kodlandı | Eski/şüpheli işler review, SafeRetry ile 5 deneme ve gecikme, pasif işlerin kuyruğu tıkamaması; mutabakat ekranı eksik |
 | Olay sistemi | Kısmi | İşlem içinde stok/fiyat olayları, doğrulanmış webhook kuyruğu; genel domain event dispatcher eksik |
-| REST API | Kodlandı | Hash'li firma tokeni, kapsam, iptal, ürün/sipariş GET/POST, stok GET; HTTP testleri ve genişletilmiş uçlar eksik |
+| REST API | Kodlandı | Hash'li firma tokeni, kapsam, iptal, ürün/sipariş GET/POST, stok GET; HTTP test paketi eklendi; genişletilmiş uçlar ve son CI doğrulaması eksik |
 | Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül migration eksik |
 | Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; özel route ve veri migration sözleşmeleri eksik |
-| CI | Kodlandı | Önceki commit 8c398e5: dört PHP/MySQL matrisi başarılı; bu commit için CI bekleniyor |
-| Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; CI sonucu gerekli |
+| CI | Kodlandı | 54e61e7: dört PHP/JS/birim/MySQL matrisi başarılı, tarayıcıda mobil kapatma kusuru; 7ba112f düzeltmesi CI'da. TEST-RESULTS.md |
+| Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
 ## Onaylanan 32 bağımsız entegrasyon hedefi (tamamı planlandı)
@@ -80,3 +80,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 **Kargo (10):** Yurtiçi Kargo, Aras Kargo, DHL eCommerce (MNG), Sürat Kargo, PTT Kargo, hepsiJET, Kolay Gelsin, Scotty, Horoz Lojistik, UPS Türkiye.
 
 Hiçbiri bu Core paketine gömülmedi. Gerçek API erişimi, SaaS ticari izinleri ve her özellik modül bazında ayrı doğrulanacak. Uluslararası pazaryerleri ve zorunlu entegratör onayı olan pazaryerleri kapsam dışı. Aracı kargo platformları, ön muhasebe/ERP henüz onaylanmadı.
+
+## Core kabul kapısı
+
+Core tamamlandı olarak işaretlenmeden önce kısmi ve planlanan Core satırlarının kapatılması veya kapsam değişikliğinin açıkça onaylanması gerekir. Sağlayıcı modülü yazılmadan önce ortak SDK sözleşmeleri, modül veri yükseltme/geri alma politikası, e-belge/gönderi/iade durum geçişleri, uzak olay ve sipariş durum uzlaştırması, tam ürün aktarımı, rapor dışa aktarımı, SaaS paket limitleri, parola kurtarma, ödeme ve faturalama altyapısı doğrulanmalıdır. Otomatik tahsilat için gerçek ödeme sağlayıcısı, yetkili test hesabı ve imzalı bildirim sözleşmesi gereklidir. Yasal e-belge üretimi ve canlı sağlayıcı testleri ilgili yetkili modüllere bağlıdır; Core'da sahte başarılı yanıt üretilemez. Son CI, HTTP/tarayıcı ve güvenlik kabulü yapılmadan main'e birleştirilmez. Bu geliştirme çalışmasında tema/dil ayarı eklenmemiş ve 32 sağlayıcı modülü başlatılmamıştır.
