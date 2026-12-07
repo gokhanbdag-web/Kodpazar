@@ -58,6 +58,7 @@ final class Orders
                 if($status==='pending')$reservations->change($tenant,$line['variant'],$line['warehouse'],$line['qty']);
                 else $inventory->change($tenant,$line['variant'],$line['warehouse'],-$line['qty'],'order:'.$id);
             }
+            (new OrderOperations($this->db))->history($tenant,$id,null,'payment',$status);
             (new Events($this->db))->emit($tenant,'order.created',['order_id'=>$id,'status'=>$status]);
             if($status==='paid')(new Events($this->db))->emit($tenant,'order.paid',['order_id'=>$id]);
             return $id;
@@ -73,6 +74,8 @@ final class Orders
             if(!$order)throw new HttpError(404,'Sipariş bulunamadı.');
             if(($action==='pay'&&$order['status']==='paid')||($action==='cancel'&&$order['status']==='cancelled'))return;
             if(($action==='pay'&&$order['status']!=='pending')||($action==='cancel'&&!in_array($order['status'],['pending','paid'],true)))throw new HttpError(409,'Sipariş durumu işleme uygun değil.');
+            if($action==='cancel'&&$this->db->one("SELECT order_id FROM order_operations WHERE tenant_id=? AND order_id=? AND stage IN ('shipped','delivered')",[$tenant,$id]))throw new HttpError(409,'Gönderilmiş sipariş için iade süreci kullanılmalıdır.');
+            if($action==='cancel'&&$this->db->one("SELECT id FROM return_requests WHERE tenant_id=? AND order_id=? AND status IN ('requested','approved','received')",[$tenant,$id]))throw new HttpError(409,'Açık iade talebini sonuçlandırın.');
             if($action==='cancel'&&$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$id]))throw new HttpError(409,'İade kaydı bulunan sipariş bütünüyle iptal edilemez.');
             if($action==='cancel'&&($this->db->one('SELECT id FROM documents WHERE tenant_id=? AND order_id=?',[$tenant,$id])||$this->db->one('SELECT id FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$id])))throw new HttpError(409,'Belge veya gönderi işlemi bulunan sipariş önce uzlaştırılmalıdır.');
             $items=$this->db->all('SELECT i.id,i.variant_id,i.quantity,d.warehouse_id,d.reserved FROM order_items i LEFT JOIN order_line_details d ON d.item_id=i.id AND d.tenant_id=i.tenant_id AND d.order_id=i.order_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.variant_id,d.warehouse_id,i.id',[$tenant,$id]);
@@ -92,6 +95,7 @@ final class Orders
             }
             $this->db->execute('UPDATE orders SET status=? WHERE tenant_id=? AND id=?',[$action==='pay'?'paid':'cancelled',$tenant,$id]);
             if($action==='pay')$this->db->execute('UPDATE order_details SET paid_at=NOW() WHERE tenant_id=? AND order_id=?',[$tenant,$id]);
+            (new OrderOperations($this->db))->history($tenant,$id,null,'payment',$action==='pay'?'paid':'cancelled');
             (new Events($this->db))->emit($tenant,$action==='pay'?'order.paid':'order.cancelled',['order_id'=>$id]);
         });
     }

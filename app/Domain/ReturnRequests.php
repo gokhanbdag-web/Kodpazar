@@ -1,0 +1,46 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\{Database,HttpError};
+
+final class ReturnRequests
+{
+    public const REASONS=['wrong_item'=>'Yanlış ürün','damaged'=>'Hasarlı ürün','withdrawal'=>'Cayma','defective'=>'Kusurlu ürün','other'=>'Diğer'];
+    public function __construct(private Database $db) {}
+
+    public function rows(int $tenant): array
+    {
+        return $this->db->all('SELECT r.*,o.external_id,v.sku FROM return_requests r JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=? ORDER BY r.id DESC LIMIT 200',[$tenant]);
+    }
+
+    public function create(int $tenant,int $item,int $quantity,string $reason,string $description): int
+    {
+        if($quantity<1||!isset(self::REASONS[$reason])||strlen($description)>2000)throw new \InvalidArgumentException('Geçersiz iade talebi.');
+        return $this->db->transaction(function()use($tenant,$item,$quantity,$reason,$description){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $line=$this->db->one("SELECT i.order_id,i.quantity FROM order_items i JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.order_id WHERE i.tenant_id=? AND i.id=? AND o.status='paid' FOR UPDATE",[$tenant,$item]);
+            if(!$line)throw new HttpError(404,'Ödenmiş sipariş kalemi bulunamadı.');
+            $returned=(int)$this->db->one('SELECT COALESCE(SUM(quantity),0) n FROM order_returns WHERE tenant_id=? AND item_id=?',[$tenant,$item])['n'];
+            $pending=(int)$this->db->one("SELECT COALESCE(SUM(quantity),0) n FROM return_requests WHERE tenant_id=? AND item_id=? AND status IN ('requested','approved','received')",[$tenant,$item])['n'];
+            if($returned+$pending+$quantity>(int)$line['quantity'])throw new HttpError(409,'İade adedi siparişin kalan adedini aşıyor.');
+            $this->db->execute('INSERT INTO return_requests(tenant_id,order_id,item_id,quantity,reason,description) VALUES(?,?,?,?,?,?)',[$tenant,$line['order_id'],$item,$quantity,$reason,$description]);
+            return $this->db->id();
+        });
+    }
+
+    public function advance(int $tenant,int $id,int $user,string $action,bool $restock,string $reference=''): void
+    {
+        $this->db->transaction(function()use($tenant,$id,$user,$action,$restock,$reference){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $r=$this->db->one('SELECT * FROM return_requests WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
+            if(!$r)throw new HttpError(404,'İade talebi bulunamadı.');
+            $next=['requested'=>['approve'=>'approved','reject'=>'rejected'],'approved'=>['receive'=>'received','reject'=>'rejected'],'received'=>['complete'=>'completed']][$r['status']][$action]??null;
+            if(!$next)throw new HttpError(409,'Geçersiz iade durum geçişi.');
+            $resolution=null;
+            if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference);
+            $this->db->execute('UPDATE return_requests SET status=?,restock=?,resolution_id=? WHERE tenant_id=? AND id=?',[$next,$next==='received'?(int)$restock:$r['restock'],$resolution,$tenant,$id]);
+            (new OrderOperations($this->db))->history($tenant,(int)$r['order_id'],$user,'return.request',$id.' · '.$next);
+        });
+    }
+}

@@ -18,6 +18,7 @@ final class TenantController {
             (new \KodPazar\Domain\DashboardPreferences($db))->save($t,(int)$this->user['id'],$allowed,$_POST['order']??[],$_POST['hidden']??[],$_POST['widths']??[]);
             View::redirect('dashboard');
         }
+        if($route==='orders'&&!$post&&($_GET['export']??'')==='xlsx'){(new \KodPazar\Domain\OrderOperations($db))->export($t,$_GET);return;}
         if($route==='product-image'&&!$post){(new \KodPazar\Domain\ProductImages($db))->send($t,(int)($_GET['id']??0));return;}
         if($route==='products'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t,(string)$_GET['export'],($_GET['kind']??'')==='variants');return;}
         if($route==='reports'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){
@@ -40,7 +41,9 @@ final class TenantController {
             case 'products':$import=$_SESSION['catalog_import']??null;unset($_SESSION['catalog_import']);$this->render('products',['import'=>$import,'title'=>'Ürünler','rows'=>(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
             case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'specs'=>(new \KodPazar\Domain\ProductSpecs($db))->read($t,$id),'attributeDefinitions'=>(new \KodPazar\Domain\Attributes($db))->eligible($t,$product['category_id']===null?null:(int)$product['category_id']),'productSelection'=>(new \KodPazar\Domain\Attributes($db))->selected($t,$id),'variantSelections'=>$db->all('SELECT a.* FROM variant_attribute_values a JOIN variants v ON v.tenant_id=a.tenant_id AND v.id=a.variant_id WHERE a.tenant_id=? AND v.product_id=?',[$t,$id]),'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT v.*,vc.cost variant_cost FROM variants v LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$this->visibleListings($id)]);return;
             case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse,COALESCE(p.minimum_stock,0) minimum_stock,COALESCE(p.safety_stock,0) safety_stock FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id LEFT JOIN inventory_policies p ON p.tenant_id=i.tenant_id AND p.variant_id=i.variant_id AND p.warehouse_id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>$db->all('SELECT * FROM stock_movements WHERE tenant_id=? ORDER BY id DESC LIMIT 100',[$t])]);return;
-            case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$this->render('orders',['title'=>'Siparişler','rows'=>$this->rows('orders'),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
+            case 'order-detail':$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,(int)($_GET['id']??0)));return;
+            case 'returns':$this->render('returns',['title'=>'İade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t)]);return;
+            case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$this->render('orders',['title'=>'Siparişler','rows'=>(new \KodPazar\Domain\OrderOperations($db))->search($t,$_GET),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
             case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
             case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>(new \KodPazar\Domain\CompanyProfile($db))->read($t)]);return;
@@ -101,6 +104,19 @@ final class TenantController {
             return [];
         }
         if($route==='inventory'){$stock=new Inventory($db);if($action==='reserve'||$action==='release'){ $quantity=(int)$p['quantity'];if($quantity<1)throw new \InvalidArgumentException('Miktar pozitif olmalıdır.');(new Reservations($db))->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],$action==='reserve'?$quantity:-$quantity);return [];}if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}
+        if($route==='order-detail'){
+            $id=(int)$p['id'];$ops=new \KodPazar\Domain\OrderOperations($db);
+            if($action==='note')$ops->note($t,$id,(int)$this->user['id'],(string)$p['body']);
+            elseif($action==='stage')$ops->stage($t,$id,(int)$this->user['id'],(string)$p['stage']);
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return ['id'=>$id];
+        }
+        if($route==='returns'){
+            $requests=new \KodPazar\Domain\ReturnRequests($db);
+            if($action==='create')$requests->create($t,(int)$p['item_id'],(int)$p['quantity'],(string)$p['reason'],(string)($p['description']??''));
+            else $requests->advance($t,(int)$p['id'],(int)$this->user['id'],$action,($p['restock']??'')==='1',(string)($p['reference']??''));
+            return [];
+        }
         if($route==='orders'){
             $orders=new Orders($db);
             if($action==='return'){

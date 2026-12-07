@@ -424,6 +424,25 @@ $operations->price(2,[$attributeProduct],'15');
 check((int)$db->one("SELECT COUNT(*) n FROM variants WHERE tenant_id=2 AND product_id=? AND price=15",[$attributeProduct])['n']===4,'bulk price updates all variants');
 $operations->active(2,$attributeProduct,false);
 check(count($operations->search(2,['active'=>'0','q'=>'ATTR-1']))===1,'archive state and filter');
+$orderOps=new \KodPazar\Domain\OrderOperations($db);
+$opsUser=(int)$userId;
+$orderOps->stage(2,$allocatedOrder,$opsUser,'preparing');
+$orderOps->note(2,$allocatedOrder,$opsUser,'Packing note');
+check($orderOps->detail(2,$allocatedOrder)['order']['stage']==='preparing','order operations stage recorded');
+try{$orderOps->stage(2,$allocatedOrder,$opsUser,'delivered');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'order cannot skip operation stage');
+try{$orderOps->detail(1,$allocatedOrder);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'order detail isolated');
+$returnRequests=new \KodPazar\Domain\ReturnRequests($db);
+$allocatedItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=2 AND order_id=?',[$allocatedOrder])['id'];
+$requestId=$returnRequests->create(2,$allocatedItem,1,'damaged','Fixture damage');
+try{$returnRequests->create(2,$allocatedItem,1,'other','Duplicate');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'open return request reserves return quantity');
+$returnRequests->advance(2,$requestId,$opsUser,'approve',false);
+$returnRequests->advance(2,$requestId,$opsUser,'receive',false);
+$returnRequests->advance(2,$requestId,$opsUser,'complete',false,'attr-return-fixture');
+check($returnRequests->rows(2)[0]['status']==='completed','return workflow recorded');
+check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===7,'damaged return does not increase sellable stock');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

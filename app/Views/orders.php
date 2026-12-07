@@ -33,12 +33,14 @@
 <?php endif;?>
 <section class="panel">
     <h2>Sipariş geçmişi</h2>
+    <form method="get" class="row g-2 align-items-end mb-3"><input type="hidden" name="r" value="orders"><div class="col-md-4"><?=V::field('q','Numara veya müşteri','text',$_GET['q']??'',false)?></div><div class="col-md-3"><?=V::options('status','Ödeme',[['id'=>'pending','name'=>'Bekliyor'],['id'=>'paid','name'=>'Ödendi'],['id'=>'cancelled','name'=>'İptal']],$_GET['status']??null,true)?></div><div class="col-md-3"><?=V::options('stage','Operasyon',array_map(fn($k,$v)=>['id'=>$k,'name'=>$v],array_keys(\KodPazar\Domain\OrderOperations::STAGES),array_values(\KodPazar\Domain\OrderOperations::STAGES)),$_GET['stage']??null,true)?></div><div class="col-md-2 mb-3"><button class="btn btn-outline-primary">Filtrele</button></div></form>
+    <a class="btn btn-outline-secondary btn-sm mb-3" href="<?=V::e(V::url('orders',['export'=>'xlsx','q'=>$_GET['q']??'','status'=>$_GET['status']??'','stage'=>$_GET['stage']??'','before'=>$_GET['before']??'']))?>Bu sayfayı Excel indir</a>
     <div class="table-responsive"><table class="table">
-        <thead><tr><th>Numara</th><th>Kaynak</th><th>Durum</th><th>Tutar</th><th>Tarih</th><th>İşlem</th></tr></thead>
+        <thead><tr><th>Numara</th><th>Kaynak</th><th>Durum</th><th>Operasyon</th><th>Tutar</th><th>Tarih</th><th>İşlem</th></tr></thead>
         <tbody><?php foreach($rows as $r):?>
         <tr>
-            <?php foreach(['external_id','source','status','total','created_at'] as $key):?><td><?=V::e($r[$key])?></td><?php endforeach;?>
-            <td><?php if(Permissions::allows($user,'orders',true)&&in_array($r['status'],['pending','paid'],true)):?>
+            <?php foreach(['external_id','source','status','stage','total','created_at'] as $key):?><td><?=V::e($r[$key])?></td><?php endforeach;?>
+            <td><a class="btn btn-outline-secondary btn-sm mb-2" href="<?=V::e(V::url('order-detail',['id'=>$r['id']]))?>">Detay</a><?php if(Permissions::allows($user,'orders',true)&&in_array($r['status'],['pending','paid'],true)):?>
                 <form method="post" class="d-flex gap-2">
                     <?=V::csrf()?><input type="hidden" name="id" value="<?=V::e($r['id'])?>">
                     <?php if($r['status']==='pending'):?><button class="btn btn-sm btn-outline-primary" name="action" value="pay">Ödeme alındı</button><?php endif;?>
@@ -48,6 +50,7 @@
         </tr>
         <?php endforeach;?></tbody>
     </table></div>
+<?php if(count($rows)===50):?><a class="btn btn-outline-secondary" href="<?=V::e(V::url('orders',['before'=>$rows[49]['id'],'q'=>$_GET['q']??'','status'=>$_GET['status']??'','stage'=>$_GET['stage']??'']))?>Sonraki 50 sipariş</a><?php endif;?>
 </section>
 
 <?php require __DIR__.'/order_returns.php';?>

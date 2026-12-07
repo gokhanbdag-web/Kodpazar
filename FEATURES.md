@@ -47,6 +47,8 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Stok rezervasyonu | Kodlandı | Manuel rezervasyon, sipariş bazlı rezervasyon, ödeme/iptal ve manuel serbest bırakmada sipariş rezervasyonu koruması |
 | Manuel ödenmiş sipariş ve stok düşümü | Kodlandı | Tek satır, tekrar sipariş anahtarı; DB testi yazıldı |
 | Çok kalemli sipariş, adres, müşteri, vergi, ödeme ve iptal | Kodlandı | KDV dahil satır tutarı, anlık maliyet, depo bazlı rezervasyon, idempotent ödeme/iptal; dış belge/gönderi bulunan siparişler bloke |
+| Sipariş detay, operasyon ve notlar | Kodlandı | Ödeme/operasyon geçmişi, doğrusal hazırlama/paketleme/gönderi/teslim durumu, arama, sayfalama, sayfa XLSX ve yazdırma |
+| Merkezi iade talepleri | Kodlandı | Neden, adet rezervasyonu, kabul/ret, fiziksel teslim, doğrulanmış iade sonucu; hasarlı ürün satılabilir stoğa alınmaz |
 | Kısmi iade ve dış kanal iade süreçleri | Kısmi | Doğrulanmış iade kaydı, adet/referans kontrolü, isteğe bağlı fiziksel stok dönüşü ve finans düzeltmesi; gerçek ödeme, sağlayıcı ve yasal belge işlemleri eksik |
 | Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; modül aktivasyonu, abonelik yenilemesi ve paket yetki değişiminde resync; uzak API doğrulaması modül aşamasında |
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |

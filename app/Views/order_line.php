@@ -9,13 +9,13 @@
     <div class="col-md-3">
         <label class="w-100"><span class="form-label">Depo</span>
         <select class="form-select" name="lines[<?=V::e($lineIndex)?>][warehouse_id]" required>
-            <?php foreach($warehouses as $w):?><option value="<?=V::e($w['id'])?>"><?=V::e($w['name'])?></option><?php endforeach;?>
+            <option value="0">Otomatik depo seçimi</option><?php foreach($warehouses as $w):?><option value="<?=V::e($w['id'])?>"><?=V::e($w['name'])?></option><?php endforeach;?>
         </select></label>
     </div>
-    <?php foreach(['quantity'=>['Adet','1','1'],'price'=>['Birim fiyat (KDV dahil)','','0.01'],'vat_rate'=>['KDV %','0','0.01']] as $key=>[$label,$value,$step]):?>
+    <?php foreach(['quantity'=>['Adet','1','1'],'price'=>['Birim fiyat (KDV dahil)','','0.01'],'vat_rate'=>['KDV % (boş: ürün)','', '0.01']] as $key=>[$label,$value,$step]):?>
     <div class="col-4 col-md-1">
         <label class="w-100"><span class="form-label"><?=V::e($label)?></span>
-        <input class="form-control" type="number" min="<?=$key==='quantity'?1:0?>" step="<?=$step?>" name="lines[<?=V::e($lineIndex)?>][<?=$key?>]" value="<?=V::e($value)?>" required></label>
+        <input class="form-control" type="number" min="<?=$key==='quantity'?1:0?>" step="<?=$step?>" name="lines[<?=V::e($lineIndex)?>][<?=$key?>]" value="<?=V::e($value)?>" <?=$key==='vat_rate'?'':'required'?>></label>
     </div>
     <?php endforeach;?>
     <div class="col-md-2"><button type="button" class="btn btn-outline-danger btn-sm" data-remove-line>Satırı kaldır</button></div>
