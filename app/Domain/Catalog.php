@@ -19,7 +19,11 @@ final class Catalog {
     public function addVariant(int $tenant,int $product,array $input): void {
         $sku=trim((string)$input['sku']);if($sku===''||strlen($sku)>100) throw new \InvalidArgumentException('SKU zorunlu.');
         $attrs=json_decode((string)($input['attributes']??'{}'),true,512,JSON_THROW_ON_ERROR);if(!is_array($attrs)) throw new \InvalidArgumentException('Geçersiz varyasyon.');
-        $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$product,$sku,trim((string)($input['barcode']??''))?:null,json_encode($attrs,JSON_THROW_ON_ERROR),self::money($input['price'])]);
+        $this->db->transaction(function()use($tenant,$product,$sku,$input,$attrs){
+            $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$product,$sku,trim((string)($input['barcode']??''))?:null,json_encode($attrs,JSON_THROW_ON_ERROR),self::money($input['price'])]);
+            (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price');
+            (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_stock');
+        });
     }
     public function updateVariant(int $tenant, int $product, int $variant, array $input): void {
         $sku = trim((string)($input['sku'] ?? ''));
@@ -31,13 +35,19 @@ final class Catalog {
         if (!$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND id=?', [$tenant, $product, $variant])) {
             throw new HttpError(404, 'Varyasyon bulunamadı.');
         }
-        $this->db->execute(
-            'UPDATE variants SET sku=?,barcode=?,attributes=?,price=? WHERE tenant_id=? AND product_id=? AND id=?',
-            [$sku, $barcode ?: null, json_encode($attributes, JSON_THROW_ON_ERROR), self::money($input['price']), $tenant, $product, $variant]
-        );
+        $this->db->transaction(function()use($sku,$barcode,$attributes,$input,$tenant,$product,$variant){
+            $this->db->execute(
+                'UPDATE variants SET sku=?,barcode=?,attributes=?,price=? WHERE tenant_id=? AND product_id=? AND id=?',
+                [$sku, $barcode ?: null, json_encode($attributes, JSON_THROW_ON_ERROR), self::money($input['price']), $tenant, $product, $variant]
+            );
+            (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price');
+        });
     }
     public function update(int $tenant,int $id,array $input): void {
         $name=trim((string)$input['name']);if($name===''||strlen($name)>240) throw new \InvalidArgumentException('Ürün adı zorunlu.');
-        $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,(string)$input['description'],(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,self::money($input['cost']),self::money($input['price']),$tenant,$id]);
+        $this->db->transaction(function()use($name,$input,$tenant,$id){
+            $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,(string)$input['description'],(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,self::money($input['cost']),self::money($input['price']),$tenant,$id]);
+            (new SyncQueue($this->db))->forProduct($tenant,$id,'sync_price');
+        });
     }
 }

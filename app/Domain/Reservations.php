@@ -30,6 +30,7 @@ final class Reservations
                 'UPDATE inventory SET reserved=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',
                 [$next, ...$keys]
             );
+            (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');
         });
     }
 }

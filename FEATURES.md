@@ -36,7 +36,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Stok rezervasyonu | Kısmi | Kilitli manuel rezervasyon ve bırakma; sipariş bazlı rezervasyon yaşam döngüsü eksik |
 | Manuel ödenmiş sipariş ve stok düşümü | Kodlandı | Tek satır, tekrar sipariş anahtarı; DB testi yazıldı |
 | Çok kalemli sipariş, adres, müşteri, vergi, iade, iptal | Planlandı | |
-| Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Planlandı | |
+| Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; pasif dönem sonrası yeniden senkronizasyon ve uzak API doğrulaması eksik |
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
 | Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Planlandı | |
 | Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |

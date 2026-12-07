@@ -4,7 +4,7 @@ namespace KodPazar\Domain;
 use KodPazar\Core\Database;
 final class Inventory {
     private Database $db;public function __construct(Database $db){$this->db=$db;}
-    public function adjust(int $tenant,int $variant,int $warehouse,int $delta,string $reason): void {$this->db->transaction(fn()=> $this->change($tenant,$variant,$warehouse,$delta,$reason));}
+    public function adjust(int $tenant,int $variant,int $warehouse,int $delta,string $reason): void {$this->db->transaction(function()use($tenant,$variant,$warehouse,$delta,$reason){$this->change($tenant,$variant,$warehouse,$delta,$reason);});}
     public function transfer(int $tenant,int $variant,int $from,int $to,int $quantity): void {
         if($from===$to||$quantity<1) throw new \InvalidArgumentException('Geçersiz transfer.');
         $this->db->transaction(function()use($tenant,$variant,$from,$to,$quantity){$changes=[$from=>-$quantity,$to=>$quantity];ksort($changes);foreach($changes as $warehouse=>$delta)$this->change($tenant,$variant,(int)$warehouse,$delta,'transfer');});
@@ -17,5 +17,6 @@ final class Inventory {
         if($next<(int)$row['reserved']||$next>2147483647) throw new \RuntimeException('Yetersiz stok veya stok sınırı.');
         $this->db->execute('UPDATE inventory SET quantity=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$p]);
         $this->db->execute('INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(?,?,?,?,?)',[$tenant,$variant,$warehouse,$delta,$reason]);
+        (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');
     }
 }

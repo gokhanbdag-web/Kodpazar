@@ -29,3 +29,7 @@ public function execute(string $operation, array $credentials, array $payload, s
 - `create_shipment`: `record_id`, `order_id`, `order`, `items`, `kind`. Dönüş: `status`, `external_id`, `tracking_number`. Alıcı adresi/desi alanları henüz genişletilmelidir.
 
 Başarısız veya belirsiz dış işlemde exception atın. Gerçek API çağrıları için idempotency anahtarını kullanın veya sağlayıcının sorgulama/uzlaştırma kurallarına uygun güvenli mekanizma geliştirin. Üretimde sahte başarılı sonuç döndürmeyin. Test adaptörü yalnız test dosyasında oluşturulur ve dağıtımda kurulu değildir. Core veritabanına doğrudan müdahale etmeyin.
+
+## Stok ve fiyat değişiklikleri
+
+Modül manifestinde `sync_stock` ve/veya `sync_price` yeteneği bildirilirse etkin ve yayında olan ilgili mağaza listeleri için Core otomatik iş oluşturur. Payload, güncel `product`, `variants`, `external_id`, `price_override`, `product_id` ve `mappings` alanlarını içerir. Adaptör yalnızca uzak güncellemenin tamamlandığı doğrulanınca `{"status":"completed"}` döndürür. Belirsiz sonuçlar incelemeye alınır; kör yeniden deneme yapılmaz. Pasif dönemde kaçan değişikliklerin yeniden senkronizasyonu henüz tamamlanmadı.

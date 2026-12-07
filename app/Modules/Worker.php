@@ -39,7 +39,13 @@ final class Worker {
             $m=$this->registry->require($tenant,$c['module_id']);$manifest=json_decode($m['manifest'],true);if(!in_array($job['operation'],$manifest['capabilities'],true))throw new \RuntimeException('Unsupported operation');
             $credentials=json_decode(Security::decrypt($c['credentials'],$this->config['key']),true,512,JSON_THROW_ON_ERROR);
             $payload=json_decode($job['payload'],true,512,JSON_THROW_ON_ERROR);
-            if($job['operation']==='publish_product') {
+            if(in_array($job['operation'],['publish_product','sync_stock','sync_price'],true)) {
+                if($job['operation']!=='publish_product') {
+                    $listing=$this->db->one("SELECT external_id,price_override FROM listings WHERE tenant_id=? AND connection_id=? AND product_id=? AND status='published'",[$tenant,$c['id'],$payload['product_id']]);
+                    if(!$listing||!$listing['external_id']) throw new \RuntimeException('Published listing missing');
+                    $payload['external_id']=$listing['external_id'];
+                    $payload['price_override']=$listing['price_override'];
+                }
                 $p=$this->db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$tenant,$payload['product_id']]);if(!$p)throw new \RuntimeException('Product missing');
                 $payload['product']=$p;$payload['variants']=$this->db->all('SELECT v.*,COALESCE(SUM(i.quantity-i.reserved),0) available FROM variants v LEFT JOIN inventory i ON i.tenant_id=v.tenant_id AND i.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=? GROUP BY v.id,v.tenant_id,v.product_id,v.sku,v.barcode,v.attributes,v.price',[$tenant,$p['id']]);
                 $payload['mappings']=$this->db->all('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=?',[$tenant,$c['id']]);
@@ -50,6 +56,9 @@ final class Worker {
             }
             $adapter=require PackageManager::location($m['id'],$m['version']).'/adapter.php';if(!$adapter instanceof Adapter)throw new \RuntimeException('Adapter contract invalid');
             $result=$adapter->execute($job['operation'],$credentials,$payload,$job['dedupe_key']);
+            if(in_array($job['operation'],['sync_stock','sync_price'],true)&&($result['status']??null)!=='completed') {
+                throw new \RuntimeException('Synchronization outcome requires confirmation');
+            }
             $this->db->transaction(function()use($job,$payload,$result,$tenant){
                 if($job['operation']==='publish_product'){$state=$result['status']??'submitted';if(!in_array($state,['submitted','published','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');$this->db->execute('UPDATE listings SET status=?,external_id=COALESCE(?,external_id) WHERE tenant_id=? AND product_id=? AND connection_id=?',[$state,$result['external_id']??null,$tenant,$payload['product_id'],$job['connection_id']]);}
                 if(in_array($job['operation'],['create_document','create_shipment'],true)) {
