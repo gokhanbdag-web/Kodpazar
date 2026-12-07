@@ -5,7 +5,7 @@ use KodPazar\Core\{Database,Auth,Audit,Mode,HttpError};use KodPazar\Modules\Regi
 final class TenantController {
     private Database $db;private array $config,$user,$menu;private Registry $registry;private int $tenant;
     public function __construct(Database $db,array $config,array $user,array $menu,Registry $registry){$this->db=$db;$this->config=$config;$this->user=$user;$this->menu=$menu;$this->registry=$registry;$this->tenant=Auth::tenant($user);}
-    private function rows(string $table): array {return $this->db->all('SELECT * FROM '.$table.' WHERE tenant_id=? ORDER BY id DESC',[$this->tenant]);}
+    private function rows(string $table): array {if($table==='categories')return (new \KodPazar\Domain\Categories($this->db))->rows($this->tenant);return $this->db->all('SELECT * FROM '.$table.' WHERE tenant_id=? ORDER BY id DESC',[$this->tenant]);}
     private function render(string $view,array $data): void {View::render($view,$data,$this->menu,$this->user);}
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
@@ -33,7 +33,8 @@ final class TenantController {
         if($post){$params=$this->mutate($route);Audit::record($db,$this->user,'tenant.'.$route);$_SESSION['flash']='İşlem kaydedildi.';View::redirect($route,$params);}
         switch($route){
             case 'dashboard':case 'reports': $this->dashboard($route);return;
-            case 'categories':case 'brands':case 'warehouses':$labels=['categories'=>'Kategoriler','brands'=>'Markalar','warehouses'=>'Depolar'];$this->render('named',['title'=>$labels[$route],'rows'=>$this->rows($route),'route'=>$route]);return;
+            case 'categories':$this->render('categories',['title'=>'Kategoriler','rows'=>$this->rows('categories')]);return;
+            case 'brands':case 'warehouses':$labels=['categories'=>'Kategoriler','brands'=>'Markalar','warehouses'=>'Depolar'];$this->render('named',['title'=>$labels[$route],'rows'=>$this->rows($route),'route'=>$route]);return;
             case 'products':$import=$_SESSION['catalog_import']??null;unset($_SESSION['catalog_import']);$this->render('products',['import'=>$import,'title'=>'Ürünler','rows'=>$this->rows('products'),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
             case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT * FROM variants WHERE tenant_id=? AND product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$this->visibleListings($id)]);return;
             case 'inventory':$this->render('inventory',['title'=>'Stok yönetimi','variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'rows'=>$db->all('SELECT i.*,v.sku,w.name warehouse FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id WHERE i.tenant_id=?',[$t]),'movements'=>$db->all('SELECT * FROM stock_movements WHERE tenant_id=? ORDER BY id DESC LIMIT 100',[$t])]);return;
@@ -60,7 +61,8 @@ final class TenantController {
     private function mutate(string $route): array {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
         if(in_array($route,['categories','brands','warehouses'],true)&&$action==='delete'){(new \KodPazar\Domain\CatalogRemoval($db))->named($t,$route,(int)$p['id']);return [];}
-        if(in_array($route,['categories','brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->transaction(function()use($db,$route,$t,$name){if($route==='warehouses')(new \KodPazar\Core\PlanLimits($db))->enforce($t,'warehouses');$db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);});return [];}
+        if($route==='categories'){(new \KodPazar\Domain\Categories($db))->save($t,$action==='rename'?(int)$p['id']:null,(string)$p['name'],(int)($p['parent_id']??0)?:null);return [];}
+        if(in_array($route,['brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->transaction(function()use($db,$route,$t,$name){if($route==='warehouses')(new \KodPazar\Core\PlanLimits($db))->enforce($t,'warehouses');$db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);});return [];}
         if($route==='products'&&$action==='import'){
             $file=$_FILES['catalog']??[];
             if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'CSV dosyası seçin.');

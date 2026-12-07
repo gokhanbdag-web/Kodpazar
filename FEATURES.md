@@ -34,7 +34,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Abonelik limitleri | Kodlandı | Ürün, bağlantı, personel, depo, varyasyon, etkin API anahtarı; işlem sırasında sınır ve aktif abonelik kontrolü; düşürülen paketler mevcut kayıtları silmez |
 | Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
 | Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; bağlı kaydı olmayan ve yayınlanmamış varyasyon güvenli silinebilir |
-| Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Bağlı kaydı olmayan kayıtlar güvenle silinir; kategori ağacı eksik |
+| Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Bağlı kaydı olmayan kayıtlar güvenle silinir; kategori ağacı, üst kategori, döngü/derinlik ve firma sınırı |
 | Ürün görselleri ve dosya yönetimi | Kodlandı | Özel depoda JPEG/PNG/WebP, varyasyon, sıra, silme; sağlayıcı aktarım sözleşmesi |
 | Toplu ürün içe/dışa aktarma | Kısmi | CSV ve gerçek XLSX oluşturma/güncelleme, satır hata raporu, formül ve makro reddi; ayrı varyasyon aktarım şeması eksik |
 | Kategori/marka eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma; otomatik uzak kategori keşfi henüz yok |

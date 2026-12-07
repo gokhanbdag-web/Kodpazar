@@ -113,6 +113,19 @@ check(count($metrics)===1&&(float)$metrics[0]['value']===2.0,'module declared da
 $layout=new \KodPazar\Domain\DashboardPreferences($db);
 $layout->save(1,$userId,['fixture-module'],['fixture-module','not-installed'],['not-installed']);
 check($layout->read(1,$userId)===['order'=>['fixture-module'],'hidden'=>[]],'dashboard preference excludes uninstalled module');
+$layout->save(1,$userId,['fixture-module'],[],[],['fixture-module'=>'12','not-installed'=>'6']);
+check($layout->read(1,$userId)['widths']===['fixture-module'=>'12'],'dashboard width only for installed module');
+$categories=new \KodPazar\Domain\Categories($db);
+$parent=$categories->save(1,null,'Parent fixture',null);
+$child=$categories->save(1,null,'Child fixture',$parent);
+check(array_column($categories->rows(1),'name','id')[$child]==='Parent fixture / Child fixture','category tree path');
+try{$categories->save(1,$parent,'Parent fixture',$child);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'category cycle denied');
+try{$categories->save(1,$child,'Child fixture',2);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'foreign category parent denied');
+try{(new \KodPazar\Domain\CatalogRemoval($db))->named(1,'categories',$parent);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'category with children cannot be deleted');
+
 $totals=(new \KodPazar\Domain\FinancialReports($db))->totals(1,date('Y-m-d H:i:s',strtotime('-1 day')));
 check((int)$totals['orders']===1&&(float)$totals['gross']===40.0&&(float)$totals['contribution']===20.0,'financial totals exclude cancelled orders');
 

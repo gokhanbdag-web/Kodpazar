@@ -11,12 +11,13 @@ final class CatalogRemoval
     public function named(int $tenant,string $table,int $id): void
     {
         $dependencies=[
-            'categories'=>[['products','category_id']],
+            'categories'=>[['products','category_id'],['category_parents','parent_id']],
             'brands'=>[['products','brand_id']],
             'warehouses'=>[['inventory','warehouse_id'],['stock_movements','warehouse_id'],['order_line_details','warehouse_id']],
         ];
         if(!isset($dependencies[$table]))throw new \InvalidArgumentException('Geçersiz kayıt türü.');
         $this->db->transaction(function()use($tenant,$table,$id,$dependencies){
+            if($table==='categories')$this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             if(!$this->db->one("SELECT id FROM $table WHERE tenant_id=? AND id=? FOR UPDATE",[$tenant,$id]))throw new HttpError(404,'Kayıt bulunamadı.');
             foreach($dependencies[$table] as [$relation,$column]){
                 if($this->db->one("SELECT 1 FROM $relation WHERE tenant_id=? AND $column=? LIMIT 1",[$tenant,$id]))throw new HttpError(409,'Kayıt kullanılıyor; silinemez.');
