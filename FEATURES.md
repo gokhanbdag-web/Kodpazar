@@ -161,3 +161,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Aktif oturum kaydı, tek oturum sonlandırma, 12 saat boşta/7 gün mutlak süre, personel durum değişiminde oturum iptali, yönetici parola ve etkinse 2FA doğrulamalı personel parola sıfırlama kodlandı. Önceki oturumlar migration sonrası yeniden giriş gerektirir. CI sonucu ayrıca doğrulanır.
 
 - Yerel manuel/API bekleyen siparişler için isteğe bağlı 5–10080 dakika rezervasyon süresi, worker ile atomik iptal ve stok rezervasyonunun serbest bırakılması; ödeme/iptal durumunda süre kaydı temizlenir. Dış pazaryeri siparişleri otomatik iptal edilmez, ayrı manuel stok rezervasyonları süresiz kalır. Worker düzenli çalışmalıdır. CI sonucu ayrı doğrulanır.
+
+- Oturum tablosu nedeniyle eski kimlik bilgisi fixture'ı yeni kayıtlı oturum sözleşmesine uyarlandı; başka firmaya parola sıfırlama yasağı, hedef 2FA'nın korunması ve oturum iptali için testler eklendi.

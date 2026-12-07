@@ -64,6 +64,9 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('returns');
     await open('notifications');
     await open('finance');
+    await open('profile');
+    assert.ok(await page.getByText('Mevcut oturum', {exact:true}).isVisible(), 'current session shown');
+    await open('staff');
     await open('reports', 200, '&from=2000-01-01&to=2000-01-02');
     await open('system-health');
     await page.setViewportSize({ width: 390, height: 844 });

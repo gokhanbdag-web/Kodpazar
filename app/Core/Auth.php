@@ -7,7 +7,7 @@ final class Auth {
     public function user(): ?array {
         $id=(int)($_SESSION['uid']??0); if(!$id) return null;
         $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$id]);
-        if(!$user||!hash_equals(hash('sha256',$user['password_hash']),(string)($_SESSION['credential_stamp']??''))){unset($_SESSION['uid'],$_SESSION['credential_stamp']);return null;}
+        if(!$user||!hash_equals(hash('sha256',$user['password_hash']),(string)($_SESSION['credential_stamp']??''))){unset($_SESSION['uid'],$_SESSION['credential_stamp'],$_SESSION['session_token']);return null;}
         if(!(new SessionStore($this->db))->active($id,(string)($_SESSION['session_token']??''),(string)$_SESSION['credential_stamp'])){
             unset($_SESSION['uid'],$_SESSION['credential_stamp'],$_SESSION['session_token']);
             return null;
