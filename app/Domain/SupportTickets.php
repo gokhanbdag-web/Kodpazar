@@ -28,9 +28,9 @@ final class SupportTickets
 
     private function ticket(?int $tenant,int $id,bool $lock=false): array
     {
-        $sql='SELECT * FROM support_tickets WHERE id=?';
+        $sql='SELECT s.*,COALESCE(p.priority,1) priority FROM support_tickets s LEFT JOIN support_priorities p ON p.ticket_id=s.id WHERE s.id=?';
         $args=[$id];
-        if($tenant!==null){$sql.=' AND tenant_id=?';$args[]=$tenant;}
+        if($tenant!==null){$sql.=' AND s.tenant_id=?';$args[]=$tenant;}
         $row=$this->db->one($sql.($lock?' FOR UPDATE':''),$args);
         if(!$row)throw new HttpError(404,'Destek kaydı bulunamadı.');
         return $row;
@@ -56,8 +56,15 @@ final class SupportTickets
 
     public function rows(?int $tenant): array
     {
-        $sql='SELECT s.*,t.name company FROM support_tickets s JOIN tenants t ON t.id=s.tenant_id';
-        return $tenant===null?$this->db->all($sql.' ORDER BY s.id DESC LIMIT 200'):$this->db->all($sql.' WHERE s.tenant_id=? ORDER BY s.id DESC LIMIT 200',[$tenant]);
+        $sql='SELECT s.*,t.name company,COALESCE(p.priority,1) priority FROM support_tickets s JOIN tenants t ON t.id=s.tenant_id LEFT JOIN support_priorities p ON p.ticket_id=s.id';
+        return $tenant===null?$this->db->all($sql." ORDER BY (s.status='open') DESC,priority DESC,s.id DESC LIMIT 200"):$this->db->all($sql." WHERE s.tenant_id=? ORDER BY (s.status='open') DESC,priority DESC,s.id DESC LIMIT 200",[$tenant]);
+    }
+
+    public function prioritize(int $id,int $priority): void
+    {
+        if(!in_array($priority,[0,1,2,3],true))throw new \InvalidArgumentException('Geçersiz öncelik.');
+        $this->ticket(null,$id);
+        $this->db->execute('INSERT INTO support_priorities(ticket_id,priority) VALUES(?,?) ON DUPLICATE KEY UPDATE priority=VALUES(priority)',[$id,$priority]);
     }
 
     public function detail(?int $tenant,int $id): array

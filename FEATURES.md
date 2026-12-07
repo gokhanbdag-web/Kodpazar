@@ -116,7 +116,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
-| SaaS | Aylık/yıllık fiyat seçenekleri, plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları, duyuru, destek önceliği; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
+| SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Bağımlılık ve sürüm aralığı yönetimi, modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri, dış sisteme imzalı olay teslimi/yeniden deneme; sağlayıcı doğrulaması modül aşamasında |
 | Sistem/kalite | Güvenli yedekleme/geri yükleme, bakım ve Core güncelleme, hata ekranı, denetim saklama ve değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
@@ -180,3 +180,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Merkezi ve mağazaya özel açıklama için Bootstrap uyumlu zengin metin editörü; biçimlendirme, listeler ve başlıklar. Sunucu DOM etiket izin listesi tüm nitelikleri ve aktif içeriği kaldırır; API/CSV/uzak içe aktarma da aynı temizlemeyi kullanır. Gerçek tarayıcı ve tüm ekranlar görsel kabulü açık.
 
 - Yetkili fatura modülünün mükellef sorgusu sözleşmesi, doğrulanmış kayıtlı/kayıtlı değil durumuna göre açıkça etkinleştirilmiş otomatik belge türü seçimi, belirsiz durumda operatör incelemesi. Otomasyon kuralı ve bağlantı yeniden kontrol edilir. Gerçek sağlayıcı doğrulaması ve yasal belge kabulü modül aşamasında. CI sonucu ayrıca doğrulanır.
+
+- SaaS aylık/yıllık ücret seçenekleri, ödeme dönemi ve teklif tutarı snapshot'ı, onayda dönem bazlı uzatma; platform duyuruları ve destek talebi önceliklendirme. SaaS dışı kurulumda ilgili tablolar oluşturulmaz. Plan değişikliği oransal hesaplama ve gerçek tahsilat açık. CI sonucu ayrıca doğrulanır.

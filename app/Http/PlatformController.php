@@ -7,14 +7,14 @@ final class PlatformController {
     public function __construct(Database $db,array $config,array $user,array $menu){$this->db=$db;$this->config=$config;$this->user=$user;$this->menu=$menu;}
     public function dispatch(string $route,bool $post): void {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
-        if(in_array($route,['billing','support'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}
+        if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}
         if($route==='registrations'){RegistrationController::platformPage($this->db,$this->user,$this->menu,$post);return;}
         if(in_array($route,['packages','package-upload'],true)){PackageController::handle($this->db,$this->config,$this->user,$this->menu,$post,$route);return;}
         if($post){$this->mutate($route);Audit::record($this->db,$this->user,'platform.'.$route);$_SESSION['flash']='Kaydedildi.';View::redirect($route);}
         switch($route){
             case 'platform': $data=['title'=>'Platform genel bakış','metrics'=>['Firmalar'=>$this->db->one('SELECT COUNT(*) n FROM tenants')['n'],'Aktif abonelikler'=>$this->db->one("SELECT COUNT(*) n FROM subscriptions WHERE status IN ('active','trial') AND (ends_at IS NULL OR ends_at>NOW())")['n'],'Kurulu modüller'=>$this->db->one('SELECT COUNT(*) n FROM modules WHERE installed=1')['n']]];$view='platform';break;
             case 'firms':$data=['title'=>'Firmalar','rows'=>$this->db->all('SELECT id,name,active FROM tenants ORDER BY id DESC')];$view='firms';break;
-            case 'plans':$data=['title'=>'Abonelik paketleri','rows'=>$this->db->all('SELECT * FROM plans ORDER BY id'),'modules'=>$this->db->all('SELECT id,name FROM modules WHERE installed=1'),'grants'=>$this->db->all('SELECT * FROM plan_modules'),'limits'=>$this->db->all('SELECT * FROM plan_resource_limits')];$view='plans';break;
+            case 'plans':$data=['title'=>'Abonelik paketleri','rows'=>$this->db->all('SELECT p.*,y.annual_price FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id ORDER BY p.id'),'modules'=>$this->db->all('SELECT id,name FROM modules WHERE installed=1'),'grants'=>$this->db->all('SELECT * FROM plan_modules'),'limits'=>$this->db->all('SELECT * FROM plan_resource_limits')];$view='plans';break;
             case 'subscriptions':$data=['title'=>'Abonelikler','rows'=>$this->db->all('SELECT s.*,t.name,p.name plan FROM subscriptions s JOIN tenants t ON t.id=s.tenant_id JOIN plans p ON p.id=s.plan_id'),'tenants'=>$this->db->all('SELECT id,name FROM tenants'),'plans'=>$this->db->all('SELECT id,name FROM plans WHERE active=1')];$view='subscriptions';break;
             case 'audit':$data=['title'=>'Platform işlem kayıtları','rows'=>$this->db->all('SELECT created_at,action,detail FROM audit_log WHERE tenant_id IS NULL ORDER BY id DESC LIMIT 200')];$view='audit';break;
             default:throw new HttpError(404,'Sayfa bulunamadı.');
@@ -29,6 +29,7 @@ final class PlatformController {
             $this->db->transaction(function()use($name,$email,$password){$this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$name]);$id=$this->db->id();$this->db->execute('INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,\'owner\')',[$id,$email,password_hash($password,PASSWORD_DEFAULT)]);});return;
         }
         if($route==='plans'){
+            if(($p['action']??'')==='annual-price'){(new \KodPazar\Domain\PlanTerms($this->db))->save((int)$p['plan_id'],(string)($p['annual_price']??''));return;}
             if(($p['action']??'')==='limits'){(new \KodPazar\Core\PlanLimits($this->db))->save((int)$p['plan_id'],$p['limits']??[]);return;}
             if(($p['action']??'')==='grant'){$id=(int)$p['plan_id'];$m=(string)$p['module_id'];$this->db->transaction(function()use($p,$id,$m){if(($p['enabled']??'')==='1'){$this->db->execute('INSERT IGNORE INTO plan_modules(plan_id,module_id) SELECT ?,id FROM modules WHERE id=? AND installed=1',[$id,$m]);foreach($this->db->all('SELECT tenant_id FROM subscriptions WHERE plan_id=?',[$id]) as $s)(new \KodPazar\Domain\SyncQueue($this->db))->resyncModule((int)$s['tenant_id'],$m);}else $this->db->execute('DELETE FROM plan_modules WHERE plan_id=? AND module_id=?',[$id,$m]);});return;}
             $name=trim((string)$p['name']);if($name==='')throw new \InvalidArgumentException('Paket adı zorunlu.');$limits=[];foreach(['product_limit','connection_limit'] as $k){$v=trim((string)($p[$k]??''));if($v!==''&&!ctype_digit($v))throw new \InvalidArgumentException('Geçersiz limit.');$limits[]=$v===''?null:(int)$v;}$this->db->execute('INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES(?,?,?,?)',[$name,Catalog::money($p['monthly_price']),...$limits]);return;

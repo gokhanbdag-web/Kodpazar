@@ -24,6 +24,9 @@ final class BillingWebhook
         $hash=hash('sha256',$data['event_id']);
         $bodyHash=hash('sha256',$body);
         $this->db->transaction(function()use($data,$amount,$hash,$bodyHash){
+            $identity=$this->db->one('SELECT tenant_id FROM subscription_payments WHERE id=?',[$data['payment_id']]);
+            if(!$identity)throw new HttpError(409,'Ödeme kaydı uyuşmuyor.');
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$identity['tenant_id']]);
             $payment=$this->db->one('SELECT id,amount,tenant_id FROM subscription_payments WHERE id=? FOR UPDATE',[$data['payment_id']]);
             if(!$payment||Money::minor($payment['amount'])!==$amount)throw new HttpError(409,'Ödeme tutarı veya kaydı uyuşmuyor.');
             $seen=$this->db->one('SELECT body_hash FROM billing_webhook_events WHERE event_hash=?',[$hash]);

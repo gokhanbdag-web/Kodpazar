@@ -11,6 +11,7 @@ $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('M
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,product_limit,connection_limit) VALUES('Test',5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}
 check(in_array('subscription_payments',$tables,true)===($mode==='saas'),'billing tables are SaaS only');
 check(in_array('support_tickets',$tables,true)===($mode==='saas'),'support tables are SaaS only');
+foreach(['plan_yearly_prices','payment_terms','support_priorities','saas_announcements'] as $table)check(in_array($table,$tables,true)===($mode==='saas'),'SaaS isolation: '.$table);
 check(in_array('registration_requests',$tables,true)===($mode==='saas'),'registration tables are SaaS only');
 if($mode==='saas'){
     $registration=new \KodPazar\Domain\Registration($db);
@@ -44,6 +45,8 @@ if($mode==='saas'){
     try{$support->reply(2,$ticket,'Forbidden');$denied=false;}catch(Throwable $e){$denied=true;}
     check($denied,'support thread tenant isolation');
     $support->reply(null,$ticket,'Platform response');
+    $support->prioritize($ticket,3);check((int)$support->detail(1,$ticket)['ticket']['priority']===3,'support priority persisted');
+    $ann=new \KodPazar\Domain\Announcements($db);$aid=$ann->publish('Test','Announcement');check(count($ann->rows(false))===1,'announcement published');$ann->toggle($aid);check($ann->rows(false)===[]&&count($ann->rows(true))===1,'inactive announcement hidden');
     check(count($support->detail(1,$ticket)['messages'])===2,'support reply persisted');
     $support->close(1,$ticket);
     try{$support->reply(1,$ticket,'Closed');$denied=false;}catch(Throwable $e){$denied=true;}
@@ -347,6 +350,9 @@ if($mode==='saas'){
     check($denied,'API token plan limit enforced');
     $limits->save(1,[]);
     $db->execute('UPDATE plans SET monthly_price=100 WHERE id=1');
+    $terms=new \KodPazar\Domain\PlanTerms($db);$terms->save(1,'1000.00');
+    $annual=$billing->request(1,1,'',12);check($billing->rows(1)[0]['amount']==='1000.00'&&(int)$billing->rows(1)[0]['months']===12,'annual quoted price and period');
+    $terms->save(1,'1200.00');$billing->confirm($annual,'annual-fixture');check($db->one('SELECT ends_at>DATE_ADD(NOW(),INTERVAL 11 MONTH) ok FROM subscriptions WHERE tenant_id=1')['ok']==1,'annual subscription extension uses quote period');
     $coupons=new \KodPazar\Domain\Coupons($db);
     $coupons->create('TEST25',25,1,null);
     $couponPayment=$billing->request(1,1,'TEST25');

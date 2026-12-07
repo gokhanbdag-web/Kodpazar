@@ -27,21 +27,34 @@ final class SaasController
                 elseif($platform&&$action==='coupon-create')(new \KodPazar\Domain\Coupons($db))->create((string)$_POST['code'],(int)$_POST['percent'],trim((string)($_POST['max_uses']??''))===''?null:(int)$_POST['max_uses'],trim((string)($_POST['expiry']??''))?:null);
                 elseif($platform&&$action==='coupon-toggle')(new \KodPazar\Domain\Coupons($db))->toggle($id);
                 elseif($platform&&$action==='confirm')$billing->confirm($id,(string)($_POST['reference']??''));
-                elseif(!$platform&&$action==='request')$billing->request($tenant,(int)($_POST['plan_id']??0),(string)($_POST['coupon']??''));
+                elseif(!$platform&&$action==='request')$billing->request($tenant,(int)($_POST['plan_id']??0),(string)($_POST['coupon']??''),(int)($_POST['months']??1));
                 elseif(!$platform&&$action==='cancel')$billing->cancel($tenant,$id);
                 else throw new HttpError(405,'İşlem desteklenmiyor.');
                 Audit::record($db,$user,'billing.'.$action);
                 $_SESSION['flash']='Ödeme kaydı güncellendi.';
                 View::redirect('billing');
             }
-            View::render('billing',['title'=>'Abonelik ödemeleri','platform'=>$platform,'coupons'=>$platform?(new \KodPazar\Domain\Coupons($db))->rows():[],'rows'=>$billing->rows($tenant),'plans'=>$platform?[]:$db->all("SELECT id,CONCAT(name,' - ',monthly_price,' TL') name FROM plans WHERE active=1 ORDER BY id")],$menu,$user);
+            View::render('billing',['title'=>'Abonelik ödemeleri','platform'=>$platform,'coupons'=>$platform?(new \KodPazar\Domain\Coupons($db))->rows():[],'rows'=>$billing->rows($tenant),'plans'=>$platform?[]:(new \KodPazar\Domain\PlanTerms($db))->options()],$menu,$user);
             return;
+        }
+        if($route==='announcements'){
+            $announcements=new \KodPazar\Domain\Announcements($db);
+            if($post){
+                if(!$platform)throw new HttpError(403,'Yetkisiz işlem.');
+                if($action==='publish')$announcements->publish((string)($_POST['title']??''),(string)($_POST['body']??''));
+                elseif($action==='toggle')$announcements->toggle($id);
+                else throw new HttpError(405,'İşlem desteklenmiyor.');
+                Audit::record($db,$user,'announcement.'.$action);
+                View::redirect('announcements');
+            }
+            View::render('announcements',['title'=>'Duyurular','platform'=>$platform,'rows'=>$announcements->rows($platform)],$menu,$user);return;
         }
         $support=new SupportTickets($db);
         if($post){
             if(!$platform&&$action==='open')$id=$support->open($tenant,(string)($_POST['subject']??''),(string)($_POST['body']??''));
             elseif($action==='reply')$support->reply($tenant,$id,(string)($_POST['body']??''));
             elseif($action==='close')$support->close($tenant,$id);
+            elseif($platform&&$action==='priority')$support->prioritize($id,(int)($_POST['priority']??-1));
             else throw new HttpError(405,'İşlem desteklenmiyor.');
             Audit::record($db,$user,'support.'.$action);
             View::redirect('support',['id'=>$id]);
