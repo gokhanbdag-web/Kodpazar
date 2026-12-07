@@ -20,9 +20,9 @@ final class TenantController extends TenantContext
         if($route==='inventory'&&!$post&&($_GET['export']??'')==='xlsx'){(new \KodPazar\Domain\StockTransfer($db))->export($t);return;}
         if($route==='products'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t,(string)$_GET['export'],($_GET['kind']??'')==='variants');return;}
         if($route==='reports'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){
-            $days=(int)($_GET['days']??30);if(!in_array($days,[7,30,90],true))$days=30;
-            $reports=new \KodPazar\Domain\FinancialReports($db);$since=date('Y-m-d H:i:s',strtotime('-'.$days.' days'));
-            if($_GET['export']==='xlsx')$reports->exportXlsx($t,$since);else $reports->exportCsv($t,$since);
+            $period=\KodPazar\Domain\ReportPeriod::fromQuery($_GET);
+            $reports=new \KodPazar\Domain\FinancialReports($db);
+            if($_GET['export']==='xlsx')$reports->exportXlsx($t,$period->start,$period->end);else $reports->exportCsv($t,$period->start,$period->end);
             return;
         }
         if(in_array($route,['packages','package-upload'],true)){PackageController::handle($db,$this->config,$this->user,$this->menu,$post,$route);return;}

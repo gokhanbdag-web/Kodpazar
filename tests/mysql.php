@@ -560,6 +560,11 @@ check((int)$db->one('SELECT quantity FROM damaged_inventory WHERE tenant_id=2 AN
 $damage->move(2,$av,3,1,'recover');
 $damage->move(2,$av,3,1,'writeoff');
 check((int)$db->one('SELECT quantity FROM damaged_inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===0,'recover and writeoff preserve separate ledger');
+$historic=\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2000-01-01','to'=>'2000-01-02']);
+$reports=new \KodPazar\Domain\FinancialReports($db);
+check($reports->daily(2,$historic->start,$historic->end)===[],'report excludes payments after end');
+check((int)$reports->totals(2,$historic->start,$historic->end)['orders']===0,'financial totals respect period end');
+check((new \KodPazar\Domain\Analytics($db))->sales(2,$historic->start,'product',$historic->end)===[],'product analytics respect period end');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

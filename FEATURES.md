@@ -113,7 +113,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, sağlayıcıdan mükellef doğrulamasına dayalı otomatik belge seçimi |
 | Kargo | Fiyat/desi karşılaştırma, toplu etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
 | Finans | Otomatik/parçalı hakediş, mağaza kârlılığı, sipariş geneli gider/indirim dağıtımı, tahsilat ve ödeme yönetimi, ayrıntılı vergi raporları |
-| Dashboard | Özel tarih aralığı, doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
+| Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | İşlem hatası bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
 | Kullanıcı/yetki | Yönetici parola sıfırlama, depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı, oturum listesi |
 | SaaS | Aylık/yıllık fiyat seçenekleri, plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları, duyuru, destek önceliği; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
@@ -155,3 +155,5 @@ Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıc
 ### Controller mimarisi
 
 TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipariş/iade, firma yönetimi, entegrasyon ve rapor controller'ları ayrı dosyalara ayrıldı. Davranış korunarak çıkarım yapıldı; bütün kaynak kodu için nihai kalite denetimi henüz açık.
+
+- Raporlarda 366 güne kadar özel tarih aralığı, önceki eşit dönem, ödeme tarihine göre ciro, CSV/XLSX ile ortak başlangıç/bitiş sınırları kodlandı. Stok ve katalog anlık ölçümlerdir; modül latest metriği dönem sonundaki son değerdir. Nihai CI kontrolü gereklidir.

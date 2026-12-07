@@ -64,6 +64,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('returns');
     await open('notifications');
     await open('finance');
+    await open('reports', 200, '&from=2000-01-01&to=2000-01-02');
     await open('system-health');
     await page.setViewportSize({ width: 390, height: 844 });
     await open('dashboard');

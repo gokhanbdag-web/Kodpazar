@@ -8,7 +8,7 @@ final class FinancialReports
 {
     public function __construct(private Database $db) {}
 
-    public function totals(int $tenant,string $since): array
+    public function totals(int $tenant,string $since,string $until='9999-12-31 23:59:59'): array
     {
         $rows=$this->db->one(
             "SELECT COUNT(*) orders,COALESCE(SUM(o.total),0) gross,COALESCE(SUM(l.vat),0) vat,
@@ -22,12 +22,12 @@ final class FinancialReports
                 FROM order_items i JOIN order_line_details x ON x.tenant_id=i.tenant_id AND x.order_id=i.order_id AND x.item_id=i.id
                 WHERE i.tenant_id=? GROUP BY i.tenant_id,i.order_id
              ) l ON l.tenant_id=o.tenant_id AND l.order_id=o.id
-             WHERE o.tenant_id=? AND o.status='paid' AND d.paid_at>=?
+             WHERE o.tenant_id=? AND o.status='paid' AND d.paid_at>=? AND d.paid_at<?
              AND l.details_count=(SELECT COUNT(*) FROM order_items oi WHERE oi.tenant_id=o.tenant_id AND oi.order_id=o.id)",
-            [$tenant,$tenant,$since]
+            [$tenant,$tenant,$since,$until]
         );
-        $all=$this->db->one("SELECT COUNT(*) n FROM orders o LEFT JOIN order_details d ON d.tenant_id=o.tenant_id AND d.order_id=o.id WHERE o.tenant_id=? AND o.status='paid' AND COALESCE(d.paid_at,o.created_at)>=?",[$tenant,$since]);
-        $returns=$this->db->one('SELECT COALESCE(SUM(refund_amount),0) refund,COALESCE(SUM(vat_adjustment),0) return_vat,COALESCE(SUM(recovered_cost),0) recovered_cost FROM order_returns WHERE tenant_id=? AND created_at>=?',[$tenant,$since]);
+        $all=$this->db->one("SELECT COUNT(*) n FROM orders o LEFT JOIN order_details d ON d.tenant_id=o.tenant_id AND d.order_id=o.id WHERE o.tenant_id=? AND o.status='paid' AND COALESCE(d.paid_at,o.created_at)>=? AND COALESCE(d.paid_at,o.created_at)<?",[$tenant,$since,$until]);
+        $returns=$this->db->one('SELECT COALESCE(SUM(refund_amount),0) refund,COALESCE(SUM(vat_adjustment),0) return_vat,COALESCE(SUM(recovered_cost),0) recovered_cost FROM order_returns WHERE tenant_id=? AND created_at>=? AND created_at<?',[$tenant,$since,$until]);
         $rows['refund']=$returns['refund'];
         $rows['return_vat']=$returns['return_vat'];
         $rows['recovered_cost']=$returns['recovered_cost'];
@@ -36,24 +36,24 @@ final class FinancialReports
         return $rows;
     }
 
-    public function daily(int $tenant,string $since): array
+    public function daily(int $tenant,string $since,string $until='9999-12-31 23:59:59'): array
     {
         return $this->db->all(
             "SELECT DATE(COALESCE(d.paid_at,o.created_at)) day,SUM(o.total) total,COUNT(*) orders
              FROM orders o LEFT JOIN order_details d ON d.tenant_id=o.tenant_id AND d.order_id=o.id
-             WHERE o.tenant_id=? AND o.status='paid' AND COALESCE(d.paid_at,o.created_at)>=?
+             WHERE o.tenant_id=? AND o.status='paid' AND COALESCE(d.paid_at,o.created_at)>=? AND COALESCE(d.paid_at,o.created_at)<?
              GROUP BY DATE(COALESCE(d.paid_at,o.created_at)) ORDER BY day",
-            [$tenant,$since]
+            [$tenant,$since,$until]
         );
     }
 
-    public function exportXlsx(int $tenant,string $since): void
+    public function exportXlsx(int $tenant,string $since,string $until='9999-12-31 23:59:59'): void
     {
         $rows=[['Tarih','Ciro (TL)','Sipariş sayısı']];
-        foreach($this->daily($tenant,$since) as $row)$rows[]=[$row['day'],(float)$row['total'],(int)$row['orders']];
+        foreach($this->daily($tenant,$since,$until) as $row)$rows[]=[$row['day'],(float)$row['total'],(int)$row['orders']];
         $rows[]=[];
         $rows[]=['Finansal özet','TL'];
-        foreach($this->totals($tenant,$since) as $key=>$value)$rows[]=[$key,(float)$value];
+        foreach($this->totals($tenant,$since,$until) as $key=>$value)$rows[]=[$key,(float)$value];
         Xlsx::download('kodpazar-satis-raporu',$rows);
     }
 
@@ -62,14 +62,14 @@ final class FinancialReports
         return preg_match('/^[\s\x00-\x1f]*[=+\-@]/u',$value)? "'".$value:$value;
     }
 
-    public function exportCsv(int $tenant,string $since): void
+    public function exportCsv(int $tenant,string $since,string $until='9999-12-31 23:59:59'): void
     {
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="kodpazar-satis-raporu.csv"');
         $out=fopen('php://output','w');
         fwrite($out,"\xEF\xBB\xBF");
         fputcsv($out,['Tarih','Ciro (TL)','Sipariş sayısı'],';','"','');
-        foreach($this->daily($tenant,$since) as $row){
+        foreach($this->daily($tenant,$since,$until) as $row){
             fputcsv($out,[self::csvCell((string)$row['day']),$row['total'],$row['orders']],';','"','');
         }
         fclose($out);

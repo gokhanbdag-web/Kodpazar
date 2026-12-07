@@ -31,7 +31,7 @@ check(!isset(Navigation::build($restricted,false)['Katalog']),'restricted menu o
 check(\KodPazar\Domain\Money::includedVat(12000,2000)===2000,'VAT inclusive integer calculation');
 check(rejects(fn()=>\KodPazar\Modules\MetricRegistry::validate([['key'=>'unsafe','label'=>'X','aggregate'=>'sql','format'=>'money']])),'arbitrary metric query rejected');
 check(\KodPazar\Domain\FinancialReports::csvCell('=1+1')==="'=1+1",'CSV formula injection neutralized');
-echo "$count checks passed\n";
+
 
 foreach(['TenantController','TenantContext','CatalogController','InventoryController','OrderController','TenantAdminController','IntegrationController','ReportsController'] as $controller){
     $name='KodPazar\\Http\\'.$controller;
@@ -39,3 +39,9 @@ foreach(['TenantController','TenantContext','CatalogController','InventoryContro
     check(basename($reflection->getFileName())===$controller.'.php','controller file identity: '.$controller);
     check(count(file($reflection->getFileName()))<=200,'controller size: '.$controller);
 }
+
+$reportPeriod=\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2026-01-01','to'=>'2026-01-03']);
+check($reportPeriod->days===3&&$reportPeriod->end==='2026-01-04 00:00:00','inclusive reporting dates');
+check(rejects(fn()=>\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2026-02-30','to'=>'2026-03-01'])),'invalid report date denied');
+check(rejects(fn()=>\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2026-02-03','to'=>'2026-02-01'])),'reversed report dates denied');
+echo "$count checks passed\n";

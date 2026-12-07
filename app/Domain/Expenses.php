@@ -22,8 +22,8 @@ final class Expenses
         return $this->db->all('SELECT * FROM operating_expenses WHERE tenant_id=? ORDER BY incurred_on DESC,id DESC LIMIT 200',[$tenant]);
     }
 
-    public function totals(int $tenant,string $since): array
+    public function totals(int $tenant,string $since,string $until='9999-12-31 23:59:59'): array
     {
-        return $this->db->all('SELECT category,SUM(amount) total FROM operating_expenses WHERE tenant_id=? AND incurred_on>=DATE(?) GROUP BY category ORDER BY category',[$tenant,$since]);
+        return $this->db->all('SELECT category,SUM(amount) total FROM operating_expenses WHERE tenant_id=? AND incurred_on>=DATE(?) AND incurred_on<=DATE(DATE_SUB(?,INTERVAL 1 SECOND)) GROUP BY category ORDER BY category',[$tenant,$since,$until]);
     }
 }
