@@ -95,6 +95,8 @@ final class Worker {
                 (new MetricRegistry($this->db))->record($job,$manifest,$result);
                 (new Actions($this->db,$this->registry))->record($job,$manifest,$result);
                 (new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry))->stage($job,$result);
+                $channelRecords=new \KodPazar\Domain\ChannelRecords($this->db,$this->registry);
+                $channelRecords->stage($job,$result);$channelRecords->applyAnswer($job,$payload,$result);
                 (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\FulfillmentLifecycle($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\ListingOperations($this->db,$this->registry))->apply($job,$payload,$result);

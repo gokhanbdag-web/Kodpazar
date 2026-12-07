@@ -108,11 +108,11 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Katalog | Nihai görsel/işlevsel kabul (zengin metin editörü dahil kodlandı) |
 | Depo/stok | Mağazalara münhasır fiziksel stok tahsisi (mağaza stok üst sınırı hazır) |
 | Sipariş | Nihai parçalı gönderi görsel/işlevsel kabul |
-| İade | Sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
-| Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
+| İade | İade faturası ilişkilendirme |
+| Pazaryeri ortak altyapısı | Otomatik içe alma kuralları; keşif/eşleştirme ve soru-cevap/kampanya nihai görsel kabulü |
 | E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
 | Kargo | Fiyat/desi karşılaştırma, kapıda ödeme, maliyet ve performans |
-| Finans | Otomatik sağlayıcı hakediş aktarımı, genel tahsilat ve ödeme yönetimi |
+| Finans | Genel tahsilat ve ödeme yönetimi |
 | Dashboard | Doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
@@ -190,3 +190,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Kurulum yedekleme/geri yükleme CLI: bakım kilidi altında MySQL InnoDB tabloları (binary dahil), uygulama şifreleme anahtarı, modül paketleri ve ürün görselleri; libsodium XChaCha20-Poly1305 akış şifrelemesi. Yalnız boş hedef DB ve özel depolama dizinine geri yüklenir, yapılandırma son aşamada yazılır ve bakım açık kalır. Harici DB nesneleri/posta sunucusu/env sırları ayrı yedeklenir. CI round-trip sonucu ayrıca doğrulanır.
 
 - Parçalı gönderi: ödenmiş sipariş kalemlerine paket bazlı miktar/ölçü tahsisi, tam gönderiyle çakışma engeli, doğrulanmış taşıyıcı durum ve iptal, ayrı takip ve etiket. İptal doğrulanınca paket tahsisi bırakılır; stok yeniden düşülmez. PDF/PNG/ZPL etiket arşivi ve en fazla 50 etiketi ZIP olarak indirme. ZPL doğrudan yazıcıda çalıştırılmaz. CI sonucu ayrıca doğrulanır.
+
+- Pazaryeri ortak kayıt sözleşmeleri: uzak kategori/marka keşfi, yerel seçimle eşleştirme, kampanya tarih/durum modeli, müşteri soru/yanıt işlemi (doğrulanmış sonuç), uzak iade durumu ve yerel talep bağlantısı; fiziksel iade veya para iadesi otomatik kabul edilmez. Sağlayıcı hakediş/tahsilat aktarımı ve idempotent yerel mutabakat, manuel kayıtla çakışmada inceleme. Zamanlanmış sorgu desteği. Gerçek modül kullanılmadı; CI sonucu ayrıca doğrulanır.

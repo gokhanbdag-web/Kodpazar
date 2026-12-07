@@ -6,7 +6,7 @@ use KodPazar\Core\{Audit,Database,HttpError};
 
 final class JobReview
 {
-    public const READ_ONLY=['test_connection','document_status','shipment_status','import_products','import_orders','partial_shipment_status'];
+    public const READ_ONLY=['test_connection','document_status','shipment_status','import_products','import_orders','partial_shipment_status','discover_categories','discover_brands','import_questions','import_campaigns','import_returns','import_settlements'];
 
     public function __construct(private Database $db,private Registry $registry) {}
 

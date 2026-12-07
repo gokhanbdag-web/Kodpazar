@@ -6,7 +6,7 @@ use KodPazar\Core\{Database,HttpError};
 
 final class Schedules
 {
-    public const OPERATIONS=['test_connection','import_products','import_orders'];
+    public const OPERATIONS=['test_connection','import_products','import_orders','discover_categories','discover_brands','import_questions','import_campaigns','import_returns','import_settlements'];
     public function __construct(private Database $db,private Registry $registry) {}
 
     public function save(int $tenant,string $module,int $connection,string $operation,int $interval,bool $enabled): void

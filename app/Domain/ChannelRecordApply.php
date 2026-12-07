@@ -1,0 +1,67 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\{Database,HttpError};
+use KodPazar\Modules\Registry;
+
+final class ChannelRecordApply
+{
+    public function __construct(private Database $db,private Registry $registry) {}
+
+    public function apply(int $tenant,string $module,int $id,int $local=0): int
+    {
+        return $this->db->transaction(function()use($tenant,$module,$id,$local){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $row=(new ChannelRecords($this->db,$this->registry))->locked($tenant,$module,$id);
+            $data=json_decode($row['payload'],true,512,JSON_THROW_ON_ERROR);
+            $connection=(int)$row['connection_id'];
+            if(in_array($row['kind'],['category','brand'],true)){
+                if($local<1)throw new HttpError(422,'Yerel kayıt seçin.');
+                (new Mappings($this->db,$this->registry))->save($tenant,$module,$connection,$row['kind'],$local,$row['external_id']);
+            }elseif($row['kind']==='return')$local=$this->linkReturn($tenant,$row,$data);
+            elseif($row['kind']==='settlement')$local=$this->settlement($tenant,$row,$data);
+            else throw new HttpError(422,'Bu kayıt için yerel aktarım desteklenmiyor.');
+            $this->db->execute('UPDATE channel_records SET local_id=? WHERE tenant_id=? AND id=?',[$local,$tenant,$id]);
+            return $local;
+        });
+    }
+
+    private function order(int $tenant,int $connection,string $external): int
+    {
+        $row=$this->db->one("SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=? AND status='paid' FOR UPDATE",[$tenant,'connection:'.$connection,$external]);
+        if(!$row)throw new HttpError(422,'Önce uzak siparişi aktarın ve ödeme durumunu doğrulayın.');
+        return (int)$row['id'];
+    }
+
+    private function linkReturn(int $tenant,array $row,array $data): int
+    {
+        if($row['local_id'])return (int)$row['local_id'];
+        if(in_array($data['status'],['cancelled','rejected'],true))throw new HttpError(409,'İptal/reddedilmiş uzak iade için yeni yerel talep açılmaz.');
+        $order=$this->order($tenant,(int)$row['connection_id'],$data['order_external_id']);
+        $lines=$this->db->all('SELECT i.id FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.order_id=? AND v.sku=?',[$tenant,$order,$data['sku']]);
+        if(count($lines)!==1)throw new HttpError(422,'Uzak iade SKU bilgisi tek sipariş kalemiyle eşleşmiyor.');
+        // Provider state alone never proves physical receipt or authorizes a local refund.
+        return (new ReturnRequests($this->db))->create($tenant,(int)$lines[0]['id'],$data['quantity'],$data['reason'],'Uzak iade: '.$row['external_id']);
+    }
+
+    private function settlement(int $tenant,array $row,array $data): int
+    {
+        $connection=(int)$row['connection_id'];
+        $order=$this->order($tenant,$connection,$data['order_external_id']);
+        $service=new Settlements($this->db,$this->registry);
+        $existing=$this->db->one('SELECT * FROM settlement_records WHERE tenant_id=? AND connection_id=? AND order_id=? FOR UPDATE',[$tenant,$connection,$order]);
+        if(!$existing)$id=$service->create($tenant,$order,$row['external_id'],$data['expected_amount'],$data['due_date'],'Doğrulanmış sağlayıcı aktarımı');
+        else{
+            if($existing['external_reference']!==$row['external_id']||Money::minor($existing['expected_amount'])!==Money::minor($data['expected_amount'])||$existing['due_date']!==$data['due_date'])throw new HttpError(409,'Mevcut hakediş farklı; manuel mutabakat gerekli.');
+            $id=(int)$existing['id'];
+        }
+        $prefix='channel-'.$connection.'-';
+        foreach($this->db->all('SELECT reference FROM settlement_receipts WHERE tenant_id=? AND settlement_id=?',[$tenant,$id]) as $receipt)
+            if(!str_starts_with($receipt['reference'],$prefix))throw new HttpError(409,'Manuel tahsilat ile sağlayıcı tahsilatı önce uzlaştırılmalı.');
+        $receipts=new SettlementReceipts($this->db,$this->registry);
+        foreach($data['receipts'] as $receipt)$receipts->add($tenant,$id,$prefix.hash('sha256',$receipt['reference']),$receipt['amount'],$receipt['paid_on']);
+        if($data['status']==='settled')$receipts->close($tenant,$id);
+        return $id;
+    }
+}
