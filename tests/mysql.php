@@ -330,7 +330,7 @@ $manifest['capabilities'][]='domain_event';$manifest['events']=['stock.changed']
 $db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
 $activeAccounts=$registry->connections(1,'marketplace');
 $eventId=$db->transaction(fn()=>$events->emit(1,'stock.changed',['variant_id'=>$v,'quantity'=>7]));
-check((int)$db->one('SELECT COUNT(*) n FROM jobs WHERE tenant_id=1 AND operation=? AND JSON_UNQUOTE(JSON_EXTRACT(payload,\\'$.event_id\\'))=?',['domain_event',(string)$eventId])['n']===count($activeAccounts),'event deliveries scoped to subscribed active connections');
+check((int)$db->one('SELECT COUNT(*) n FROM jobs WHERE tenant_id=1 AND operation=? AND JSON_UNQUOTE(JSON_EXTRACT(payload,\'$.event_id\'))=?',['domain_event',(string)$eventId])['n']===count($activeAccounts),'event deliveries scoped to subscribed active connections');
 $beforeEvents=(int)$db->one('SELECT COUNT(*) n FROM domain_events')['n'];
 try{$db->transaction(function()use($events,$v){$events->emit(1,'stock.changed',['variant_id'=>$v]);throw new RuntimeException('rollback');});}catch(RuntimeException $e){}
 check((int)$db->one('SELECT COUNT(*) n FROM domain_events')['n']===$beforeEvents,'event rolls back with mutation');
