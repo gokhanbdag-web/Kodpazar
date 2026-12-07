@@ -65,6 +65,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('products');
     assert.ok(await page.getByText('Fixture item', { exact: true }).count(), 'tenant product visible');
     await open('orders');
+    assert.ok(await page.locator('[data-return-invoice-reference]').filter({hasText:'RETURN-FIXTURE-1'}).count() > 0, 'confirmed return invoice reference visible');
     await open('attributes');
     await open('returns');
     await open('notifications');

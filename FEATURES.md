@@ -108,7 +108,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Katalog | Nihai görsel/işlevsel kabul (zengin metin editörü dahil kodlandı) |
 | Depo/stok | Mağazalara münhasır fiziksel stok tahsisi (mağaza stok üst sınırı hazır) |
 | Sipariş | Nihai parçalı gönderi görsel/işlevsel kabul |
-| İade | İade faturası ilişkilendirme |
+| İade | Dışarıda düzenlenmiş iade/asıl fatura referansı ilişkilendirme kodlandı; nihai kabul ve sağlayıcı belge doğrulaması açık |
 | Pazaryeri ortak altyapısı | Keşif/eşleştirme, otomatik aktarım ve soru-cevap/kampanya nihai görsel/işlevsel kabulü |
 | E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
 | Kargo | Fiyat/desi karşılaştırma, kapıda ödeme, maliyet ve performans |
@@ -235,3 +235,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - REST API denetim aktörü: 3.27.0-core migration ile başarılı HTTP mutasyonunun ana denetim kaydına doğrulanmış sayısal API anahtarı kimliği bağlanır; işlem ve aktör bağlantısı atomiktir. İşlem içinde firma, iptal durumu ve yazma kapsamı yeniden doğrulanır. Token değeri/hash'i denetim geçmişine yazılmaz; iptal sonrası tarihsel kimlik korunur; owner denetim ekranında API anahtarı numarası gösterilir. Saklama politikası ana denetim kaydını silerken aktör bağlantısı da silinir. Eski kayıtlar ve iç servisler için aktör bilinmeyebilir; ayrıntılı `change.*` kayıtlarının token ile doğrudan ilişkilendirilmesi, KVKK ve son CI doğrulaması açık. MySQL regresyonları eklendi.
 
 - API denetim ayrıntısı: doğrulanmış token kimliği işlem kapsamına bağlanır ve aynı transaction içindeki `change.*` ayrıntılarına aktarılır. Başka firma bağlamı reddedilir; rollback/exception sonrasında kimlik temizlenir, iç servis veya panel işlemlerine taşınmaz. Denetim ekranında sayısal API anahtarına göre filtre, sayfalama boyunca filtre korunması, yetkisiz personel reddi. Token gizli değeri/hash'i saklanmaz. MySQL rollback/izolasyon ve gerçek HTTP panel kabul testleri eklendi; yeni migration yok. KVKK anonimleştirme ve diğer açık Core alanları devam ediyor.
+
+- İade faturası referansı: 3.28.0-core migration, doğrulanmış iade kaydına dışarıda düzenlenmiş iade ve asıl fatura numarası/tarihinin operatör tarafından onaylanarak bağlanması; firma ve aktör kontrolü, tekrar kayıt idempotent, farklı referans çakışması 409, sipariş işlem geçmişi, iade geçmişi ve tamamlanmış iade talebinde gösterim. Aynı belge birden çok iadeyi kapsayabilir; bir iade için tek referans kaydı tutulur. Belge içeriği doğrulanmaz, yasal fatura oluşturulmaz, para veya stok hareketi yapılmaz; otomatik belge doğrulama/iletim sağlayıcı aşamasında, düzeltme/iptal iş akışı ve nihai görsel kabul açık. MySQL ve tarayıcı testi eklendi.

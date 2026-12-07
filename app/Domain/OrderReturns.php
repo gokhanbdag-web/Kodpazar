@@ -55,6 +55,6 @@ final class OrderReturns
 
     public function rows(int $tenant): array
     {
-        return $this->db->all('SELECT r.*,o.external_id,v.sku FROM order_returns r JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=? ORDER BY r.id DESC LIMIT 200',[$tenant]);
+        return $this->db->all('SELECT r.*,o.external_id,v.sku,ref.invoice_number,ref.original_invoice_number,ref.issued_on FROM order_returns r LEFT JOIN return_invoice_refs ref ON ref.return_id=r.id JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=? ORDER BY r.id DESC LIMIT 200',[$tenant]);
     }
 }

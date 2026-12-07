@@ -37,6 +37,11 @@ final class OrderController extends TenantContext
                 $_SESSION['order_bulk']=(new \KodPazar\Domain\OrderOperations($db))->bulkStage($t,(int)$this->user['id'],$p['ids']??[],(string)$p['stage']);
                 return [];
             }
+            if($action==='return-invoice-reference'){
+                if(($p['confirmed']??'')!=='1')throw new HttpError(422,'Belgenin dışarıda düzenlendiğini doğrulayın.');
+                (new \KodPazar\Domain\ReturnInvoiceReferences($db))->link($t,(int)($p['return_id']??0),(int)$this->user['id'],(string)($p['invoice_number']??''),(string)($p['original_invoice_number']??''),(string)($p['issued_on']??''));
+                return [];
+            }
             if($action==='return'){
                 $item=(int)($p['item_id']??0);
                 $line=$db->one('SELECT order_id FROM order_items WHERE tenant_id=? AND id=?',[$t,$item]);

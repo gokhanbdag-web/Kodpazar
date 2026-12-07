@@ -230,6 +230,19 @@ $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?
 $before=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity'];
 $returnId=$returnService->record(1,$a,$item,1,true,'fixture-return');
 check($returnId===$returnService->record(1,$a,$item,1,true,'fixture-return'),'return idempotent');
+$invoiceRefs=new \KodPazar\Domain\ReturnInvoiceReferences($db);
+$invoiceRefs->link(1,$returnId,$staff,'RETURN-FIXTURE-1','ORIGINAL-FIXTURE-1','2026-01-01');
+$invoiceRefs->link(1,$returnId,$staff,'RETURN-FIXTURE-1','ORIGINAL-FIXTURE-1','2026-01-01');
+check((int)$db->one('SELECT COUNT(*) n FROM return_invoice_refs WHERE return_id=?',[$returnId])['n']===1,'return invoice reference idempotent');
+check((int)$db->one("SELECT COUNT(*) n FROM order_history WHERE tenant_id=1 AND order_id=? AND event_type='return.invoice_reference'",[$a])['n']===1,'invoice reference history recorded once');
+try{$invoiceRefs->link(1,$returnId,$staff,'DIFFERENT','ORIGINAL-FIXTURE-1','2026-01-01');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'existing invoice reference cannot silently change');
+try{$invoiceRefs->link(2,$returnId,$other,'FOREIGN','OTHER','2026-01-01');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'return invoice reference tenant isolated');
+try{$invoiceRefs->link(1,$returnId,$other,'FOREIGN','OTHER','2026-01-01');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied,'foreign invoice reference actor denied');
+check($returnService->rows(1)[0]['invoice_number']==='RETURN-FIXTURE-1','linked reference visible in return history');
+
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$before+1,'restocked return increases stock once');
 try{$returnService->record(1,$a,$item,2,true,'too-many');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'return cannot exceed remaining quantity');
