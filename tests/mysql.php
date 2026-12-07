@@ -323,6 +323,19 @@ $db->transaction(fn()=>$state->save(1,(int)$targets[0],1,['cursor'=>'secret-curs
 check($state->read(1,(int)$targets[0],1)===['cursor'=>'secret-cursor'],'module state round trip');
 check($state->read(2,(int)$targets[0],1)===[],'module state tenant isolated');
 check(!str_contains($db->one('SELECT encrypted_state FROM module_state WHERE tenant_id=1 AND connection_id=?',[$targets[0]])['encrypted_state'],'secret-cursor'),'module state encrypted');
+
+$events=new \KodPazar\Domain\Events($db);
+$manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);
+$manifest['capabilities'][]='domain_event';$manifest['events']=['stock.changed'];
+$db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
+$activeAccounts=$registry->connections(1,'marketplace');
+$eventId=$db->transaction(fn()=>$events->emit(1,'stock.changed',['variant_id'=>$v,'quantity'=>7]));
+check((int)$db->one('SELECT COUNT(*) n FROM jobs WHERE tenant_id=1 AND operation=? AND JSON_UNQUOTE(JSON_EXTRACT(payload,\\'$.event_id\\'))=?',['domain_event',(string)$eventId])['n']===count($activeAccounts),'event deliveries scoped to subscribed active connections');
+$beforeEvents=(int)$db->one('SELECT COUNT(*) n FROM domain_events')['n'];
+try{$db->transaction(function()use($events,$v){$events->emit(1,'stock.changed',['variant_id'=>$v]);throw new RuntimeException('rollback');});}catch(RuntimeException $e){}
+check((int)$db->one('SELECT COUNT(*) n FROM domain_events')['n']===$beforeEvents,'event rolls back with mutation');
+while($worker->runOne()){}
+check((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE operation='domain_event' AND status='done'")['n']===count($activeAccounts),'event adapter deliveries completed');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

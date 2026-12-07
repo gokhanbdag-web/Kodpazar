@@ -52,6 +52,8 @@ final class Orders
                 if($status==='pending')$reservations->change($tenant,$line['variant'],$line['warehouse'],$line['qty']);
                 else $inventory->change($tenant,$line['variant'],$line['warehouse'],-$line['qty'],'order:'.$id);
             }
+            (new Events($this->db))->emit($tenant,'order.created',['order_id'=>$id,'status'=>$status]);
+            if($status==='paid')(new Events($this->db))->emit($tenant,'order.paid',['order_id'=>$id]);
             return $id;
         });
     }
@@ -84,6 +86,7 @@ final class Orders
             }
             $this->db->execute('UPDATE orders SET status=? WHERE tenant_id=? AND id=?',[$action==='pay'?'paid':'cancelled',$tenant,$id]);
             if($action==='pay')$this->db->execute('UPDATE order_details SET paid_at=NOW() WHERE tenant_id=? AND order_id=?',[$tenant,$id]);
+            (new Events($this->db))->emit($tenant,$action==='pay'?'order.paid':'order.cancelled',['order_id'=>$id]);
         });
     }
 }

@@ -36,6 +36,7 @@ final class OrderReturns
             $this->db->execute('INSERT INTO order_returns(tenant_id,order_id,item_id,quantity,refund_amount,vat_adjustment,recovered_cost,restocked,reference) VALUES(?,?,?,?,?,?,?,?,?)',[$tenant,$order,$item,$quantity,Money::decimal($refund),Money::decimal($vat),Money::decimal($cost),(int)$restock,$reference]);
             $id=$this->db->id();
             if($restock)(new Inventory($this->db))->change($tenant,(int)$line['variant_id'],(int)$line['warehouse_id'],$quantity,'return:'.$id);
+            (new Events($this->db))->emit($tenant,'order.returned',['order_id'=>$order,'return_id'=>$id,'item_id'=>$item,'quantity'=>$quantity,'restocked'=>$restock]);
             return $id;
         });
     }

@@ -18,5 +18,6 @@ final class Inventory {
         $this->db->execute('UPDATE inventory SET quantity=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$p]);
         $this->db->execute('INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(?,?,?,?,?)',[$tenant,$variant,$warehouse,$delta,$reason]);
         (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');
+        (new Events($this->db))->emit($tenant,'stock.changed',['variant_id'=>$variant,'warehouse_id'=>$warehouse,'delta'=>$delta,'quantity'=>$next,'available'=>$next-(int)$row['reserved']]);
     }
 }

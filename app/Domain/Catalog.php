@@ -14,7 +14,8 @@ final class Catalog {
             if(Mode::saas($this->config)) {$limit=$this->db->one('SELECT p.product_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=? AND p.active=1 AND s.status IN (\'active\',\'trial\') AND (s.ends_at IS NULL OR s.ends_at>NOW())',[$tenant]);$count=$this->db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$tenant]);if(!$limit||($limit['product_limit']!==null&&(int)$count['n']>=(int)$limit['product_limit'])) throw new HttpError(403,'Ürün limiti veya abonelik durumu uygun değil.');}
             (new \KodPazar\Core\PlanLimits($this->db))->enforce($tenant,'variants');
             $this->db->execute('INSERT INTO products(tenant_id,category_id,brand_id,sku,name,description,cost,price) VALUES(?,?,?,?,?,?,?,?)',[$tenant,(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$sku,$name,(string)($input['description']??''),$cost,$price]);$id=$this->db->id();
-            $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$id,$sku,trim((string)($input['barcode']??''))?:null,'{}',$price]);return $id;
+            $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$id,$sku,trim((string)($input['barcode']??''))?:null,'{}',$price]);
+            (new Events($this->db))->emit($tenant,'catalog.created',['product_id'=>$id]);return $id;
         });
     }
     public function addVariant(int $tenant,int $product,array $input): void {
@@ -25,6 +26,7 @@ final class Catalog {
             $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$product,$sku,trim((string)($input['barcode']??''))?:null,json_encode($attrs,JSON_THROW_ON_ERROR),self::money($input['price'])]);
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price');
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_stock');
+            (new Events($this->db))->emit($tenant,'catalog.variant_added',['product_id'=>$product]);
         });
     }
     public function updateVariant(int $tenant, int $product, int $variant, array $input): void {
@@ -43,6 +45,7 @@ final class Catalog {
                 [$sku, $barcode ?: null, json_encode($attributes, JSON_THROW_ON_ERROR), self::money($input['price']), $tenant, $product, $variant]
             );
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price');
+            (new Events($this->db))->emit($tenant,'catalog.variant_updated',['product_id'=>$product,'variant_id'=>$variant]);
         });
     }
     public function update(int $tenant,int $id,array $input): void {
@@ -50,6 +53,7 @@ final class Catalog {
         $this->db->transaction(function()use($name,$input,$tenant,$id){
             $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,(string)$input['description'],(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,self::money($input['cost']),self::money($input['price']),$tenant,$id]);
             (new SyncQueue($this->db))->forProduct($tenant,$id,'sync_price');
+            (new Events($this->db))->emit($tenant,'catalog.updated',['product_id'=>$id]);
         });
     }
 }
