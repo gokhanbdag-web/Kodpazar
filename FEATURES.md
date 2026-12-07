@@ -38,13 +38,13 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Manuel ödenmiş sipariş ve stok düşümü | Kodlandı | Tek satır, tekrar sipariş anahtarı; DB testi yazıldı |
 | Çok kalemli sipariş, adres, müşteri, vergi, ödeme ve iptal | Kodlandı | KDV dahil satır tutarı, anlık maliyet, depo bazlı rezervasyon, idempotent ödeme/iptal; dış belge/gönderi bulunan siparişler bloke |
 | Kısmi iade ve dış kanal iade süreçleri | Planlandı | |
-| Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; pasif dönem sonrası yeniden senkronizasyon ve uzak API doğrulaması eksik |
+| Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; modül yeniden aktivasyonunda resync, uzak API doğrulaması ve paket değişikliği sonrası resync eksik |
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
 | Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Planlandı | |
 | Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |
 | İmzalı ZIP yükleme, güvenli path, boyut kontrolü | Kodlandı | Path birim testleri geçti; ZIP testleri bekliyor |
 | Modül global ve firma aktivasyonları | Kodlandı | Paket izinleri dahil |
-| Modül güncelleme ve kaldırma | Kısmi | Yeni sürüm, pasif zorunlu; rollback ve migration yok |
+| Modül güncelleme ve kaldırma | Kısmi | İmzalı sürüm geçmişi, pasifken rollback ve dosya kaldırma; modüle özel veri migration eksik |
 | Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri; gerçek DB testleri bekliyor |
 | Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Manifestten; gerçek bağlantı doğrulama/düzenleme eksik |
 | Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; mükellef sorgusu, UBL/PDF ve durum yönetimi eksik |
@@ -56,7 +56,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Görsel tarayıcı kabul testi yapılmadı |
 | Responsive yan menü | Kodlandı | JS sözdizimi geçti, tarayıcı testi bekliyor |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
-| İşlem kuyruğu ve CLI worker | Kodlandı | Belirsiz sonuç ve eski running işleri review; güvenli otomatik retry ve mutabakat ekranı eksik |
+| İşlem kuyruğu ve CLI worker | Kodlandı | Eski/şüpheli işler review, SafeRetry ile 5 deneme ve gecikme, pasif işlerin kuyruğu tıkamaması; mutabakat ekranı eksik |
 | Olay sistemi, webhook, genel REST API | Planlandı | |
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; modül migration ve SaaS özel yükseltme dosyaları eksik |

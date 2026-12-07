@@ -28,7 +28,16 @@ final class Worker {
     public function runOne(): bool {
         $this->recoverStale();
         $job=$this->db->transaction(function(){
-            $rows=$this->db->all('SELECT j.* FROM jobs j JOIN tenants t ON t.id=j.tenant_id AND t.active=1 WHERE j.status=\'queued\' AND j.available_at<=NOW() ORDER BY j.id LIMIT 100 FOR UPDATE');
+            $sql="SELECT j.* FROM jobs j JOIN tenants t ON t.id=j.tenant_id AND t.active=1
+                JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id AND c.active=1
+                JOIN modules m ON m.id=c.module_id AND m.installed=1 AND m.active=1
+                JOIN tenant_modules tm ON tm.tenant_id=j.tenant_id AND tm.module_id=m.id AND tm.active=1";
+            if(\KodPazar\Core\Mode::saas($this->config)){
+                $sql.=" JOIN subscriptions s ON s.tenant_id=j.tenant_id AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())
+                    JOIN plans p ON p.id=s.plan_id AND p.active=1
+                    JOIN plan_modules pm ON pm.plan_id=p.id AND pm.module_id=m.id";
+            }
+            $rows=$this->db->all($sql." WHERE j.status='queued' AND j.available_at<=NOW() ORDER BY j.id LIMIT 100 FOR UPDATE");
             foreach($rows as $j) { $allowed=array_column($this->registry->connections((int)$j['tenant_id']),'id');if(!in_array((int)$j['connection_id'],array_map('intval',$allowed),true))continue;
                 $this->db->execute('UPDATE jobs SET status=\'running\',attempts=attempts+1,claimed_at=NOW() WHERE id=?',[$j['id']]);return $j; }
             return null;
@@ -71,6 +80,11 @@ final class Worker {
                 $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL WHERE id=?',[$job['id']]);
             });
         }catch(\Throwable $e){
+            if($e instanceof SafeRetry&&(int)$job['attempts']+1<5){
+                $delay=30*(2**(int)$job['attempts']);
+                $this->db->execute("UPDATE jobs SET status='queued',claimed_at=NULL,available_at=DATE_ADD(NOW(),INTERVAL $delay SECOND),error='Güvenli yeniden deneme planlandı.' WHERE id=?",[$job['id']]);
+                return true;
+            }
             // Remote outcome may be unknown. Never blindly retry a financial or publishing mutation.
             $this->db->execute('UPDATE jobs SET status=\'review\',error=\'İşlem sonucu doğrulanmalı.\' WHERE id=?',[$job['id']]);
             if($job['operation']==='publish_product'){$p=json_decode($job['payload'],true);$this->db->execute('UPDATE listings SET status=\'review\' WHERE tenant_id=? AND product_id=? AND connection_id=?',[$job['tenant_id'],$p['product_id'],$job['connection_id']]);}

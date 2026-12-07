@@ -19,7 +19,7 @@ final class SyncQueue
         return $row ? $this->forProduct($tenant,(int)$row['product_id'],$operation) : 0;
     }
 
-    public function forProduct(int $tenant, int $product, string $operation): int
+    public function forProduct(int $tenant, int $product, string $operation, ?int $onlyConnection=null): int
     {
         if (!$this->db->pdo->inTransaction()) {
             throw new \LogicException('Synchronization must be queued in the same transaction.');
@@ -38,6 +38,7 @@ final class SyncQueue
                 continue;
             }
             $connection = (int)$account['id'];
+            if($onlyConnection!==null&&$connection!==$onlyConnection)continue;
             $listing = $this->db->one(
                 "SELECT id FROM listings WHERE tenant_id=? AND connection_id=? AND product_id=? AND status='published' AND external_id IS NOT NULL",
                 [$tenant,$connection,$product]
@@ -54,5 +55,18 @@ final class SyncQueue
             $count++;
         }
         return $count;
+    }
+
+    public function resyncModule(int $tenant,string $module): void
+    {
+        $config=Config::read();
+        if(!$config)return;
+        foreach((new Registry($this->db,$config))->connections($tenant,'marketplace') as $account){
+            if($account['module_id']!==$module)continue;
+            $connection=(int)$account['id'];
+            foreach($this->db->all("SELECT product_id FROM listings WHERE tenant_id=? AND connection_id=? AND status='published' AND external_id IS NOT NULL",[$tenant,$connection]) as $row){
+                foreach(['sync_stock','sync_price'] as $operation)$this->forProduct($tenant,(int)$row['product_id'],$operation,$connection);
+            }
+        }
     }
 }

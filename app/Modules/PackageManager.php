@@ -38,20 +38,44 @@ final class PackageManager {
             $target=self::location($m['id'],$m['version']); if(is_dir($target)) throw new \RuntimeException('Bu paket sürümü depoda mevcut.');
             if(!is_dir(dirname($target))) mkdir(dirname($target),0700,true);
             if(!rename($stage,$target)) throw new \RuntimeException('Modül taşınamadı.');
-            try {$this->db->execute('INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,?,?,?,1,0) ON DUPLICATE KEY UPDATE name=VALUES(name),version=VALUES(version),manifest=VALUES(manifest),installed=1,active=0',[$m['id'],$m['name'],$m['type'],$m['version'],json_encode($m,JSON_THROW_ON_ERROR)]);}
+            try {
+                $this->db->transaction(function()use($old,$m){
+                    if($old&&(int)$old['installed']){
+                        $this->db->execute('INSERT IGNORE INTO module_versions(module_id,version,manifest) VALUES(?,?,?)',[$old['id'],$old['version'],$old['manifest']]);
+                    }
+                    $manifest=json_encode($m,JSON_THROW_ON_ERROR);
+                    $this->db->execute('INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,?,?,?,1,0) ON DUPLICATE KEY UPDATE name=VALUES(name),version=VALUES(version),manifest=VALUES(manifest),installed=1,active=0',[$m['id'],$m['name'],$m['type'],$m['version'],$manifest]);
+                    $this->db->execute('INSERT INTO module_versions(module_id,version,manifest) VALUES(?,?,?)',[$m['id'],$m['version'],$manifest]);
+                });
+            }
             catch(\Throwable $e){self::removeTree($target);throw $e;}
             return $m;
         } finally { $zip->close(); if(is_dir($stage)) self::removeTree($stage); flock($lock,LOCK_UN); fclose($lock); }
     }
-    public function change(string $id,string $action): void {
+    public function change(string $id,string $action,?string $version=null): void {
         $m=$this->db->one('SELECT * FROM modules WHERE id=? AND installed=1',[$id]); if(!$m) throw new \RuntimeException('Modül bulunamadı.');
         if($action==='activate') $this->db->execute('UPDATE modules SET active=1 WHERE id=?',[$id]);
         elseif($action==='deactivate') $this->db->execute('UPDATE modules SET active=0 WHERE id=?',[$id]);
+        elseif($action==='rollback') {
+            if((int)$m['active']) throw new \RuntimeException('Önce modülü pasifleştirin.');
+            $saved=$this->db->one('SELECT manifest FROM module_versions WHERE module_id=? AND version=?',[$id,$version]);
+            if(!$saved||$version===$m['version']||!is_file(self::location($id,(string)$version).'/adapter.php'))throw new \RuntimeException('Modül sürümü bulunamadı.');
+            $manifest=Manifest::validate(json_decode($saved['manifest'],true,512,JSON_THROW_ON_ERROR));
+            if($manifest['id']!==$id||$manifest['type']!==$m['type']||$manifest['version']!==$version)throw new \RuntimeException('Sürüm kaydı uyumsuz.');
+            $this->db->execute('UPDATE modules SET version=?,name=?,manifest=? WHERE id=? AND active=0',[$version,$manifest['name'],$saved['manifest'],$id]);
+        }
         elseif($action==='uninstall') {
             if((int)$m['active']) throw new \RuntimeException('Önce modülü pasifleştirin.');
-            $this->db->execute('UPDATE modules SET installed=0,active=0 WHERE id=?',[$id]);
-            self::removeTree(self::location($id,$m['version']));
+            $this->db->transaction(function()use($id){
+                $this->db->execute('UPDATE modules SET installed=0,active=0 WHERE id=?',[$id]);
+                $this->db->execute('UPDATE tenant_modules SET active=0 WHERE module_id=?',[$id]);
+                $this->db->execute('DELETE FROM module_versions WHERE module_id=?',[$id]);
+            });
+            self::removeTree(dirname(self::location($id,$m['version'])));
         } else throw new \InvalidArgumentException('Geçersiz işlem.');
+    }
+    public function versions(string $id): array {
+        return $this->db->all('SELECT version FROM module_versions WHERE module_id=? ORDER BY installed_at DESC,version DESC',[$id]);
     }
     private static function removeTree(string $dir): void {
         if(!is_dir($dir)) return;

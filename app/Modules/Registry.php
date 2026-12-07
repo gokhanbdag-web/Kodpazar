@@ -13,7 +13,14 @@ final class Registry {
     }
     public function require(int $tenant,string $id): array {foreach($this->available($tenant) as $m) if($m['id']===$id) return $m;throw new HttpError(404,'Entegrasyon bulunamadı.');}
     public function toggle(int $tenant,string $id,bool $active): void {
-        foreach($this->available($tenant,false) as $m) if($m['id']===$id) {$this->db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,?) ON DUPLICATE KEY UPDATE active=VALUES(active)',[$tenant,$id,(int)$active]);return;}
+        foreach($this->available($tenant,false) as $m) if($m['id']===$id) {
+            $this->db->transaction(function()use($tenant,$id,$active){
+                $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+                $this->db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,?) ON DUPLICATE KEY UPDATE active=VALUES(active)',[$tenant,$id,(int)$active]);
+                if($active)(new \KodPazar\Domain\SyncQueue($this->db))->resyncModule($tenant,$id);
+            });
+            return;
+        }
         throw new HttpError(404,'Modül kullanılamıyor.');
     }
     public function connections(int $tenant,?string $type=null): array {

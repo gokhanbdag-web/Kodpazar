@@ -75,4 +75,17 @@ $layout->save(1,$userId,['fixture-module'],['fixture-module','not-installed'],['
 check($layout->read(1,$userId)===['order'=>['fixture-module'],'hidden'=>[]],'dashboard preference excludes uninstalled module');
 $totals=(new \KodPazar\Domain\FinancialReports($db))->totals(1,date('Y-m-d H:i:s',strtotime('-1 day')));
 check((int)$totals['orders']===1&&(float)$totals['gross']===40.0&&(float)$totals['contribution']===20.0,'financial totals exclude cancelled orders');
-$manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');$manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');echo "MySQL integration suite passed: $mode\n";
+$manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
+$secondArchive=$storage.'/fixture-v2.zip';
+$z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);
+$manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);
+$manifest['version']='1.1.0';
+$z->addFromString('manifest.json',json_encode($manifest));
+$z->addFromString('adapter.php',file_get_contents(PackageManager::location('fixture-module','1.0.0').'/adapter.php'));
+$z->close();
+$signature2=base64_encode(sodium_crypto_sign_detached(file_get_contents($secondArchive),sodium_crypto_sign_secretkey($pair)));
+$manager->install($secondArchive,$signature2);
+check(count($manager->versions('fixture-module'))===2,'version history retained');
+$manager->change('fixture-module','rollback','1.0.0');
+check($db->one("SELECT version FROM modules WHERE id='fixture-module'")['version']==='1.0.0','module rollback restores recorded manifest');
+$manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');echo "MySQL integration suite passed: $mode\n";

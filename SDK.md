@@ -41,3 +41,7 @@ Belge ve gönderi işleri artık `details` (müşteri, vergi bilgileri, fatura/t
 ## Dinamik modül raporları
 
 Manifestte isteğe bağlı `reports` listesi: örneğin `[{"key":"sent_count","label":"Gönderiler","aggregate":"sum","format":"number"}]`. Ölçüt türü `sum` (seçili dönemde toplam) veya `latest` (her etkin bağlantının en son değeri, ardından toplam); format `number` veya `money`. Adaptör sonucu `metrics` nesnesiyle bildirilir: `{"status":"completed","metrics":{"sent_count":1}}`. Ondalık değerler string olmalıdır. Bilinmeyen ölçüt veya geçersiz veri kabul edilmez. Core yalnız kurulu, aktif ve yetkili modüllerin kayıtlı ölçütlerini görüntüler, keyfi SQL veya HTML çalıştırmaz. Yeni modüller kullanıcı düzenine otomatik eklenir.
+
+## Güvenli yeniden deneme
+
+Adaptör yalnız isteğin uzak sisteme ulaşmadığından emin olduğunda veya sağlayıcı aynı idempotency anahtarıyla güvenli tekrarı garanti ettiğinde `KodPazar\\Modules\\SafeRetry` atabilir. Core aynı iş anahtarıyla en fazla beş deneme yapar. Diğer hatalar ve belirsiz işlemler incelemeye alınır. Modül sürüm geri alma sadece pasif modülde, kayıtlı ve yerel paketi bulunan sürümlere yapılır. Modül veri migration sözleşmesi henüz tamamlanmamıştır.
