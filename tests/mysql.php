@@ -93,6 +93,22 @@ $roles=new \KodPazar\Core\Roles($db);
 $role=$roles->save(1,0,'Order viewer',['orders.read']);
 $roles->assign(1,$staff,$role);
 check($roles->grants(1,$staff)===['orders.read'],'role assignment persisted');
+$staffHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.staff_role']);
+check(json_decode($staffHistory[0]['changes'],true)['role_id']===['before'=>'0','after'=>(string)$role],'role assignment audit before and after');
+$roles->save(1,$role,'Order viewer',['orders.read','dashboard.read']);
+$roleHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.role']);
+check(json_decode($roleHistory[0]['changes'],true)['permissions']===['before'=>'orders.read','after'=>'dashboard.read, orders.read'],'role permission history');
+$roles->save(1,$role,'Order viewer',['dashboard.read','orders.read']);
+check(count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.role']))===count($roleHistory),'permission ordering is not a change');
+$roles->save(1,$role,'Order viewer',['orders.read']);
+$roles->assign(1,$staff,0);
+$staffHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.staff_role']);
+check(json_decode($staffHistory[0]['changes'],true)['role_id']['after']==='0','default role restoration audited');
+$roles->assign(1,$staff,$role);
+check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.staff_role'])===[],'role assignment audit tenant isolated');
+$roleHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.role']);
+try{$roles->save(1,$role,'Order viewer',['dashboard.read'],$other);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&$roles->grants(1,$staff)===['orders.read']&&count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.role']))===count($roleHistory),'invalid actor rolls back role and history');
 try{$roles->assign(1,$other,$role);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'cross-tenant staff assignment rejected');
 $foreignRole=$roles->save(2,0,'Other role',['catalog.read']);

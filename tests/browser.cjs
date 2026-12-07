@@ -74,6 +74,10 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('staff');
     await open('reports', 200, '&from=2000-01-01&to=2000-01-02');
     await open('system-health');
+    await open('audit', 200, '&action_filter=change.staff_role');
+    assert.ok(await page.locator('[data-audit-changes]').count() > 0, 'staff role audit visible');
+    await page.locator('[data-audit-changes] summary').first().click();
+    assert.ok(await page.getByText('Rol ID (0: varsayılan rol)', {exact:true}).first().isVisible());
     await open('audit', 200, '&action_filter=change.category');
     const change = page.locator('[data-audit-changes]').first();
     await change.locator('summary').click();

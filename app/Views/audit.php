@@ -17,7 +17,7 @@
                     <details class="mt-2" data-audit-changes><summary>Değişen alanlar (<?=count($changes)?>)</summary>
                         <?php foreach($changes as $field=>$change):?>
                             <div class="border-top py-2">
-                                <strong><?=V::e(['name'=>'Ad','category_id'=>'Kategori ID','brand_id'=>'Marka ID','cost'=>'Maliyet','price'=>'Fiyat','parent_id'=>'Üst kategori ID','description'=>'Açıklama','legal_name'=>'Ticari unvan','tax_number'=>'Vergi numarası','tax_office'=>'Vergi dairesi','email'=>'E-posta','phone'=>'Telefon','address'=>'Adres','city'=>'İl','district'=>'İlçe','postcode'=>'Posta kodu','country'=>'Ülke'][$field]??$field)?></strong>
+                                <strong><?=V::e(['name'=>'Ad','category_id'=>'Kategori ID','brand_id'=>'Marka ID','cost'=>'Maliyet','price'=>'Fiyat','parent_id'=>'Üst kategori ID','description'=>'Açıklama','legal_name'=>'Ticari unvan','tax_number'=>'Vergi numarası','tax_office'=>'Vergi dairesi','email'=>'E-posta','phone'=>'Telefon','address'=>'Adres','city'=>'İl','district'=>'İlçe','postcode'=>'Posta kodu','country'=>'Ülke','permissions'=>'Yetki listesi','role_id'=>'Rol ID (0: varsayılan rol)'][$field]??$field)?></strong>
                                 <?php if(!empty($change['redacted'])):?><div class="small text-secondary">Değiştirildi (içerik saklanmadı).</div>
                                 <?php else:?><div class="small text-break">Önceki: <?=V::e($change['before']??'—')?></div><div class="small text-break">Yeni: <?=V::e($change['after']??'—')?></div><?php endif;?>
                             </div>

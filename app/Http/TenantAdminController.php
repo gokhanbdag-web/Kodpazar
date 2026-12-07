@@ -64,8 +64,8 @@ final class TenantAdminController extends TenantContext
                 return [];
             }
             $roles=new \KodPazar\Core\Roles($db);
-            if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[]);return [];}
-            if($action==='role-assign'){$roles->assign($t,(int)$p['user_id'],(int)$p['role_id']);return [];}
+            if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[],(int)$this->user['id']);return [];}
+            if($action==='role-assign'){$roles->assign($t,(int)$p['user_id'],(int)$p['role_id'],(int)$this->user['id']);return [];}
             if($action==='toggle'){$db->transaction(function()use($db,$t,$p){if($db->execute("UPDATE users SET active=1-active WHERE tenant_id=? AND id=? AND role='staff'",[$t,(int)$p['id']])->rowCount()===1)(new \KodPazar\Core\SessionStore($db))->revokeAll((int)$p['id']);});return [];}
             $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$pass=(string)($p['password']??'');if(!$email||strlen($pass)<12||strlen($pass)>72)throw new \InvalidArgumentException('E-posta ve 12–72 bayt parola gerekli.');$db->transaction(function()use($db,$t,$email,$pass){(new \KodPazar\Core\PlanLimits($db))->enforce($t,'staff');$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'staff')",[$t,$email,password_hash($pass,PASSWORD_DEFAULT)]);});return [];
         }

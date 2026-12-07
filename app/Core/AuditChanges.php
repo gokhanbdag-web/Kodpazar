@@ -9,11 +9,15 @@ final class AuditChanges
         'product'=>['name','category_id','brand_id','cost','price'],
         'category'=>['name','parent_id'],
         'company'=>[],
+        'role'=>['permissions'],
+        'staff_role'=>['role_id'],
     ];
     private const REDACTED=[
         'product'=>['description'],
         'category'=>[],
         'company'=>['name','legal_name','tax_number','tax_office','email','phone','address','city','district','postcode','country'],
+        'role'=>['name'],
+        'staff_role'=>[],
     ];
 
     public static function diff(string $entity,array $before,array $after): array

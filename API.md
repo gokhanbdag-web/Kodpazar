@@ -7,7 +7,7 @@ All routes use `index.php?r=api/v1/<resource>`. HTTPS and `Authorization: Bearer
 | products | GET POST PATCH DELETE | name, sku, cost, price; optional category_id, brand_id, description; PATCH accepts id and active boolean |
 | categories | GET POST PATCH DELETE | name, parent_id, id for update/delete |
 | brands | GET POST PATCH DELETE | name, id for update/delete |
-| attributes | GET POST | name, is_variant boolean; attribute_id for adding a value |
+| attributes | GET POST PATCH DELETE | name, is_variant boolean; attribute_id for adding a value; PATCH/DELETE: id and optional kind (attribute or attribute_value), PATCH also name |
 | variants | GET POST PATCH DELETE | product_id, sku, price, optional barcode, attributes or attribute_values; id for update/delete |
 | warehouses | GET POST PATCH DELETE | name, address, city, district, postcode, phone, priority; id for update/delete |
 | stock | GET POST | variant_id, warehouse_id, quantity (absolute physical count) |
