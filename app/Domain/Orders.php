@@ -1,17 +1,88 @@
 <?php
 declare(strict_types=1);
 namespace KodPazar\Domain;
-use KodPazar\Core\Database;
-final class Orders {
-    private Database $db;public function __construct(Database $db){$this->db=$db;}
-    public function record(int $tenant,string $source,string $external,int $variant,int $warehouse,int $qty,string $price): int {
-        if($qty<1||$qty>100000||trim($external)==='') throw new \InvalidArgumentException('Geçersiz sipariş.');$price=Catalog::money($price);
-        return $this->db->transaction(function()use($tenant,$source,$external,$variant,$warehouse,$qty,$price){
+
+use KodPazar\Core\{Database,HttpError};
+
+final class Orders
+{
+    public function __construct(private Database $db) {}
+
+    public function record(int $tenant,string $source,string $external,int $variant,int $warehouse,int $qty,string $price): int
+    {
+        return $this->recordMany($tenant,$source,$external,[['variant_id'=>$variant,'warehouse_id'=>$warehouse,'quantity'=>$qty,'price'=>$price]],[],'paid');
+    }
+
+    public function recordMany(int $tenant,string $source,string $external,array $lines,array $details,string $status): int
+    {
+        $external=trim($external);
+        if($external===''||strlen($external)>190||$source===''||strlen($source)>100||!in_array($status,['paid','pending'],true)||count($lines)<1||count($lines)>100){
+            throw new \InvalidArgumentException('Geçersiz sipariş.');
+        }
+        $details=OrderData::normalize($details);
+        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
-            $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);if($existing) return (int)$existing['id'];
-            $this->db->execute('INSERT INTO orders(tenant_id,source,external_id,status,total) VALUES(?,?,?,\'paid\',CAST(? AS DECIMAL(14,2))*?)',[$tenant,$source,$external,$price,$qty]);$id=$this->db->id();
-            $this->db->execute('INSERT INTO order_items(tenant_id,order_id,variant_id,quantity,unit_price) VALUES(?,?,?,?,?)',[$tenant,$id,$variant,$qty,$price]);
-            (new Inventory($this->db))->change($tenant,$variant,$warehouse,-$qty,'order:'.$id);return $id;
+            $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);
+            if($existing)return (int)$existing['id'];
+            $normalized=[];$total=0;
+            foreach($lines as $line){
+                $variant=(int)($line['variant_id']??0);$warehouse=(int)($line['warehouse_id']??0);$qty=(int)($line['quantity']??0);
+                if($qty<1||$qty>100000)throw new \InvalidArgumentException('Geçersiz sipariş adedi.');
+                $item=$this->db->one('SELECT p.cost FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]);
+                if(!$item||!$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,$warehouse]))throw new HttpError(404,'Ürün veya depo bulunamadı.');
+                $unit=Money::minor($line['price']??'');$gross=Money::multiply($unit,$qty);$vat=Money::minor($line['vat_rate']??'0');
+                $tax=Money::includedVat($gross,$vat);
+                Money::multiply(Money::minor($item['cost']),$qty);
+                $total+=$gross;Money::decimal($total);
+                $normalized[]=['variant'=>$variant,'warehouse'=>$warehouse,'qty'=>$qty,'unit'=>Money::decimal($unit),'cost'=>$item['cost'],'vat'=>Money::decimal($vat),'tax'=>Money::decimal($tax)];
+            }
+            usort($normalized,static fn($a,$b)=>[$a['variant'],$a['warehouse']]<=>[$b['variant'],$b['warehouse']]);
+            $this->db->execute('INSERT INTO orders(tenant_id,source,external_id,status,total) VALUES(?,?,?,?,?)',[$tenant,$source,$external,$status,Money::decimal($total)]);
+            $id=$this->db->id();
+            $columns=array_keys($details);
+            $this->db->execute(
+                'INSERT INTO order_details(tenant_id,order_id,'.implode(',',$columns).',paid_at) VALUES(?,?,'.implode(',',array_fill(0,count($columns),'?')).',?)',
+                [$tenant,$id,...array_values($details),$status==='paid'?date('Y-m-d H:i:s'):null]
+            );
+            $inventory=new Inventory($this->db);$reservations=new Reservations($this->db);
+            foreach($normalized as $line){
+                $this->db->execute('INSERT INTO order_items(tenant_id,order_id,variant_id,quantity,unit_price) VALUES(?,?,?,?,?)',[$tenant,$id,$line['variant'],$line['qty'],$line['unit']]);
+                $itemId=$this->db->id();
+                $this->db->execute('INSERT INTO order_line_details(item_id,tenant_id,order_id,warehouse_id,unit_cost,vat_rate,vat_total,reserved) VALUES(?,?,?,?,?,?,?,?)',[$itemId,$tenant,$id,$line['warehouse'],$line['cost'],$line['vat'],$line['tax'],(int)($status==='pending')]);
+                if($status==='pending')$reservations->change($tenant,$line['variant'],$line['warehouse'],$line['qty']);
+                else $inventory->change($tenant,$line['variant'],$line['warehouse'],-$line['qty'],'order:'.$id);
+            }
+            return $id;
+        });
+    }
+
+    public function transition(int $tenant,int $id,string $action): void
+    {
+        if(!in_array($action,['pay','cancel'],true))throw new \InvalidArgumentException('Geçersiz sipariş işlemi.');
+        $this->db->transaction(function()use($tenant,$id,$action){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $order=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
+            if(!$order)throw new HttpError(404,'Sipariş bulunamadı.');
+            if(($action==='pay'&&$order['status']==='paid')||($action==='cancel'&&$order['status']==='cancelled'))return;
+            if(($action==='pay'&&$order['status']!=='pending')||($action==='cancel'&&!in_array($order['status'],['pending','paid'],true)))throw new HttpError(409,'Sipariş durumu işleme uygun değil.');
+            if($action==='cancel'&&($this->db->one('SELECT id FROM documents WHERE tenant_id=? AND order_id=?',[$tenant,$id])||$this->db->one('SELECT id FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$id])))throw new HttpError(409,'Belge veya gönderi işlemi bulunan sipariş önce uzlaştırılmalıdır.');
+            $items=$this->db->all('SELECT i.id,i.variant_id,i.quantity,d.warehouse_id,d.reserved FROM order_items i LEFT JOIN order_line_details d ON d.item_id=i.id AND d.tenant_id=i.tenant_id AND d.order_id=i.order_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.variant_id,d.warehouse_id,i.id',[$tenant,$id]);
+            if(!$items)throw new HttpError(409,'Sipariş kalemleri eksik.');
+            $inventory=new Inventory($this->db);$reservations=new Reservations($this->db);
+            foreach($items as $item){
+                if(!$item['warehouse_id'])throw new HttpError(409,'Eski siparişte depo bilgisi yok; otomatik stok işlemi yapılamaz.');
+                $variant=(int)$item['variant_id'];$warehouse=(int)$item['warehouse_id'];$qty=(int)$item['quantity'];
+                if($order['status']==='pending'){
+                    if(!(int)$item['reserved'])throw new HttpError(409,'Sipariş rezervasyonu eksik.');
+                    $this->db->execute('UPDATE order_line_details SET reserved=0 WHERE tenant_id=? AND item_id=?',[$tenant,$item['id']]);
+                    $reservations->change($tenant,$variant,$warehouse,-$qty);
+                    if($action==='pay')$inventory->change($tenant,$variant,$warehouse,-$qty,'order:'.$id);
+                }else{
+                    $inventory->change($tenant,$variant,$warehouse,$qty,'cancel:'.$id);
+                }
+            }
+            $this->db->execute('UPDATE orders SET status=? WHERE tenant_id=? AND id=?',[$action==='pay'?'paid':'cancelled',$tenant,$id]);
+            if($action==='pay')$this->db->execute('UPDATE order_details SET paid_at=NOW() WHERE tenant_id=? AND order_id=?',[$tenant,$id]);
         });
     }
 }

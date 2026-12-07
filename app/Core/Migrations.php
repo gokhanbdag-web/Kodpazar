@@ -8,7 +8,7 @@ final class Migrations
 
     private function definitions(): array
     {
-        return ['1.1.0-core' => KP_ROOT.'/db/migrations/1.1.0-core.sql'];
+        return ['1.1.0-core' => KP_ROOT.'/db/migrations/1.1.0-core.sql','1.2.0-core' => KP_ROOT.'/db/migrations/1.2.0-core.sql'];
     }
 
     public function pending(): array

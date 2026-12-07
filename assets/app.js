@@ -13,3 +13,23 @@ if (personal) {
   document.querySelectorAll('[name="mode"]').forEach((radio) => radio.addEventListener('change', update));
   update();
 }
+
+const orderForm = document.querySelector('[data-order-form]');
+if (orderForm) {
+  const lines = orderForm.querySelector('[data-order-lines]');
+  const template = orderForm.querySelector('[data-line-template]');
+  let index = 1;
+  orderForm.querySelector('[data-add-line]').addEventListener('click', () => {
+    if (lines.children.length >= 100) return;
+    const fragment = template.content.cloneNode(true);
+    fragment.querySelectorAll('[name]').forEach((input) => {
+      input.name = input.name.replace('__INDEX__', String(index));
+    });
+    index += 1;
+    lines.append(fragment);
+  });
+  lines.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove-line]');
+    if (button && lines.children.length > 1) button.closest('[data-order-line]').remove();
+  });
+}

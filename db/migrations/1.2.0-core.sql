@@ -1,0 +1,37 @@
+CREATE TABLE IF NOT EXISTS order_details (
+    tenant_id BIGINT UNSIGNED NOT NULL,
+    order_id BIGINT UNSIGNED NOT NULL,
+    customer_name VARCHAR(180) NOT NULL DEFAULT '',
+    customer_email VARCHAR(190) NOT NULL DEFAULT '',
+    customer_phone VARCHAR(60) NOT NULL DEFAULT '',
+    tax_number VARCHAR(32) NOT NULL DEFAULT '',
+    tax_office VARCHAR(120) NOT NULL DEFAULT '',
+    billing_address TEXT NOT NULL,
+    shipping_address TEXT NOT NULL,
+    shipping_city VARCHAR(120) NOT NULL DEFAULT '',
+    shipping_district VARCHAR(120) NOT NULL DEFAULT '',
+    shipping_postcode VARCHAR(20) NOT NULL DEFAULT '',
+    shipping_country CHAR(2) NOT NULL DEFAULT 'TR',
+    shipping_desi DECIMAL(10,2) NOT NULL DEFAULT 0,
+    shipping_weight DECIMAL(10,3) NOT NULL DEFAULT 0,
+    commission DECIMAL(14,2) NOT NULL DEFAULT 0,
+    shipping_cost DECIMAL(14,2) NOT NULL DEFAULT 0,
+    other_cost DECIMAL(14,2) NOT NULL DEFAULT 0,
+    paid_at DATETIME NULL,
+    PRIMARY KEY(tenant_id,order_id),
+    FOREIGN KEY(tenant_id,order_id) REFERENCES orders(tenant_id,id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS order_line_details (
+    item_id BIGINT UNSIGNED PRIMARY KEY,
+    tenant_id BIGINT UNSIGNED NOT NULL,
+    order_id BIGINT UNSIGNED NOT NULL,
+    warehouse_id BIGINT UNSIGNED NOT NULL,
+    unit_cost DECIMAL(14,2) NOT NULL,
+    vat_rate DECIMAL(5,2) NOT NULL,
+    vat_total DECIMAL(14,2) NOT NULL,
+    reserved TINYINT NOT NULL DEFAULT 0,
+    FOREIGN KEY(item_id) REFERENCES order_items(id),
+    FOREIGN KEY(tenant_id,order_id) REFERENCES orders(tenant_id,id),
+    FOREIGN KEY(tenant_id,warehouse_id) REFERENCES warehouses(tenant_id,id),
+    INDEX(tenant_id,order_id,reserved)
+) ENGINE=InnoDB;

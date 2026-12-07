@@ -55,4 +55,16 @@ check($denied,'cross-tenant staff assignment rejected');
 $foreignRole=$roles->save(2,0,'Other role',['catalog.read']);
 try{$roles->assign(1,$staff,$foreignRole);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'cross-tenant role assignment rejected');
+
+$before=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity'];
+$pending=$orders->recordMany(1,'manual','P2',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'120','vat_rate'=>'20'],['variant_id'=>$v,'warehouse_id'=>2,'quantity'=>1,'price'=>'60','vat_rate'=>'20']],['customer_name'=>'Test customer','billing_address'=>'Test address'],'pending');
+check($db->one('SELECT total FROM orders WHERE id=?',[$pending])['total']==='180.00','multi-line totals');
+check((int)$db->one('SELECT reserved FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['reserved']===1,'pending order reserves stock');
+try{$reservations->adjust(1,$v,1,-1);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'manual release cannot steal order reservation');
+$orders->transition(1,$pending,'pay');$orders->transition(1,$pending,'pay');
+check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$before-1,'payment decreases stock once');
+$orders->transition(1,$pending,'cancel');$orders->transition(1,$pending,'cancel');
+check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$before,'cancellation restores stock once');
+check($db->one('SELECT SUM(vat_total) n FROM order_line_details WHERE tenant_id=1 AND order_id=?',[$pending])['n']==='30.00','tax snapshot');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');$manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');echo "MySQL integration suite passed: $mode\n";

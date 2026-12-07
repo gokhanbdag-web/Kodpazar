@@ -14,6 +14,10 @@ final class Fulfillment {
         if(!$allowed)throw new HttpError(403,'Bağlantı yetkisi bulunamadı.');
         $this->db->transaction(function()use($tenant,$connection,$order,$kind,$table,$operation){
             if(!$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND id=? AND status=\'paid\' FOR UPDATE',[$tenant,$order]))throw new HttpError(404,'Ödenmiş sipariş bulunamadı.');
+            $details=$this->db->one('SELECT * FROM order_details WHERE tenant_id=? AND order_id=?',[$tenant,$order]);
+            if(!$details||$details['customer_name']==='')throw new HttpError(422,'Sipariş müşteri bilgileri eksik.');
+            if($table==='documents'&&($details['billing_address']===''||($kind==='e_invoice'&&$details['tax_number']==='')))throw new HttpError(422,'Fatura adresi veya vergi bilgileri eksik.');
+            if($table==='shipments'&&($details['shipping_address']===''||$details['shipping_city']===''||$details['shipping_district']===''||$details['customer_phone']===''||((float)$details['shipping_desi']<=0&&(float)$details['shipping_weight']<=0)))throw new HttpError(422,'Gönderi adresi, telefon veya ölçü bilgileri eksik.');
             $existing=$table==='documents'?$this->db->one('SELECT id FROM documents WHERE tenant_id=? AND order_id=? AND kind=?',[$tenant,$order,$kind]):$this->db->one('SELECT id FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$order]);if($existing)throw new HttpError(409,'Bu sipariş için işlem zaten oluşturulmuş.');
             if($table==='documents')$this->db->execute('INSERT INTO documents(tenant_id,connection_id,order_id,kind) VALUES(?,?,?,?)',[$tenant,$connection,$order,$kind]);else $this->db->execute('INSERT INTO shipments(tenant_id,connection_id,order_id) VALUES(?,?,?)',[$tenant,$connection,$order]);$id=$this->db->id();
             $payload=json_encode(['record_id'=>$id,'order_id'=>$order,'kind'=>$kind],JSON_THROW_ON_ERROR);$key=hash('sha256',$tenant.'|'.$operation.'|'.$order.'|'.$kind);

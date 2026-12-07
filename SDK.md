@@ -33,3 +33,7 @@ Başarısız veya belirsiz dış işlemde exception atın. Gerçek API çağrıl
 ## Stok ve fiyat değişiklikleri
 
 Modül manifestinde `sync_stock` ve/veya `sync_price` yeteneği bildirilirse etkin ve yayında olan ilgili mağaza listeleri için Core otomatik iş oluşturur. Payload, güncel `product`, `variants`, `external_id`, `price_override`, `product_id` ve `mappings` alanlarını içerir. Adaptör yalnızca uzak güncellemenin tamamlandığı doğrulanınca `{"status":"completed"}` döndürür. Belirsiz sonuçlar incelemeye alınır; kör yeniden deneme yapılmaz. Pasif dönemde kaçan değişikliklerin yeniden senkronizasyonu henüz tamamlanmadı.
+
+## Sipariş veri sözleşmesi
+
+Belge ve gönderi işleri artık `details` (müşteri, vergi bilgileri, fatura/teslimat adresi, ölçüler, maliyet alanları) ve her `items` satırında `warehouse_id`, `vat_rate`, `vat_total` içerir. Satış birim fiyatları KDV dahildir. Eksik zorunlu adres veya müşteri alanları olan siparişler iş kuyruğuna alınmaz. Mükellef sorgulama ve sağlayıcıya özgü yasal belge doğrulaması henüz tamamlanmamıştır.

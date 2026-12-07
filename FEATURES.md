@@ -34,9 +34,10 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Kategori/marka eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma; otomatik uzak kategori keşfi henüz yok |
 | Depo bazlı stok ve hareket kayıtları | Kodlandı | Transaction ve satır kilidi |
 | Depolar arası transfer | Kodlandı | Stok düşme/artma tek transaction |
-| Stok rezervasyonu | Kısmi | Kilitli manuel rezervasyon ve bırakma; sipariş bazlı rezervasyon yaşam döngüsü eksik |
+| Stok rezervasyonu | Kodlandı | Manuel rezervasyon, sipariş bazlı rezervasyon, ödeme/iptal ve manuel serbest bırakmada sipariş rezervasyonu koruması |
 | Manuel ödenmiş sipariş ve stok düşümü | Kodlandı | Tek satır, tekrar sipariş anahtarı; DB testi yazıldı |
-| Çok kalemli sipariş, adres, müşteri, vergi, iade, iptal | Planlandı | |
+| Çok kalemli sipariş, adres, müşteri, vergi, ödeme ve iptal | Kodlandı | KDV dahil satır tutarı, anlık maliyet, depo bazlı rezervasyon, idempotent ödeme/iptal; dış belge/gönderi bulunan siparişler bloke |
+| Kısmi iade ve dış kanal iade süreçleri | Planlandı | |
 | Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; pasif dönem sonrası yeniden senkronizasyon ve uzak API doğrulaması eksik |
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
 | Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Planlandı | |
@@ -46,8 +47,8 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Modül güncelleme ve kaldırma | Kısmi | Yeni sürüm, pasif zorunlu; rollback ve migration yok |
 | Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri; gerçek DB testleri bekliyor |
 | Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Manifestten; gerçek bağlantı doğrulama/düzenleme eksik |
-| Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Temel belge oluşturma isteği, mükellef/vergi/UBL/PDF henüz yok |
-| Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Temel gönderi isteği, adres/desi/barkod/takip detayları yok |
+| Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; mükellef sorgusu, UBL/PDF ve durum yönetimi eksik |
+| Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; barkod, takip ve iade süreci eksik |
 | Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu; DB testleri bekliyor |
 | Dinamik modül dashboard kartları | Yerel test / Kodlandı | Bağlantı, iş, hata sayıları; sağlayıcı özel rapor SDK yok |
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Planlandı | |

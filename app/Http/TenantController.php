@@ -39,7 +39,13 @@ final class TenantController {
         if($route==='products'){$id=(new Catalog($db,$this->config))->create($t,$p);$targets=$p['targets']??[];if($targets)(new Publishing($db,$this->registry))->queue($t,$id,$targets,$p['prices']??[]);return [];}
         if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='variant-update')$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p);elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
         if($route==='inventory'){$stock=new Inventory($db);if($action==='reserve'||$action==='release'){ $quantity=(int)$p['quantity'];if($quantity<1)throw new \InvalidArgumentException('Miktar pozitif olmalıdır.');(new Reservations($db))->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],$action==='reserve'?$quantity:-$quantity);return [];}if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}
-        if($route==='orders'){(new Orders($db))->record($t,'manual',(string)$p['external_id'],(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['quantity'],(string)$p['price']);return [];}
+        if($route==='orders'){
+            $orders=new Orders($db);
+            if(in_array($action,['pay','cancel'],true))$orders->transition($t,(int)$p['id'],$action);
+            elseif($action==='create')$orders->recordMany($t,'manual',(string)$p['external_id'],$p['lines']??[],$p,(string)($p['status']??'pending'));
+            else throw new HttpError(405,'İşlem desteklenmiyor.');
+            return [];
+        }
         if($route==='modules'){$this->registry->toggle($t,(string)$p['module_id'],$action==='activate');return [];}
         if($route==='company'){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Firma adı zorunlu.');$db->execute('UPDATE tenants SET name=? WHERE id=?',[$name,$t]);return [];}
         if($route==='staff'){
