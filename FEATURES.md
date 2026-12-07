@@ -109,7 +109,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Depo/stok | Mağazalara münhasır fiziksel stok tahsisi (mağaza stok üst sınırı hazır) |
 | Sipariş | Nihai parçalı gönderi görsel/işlevsel kabul |
 | İade | İade faturası ilişkilendirme |
-| Pazaryeri ortak altyapısı | Otomatik içe alma kuralları; keşif/eşleştirme ve soru-cevap/kampanya nihai görsel kabulü |
+| Pazaryeri ortak altyapısı | Keşif/eşleştirme, otomatik aktarım ve soru-cevap/kampanya nihai görsel/işlevsel kabulü |
 | E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
 | Kargo | Fiyat/desi karşılaştırma, kapıda ödeme, maliyet ve performans |
 | Finans | Genel tahsilat ve ödeme yönetimi |
@@ -192,3 +192,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Parçalı gönderi: ödenmiş sipariş kalemlerine paket bazlı miktar/ölçü tahsisi, tam gönderiyle çakışma engeli, doğrulanmış taşıyıcı durum ve iptal, ayrı takip ve etiket. İptal doğrulanınca paket tahsisi bırakılır; stok yeniden düşülmez. PDF/PNG/ZPL etiket arşivi ve en fazla 50 etiketi ZIP olarak indirme. ZPL doğrudan yazıcıda çalıştırılmaz. CI sonucu ayrıca doğrulanır.
 
 - Pazaryeri ortak kayıt sözleşmeleri: uzak kategori/marka keşfi, yerel seçimle eşleştirme, kampanya tarih/durum modeli, müşteri soru/yanıt işlemi (doğrulanmış sonuç), uzak iade durumu ve yerel talep bağlantısı; fiziksel iade veya para iadesi otomatik kabul edilmez. Sağlayıcı hakediş/tahsilat aktarımı ve idempotent yerel mutabakat, manuel kayıtla çakışmada inceleme. Zamanlanmış sorgu desteği. Gerçek modül kullanılmadı; CI sonucu ayrıca doğrulanır.
+
+- Mağazaya özgü isteğe bağlı otomatik içe alma: ürün için yalnız SKU eşleştirme veya yeni oluşturma/eşleştirme; sipariş için seçilen depoya aktarım. Varsayılan manuel inceleme, mevcut ürün fiyat/stok üzerine yazılmaz. Uyuşmazlık ve doğrulama hatası incelemeye bırakılır, başarısız kalem işlemi geri alınır. CI sonucu ayrıca doğrulanır.

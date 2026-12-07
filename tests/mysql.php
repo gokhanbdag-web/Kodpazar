@@ -507,6 +507,28 @@ $stageRemote('import_settlements',[['external_id'=>'remote-settlement-1','order_
 $remoteSettlement=$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='settlement'");
 $settled=$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id']);
 check($settled===$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'])&&$db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settled])['paid_amount']==='17.50','remote settlement reconciliation idempotent');
+$manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);
+$manifest['capabilities']=array_values(array_unique(array_merge($manifest['capabilities'],['import_products','import_orders'])));
+$db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
+$policies=new \KodPazar\Domain\InboundPolicies($db,$config,$registry);
+$policies->save(1,'fixture-module',(int)$targets[0],'product','match',0);
+$stageInbound=function(string $operation,array $record)use($db,$inbound,$targets){
+    $id=$inbound->queue(1,'fixture-module',(int)$targets[0],$operation==='import_products'?'products':'orders');
+    $job=$db->one('SELECT * FROM jobs WHERE id=?',[$id]);
+    $db->transaction(function()use($db,$inbound,$job,$record){$inbound->stage($job,['status'=>'completed','records'=>[$record]]);$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);});
+};
+$stageInbound('import_products',['external_id'=>'auto-missing','sku'=>'AUTO-MISSING','name'=>'Missing','price'=>'8.00']);
+$auto=$db->one("SELECT id,status FROM inbound_records WHERE tenant_id=1 AND external_id='auto-missing'");
+check($auto['status']==='pending'&&(bool)$db->one('SELECT reason FROM inbound_policy_errors WHERE record_id=?',[$auto['id']]),'unmatched auto product stays in review');
+$policies->save(1,'fixture-module',(int)$targets[0],'product','create_or_match',0);
+$stageInbound('import_products',['external_id'=>'auto-missing','sku'=>'AUTO-MISSING','name'=>'Created automatically','price'=>'8.00','cost'=>'4.00']);
+check($db->one("SELECT status FROM inbound_records WHERE tenant_id=1 AND external_id='auto-missing'")['status']==='applied','explicit product policy applies');
+$policies->save(1,'fixture-module',(int)$targets[0],'order','auto',1);
+$stageInbound('import_orders',['external_id'=>'auto-order','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']],'details'=>[]]);
+check((bool)$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-order'"),'explicit order policy applies');
+$policies->save(1,'fixture-module',(int)$targets[0],'order','review',0);
+$stageInbound('import_orders',['external_id'=>'auto-off','status'=>'pending','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']]]);
+check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-off'"),'disabled order policy stays in review');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 check($breakdown->stores(1,'2000-01-01','2099-01-01')===[]&&$receipts->rows(1)===[],'inactive provider financial details hidden');
 $db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');

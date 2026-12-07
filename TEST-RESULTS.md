@@ -31,3 +31,6 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 
 - 78c287a: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47913941544), dört matris; bakım ve denetim saklama.
 - 4af3563: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47914306054), dört matris; modül bağımlılıkları. Yedekleme commit'i ayrı doğrulanır.
+
+- 805236c: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47915115585), dört matris; şifreli yedek ve yeni hedefe geri yükleme.
+- db1c060: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47915781002), dört matris; parçalı gönderi ve etiketler.

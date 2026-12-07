@@ -32,6 +32,7 @@ final class Inbound
         if(!in_array($job['operation'],['import_products','import_orders'],true))return;
         if(($result['status']??null)!=='completed'||!is_array($result['records']??null)||count($result['records'])>100)throw new \RuntimeException('Geçersiz aktarım yanıtı.');
         $kind=$job['operation']==='import_products'?'product':'order';
+        $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$job['tenant_id']]);
         foreach($result['records'] as $row){
             if(!is_array($row)||!is_string($row['external_id']??null)||trim($row['external_id'])===''||strlen($row['external_id'])>190)throw new \RuntimeException('Geçersiz uzak kayıt kimliği.');
             $payload=json_encode($row,JSON_THROW_ON_ERROR);
@@ -45,6 +46,7 @@ final class Inbound
             }
             // A subsequent pull never overwrites a confirmed local mapping.
             $this->db->execute("INSERT INTO inbound_records(tenant_id,connection_id,kind,external_id,payload) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE payload=IF(status='pending',VALUES(payload),payload)",[$job['tenant_id'],$job['connection_id'],$kind,$row['external_id'],$payload]);
+            (new InboundPolicies($this->db,$this->config,$this->registry))->attempt((int)$job['tenant_id'],(int)$job['connection_id'],$kind,$row['external_id']);
         }
         $cursor=$result['next_cursor']??'';
         if(!is_string($cursor)||strlen($cursor)>500)throw new \RuntimeException('Geçersiz sayfalama anahtarı.');
@@ -53,7 +55,7 @@ final class Inbound
 
     public function rows(int $tenant,string $module): array
     {
-        return $this->db->all('SELECT i.id,i.connection_id,i.kind,i.external_id,i.payload,i.status,i.local_id,c.name account FROM inbound_records i JOIN connections c ON c.tenant_id=i.tenant_id AND c.id=i.connection_id WHERE i.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY i.id DESC LIMIT 200',[$tenant,$module]);
+        return $this->db->all('SELECT i.id,i.connection_id,i.kind,i.external_id,i.payload,i.status,i.local_id,e.reason policy_error,c.name account FROM inbound_records i LEFT JOIN inbound_policy_errors e ON e.record_id=i.id JOIN connections c ON c.tenant_id=i.tenant_id AND c.id=i.connection_id WHERE i.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY i.id DESC LIMIT 200',[$tenant,$module]);
     }
 
     public function apply(int $tenant,string $module,int $id,int $warehouse=0,int $existing=0): int
@@ -110,6 +112,7 @@ final class Inbound
                 $local=(new Orders($this->db))->recordMany($tenant,'connection:'.$row['connection_id'],$row['external_id'],$lines,is_array($data['details']??null)?$data['details']:[],(string)($data['status']??'pending'));
             }
             $this->db->execute("UPDATE inbound_records SET status='applied',local_id=? WHERE tenant_id=? AND id=?",[$local,$tenant,$id]);
+            $this->db->execute('DELETE FROM inbound_policy_errors WHERE record_id=?',[$id]);
             return $local;
         });
     }

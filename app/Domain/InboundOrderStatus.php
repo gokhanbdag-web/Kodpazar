@@ -18,6 +18,9 @@ final class InboundOrderStatus
         if(!$local||$local['external_id']!==($record['external_id']??null))throw new \RuntimeException('Order identity mismatch.');
         $status=$record['status']??null;
         if(!in_array($status,['pending','paid','cancelled'],true))throw new \RuntimeException('Unsupported remote order state.');
+        $discount=Money::minor($record['details']['discount']??'0');
+        $localDiscount=Money::minor($this->db->one('SELECT COALESCE(SUM(discount),0) n FROM order_line_adjustments WHERE tenant_id=? AND order_id=?',[$tenant,$order])['n']);
+        if($discount!==$localDiscount)throw new \RuntimeException('Remote discount differs from local order.');
         if($local['status']===$status)return;
         if($local['status']==='cancelled'||($local['status']==='paid'&&$status==='pending'))throw new \RuntimeException('Remote order state regressed.');
         $remote=$record['lines']??null;
