@@ -28,7 +28,7 @@ final class OrderController extends TenantContext
         if($route==='returns'){
             $requests=new \KodPazar\Domain\ReturnRequests($db);
             if($action==='create')$requests->create($t,(int)$p['item_id'],(int)$p['quantity'],(string)$p['reason'],(string)($p['description']??''));
-            else $requests->advance($t,(int)$p['id'],(int)$this->user['id'],$action,($p['restock']??'')==='1',(string)($p['reference']??''));
+            else $requests->advance($t,(int)$p['id'],(int)$this->user['id'],$action,($p['restock']??'')==='1',(string)($p['reference']??''),isset($p['refund_amount'])?(string)$p['refund_amount']:null);
             return [];
         }
         if($route==='orders'){
@@ -41,7 +41,7 @@ final class OrderController extends TenantContext
                 $item=(int)($p['item_id']??0);
                 $line=$db->one('SELECT order_id FROM order_items WHERE tenant_id=? AND id=?',[$t,$item]);
                 if(!$line)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
-                (new \KodPazar\Domain\OrderReturns($db))->record($t,(int)$line['order_id'],$item,(int)($p['quantity']??0),($p['restock']??'')==='1',(string)($p['reference']??''));
+                (new \KodPazar\Domain\OrderReturns($db))->record($t,(int)$line['order_id'],$item,(int)($p['quantity']??0),($p['restock']??'')==='1',(string)($p['reference']??''),null,isset($p['refund_amount'])?(string)$p['refund_amount']:null);
             }
             elseif(in_array($action,['pay','cancel'],true))$orders->transition($t,(int)$p['id'],$action);
             elseif($action==='create')$orders->recordMany($t,'manual',(string)$p['external_id'],$p['lines']??[],$p,(string)($p['status']??'pending'));

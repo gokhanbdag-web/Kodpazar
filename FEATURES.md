@@ -106,9 +106,9 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Grup | Kalan işler |
 |---|---|
 | Katalog | Zengin metin editörü |
-| Depo/stok | Mağazaya özel tahsis; bağımsız manuel stok rezervasyonlarına süre tanımı |
+| Depo/stok | Mağazaya özel tahsis |
 | Sipariş | parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
-| İade | Kısmi tutar iadesi, sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
+| İade | Sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
 | Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, kalıcı otomatik marj/komisyon kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
 | E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, sağlayıcıdan mükellef doğrulamasına dayalı otomatik belge seçimi |
 | Kargo | Fiyat/desi karşılaştırma, toplu etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
@@ -163,3 +163,6 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Yerel manuel/API bekleyen siparişler için isteğe bağlı 5–10080 dakika rezervasyon süresi, worker ile atomik iptal ve stok rezervasyonunun serbest bırakılması; ödeme/iptal durumunda süre kaydı temizlenir. Dış pazaryeri siparişleri otomatik iptal edilmez, ayrı manuel stok rezervasyonları süresiz kalır. Worker düzenli çalışmalıdır. CI sonucu ayrı doğrulanır.
 
 - Oturum tablosu nedeniyle eski kimlik bilgisi fixture'ı yeni kayıtlı oturum sözleşmesine uyarlandı; başka firmaya parola sıfırlama yasağı, hedef 2FA'nın korunması ve oturum iptali için testler eklendi.
+
+- Bağımsız süreli manuel stok rezervasyonu (5–10080 dakika), kayıt bazlı bırakma ve worker ile sona erme; süresiz ve sipariş rezervasyonlarından ayrı koruma. Fiziksel stok değişmez.
+- Doğrulanmış kısmi tutarlı ürün iadesi: seçilen iade adedinin tutarını aşamaz, gerçek iade tutarı üzerinden KDV düzeltmesi, referans tekrarı kontrolü. Aynı adet ikinci kez iade edilemez; bağımsız bedel düzeltmeleri ve indirim dağıtımı açık. CI doğrulaması son commit için gereklidir.

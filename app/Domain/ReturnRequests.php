@@ -31,9 +31,9 @@ final class ReturnRequests
         });
     }
 
-    public function advance(int $tenant,int $id,int $user,string $action,bool $restock,string $reference=''): void
+    public function advance(int $tenant,int $id,int $user,string $action,bool $restock,string $reference='',?string $amount=null): void
     {
-        $this->db->transaction(function()use($tenant,$id,$user,$action,$restock,$reference){
+        $this->db->transaction(function()use($tenant,$id,$user,$action,$restock,$reference,$amount){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $r=$this->db->one('SELECT * FROM return_requests WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$r)throw new HttpError(404,'İade talebi bulunamadı.');
@@ -45,7 +45,7 @@ final class ReturnRequests
                 (new DamagedInventory($this->db))->receiveReturn($tenant,$id,(int)$line['variant_id'],(int)$line['warehouse_id'],(int)$r['quantity']);
             }
             $resolution=null;
-            if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference,$id);
+            if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference,$id,$amount);
             $this->db->execute('UPDATE return_requests SET status=?,restock=?,resolution_id=? WHERE tenant_id=? AND id=?',[$next,$next==='received'?(int)$restock:$r['restock'],$resolution,$tenant,$id]);
             (new OrderOperations($this->db))->history($tenant,(int)$r['order_id'],$user,'return.request',$id.' · '.$next);
         });

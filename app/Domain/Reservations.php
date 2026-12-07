@@ -28,6 +28,7 @@ final class Reservations
             'SELECT COALESCE(SUM(i.quantity),0) n FROM order_line_details d JOIN order_items i ON i.id=d.item_id AND i.tenant_id=d.tenant_id AND i.order_id=d.order_id WHERE d.tenant_id=? AND i.variant_id=? AND d.warehouse_id=? AND d.reserved=1',
             $keys
         )['n'];
+        $protected+=(int)$this->db->one('SELECT COALESCE(SUM(quantity),0) n FROM manual_reservations WHERE tenant_id=? AND variant_id=? AND warehouse_id=? AND released_at IS NULL',$keys)['n'];
         if($next<$protected||$next>(int)$row['quantity'])throw new HttpError(422,'Rezervasyon miktarı stok veya sipariş rezervasyonu sınırını aşıyor.');
         $this->db->execute('UPDATE inventory SET reserved=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$keys]);
         (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');

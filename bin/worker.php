@@ -8,6 +8,7 @@ $lock=fopen(Config::directory().'/worker.lock','c');if(!$lock||!flock($lock,LOCK
 $db=new Database($config);
 if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())exit("Run migrations first\n");
 (new \KodPazar\Domain\ReservationExpiry($db))->tick();
+(new \KodPazar\Domain\ManualReservations($db))->tick();
 (new \KodPazar\Modules\Schedules($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
 $worker=new Worker($db,$config);
 for($i=0;$i<100&&$worker->runOne();$i++){}

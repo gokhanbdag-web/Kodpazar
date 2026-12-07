@@ -602,6 +602,21 @@ $pendingPaid=$orders->recordMany(2,'manual','EXPIRY-PAID-FIXTURE',[['variant_id'
 $orders->transition(2,$pendingPaid,'pay');
 check(!$db->one('SELECT order_id FROM order_reservation_deadlines WHERE tenant_id=2 AND order_id=?',[$pendingPaid]),'payment clears reservation deadline');
 check(!$expiry->due(2,$pendingPaid),'paid order never expired');
+$manual=new \KodPazar\Domain\ManualReservations($db);
+$beforeTimed=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av]);
+$timed=$manual->create(2,$av,3,1,5);
+try{(new \KodPazar\Domain\Reservations($db))->adjust(2,$av,3,-1);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'generic release cannot consume timed reserve');
+check(!$manual->release(2,$timed,true),'timed reserve not due');
+$db->execute('UPDATE manual_reservations SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE id=?',[$timed]);
+check($manual->tick()===1&&$manual->tick()===0,'timed reserve expired once');
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])===$beforeTimed,'timed reserve leaves physical stock unchanged');
+$refundItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=2 AND order_id=?',[$pendingPaid])['id'];
+try{$returnService->record(2,$pendingPaid,$refundItem,1,false,'refund-cap',null,'16.00');$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'refund amount exceeds line ceiling');
+$partial=$returnService->record(2,$pendingPaid,$refundItem,1,false,'partial-value',null,'5.50');
+check($db->one('SELECT refund_amount FROM order_returns WHERE id=?',[$partial])['refund_amount']==='5.50','confirmed partial refund amount stored');
+check($partial===$returnService->record(2,$pendingPaid,$refundItem,1,false,'partial-value',null,'5.50'),'partial refund idempotent');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

@@ -12,16 +12,17 @@ final class OrderReturns
      * Record an externally confirmed refund. This does not move money or issue a tax document.
      * Stock is restored only if the operator confirms the item was physically received.
      */
-    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference,?int $request=null): int
+    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference,?int $request=null,?string $amount=null): int
     {
         $reference=trim($reference);
         if($quantity<1||$reference===''||strlen($reference)>190)throw new \InvalidArgumentException('İade miktarı ve doğrulama referansı gerekli.');
-        return $this->db->transaction(function()use($tenant,$order,$item,$quantity,$restock,$reference,$request){
+        return $this->db->transaction(function()use($tenant,$order,$item,$quantity,$restock,$reference,$request,$amount){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $previous=$this->db->one('SELECT * FROM order_returns WHERE tenant_id=? AND reference=?',[$tenant,$reference]);
             if($previous){
                 if($request!==null)throw new HttpError(409,'İade referansı önceden kullanıldı.');
                 if((int)$previous['order_id']!==$order||(int)$previous['item_id']!==$item||(int)$previous['quantity']!==$quantity||(bool)$previous['restocked']!==$restock)throw new HttpError(409,'İade referansı farklı bir işlemde kullanılmış.');
+                if($amount!==null&&$amount!==''&&Money::minor($amount)!==Money::minor($previous['refund_amount']))throw new HttpError(409,'İade referansı farklı tutarla kullanılmış.');
                 return (int)$previous['id'];
             }
             $current=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]);
@@ -31,8 +32,11 @@ final class OrderReturns
             $returned=(int)$this->db->one('SELECT COALESCE(SUM(quantity),0) n FROM order_returns WHERE tenant_id=? AND order_id=? AND item_id=?',[$tenant,$order,$item])['n'];
             $pending=(int)$this->db->one("SELECT COALESCE(SUM(quantity),0) n FROM return_requests WHERE tenant_id=? AND item_id=? AND status IN ('requested','approved','received') AND id<>?",[$tenant,$item,$request??0])['n'];
             if($quantity>(int)$line['quantity']-$returned-$pending)throw new HttpError(422,'İade miktarı kalan sipariş adedinden fazla.');
-            $unit=Money::minor($line['unit_price']);$refund=Money::multiply($unit,$quantity);$rate=Money::minor($line['vat_rate']);
-            $previousGross=$returned?Money::multiply($unit,$returned):0;
+            $unit=Money::minor($line['unit_price']);$maximum=Money::multiply($unit,$quantity);
+            $refund=$amount===null||$amount===''?$maximum:Money::minor($amount);
+            if($refund>$maximum)throw new HttpError(422,'İade tutarı iade edilen kalemin tutarını aşamaz.');
+            $rate=Money::minor($line['vat_rate']);
+            $previousGross=Money::minor($this->db->one('SELECT COALESCE(SUM(refund_amount),0) n FROM order_returns WHERE tenant_id=? AND order_id=? AND item_id=?',[$tenant,$order,$item])['n']);
             $vat=Money::includedVat($previousGross+$refund,$rate)-Money::includedVat($previousGross,$rate);
             $cost=$restock?Money::multiply(Money::minor($line['unit_cost']),$quantity):0;
             $this->db->execute('INSERT INTO order_returns(tenant_id,order_id,item_id,quantity,refund_amount,vat_adjustment,recovered_cost,restocked,reference) VALUES(?,?,?,?,?,?,?,?,?)',[$tenant,$order,$item,$quantity,Money::decimal($refund),Money::decimal($vat),Money::decimal($cost),(int)$restock,$reference]);
