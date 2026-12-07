@@ -36,6 +36,13 @@ final class Inbound
             if(!is_array($row)||!is_string($row['external_id']??null)||trim($row['external_id'])===''||strlen($row['external_id'])>190)throw new \RuntimeException('Geçersiz uzak kayıt kimliği.');
             $payload=json_encode($row,JSON_THROW_ON_ERROR);
             if(strlen($payload)>262144)throw new \RuntimeException('Uzak kayıt çok büyük.');
+            if($kind==='order'){
+                $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$job['tenant_id']]);
+                $existing=$this->db->one("SELECT local_id,status FROM inbound_records WHERE tenant_id=? AND connection_id=? AND kind='order' AND external_id=? FOR UPDATE",[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
+                if($existing&&$existing['status']==='applied'){
+                    (new InboundOrderStatus($this->db))->synchronize((int)$job['tenant_id'],(int)$job['connection_id'],(int)$existing['local_id'],$row);
+                }
+            }
             // A subsequent pull never overwrites a confirmed local mapping.
             $this->db->execute("INSERT INTO inbound_records(tenant_id,connection_id,kind,external_id,payload) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE payload=IF(status='pending',VALUES(payload),payload)",[$job['tenant_id'],$job['connection_id'],$kind,$row['external_id'],$payload]);
         }
@@ -69,8 +76,28 @@ final class Inbound
                     if($this->db->one('SELECT id FROM products WHERE tenant_id=? AND sku=?',[$tenant,$sku]))throw new HttpError(409,'Bu SKU mevcut. Ürünü açıkça seçerek eşleştirin.');
                     $local=(new Catalog($this->db,$this->config))->create($tenant,['sku'=>$sku,'name'=>$data['name']??'','barcode'=>$data['barcode']??'','price'=>$data['price']??'','cost'=>$data['cost']??'0','description'=>$data['description']??'']);
                 }
+                $variants=$data['variants']??[];
+                if(!is_array($variants)||count($variants)>100)throw new HttpError(422,'Geçersiz varyasyon listesi.');
+                $seen=[];
+                foreach($variants as $variant){
+                    if(!is_array($variant)||!is_string($variant['sku']??null)||trim($variant['sku'])===''||isset($seen[$variant['sku']]))throw new HttpError(422,'Geçersiz veya tekrar eden varyasyon SKU.');
+                    $seen[$variant['sku']]=true;
+                    $localVariant=$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND sku=?',[$tenant,$local,$variant['sku']]);
+                    if($existing){
+                        if(!$localVariant)throw new HttpError(422,'Mevcut ürünün varyasyon SKU bilgisi eşleşmiyor.');
+                        continue;
+                    }
+                    $attributes=$variant['attributes']??[];
+                    if(!is_array($attributes))throw new HttpError(422,'Geçersiz varyasyon nitelikleri.');
+                    $input=['sku'=>$variant['sku'],'barcode'=>$variant['barcode']??'','price'=>$variant['price']??$data['price'],'attributes'=>json_encode($attributes,JSON_THROW_ON_ERROR)];
+                    $catalog=new Catalog($this->db,$this->config);
+                    if($localVariant)$catalog->updateVariant($tenant,$local,(int)$localVariant['id'],$input);
+                    else $catalog->addVariant($tenant,$local,$input);
+                }
                 $listing=$this->db->one('SELECT external_id FROM listings WHERE tenant_id=? AND product_id=? AND connection_id=?',[$tenant,$local,$row['connection_id']]);
                 if($listing&&$listing['external_id']!==$row['external_id'])throw new HttpError(409,'Ürünün farklı bir uzak kaydı bulunmaktadır.');
+                $duplicate=$this->db->one('SELECT product_id FROM listings WHERE tenant_id=? AND connection_id=? AND external_id=? AND product_id<>?',[$tenant,$row['connection_id'],$row['external_id'],$local]);
+                if($duplicate)throw new HttpError(409,'Uzak ürün başka bir yerel ürüne bağlı.');
                 if(!$listing)$this->db->execute("INSERT INTO listings(tenant_id,product_id,connection_id,status,external_id) VALUES(?,?,?,'published',?)",[$tenant,$local,$row['connection_id'],$row['external_id']]);
             }else{
                 if(!$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,$warehouse]))throw new HttpError(422,'Geçerli depo seçiniz.');

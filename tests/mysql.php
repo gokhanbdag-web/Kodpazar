@@ -160,6 +160,21 @@ check($db->one('SELECT sku FROM products WHERE tenant_id=1 AND id=?',[$imported]
 try{$inbound->apply(2,'fixture-module',(int)$inboundRow['id']);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'inbound tenant isolation');
 
+$db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status) VALUES(1,?,'import_orders','{}',?,'done')",[$targets[0],hash('sha256','fixture-inbound-order')]);
+$orderJob=['id'=>$db->id(),'tenant_id'=>1,'connection_id'=>$targets[0],'operation'=>'import_orders'];
+$record=['external_id'=>'remote-order','status'=>'pending','lines'=>[['sku'=>'X1','quantity'=>1,'price'=>'20','vat_rate'=>'0']]];
+$db->transaction(fn()=>$inbound->stage($orderJob,['status'=>'completed','records'=>[$record]]));
+$incoming=array_values(array_filter($inbound->rows(1,'fixture-module'),static fn($row)=>$row['kind']==='order'))[0];
+$remoteOrder=$inbound->apply(1,'fixture-module',(int)$incoming['id'],1);
+$beforeRemote=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity'];
+$record['status']='paid';
+$db->transaction(fn()=>(new \KodPazar\Domain\InboundOrderStatus($db))->synchronize(1,(int)$targets[0],$remoteOrder,$record));
+$db->transaction(fn()=>(new \KodPazar\Domain\InboundOrderStatus($db))->synchronize(1,(int)$targets[0],$remoteOrder,$record));
+check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$beforeRemote-1,'remote payment changes stock once');
+$record['status']='cancelled';
+try{$db->transaction(fn()=>(new \KodPazar\Domain\InboundOrderStatus($db))->synchronize(1,(int)$targets[0],$remoteOrder,$record));$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'paid remote cancellation requires review');
+$orders->transition(1,$remoteOrder,'cancel');
 $returnService=new \KodPazar\Domain\OrderReturns($db);
 $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$a])['id'];
 $before=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity'];

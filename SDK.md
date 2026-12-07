@@ -60,8 +60,12 @@ Yayınlama payload'ındaki `images` alanı sıralı ürün/varyasyon görsel kay
 
 ## Gelen ürün ve siparişler
 
-`import_products` ve `import_orders` yetenekleri Core'da özel işlemlerdir. Payload: `cursor` (ilk çağrı boş). Yanıt: `status=completed`, en fazla 100 `records`, isteğe bağlı `next_cursor`. Ürün kaydı: external_id, sku, name, price, cost (isteğe bağlı), barcode, description. Sipariş: external_id, status (pending veya paid), lines [{sku, quantity, price, vat_rate}], details (OrderData sözleşmesi). Core kayıtları inceleme kuyruğuna alır; açık onay olmadan mevcut SKU veya stok değişmez. Sipariş kaynak kimliği bağlantıya özeldir. Aynı kayıt ikinci kez uygulanmaz. Henüz dış kanal durum geçişleri ve çoklu varyasyonlu ürün içe alma desteklenmez.
+`import_products` ve `import_orders` yetenekleri Core'da özel işlemlerdir. Payload: `cursor` (ilk çağrı boş). Yanıt: `status=completed`, en fazla 100 `records`, isteğe bağlı `next_cursor`. Ürün kaydı: external_id, sku, name, price, cost (isteğe bağlı), barcode, description. Sipariş: external_id, status (pending veya paid), lines [{sku, quantity, price, vat_rate}], details (OrderData sözleşmesi). Core kayıtları inceleme kuyruğuna alır; açık onay olmadan mevcut SKU veya stok değişmez. Sipariş kaynak kimliği bağlantıya özeldir. Aynı kayıt ikinci kez uygulanmaz. Aşağıdaki durum uzlaştırması ve varyasyon sözleşmesi desteklenir; gerçek sağlayıcı testi ayrıca gereklidir.
 
 ## Belge ve gönderi yaşam döngüsü
 
 `document_status`, `cancel_document`, `shipment_status`, `cancel_shipment` Core'a ayrılmış yeteneklerdir. Payload `record_id`, `order_id`, `external_id` içerir. Yanıt yalnız doğrulanmış uzak durumu bildirmelidir: submitted, pending, completed, rejected, cancelled; gönderiler için ayrıca in_transit, delivered, returned ve isteğe bağlı tracking_number. Core iptal isteğini gerçek iptal saymaz; adapter sonucu bekler. Belge/gönderi oluşturma payload'ında `seller` firma profili de bulunur. Gerçek yasal işlem veya dosya üretimi modülün sorumluluğundadır.
+
+### Sipariş durum uzlaştırması ve varyasyonlar
+
+Ürün içe alımında isteğe bağlı `variants` (sku, barcode, price, attributes nesnesi) listesi kabul edilir. Mevcut ürüne bağlamada her SKU açıkça eşleşmelidir; yerel ürün üzerine yazılmaz. Daha önce aktarılmış siparişin güncel durumu, kaynak kimliği ve tüm SKU/adet/fiyat/KDV satırları eşleşirse bekleyen sipariş otomatik ödenir veya iptal edilir. Ödenmiş siparişin kanal iptali, para iadesi ve fiziksel ürün durumu bilinmediğinden incelemeye alınır; otomatik stok dönüşü yoktur. Adaptör doğrulanmış güncel durumu bildirmelidir.
