@@ -257,6 +257,17 @@ while($worker->runOne()){}
 $lifecycle=new \KodPazar\Domain\FulfillmentLifecycle($db,$registry);
 $shipment=$lifecycle->rows(1,'shipping-fixture')[0];
 check($shipment['tracking_number']==='TRACK','shipment creation stores tracking');
+$files=new \KodPazar\Domain\FulfillmentFiles($db,$registry);
+$label=base64_encode(file_get_contents($png));
+$fileJob=['tenant_id'=>1,'connection_id'=>$shipAccount,'operation'=>'create_shipment'];
+$db->transaction(fn()=>$files->record($fileJob,['record_id'=>$shipment['id']],['files'=>['label_png'=>$label]]));
+$db->transaction(fn()=>$files->record($fileJob,['record_id'=>$shipment['id']],['files'=>['label_png'=>$label]]));
+$fileRows=$files->rows(1,'shipping-fixture');
+check(count($fileRows)===1&&$files->read(1,'shipping-fixture',(int)$fileRows[0]['id'])['content']===base64_decode($label),'provider label file deduplicated and stored');
+try{$files->read(2,'shipping-fixture',(int)$fileRows[0]['id']);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'provider file tenant isolation');
+try{\KodPazar\Domain\FulfillmentFiles::decode('application/xml',base64_encode('<!DOCTYPE x><Invoice/>'));$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'provider XML rejects DTD');
 $job=$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'shipment_status');
 check($job===$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'shipment_status'),'duplicate pending status request prevented');
 while($worker->runOne()){}

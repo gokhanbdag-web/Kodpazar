@@ -73,3 +73,7 @@ Yayınlama payload'ındaki `images` alanı sıralı ürün/varyasyon görsel kay
 ## Modül veri saklama ve migration
 
 Manifest `state_version` pozitif tam sayı ile bağlantıya özel şifreli JSON state kullanır. Worker `module_state` payload alanında mevcut state'i verir; başarılı sonuçta `module_state` nesnesi döndürülürse aynı iş transaction'ında saklanır (256 KiB sınırı). Kimlik bilgileri ayrı şifreli bağlantı alanlarındadır. Sürüm yükleme/geri alma sırasında hedef paketin `StateMigrationAdapter::migrateState(array $state,int $fromVersion,int $toVersion):array` işlevi tüm bağlantıların state'ini atomik dönüştürür. Bu saf dönüşüm uzak API veya SQL çağırmamalıdır. Desteklenmeyen geri alma veya dönüşüm hatası eski sürümü/veriyi korur. Kaldırma bağlantı state'ini korur; yeni kurulum farklı şemayla gelirse aynı sözleşme geçerlidir. İmzalı PHP modülleri güvenilir olmalıdır; bu sözleşme PHP sandbox değildir.
+
+### Sağlayıcı dosyaları
+
+Belge veya gönderi oluşturma/durum/iptal sonucunda isteğe bağlı `files` nesnesi: belge için `pdf`, `ubl`; gönderi için `label_pdf`, `label_png`. Değerler Base64 kodlu gerçek sağlayıcı dosyalarıdır (dosya başına 2 MiB). Core dosya türünü ve sınırları kontrol eder, UBL'de DTD/entity reddeder, SHA-256 ile tekrarları önler ve yalnız etkin bağlantı sahibi firmanın yetkili ekranından indirmeye izin verir. UBL kontrolü yapısaldır, yasal imza veya GİB onayı yerine geçmez. Core belge ya da barkod uydurmaz.

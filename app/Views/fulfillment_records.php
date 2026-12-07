@@ -10,6 +10,9 @@
         </div>
         <div class="small text-secondary mt-1"><?=V::e($record['external_id']??'Uzak kimlik bekleniyor')?></div>
         <?php if(!empty($record['tracking_number'])):?><div>Takip: <?=V::e($record['tracking_number'])?></div><?php endif;?>
+        <?php foreach($fulfillmentFiles as $file):if((int)$file['record_id']!==(int)$record['id'])continue;?>
+        <a class="btn btn-outline-secondary btn-sm mt-2" href="<?=V::e(V::url('integration:'.$module['id'],['file_id'=>$file['id']]))?>"><?=V::e($file['kind'].' · '.$file['created_at'])?> indir</a>
+        <?php endforeach;?>
         <?php if($record['external_id']&&in_array($record['status'],['submitted','pending','completed','review','in_transit','delivered'],true)):?>
         <form method="post" class="d-flex flex-wrap gap-2 mt-2">
             <?=V::csrf()?><input type="hidden" name="action" value="fulfillment-lifecycle">

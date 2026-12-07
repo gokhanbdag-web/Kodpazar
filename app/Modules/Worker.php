@@ -89,6 +89,7 @@ final class Worker {
                     if($job['operation']==='create_document')$this->db->execute('UPDATE documents SET status=?,external_id=? WHERE tenant_id=? AND id=?',[$state,$result['external_id']??null,$tenant,$payload['record_id']]);
                     else $this->db->execute('UPDATE shipments SET status=?,external_id=?,tracking_number=? WHERE tenant_id=? AND id=?',[$state,$result['external_id']??null,$result['tracking_number']??null,$tenant,$payload['record_id']]);
                 }
+                (new \KodPazar\Domain\FulfillmentFiles($this->db,$this->registry))->record($job,$payload,$result);
                 $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL WHERE id=?',[$job['id']]);
             });
         }catch(\Throwable $e){
