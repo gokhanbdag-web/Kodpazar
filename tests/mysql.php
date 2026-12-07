@@ -318,6 +318,7 @@ $rules->onPaid(1,$ruleOrder);
 check((int)$db->one('SELECT COUNT(*) n FROM shipments WHERE tenant_id=1 AND order_id=?',[$ruleOrder])['n']===1,'shipping automation idempotent');
 while($worker->runOne()){}
 $rules->save(1,'manual',$shipAccount,'shipment',false);
+$settings->toggle(1,'shipping-fixture',$shipAccount,false);
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
 $taxZip=$storage.'/tax-fixture.zip';$z=new ZipArchive();$z->open($taxZip,ZipArchive::CREATE);
