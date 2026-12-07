@@ -148,6 +148,17 @@ check($images->rows(1,$product)===[],'product image removed');
 $csv=$storage.'/catalog.csv';file_put_contents($csv,"sku;name;barcode;cost;price;description\nX2;Imported;;5;10;Description\nX2;Duplicate;;5;10;Description\n");
 $import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$csv);
 check($import['created']===1&&count($import['errors'])===1,'CSV import reports duplicate without overwriting');
+
+$inbound=new \KodPazar\Domain\Inbound($db,$config,$registry);
+$db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status) VALUES(1,?,'import_products','{}',?,'done')",[$targets[0],hash('sha256','fixture-inbound')]);
+$inboundJob=['id'=>$db->id(),'tenant_id'=>1,'connection_id'=>$targets[0],'operation'=>'import_products'];
+$db->transaction(fn()=>$inbound->stage($inboundJob,['status'=>'completed','records'=>[['external_id'=>'remote-import','sku'=>'X3','name'=>'Remote product','price'=>'8.00','cost'=>'4.00']]]));
+$inboundRow=$inbound->rows(1,'fixture-module')[0];
+$imported=$inbound->apply(1,'fixture-module',(int)$inboundRow['id']);
+check($imported===$inbound->apply(1,'fixture-module',(int)$inboundRow['id']),'inbound product applies once');
+check($db->one('SELECT sku FROM products WHERE tenant_id=1 AND id=?',[$imported])['sku']==='X3','normalized inbound catalog');
+try{$inbound->apply(2,'fixture-module',(int)$inboundRow['id']);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'inbound tenant isolation');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

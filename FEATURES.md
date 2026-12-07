@@ -44,7 +44,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Kısmi iade ve dış kanal iade süreçleri | Planlandı | |
 | Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; modül yeniden aktivasyonunda resync, uzak API doğrulaması ve paket değişikliği sonrası resync eksik |
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
-| Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Planlandı | |
+| Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Kısmi | Sayfalı normalize aktarım kuyruğu, firma izolasyonlu inceleme ve SKU/depo eşleştirme; otomatik durum geçişleri, varyasyon eşleme ve uzak sağlayıcı testleri eksik |
 | Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |
 | İmzalı ZIP yükleme, güvenli path, boyut kontrolü | Kodlandı | Path birim testleri geçti; ZIP testleri bekliyor |
 | Modül global ve firma aktivasyonları | Kodlandı | Paket izinleri dahil |

@@ -57,3 +57,7 @@ Adaptör yalnız isteğin uzak sisteme ulaşmadığından emin olduğunda veya s
 ## Ürün görselleri
 
 Yayınlama payload'ındaki `images` alanı sıralı ürün/varyasyon görsel kayıtları içerir: id, variant_id, mime, bytes, position, local_path. İmzalı adaptör bu özel dosyayı okuyup sağlayıcının yükleme API'sini kullanabilir. Dosya yolunu uzak sisteme veya loglara göndermez. Herkese açık URL zorunlu olan sağlayıcılarda ayrı güvenli aktarım stratejisi gerekecektir.
+
+## Gelen ürün ve siparişler
+
+`import_products` ve `import_orders` yetenekleri Core'da özel işlemlerdir. Payload: `cursor` (ilk çağrı boş). Yanıt: `status=completed`, en fazla 100 `records`, isteğe bağlı `next_cursor`. Ürün kaydı: external_id, sku, name, price, cost (isteğe bağlı), barcode, description. Sipariş: external_id, status (pending veya paid), lines [{sku, quantity, price, vat_rate}], details (OrderData sözleşmesi). Core kayıtları inceleme kuyruğuna alır; açık onay olmadan mevcut SKU veya stok değişmez. Sipariş kaynak kimliği bağlantıya özeldir. Aynı kayıt ikinci kez uygulanmaz. Henüz dış kanal durum geçişleri ve çoklu varyasyonlu ürün içe alma desteklenmez.

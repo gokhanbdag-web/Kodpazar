@@ -4,3 +4,5 @@
 <?php if($module['type']==='marketplace' && $connections) require __DIR__.'/mappings.php'; ?>
 
 <?php if($connections&&!empty($manifest['actions']))require __DIR__.'/module_actions.php';?>
+
+<?php if($module['type']==='marketplace')require __DIR__.'/inbound.php';?>

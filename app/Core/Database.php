@@ -14,5 +14,16 @@ final class Database {
     public function one(string $sql, array $params=[]): ?array { return $this->execute($sql,$params)->fetch() ?: null; }
     public function all(string $sql,array $params=[]): array { return $this->execute($sql,$params)->fetchAll(); }
     public function id(): int { return (int)$this->pdo->lastInsertId(); }
-    public function transaction(callable $action) { $this->pdo->beginTransaction(); try { $result=$action(); $this->pdo->commit(); return $result; } catch(\Throwable $e) { if($this->pdo->inTransaction()) $this->pdo->rollBack(); throw $e; } }
+    private int $savepointCounter=0;
+    public function transaction(callable $action) {
+        if($this->pdo->inTransaction()){
+            $savepoint='kp_'.(++$this->savepointCounter);
+            $this->pdo->exec('SAVEPOINT '.$savepoint);
+            try{$result=$action();$this->pdo->exec('RELEASE SAVEPOINT '.$savepoint);return $result;}
+            catch(\Throwable $e){if($this->pdo->inTransaction()){$this->pdo->exec('ROLLBACK TO SAVEPOINT '.$savepoint);$this->pdo->exec('RELEASE SAVEPOINT '.$savepoint);}throw $e;}
+        }
+        $this->pdo->beginTransaction();
+        try{$result=$action();$this->pdo->commit();return $result;}
+        catch(\Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+    }
 }
