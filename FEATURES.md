@@ -51,8 +51,8 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Modül güncelleme ve kaldırma | Kısmi | İmzalı sürüm geçmişi, pasifken rollback ve dosya kaldırma; modüle özel veri migration eksik |
 | Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri, firma bazlı aktivasyon ve kaldırma MySQL testleri; ürün listeleme ekranında aktif bağlantı filtresi |
 | Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Şifreli oluşturma/düzenleme, aktif-pasif, desteklenirse test_connection işi; gerçek sağlayıcı testi modül aşamasında |
-| Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; mükellef sorgusu, UBL/PDF ve durum yönetimi eksik |
-| Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; barkod, takip ve iade süreci eksik |
+| Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; durum sorgulama ve iptal sözleşmesi mevcut; mükellef sorgusu ve UBL/PDF dosya yönetimi eksik |
+| Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; takip numarası, durum sorgusu ve iptal sözleşmesi; barkod dosyası ve iade gönderisi oluşturma eksik |
 | Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu, gerçek sipariş ve modül ölçütü MySQL testleri |
 | Dinamik modül dashboard kartları | Kodlandı | Bağlantı, iş, hata, manifest tanımlı sum/latest ölçütler; yalnız etkin ve yetkili modüller |
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, kayıtlı maliyet/komisyon/kargo ve tahmini katkı; hakediş/mutabakat ve ayrıntılı maliyet modeli eksik |

@@ -202,6 +202,34 @@ check((new \KodPazar\Core\Auth($db))->user()!==null,'credential-bound session ac
 (new \KodPazar\Core\Password($db))->recover('staff@example.invalid','TemporaryPassword123!');
 check((new \KodPazar\Core\Auth($db))->user()===null,'password recovery invalidates old sessions');
 (new \KodPazar\Core\Password($db))->recover('staff@example.invalid','ExamplePassword123!');
+
+$shippingArchive=$storage.'/shipping-fixture.zip';
+$z=new ZipArchive();$z->open($shippingArchive,ZipArchive::CREATE);
+$z->addFromString('manifest.json',json_encode(['id'=>'shipping-fixture','name'=>'Shipping fixture','type'=>'shipping','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['create_shipment','shipment_status','cancel_shipment'],'fields'=>[]]));
+$z->addFromString('adapter.php','<?php return new class implements \\\\KodPazar\\\\Modules\\\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
+$z->close();
+$manager->install($shippingArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($shippingArchive),sodium_crypto_sign_secretkey($pair))));
+$manager->change('shipping-fixture','activate');
+if($mode==='saas')$db->execute("INSERT INTO plan_modules(plan_id,module_id) VALUES(1,'shipping-fixture')");
+$registry->toggle(1,'shipping-fixture',true);
+$settings->toggle(1,'fixture-module',(int)$targets[1],false);
+$registry->addConnection(1,'shipping-fixture','Shipping',[]);
+$shipAccount=(int)$registry->connections(1,'shipping')[0]['id'];
+$shipOrder=$orders->recordMany(1,'manual','SHIP1',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20']],['customer_name'=>'Test','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District','shipping_desi'=>'1'],'paid');
+(new \KodPazar\Domain\Fulfillment($db,$registry))->enqueue(1,'shipping-fixture',$shipAccount,$shipOrder,'shipment');
+while($worker->runOne()){}
+$lifecycle=new \KodPazar\Domain\FulfillmentLifecycle($db,$registry);
+$shipment=$lifecycle->rows(1,'shipping-fixture')[0];
+check($shipment['tracking_number']==='TRACK','shipment creation stores tracking');
+$job=$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'shipment_status');
+check($job===$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'shipment_status'),'duplicate pending status request prevented');
+while($worker->runOne()){}
+check($lifecycle->rows(1,'shipping-fixture')[0]['status']==='in_transit','shipment status updated from adapter');
+$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'cancel_shipment');
+while($worker->runOne()){}
+check($lifecycle->rows(1,'shipping-fixture')[0]['status']==='cancelled','confirmed shipment cancellation recorded');
+$manager->change('shipping-fixture','deactivate');
+$manager->change('shipping-fixture','uninstall');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

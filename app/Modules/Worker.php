@@ -61,6 +61,7 @@ final class Worker {
             }
             if(in_array($job['operation'],['create_document','create_shipment'],true)) {
                 $payload['order']=$this->db->one('SELECT * FROM orders WHERE tenant_id=? AND id=?',[$tenant,$payload['order_id']]);
+                $payload['seller']=(new \KodPazar\Domain\CompanyProfile($this->db))->read($tenant);
                 $payload['details']=$this->db->one('SELECT * FROM order_details WHERE tenant_id=? AND order_id=?',[$tenant,$payload['order_id']]);
                 $payload['items']=$this->db->all('SELECT oi.*,v.sku,p.name,d.warehouse_id,d.vat_rate,d.vat_total FROM order_items oi JOIN variants v ON v.tenant_id=oi.tenant_id AND v.id=oi.variant_id JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id LEFT JOIN order_line_details d ON d.item_id=oi.id AND d.tenant_id=oi.tenant_id AND d.order_id=oi.order_id WHERE oi.tenant_id=? AND oi.order_id=?',[$tenant,$payload['order_id']]);
             }
@@ -74,6 +75,7 @@ final class Worker {
                 (new MetricRegistry($this->db))->record($job,$manifest,$result);
                 (new Actions($this->db,$this->registry))->record($job,$manifest,$result);
                 (new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry))->stage($job,$result);
+                (new \KodPazar\Domain\FulfillmentLifecycle($this->db,$this->registry))->apply($job,$payload,$result);
                 if($job['operation']==='publish_product'){$state=$result['status']??'submitted';if(!in_array($state,['submitted','published','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');$this->db->execute('UPDATE listings SET status=?,external_id=COALESCE(?,external_id) WHERE tenant_id=? AND product_id=? AND connection_id=?',[$state,$result['external_id']??null,$tenant,$payload['product_id'],$job['connection_id']]);}
                 if(in_array($job['operation'],['create_document','create_shipment'],true)) {
                     $state=$result['status']??'submitted';if(!in_array($state,['submitted','completed','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');

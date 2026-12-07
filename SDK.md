@@ -61,3 +61,7 @@ Yayınlama payload'ındaki `images` alanı sıralı ürün/varyasyon görsel kay
 ## Gelen ürün ve siparişler
 
 `import_products` ve `import_orders` yetenekleri Core'da özel işlemlerdir. Payload: `cursor` (ilk çağrı boş). Yanıt: `status=completed`, en fazla 100 `records`, isteğe bağlı `next_cursor`. Ürün kaydı: external_id, sku, name, price, cost (isteğe bağlı), barcode, description. Sipariş: external_id, status (pending veya paid), lines [{sku, quantity, price, vat_rate}], details (OrderData sözleşmesi). Core kayıtları inceleme kuyruğuna alır; açık onay olmadan mevcut SKU veya stok değişmez. Sipariş kaynak kimliği bağlantıya özeldir. Aynı kayıt ikinci kez uygulanmaz. Henüz dış kanal durum geçişleri ve çoklu varyasyonlu ürün içe alma desteklenmez.
+
+## Belge ve gönderi yaşam döngüsü
+
+`document_status`, `cancel_document`, `shipment_status`, `cancel_shipment` Core'a ayrılmış yeteneklerdir. Payload `record_id`, `order_id`, `external_id` içerir. Yanıt yalnız doğrulanmış uzak durumu bildirmelidir: submitted, pending, completed, rejected, cancelled; gönderiler için ayrıca in_transit, delivered, returned ve isteğe bağlı tracking_number. Core iptal isteğini gerçek iptal saymaz; adapter sonucu bekler. Belge/gönderi oluşturma payload'ında `seller` firma profili de bulunur. Gerçek yasal işlem veya dosya üretimi modülün sorumluluğundadır.

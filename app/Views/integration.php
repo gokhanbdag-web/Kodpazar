@@ -6,3 +6,5 @@
 <?php if($connections&&!empty($manifest['actions']))require __DIR__.'/module_actions.php';?>
 
 <?php if($module['type']==='marketplace')require __DIR__.'/inbound.php';?>
+
+<?php if(in_array($module['type'],['invoice','shipping'],true))require __DIR__.'/fulfillment_records.php';?>
