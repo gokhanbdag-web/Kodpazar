@@ -6,8 +6,10 @@ final class Auth {
     public function __construct(Database $db) {$this->db=$db;}
     public function user(): ?array {
         $id=(int)($_SESSION['uid']??0); if(!$id) return null;
-        $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$id]);
-        if($user&&$user['role']==='staff'){
+        $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$id]);
+        if(!$user||!hash_equals(hash('sha256',$user['password_hash']),(string)($_SESSION['credential_stamp']??''))){unset($_SESSION['uid'],$_SESSION['credential_stamp']);return null;}
+        unset($user['password_hash']);
+        if($user['role']==='staff'){
             $grants=(new Roles($this->db))->grants((int)$user['tenant_id'],(int)$user['id']);
             if($grants!==null)$user['permissions']=$grants;
         }
@@ -23,7 +25,7 @@ final class Auth {
         $limit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket]); if((int)$limit['attempts']>10) throw new HttpError(429,'Çok fazla giriş denemesi.');
         $user=$this->db->one('SELECT u.* FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$email]);
         if(!$user||!password_verify($password,$user['password_hash'])) return false;
-        $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]); session_regenerate_id(true); $_SESSION=['uid'=>(int)$user['id']]; return true;
+        $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]); session_regenerate_id(true); $_SESSION=['uid'=>(int)$user['id'],'credential_stamp'=>hash('sha256',$user['password_hash'])]; return true;
     }
     public static function requireRole(array $user,array $roles): void { if(!in_array($user['role'],$roles,true)) throw new HttpError(403,'Bu işlem için yetkiniz yok.'); }
     public static function tenant(array $user): int { if(empty($user['tenant_id'])) throw new HttpError(403,'Firma oturumu gerekli.'); return (int)$user['tenant_id']; }

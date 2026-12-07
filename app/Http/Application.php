@@ -31,9 +31,8 @@ final class Application {
                     }
                     (new \KodPazar\Core\Password($db))->change((int)$user['id'],(string)($_POST['current_password']??''),(string)($_POST['new_password']??''));
                     \KodPazar\Core\Audit::record($db,$user,'account.password_change');
-                    session_regenerate_id(true);
-                    $_SESSION['flash']='Parola değiştirildi.';
-                    View::redirect('profile');
+                    Auth::logout();
+                    View::redirect('login');
                 }
                 View::render('profile',['title'=>'Profilim'],$menu,$user);
                 return;

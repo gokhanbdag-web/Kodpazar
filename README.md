@@ -20,6 +20,10 @@ Standalone PHP / MySQL, Türkçe yönetim paneli, Bootstrap 5.3.6, tek kaynak ko
 
 Kurulum hata verirse yarım kalmış veritabanını otomatik silmez. Yeni bir boş test veritabanıyla yeniden deneyin. Mevcut kurulumları güncellemeden önce veritabanı yedeği alın, bakım modunda `php bin/migrate.php` çalıştırın. Yeni kurulumlar ortak migration dosyalarını otomatik uygular. Kurulum modu değiştirme migrasyonu henüz yoktur.
 
+## Hesap kurtarma
+
+Sunucu yöneticisi, uygulamanın sistem kullanıcısı olarak `php bin/reset-password.php email` komutuna yeni parolayı güvenli standart giriş üzerinden iletebilir. Parolayı komut satırı argümanı veya shell geçmişinde saklamayın. Mevcut oturumlar parola değiştiğinde geçersiz olur. E-posta ile otomatik kurtarma henüz yoktur.
+
 ## Modül yükleme ve imza
 
 Modüller web kökü dışındaki özel dizinde tutulur. Yalnızca güvenilir geliştiricinin imzaladığı PHP kodunu yükleyin; PHP modülleri süreç ile aynı yetkilerle çalışır, sandbox değildir.

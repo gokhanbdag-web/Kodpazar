@@ -19,3 +19,5 @@
 MySQL fixture'ları kurulum türüne özel şemayı, firma izolasyonunu, modül yaşam döngüsünü, imzalı paketleri, çoklu mağaza yayını, stok rezervasyonunu, sipariş idempotency'sini, rol ve yetkileri, API token kapsamlarını, migration'ı, finans ölçütlerini ve sağlayıcı bağımsız aktarımı sınar. Son committe iade sınırı/tekrar engeli/stok iadesi testleri de var; sonuç beklenmektedir. Browser paketi gerçek HTTP oturum, CSRF, mod ayrımı, rol, mobil menü ve API erişimini kontrol eder. Bu liste bütün işlevlerin veya bütün saldırı senaryolarının test edildiği anlamına gelmez.
 
 Görsel tasarım kabulü, kapsamlı güvenlik/yük testi, statik kalite denetimi, gerçek ödeme ve sağlayıcı API bağlantıları henüz doğrulanmadı. Entegrasyon fixture'ı gerçek sağlayıcı değildir. Üretime hazır onayı yoktur; tüm Core kriterleri geçmeden main'e birleştirilmemelidir. Açık işlerin tek envanteri FEATURES.md'dir.
+
+- d5e215b66377e87d37757ecde94475bcb0f69631: PR CI başarılı (https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47839755886). Yeni şirket profili, güvenli silme ve parola kurtarma testleri bu committen sonraki çalışmada doğrulanmalıdır.

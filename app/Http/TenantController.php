@@ -39,7 +39,7 @@ final class TenantController {
             case 'orders':$returns=new \KodPazar\Domain\OrderReturns($db);$this->render('orders',['title'=>'Siparişler','rows'=>$this->rows('orders'),'variants'=>$this->variants(),'warehouses'=>$this->rows('warehouses'),'returnLines'=>$returns->lines($t),'returns'=>$returns->rows($t)]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
             case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
-            case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>$db->one('SELECT * FROM tenants WHERE id=?',[$t])]);return;
+            case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>(new \KodPazar\Domain\CompanyProfile($db))->read($t)]);return;
             case 'api-keys':
                 $token=$_SESSION['issued_api_token']??null;unset($_SESSION['issued_api_token']);
                 $this->render('api_keys',['title'=>'API erişimi','rows'=>(new \KodPazar\Core\ApiTokens($db))->rows($t),'issued'=>$token]);return;
@@ -58,6 +58,7 @@ final class TenantController {
     private function publishTargets(): array {return array_values(array_filter($this->registry->connections($this->tenant,'marketplace'),fn($c)=>in_array('publish_product',$c['capabilities'],true)));}
     private function mutate(string $route): array {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if(in_array($route,['categories','brands','warehouses'],true)&&$action==='delete'){(new \KodPazar\Domain\CatalogRemoval($db))->named($t,$route,(int)$p['id']);return [];}
         if(in_array($route,['categories','brands','warehouses'],true)){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');if($action==='rename')$db->execute('UPDATE '.$route.' SET name=? WHERE tenant_id=? AND id=?',[$name,$t,(int)$p['id']]);else $db->execute('INSERT INTO '.$route.'(tenant_id,name) VALUES(?,?)',[$t,$name]);return [];}
         if($route==='products'&&$action==='import'){
             $file=$_FILES['catalog']??[];
@@ -76,7 +77,7 @@ final class TenantController {
             else $images->position($t,$id,(int)$p['image_id'],(int)$p['position']);
             return ['id'=>$id];
         }
-        if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='variant-update')$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p);elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
+        if($route==='product'){$id=(int)$p['id'];$catalog=new Catalog($db,$this->config);if($action==='variant')$catalog->addVariant($t,$id,$p);elseif($action==='variant-delete')(new \KodPazar\Domain\CatalogRemoval($db))->variant($t,$id,(int)$p['variant_id']);elseif($action==='variant-update')$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p);elseif($action==='publish')(new Publishing($db,$this->registry))->queue($t,$id,$p['targets']??[],$p['prices']??[]);elseif($action==='update')$catalog->update($t,$id,$p);else throw new HttpError(405,'İşlem desteklenmiyor.');return ['id'=>$id];}
         if($route==='inventory'){$stock=new Inventory($db);if($action==='reserve'||$action==='release'){ $quantity=(int)$p['quantity'];if($quantity<1)throw new \InvalidArgumentException('Miktar pozitif olmalıdır.');(new Reservations($db))->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],$action==='reserve'?$quantity:-$quantity);return [];}if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}
         if($route==='orders'){
             $orders=new Orders($db);
@@ -99,7 +100,7 @@ final class TenantController {
             else throw new HttpError(405,'İşlem desteklenmiyor.');
             return [];
         }
-        if($route==='company'){$name=trim((string)$p['name']);if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Firma adı zorunlu.');$db->execute('UPDATE tenants SET name=? WHERE id=?',[$name,$t]);return [];}
+        if($route==='company'){(new \KodPazar\Domain\CompanyProfile($db))->save($t,$p);return [];}
         if($route==='staff'){
             $roles=new \KodPazar\Core\Roles($db);
             if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[]);return [];}

@@ -174,6 +174,34 @@ try{$orders->transition(1,$a,'cancel');$denied=false;}catch(Throwable $e){$denie
 check($denied,'cannot fully cancel partially returned order');
 $totals=(new \KodPazar\Domain\FinancialReports($db))->totals(1,date('Y-m-d H:i:s',strtotime('-1 day')));
 check((float)$totals['refund']===20.0&&(float)$totals['recovered_cost']===10.0&&(float)$totals['contribution']===10.0,'returns adjust contribution');
+
+$company=new \KodPazar\Domain\CompanyProfile($db);
+$company->save(1,['name'=>'Updated company','legal_name'=>'Legal company','email'=>'contact@example.invalid','country'=>'tr']);
+check($company->read(1)['legal_name']==='Legal company'&&$company->read(2)['legal_name']===null,'company profile isolated');
+$removal=new \KodPazar\Domain\CatalogRemoval($db);
+$db->execute("INSERT INTO brands(tenant_id,name) VALUES(1,'Unused')");
+$unused=$db->id();
+try{$removal->named(2,'brands',$unused);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'cross tenant taxonomy removal rejected');
+$removal->named(1,'brands',$unused);
+check(!$db->one('SELECT id FROM brands WHERE id=?',[$unused]),'unused brand removed');
+try{$removal->named(1,'warehouses',1);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'warehouse with inventory history cannot be removed');
+$cat->addVariant(1,$imported,['sku'=>'X3-extra','price'=>'8','attributes'=>'{}']);
+$extra=(int)$db->one("SELECT id FROM variants WHERE tenant_id=1 AND sku='X3-extra'")['id'];
+try{$removal->variant(1,$imported,$extra);$denied=false;}catch(Throwable $e){$denied=true;}
+check($denied,'published product variant cannot be removed');
+$local=(int)$db->one("SELECT id FROM products WHERE tenant_id=1 AND sku='X2'")['id'];
+$cat->addVariant(1,$local,['sku'=>'X2-extra','price'=>'8','attributes'=>'{}']);
+$extra=(int)$db->one("SELECT id FROM variants WHERE tenant_id=1 AND sku='X2-extra'")['id'];
+$removal->variant(1,$local,$extra);
+check(!$db->one('SELECT id FROM variants WHERE id=?',[$extra]),'unused unpublished variant removed');
+$old=$db->one('SELECT password_hash FROM users WHERE id=?',[$staff])['password_hash'];
+$_SESSION=['uid'=>$staff,'credential_stamp'=>hash('sha256',$old)];
+check((new \KodPazar\Core\Auth($db))->user()!==null,'credential-bound session accepted');
+(new \KodPazar\Core\Password($db))->recover('staff@example.invalid','TemporaryPassword123!');
+check((new \KodPazar\Core\Auth($db))->user()===null,'password recovery invalidates old sessions');
+(new \KodPazar\Core\Password($db))->recover('staff@example.invalid','ExamplePassword123!');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 $secondArchive=$storage.'/fixture-v2.zip';
 $z=new ZipArchive();$z->open($secondArchive,ZipArchive::CREATE);

@@ -10,7 +10,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Kişisel ve SaaS mod seçimi | Yerel test / Kodlandı | Mod doğrulama, menü ve MySQL kurulum testleri mevcut |
 | Kişisel tek firma ve yönetici | Kodlandı | Installer |
 | SaaS tablolarının kişiselde oluşturulmaması | Kodlandı | MySQL CI testi iki modda çalıştırıldı |
-| SaaS rotalarının kişisel modda kapatılması | Kodlandı | Menü ve HTTP rota testleri eklendi; bütün tarayıcı matrisi henüz onaylanmadı |
+| SaaS rotalarının kişisel modda kapatılması | Kodlandı | Menü ve HTTP rota testleri eklendi; d5e215b commit'inde dört tarayıcı matrisi başarılı |
 | Firma veri izolasyonu | Kodlandı | Tenant filtreleri, bileşik FK ve negatif MySQL testleri; bağımsız güvenlik denetimi açık |
 | Platform/firma ayrık paneller | Yerel test / Kodlandı | Menü kontrolü |
 | Oturum, giriş/çıkış, parola hashleme | Kodlandı | Sabit roller |
@@ -19,9 +19,9 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | API gizli veri şifreleme | Yerel test | Sodium secretbox, yanlış anahtar testi |
 | Personel oluşturma ve askıya alma | Kodlandı | Owner/staff sabit rolleri |
 | Özel rol/ayrıntılı izin yönetimi | Kodlandı | Firma bazlı rol, personel atama, menü ve sunucu rotası kontrolü; tarayıcı test paketi eklendi |
-| Parola sıfırlama | Planlandı | |
+| Parola sıfırlama | Kısmi | Sunucu yöneticisi için CLI kurtarma, audit ve eski oturum iptali; e-posta ile self-service henüz yok |
 | Profil ve mevcut parola ile parola değiştirme | Kodlandı | Her iki kurulum; MySQL testi eklendi |
-| Firma bilgileri | Kısmi | Ad düzenleme; tam profil yok |
+| Firma bilgileri | Kodlandı | Ticari unvan, vergi, iletişim ve adres bilgileri; firma izolasyonu testi eklendi |
 | SaaS firma oluşturma, askıya alma | Kodlandı | Platform yönetici ekranı |
 | SaaS paket oluşturma ve modül yetkisi | Kodlandı | Ürün ve bağlantı limiti |
 | SaaS manuel abonelik tanımlama ve süre | Kodlandı | Aktif/deneme/askıda/iptal |
@@ -31,8 +31,8 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | SaaS otomatik ödeme, kupon, yasal fatura, tam tanıtım sitesi | Planlandı | Ödeme sağlayıcısı henüz seçilmedi |
 | Abonelik limitleri | Kısmi | Ürün/bağlantı sınırları, firma mutasyonlarında aktif abonelik zorunluluğu; diğer sayısal limitler eksik |
 | Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
-| Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; güvenli varyasyon silme eksik |
-| Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Silme, kategori ağacı yok |
+| Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; bağlı kaydı olmayan ve yayınlanmamış varyasyon güvenli silinebilir |
+| Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Bağlı kaydı olmayan kayıtlar güvenle silinir; kategori ağacı eksik |
 | Ürün görselleri ve dosya yönetimi | Kodlandı | Özel depoda JPEG/PNG/WebP, varyasyon, sıra, silme; sağlayıcı aktarım sözleşmesi |
 | Toplu ürün içe/dışa aktarma | Kısmi | Temel Excel uyumlu CSV, satır hata raporu; XLSX, varyasyon ve toplu güncelleme eksik |
 | Kategori/marka eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma; otomatik uzak kategori keşfi henüz yok |
@@ -58,7 +58,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, kayıtlı maliyet/komisyon/kargo ve tahmini katkı; hakediş/mutabakat ve ayrıntılı maliyet modeli eksik |
 | Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | Excel uyumlu CSV, modül kartlarını sıralama/gizleme; gerçek XLSX/PDF ve boyutlandırma eksik |
 | Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Yerel Bootstrap ve ortak stil; Chromium davranış testleri var, görsel tasarım onayı açık |
-| Responsive yan menü | Kodlandı | Chromium menü kapatma hatası bulundu ve 7ba112f commit'inde düzeltildi; yeniden test gerekli |
+| Responsive yan menü | Kodlandı | Chromium menü kapatma hatası bulundu ve 7ba112f commit'inde düzeltildi; d5e215b matrisi başarılı |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
 | İşlem kuyruğu ve CLI worker | Kodlandı | Eski/şüpheli işler review, SafeRetry ile 5 deneme ve gecikme, pasif işlerin kuyruğu tıkamaması; mutabakat ekranı eksik |
 | Olay sistemi | Kısmi | İşlem içinde stok/fiyat olayları, doğrulanmış webhook kuyruğu; genel domain event dispatcher eksik |
@@ -67,7 +67,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Audit log | Kısmi | Temel panel mutasyonları; kapsamlı olay yönetimi eksik |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül migration eksik |
 | Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; özel route ve veri migration sözleşmeleri eksik |
-| CI | Kodlandı | 54e61e7: dört PHP/JS/birim/MySQL matrisi başarılı, tarayıcıda mobil kapatma kusuru; 7ba112f düzeltmesi CI'da. TEST-RESULTS.md |
+| CI | Kodlandı | 54e61e7: dört PHP/JS/birim/MySQL matrisi başarılı, tarayıcıda mobil kapatma kusuru; 7ba112f ve d5e215b dört matris başarılı; yeni commit ayrı doğrulanır. TEST-RESULTS.md |
 | Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
