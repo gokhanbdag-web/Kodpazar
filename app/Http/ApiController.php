@@ -63,10 +63,14 @@ final class ApiController
                 $this->response($service->mutate($tenant,$resource,$method,$input),$method==='POST'?201:200);
                 return;
             }
-            $rows=$service->rows($tenant,$resource,max(0,(int)($_GET['after']??0)));
+            $rows=$service->rows($tenant,$resource,ApiInput::integer($_GET['after']??0,'after',0));
             $this->response(['data'=>$rows,'next_after'=>$rows?(int)end($rows)['id']:null]);
         }catch(HttpError $e){$this->response(['error'=>$e->getMessage()],$e->status);}
         catch(\InvalidArgumentException|\JsonException $e){$this->response(['error'=>$e->getMessage()],422);}
+        catch(\PDOException $e){
+            if((int)($e->errorInfo[1]??0)===1062)$this->response(['error'=>'Benzersiz kayıt zaten mevcut.'],409);
+            else{error_log('KodPazar API database error: '.$e->getCode());$this->response(['error'=>'İşlem tamamlanamadı.'],500);}
+        }
         catch(\Throwable $e){error_log('KodPazar API: '.get_class($e));$this->response(['error'=>'İşlem tamamlanamadı.'],500);}
         finally{if($traffic&&$token){try{$traffic->record($token,$resource,$method,(int)http_response_code());}catch(\Throwable $e){error_log('KodPazar API traffic: '.get_class($e));}}}
     }

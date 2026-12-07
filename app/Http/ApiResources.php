@@ -68,18 +68,22 @@ final class ApiResources
     public function mutate(int $tenant,string $resource,string $method,array $input): array
     {
         if($method==='GET'||!in_array($method,self::METHODS[$resource]??[],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
-        if(isset($input['name'])&&!is_string($input['name']))throw new HttpError(422,'Ad metin olmalıdır.');
+        $input=ApiMutationInput::validate($resource,$input);
         return $this->db->transaction(function()use($tenant,$resource,$method,$input){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $catalog=new Catalog($this->db,$this->config);
             $id=$method==='POST'?null:$this->id($input);
             switch($resource){
                 case 'products':
+                    foreach(['category_id'=>'categories','brand_id'=>'brands'] as $field=>$table){
+                        if(!empty($input[$field]))$this->row($tenant,$table,(int)$input[$field]);
+                    }
                     if($method==='POST'){
                         foreach(['name','sku','price','cost'] as $key)if(!isset($input[$key]))throw new HttpError(422,$key.' gerekli.');
                         $id=$catalog->create($tenant,$input);
                     }elseif($method==='PATCH'){
                         $row=$this->row($tenant,'products',$id);
+                        if(isset($input['specs']))$input['specs']+=(new \KodPazar\Domain\ProductSpecs($this->db))->read($tenant,$id);
                         $catalog->update($tenant,$id,array_intersect_key($input,array_flip(['name','description','category_id','brand_id','cost','price','specs']))+$row);
                         if(array_key_exists('active',$input)){
                             if(!is_bool($input['active']))throw new HttpError(422,'active boolean olmalı.');
@@ -88,7 +92,7 @@ final class ApiResources
                     }else (new CatalogOperations($this->db))->active($tenant,$id,false);
                     break;
                 case 'orders':
-                    $id=(new Orders($this->db))->recordMany($tenant,'api',(string)($input['external_id']??''),ApiInput::orderLines($input),$input,(string)($input['status']??'pending'));
+                    $id=(new Orders($this->db))->recordMany($tenant,'api',(string)($input['external_id']??''),$input['lines'],$input,(string)($input['status']??'pending'));
                     break;
                 case 'stock':
                     $id=$this->id($input,'variant_id');
@@ -165,7 +169,7 @@ final class ApiResources
                     }
                     break;
                 case 'returns':
-                    $id=(new ReturnRequests($this->db))->create($tenant,$this->id($input,'order_item_id'),WarehouseOperations::quantity($input['quantity']??''),(string)($input['reason']??''),(string)($input['note']??''));
+                    $id=(new ReturnRequests($this->db))->create($tenant,$this->id($input,'order_item_id'),$input['quantity'],(string)($input['reason']??''),(string)($input['note']??''));
                     break;
                 case 'documents':
                 case 'shipments':

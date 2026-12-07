@@ -969,12 +969,25 @@ $auditedAttributes=new \KodPazar\Domain\Attributes($db);
 $auditedAttribute=$auditedAttributes->create(1,'Audit attribute old',false);
 $auditedAttributes->rename(1,'attribute',$auditedAttribute,'Audit attribute new',$auditActor);
 check(json_decode(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.attribute'])[0]['changes'],true)['name']['after']==='Audit attribute new','attribute rename audited');
+$apiCatalog=new \KodPazar\Http\ApiResources($db,$config);
+$specService=new \KodPazar\Domain\ProductSpecs($db);
+$specProduct=(int)$fixtureProduct['id'];
+$priorSpecs=$specService->read(1,$specProduct);
+$specService->save(1,$specProduct,['vat_rate'=>'20','weight'=>'2.500','desi'=>'4']);
+$apiCatalog->mutate(1,'products','PATCH',['id'=>$specProduct,'specs'=>['desi'=>'6']]);
+$updatedSpecs=$specService->read(1,$specProduct);
+check((float)$updatedSpecs['vat_rate']===20.0&&(float)$updatedSpecs['weight']===2.5&&(float)$updatedSpecs['desi']===6.0,'API partial specs preserve omitted values');
+$specService->save(1,$specProduct,$priorSpecs);
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
-    if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
+    if($mode==='saas'){
+        $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
+        // The HTTP catalog fixture needs room for one extra product after limit tests.
+        $db->execute('UPDATE plans SET product_limit=product_limit+1 WHERE id=(SELECT plan_id FROM subscriptions WHERE tenant_id=1)');
+    }
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
     file_put_contents($storage.'/browser-token',$browserToken,LOCK_EX);
     $readScopes=array_values(array_filter(\KodPazar\Core\ApiTokens::SCOPES,fn($s)=>str_ends_with($s,'.read')));
-    $fullToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'HTTP resources',array_merge($readScopes,['products.write','categories.write','attributes.write','brands.write','warehouses.write','stock.write','orders.write','returns.write','documents.write','shipments.write']));
+    $fullToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'HTTP resources',array_merge($readScopes,['products.write','variants.write','categories.write','attributes.write','brands.write','warehouses.write','stock.write','orders.write','returns.write','documents.write','shipments.write']));
     file_put_contents($storage.'/browser-full-token',$fullToken,LOCK_EX);chmod($storage.'/browser-full-token',0600);
     chmod($storage.'/browser-token',0600);
 }

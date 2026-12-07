@@ -81,3 +81,11 @@ check(\KodPazar\Core\AuditChanges::diff('company',['email'=>'old@example.invalid
 check(\KodPazar\Core\AuditChanges::diff('warehouse',['priority'=>100,'phone'=>'old'],['priority'=>10,'phone'=>'new'])===['priority'=>['before'=>'100','after'=>'10'],'phone'=>['redacted'=>true]],'warehouse audit redacts contact data');
 check(\KodPazar\Core\AuditChanges::diff('variant',['price'=>'10.00','barcode'=>'123'],['price'=>'11.00','barcode'=>'456'])===['price'=>['before'=>'10.00','after'=>'11.00'],'barcode'=>['redacted'=>true]],'variant audit allowlist');
 echo "$count checks passed\n";
+
+$apiInput=\KodPazar\Http\ApiMutationInput::validate('products',['category_id'=>'2','brand_id'=>null,'specs'=>['weight'=>'1.5']]);
+check($apiInput['category_id']===2&&$apiInput['brand_id']===null,'API catalog nullable integer fields');
+foreach([['category_id'=>true],['price'=>[]],['active'=>1],['specs'=>['weight'=>false]],['specs'=>['unknown'=>1]]] as $badInput){
+    check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('products',$badInput)),'API invalid catalog type rejected');
+}
+check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('returns',['quantity'=>true])),'API boolean return quantity rejected');
+check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('variants',['attributes'=>['Size'=>true]])),'API invalid variant label rejected');
