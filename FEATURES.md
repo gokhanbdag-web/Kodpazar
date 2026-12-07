@@ -27,7 +27,8 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | SaaS manuel abonelik tanımlama ve süre | Kodlandı | Aktif/deneme/askıda/iptal |
 | SaaS ödeme talebi, manuel ödeme doğrulama ve abonelik yenileme | Kodlandı | SaaS-only tablolar, firma izolasyonu ve idempotent onay; gerçek otomatik tahsilat yok |
 | SaaS destek merkezi | Kodlandı | Firma/Platform destek talepleri ve mesajları, kapatma |
-| SaaS otomatik ödeme, kupon, yasal fatura, müşteri kaydı, tanıtım sitesi | Planlandı | Ödeme sağlayıcısı henüz seçilmedi |
+| SaaS firma başvurusu ve deneme aboneliği | Kodlandı | Varsayılan kapalı, hız sınırlı, platform onaylı; e-posta doğrulaması yok |
+| SaaS otomatik ödeme, kupon, yasal fatura, tam tanıtım sitesi | Planlandı | Ödeme sağlayıcısı henüz seçilmedi |
 | Abonelik limitleri | Kısmi | Ürün/bağlantı sınırları, firma mutasyonlarında aktif abonelik zorunluluğu; diğer sayısal limitler eksik |
 | Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
 | Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; güvenli varyasyon silme eksik |

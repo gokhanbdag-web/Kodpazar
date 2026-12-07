@@ -1,0 +1,68 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+use KodPazar\Core\{Database,HttpError};
+
+final class Registration
+{
+    public function __construct(private Database $db) {}
+
+    public function settings(): array
+    {
+        return $this->db->one('SELECT s.*,p.name plan_name,p.active plan_active FROM registration_settings s LEFT JOIN plans p ON p.id=s.plan_id WHERE s.id=1');
+    }
+
+    public function enabled(): bool
+    {
+        $s=$this->settings();
+        return (bool)$s['enabled']&&(bool)$s['plan_active'];
+    }
+
+    public function configure(bool $enabled,?int $plan,int $days): void
+    {
+        if($days<1||$days>365)throw new \InvalidArgumentException('Deneme süresi 1–365 gün olmalıdır.');
+        if($enabled&&(!$plan||!$this->db->one('SELECT id FROM plans WHERE id=? AND active=1',[$plan])))throw new \InvalidArgumentException('Etkin bir deneme paketi seçiniz.');
+        $this->db->execute('UPDATE registration_settings SET enabled=?,plan_id=?,trial_days=? WHERE id=1',[(int)$enabled,$plan,$days]);
+    }
+
+    public function request(string $company,string $email,string $password,string $ip): void
+    {
+        if(!$this->enabled())throw new HttpError(404,'Başvuru kapalı.');
+        $email=strtolower(trim($email));$company=trim($company);
+        if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>254||$company===''||strlen($company)>180||strlen($password)<12||strlen($password)>72)throw new \InvalidArgumentException('Firma, geçerli e-posta ve 12–72 bayt parola gerekli.');
+        $bucket=hash('sha256','registration|'.$ip);
+        $this->db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);
+        if((int)$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket])['attempts']>5)throw new HttpError(429,'Çok fazla başvuru.');
+        if($this->db->one('SELECT id FROM users WHERE email=?',[$email]))return;
+        $this->db->execute('INSERT IGNORE INTO registration_requests(company,email,password_hash) VALUES(?,?,?)',[$company,$email,password_hash($password,PASSWORD_DEFAULT)]);
+    }
+
+    public function approve(int $id): void
+    {
+        $this->db->transaction(function()use($id){
+            $row=$this->db->one('SELECT * FROM registration_requests WHERE id=? FOR UPDATE',[$id]);
+            if(!$row)throw new HttpError(404,'Başvuru bulunamadı.');
+            if($row['status']==='approved')return;
+            if($row['status']!=='pending')throw new HttpError(409,'Başvuru artık beklemiyor.');
+            $settings=$this->settings();
+            if(!$settings['plan_active'])throw new HttpError(409,'Etkin deneme paketi gerekli.');
+            if($this->db->one('SELECT id FROM users WHERE email=?',[$row['email']]))throw new HttpError(409,'Bu e-posta için kullanıcı zaten mevcut.');
+            $this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$row['company']]);
+            $tenant=$this->db->id();
+            $this->db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'owner')",[$tenant,$row['email'],$row['password_hash']]);
+            $days=(int)$settings['trial_days'];
+            $this->db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status,ends_at) VALUES(?,?,'trial',DATE_ADD(NOW(),INTERVAL ".$days." DAY))",[$tenant,$settings['plan_id']]);
+            $this->db->execute("UPDATE registration_requests SET status='approved',tenant_id=?,password_hash='' WHERE id=?",[$tenant,$id]);
+        });
+    }
+
+    public function reject(int $id): void
+    {
+        $this->db->execute("UPDATE registration_requests SET status='rejected',password_hash='' WHERE id=? AND status='pending'",[$id]);
+    }
+
+    public function rows(): array
+    {
+        return $this->db->all('SELECT id,company,email,status,created_at FROM registration_requests ORDER BY id DESC LIMIT 200');
+    }
+}

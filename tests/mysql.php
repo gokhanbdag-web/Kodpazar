@@ -11,7 +11,20 @@ $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('M
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,product_limit,connection_limit) VALUES('Test',5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}
 check(in_array('subscription_payments',$tables,true)===($mode==='saas'),'billing tables are SaaS only');
 check(in_array('support_tickets',$tables,true)===($mode==='saas'),'support tables are SaaS only');
+check(in_array('registration_requests',$tables,true)===($mode==='saas'),'registration tables are SaaS only');
 if($mode==='saas'){
+    $registration=new \KodPazar\Domain\Registration($db);
+    check(!$registration->enabled(),'public registration disabled by default');
+    $registration->configure(true,1,14);
+    $registration->request('New tenant','signup@example.invalid','SignupPassword123!','127.0.0.1');
+    $registration->request('Duplicate','signup@example.invalid','OtherPassword123!','127.0.0.1');
+    check(count($registration->rows())===1,'duplicate registration does not replace pending credentials');
+    $request=(int)$registration->rows()[0]['id'];
+    $registration->approve($request);
+    $registration->approve($request);
+    $signup=$db->one("SELECT tenant_id,password_hash FROM users WHERE email='signup@example.invalid'");
+    check(password_verify('SignupPassword123!',$signup['password_hash']),'approved registration retains original credential');
+    check($db->one('SELECT status FROM subscriptions WHERE tenant_id=?',[$signup['tenant_id']])['status']==='trial','approved registration creates trial');
     $billing=new \KodPazar\Domain\SubscriptionBilling($db);
     $payment=$billing->request(1,1);
     try{$billing->request(1,1);$denied=false;}catch(Throwable $e){$denied=true;}

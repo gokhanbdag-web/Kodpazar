@@ -20,7 +20,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await open('login');
       await page.locator('[name=email]').fill(email);
       await page.locator('[name=password]').fill(password);
-      await Promise.all([page.waitForURL('**/index.php?r=dashboard'), page.getByRole('button', { name: 'Giriş yap' }).click()]);
+      await Promise.all([page.waitForURL(value => ['dashboard','profile'].includes(value.searchParams.get('r'))), page.getByRole('button', { name: 'Giriş yap' }).click()]);
     }
     async function logout() {
       await Promise.all([page.waitForURL('**/index.php?r=login'), page.getByRole('button', { name: 'Çıkış' }).click()]);
