@@ -74,6 +74,11 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('staff');
     await open('reports', 200, '&from=2000-01-01&to=2000-01-02');
     await open('system-health');
+    await open('audit', 200, '&action_filter=change.category');
+    const change = page.locator('[data-audit-changes]').first();
+    await change.locator('summary').click();
+    assert.ok(await change.getByText('Önceki: Audit old category', {exact:true}).isVisible());
+    assert.ok(await change.getByText('Yeni: Audit new category', {exact:true}).isVisible());
     await page.setViewportSize({ width: 390, height: 844 });
     await open('dashboard');
     await page.locator('[data-menu]').click();

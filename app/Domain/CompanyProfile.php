@@ -23,7 +23,7 @@ final class CompanyProfile
         return $row;
     }
 
-    public function save(int $tenant,array $input): void
+    public function save(int $tenant,array $input,?int $actor=null): void
     {
         $name=trim((string)($input['name']??''));
         if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Firma adı zorunlu.');
@@ -36,12 +36,14 @@ final class CompanyProfile
         if($values['email']!==''&&!filter_var($values['email'],FILTER_VALIDATE_EMAIL))throw new \InvalidArgumentException('Geçersiz e-posta.');
         $values['country']=strtoupper($values['country']);
         if(!preg_match('/^[A-Z]{2}$/D',$values['country']))throw new \InvalidArgumentException('Ülke kodu iki harf olmalıdır.');
-        $this->db->transaction(function()use($tenant,$name,$values){
+        $this->db->transaction(function()use($tenant,$name,$values,$actor){
             if(!$this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]))throw new HttpError(404,'Firma bulunamadı.');
+            $before=$this->read($tenant);
             $this->db->execute('UPDATE tenants SET name=? WHERE id=?',[$name,$tenant]);
             $keys=array_keys($values);
             $updates=array_map(static fn($key)=>$key.'=VALUES('.$key.')',$keys);
             $this->db->execute('INSERT INTO company_profiles(tenant_id,'.implode(',',$keys).') VALUES('.implode(',',array_fill(0,count($keys)+1,'?')).') ON DUPLICATE KEY UPDATE '.implode(',',$updates),[$tenant,...array_values($values)]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'company',$tenant,$before,$this->read($tenant));
         });
     }
 }

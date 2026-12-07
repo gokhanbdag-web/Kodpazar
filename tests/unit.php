@@ -74,4 +74,8 @@ foreach(['http://example.com','https://127.0.0.1','https://user@example.com','ht
 foreach(['127.0.0.1','10.0.0.1','169.254.169.254','100.64.0.1','198.18.0.1','224.1.2.3','::1'] as $ip)check(!\KodPazar\Core\WebhookEndpoint::publicIp($ip),'non-public webhook IP denied');
 check(\KodPazar\Core\WebhookEndpoint::publicIp('8.8.8.8'),'public webhook IP accepted');
 check(rejects(fn()=>\KodPazar\Core\WebhookEndpoint::resolve('example.com',fn()=>['8.8.8.8','10.0.0.1'])),'mixed public/private DNS rejected');
+$diff=\KodPazar\Core\AuditChanges::diff('product',['price'=>'10.00','name'=>'A','description'=>'private before'],['price'=>'12.00','name'=>'A','description'=>'private after','token'=>'secret']);
+check($diff===['price'=>['before'=>'10.00','after'=>'12.00'],'description'=>['redacted'=>true]],'audit diff allowlist and redaction');
+check(\KodPazar\Core\AuditChanges::diff('category',['parent_id'=>1],['parent_id'=>'1'])===[],'audit ignores equivalent identifiers');
+check(\KodPazar\Core\AuditChanges::diff('company',['email'=>'old@example.invalid'],['email'=>'new@example.invalid'])===['email'=>['redacted'=>true]],'company audit never stores contact values');
 echo "$count checks passed\n";

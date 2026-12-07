@@ -24,16 +24,19 @@ final class Categories
         return $rows;
     }
 
-    public function save(int $tenant,?int $id,string $name,?int $parent): int
+    public function save(int $tenant,?int $id,string $name,?int $parent,?int $actor=null): int
     {
         $name=trim($name);
         if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Kategori adı zorunlu.');
-        return $this->db->transaction(function()use($tenant,$id,$name,$parent){
+        return $this->db->transaction(function()use($tenant,$id,$name,$parent,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $before=null;
             if($id===null){
                 $this->db->execute('INSERT INTO categories(tenant_id,name) VALUES(?,?)',[$tenant,$name]);$id=$this->db->id();
             }else{
-                if(!$this->db->one('SELECT id FROM categories WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]))throw new HttpError(404,'Kategori bulunamadı.');
+                $before=$this->db->one('SELECT name FROM categories WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
+                if(!$before)throw new HttpError(404,'Kategori bulunamadı.');
+                $before['parent_id']=$this->db->one('SELECT parent_id FROM category_parents WHERE tenant_id=? AND category_id=?',[$tenant,$id])['parent_id']??null;
                 $this->db->execute('UPDATE categories SET name=? WHERE tenant_id=? AND id=?',[$name,$tenant,$id]);
             }
             if($parent!==null&&!$this->db->one('SELECT id FROM categories WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$parent]))throw new HttpError(404,'Üst kategori bulunamadı.');
@@ -48,6 +51,7 @@ final class Categories
             }
             if($parent===null)$this->db->execute('DELETE FROM category_parents WHERE tenant_id=? AND category_id=?',[$tenant,$id]);
             else $this->db->execute('INSERT INTO category_parents(tenant_id,category_id,parent_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id)',[$tenant,$id,$parent]);
+            if($before!==null)\KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'category',$id,$before,['name'=>$name,'parent_id'=>$parent]);
             return $id;
         });
     }

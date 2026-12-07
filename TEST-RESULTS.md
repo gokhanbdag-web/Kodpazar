@@ -38,3 +38,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - 9a2b728: [CI başarısız](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47916695147), dört matris uzak iade testinden önce stokun tükenmesi nedeniyle durdu. Yeni fixture stok sayımı ve yetersiz stokta inceleme testi eklendi; yeni head ayrı doğrulanır.
 
 - `f1827c0`: PR CI 47917517620 dört matris başarılı; stok yetersizliği geri alma, uzak kayıt ve otomatik içe alma testleri dahil.
+
+- `4c405a722021aade66009d7b9087ac891f2bc1f0`: PR run 47920191053 ve push run 47920172391, PHP 8.0/8.3 × personal/SaaS toplam 8 iş başarılı. Sonraki denetim karşılaştırması commit'i ayrı doğrulanmalıdır.

@@ -5,7 +5,7 @@ final class Audit {
     public static function record(Database $db,array $user,string $action,string $detail=''): void { $db->execute('INSERT INTO audit_log(tenant_id,user_id,action,detail) VALUES(?,?,?,?)',[$user['tenant_id'],$user['id'],$action,substr($detail,0,500)]); }
     public static function search(Database $db,int $tenant,array $filters): array
     {
-        $sql='SELECT a.id,a.created_at,a.action,a.detail,u.email FROM audit_log a LEFT JOIN users u ON u.id=a.user_id AND u.tenant_id=a.tenant_id WHERE a.tenant_id=?';
+        $sql='SELECT a.id,a.created_at,a.action,a.detail,u.email,c.entity,c.entity_id,c.changes FROM audit_log a LEFT JOIN audit_changes c ON c.audit_id=a.id LEFT JOIN users u ON u.id=a.user_id AND u.tenant_id=a.tenant_id WHERE a.tenant_id=?';
         $params=[$tenant];
         $action=trim((string)($filters['action_filter']??''));
         if($action!==''){$sql.=' AND a.action LIKE ?';$params[]='%'.substr($action,0,100).'%';}

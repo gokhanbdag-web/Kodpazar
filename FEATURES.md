@@ -119,7 +119,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, sözleşme geçmişine dayalı MRR/ARR/churn raporları; paket kullanımı ve onaylı tahsilat raporları kodlandı, görsel/işlevsel kabul açık; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri; sağlayıcı doğrulaması modül aşamasında |
-| Sistem/kalite | Core güncelleme, hata ekranı nihai görsel kabulü, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
+| Sistem/kalite | Core güncelleme, hata ekranı nihai görsel kabulü, denetim değişiklik karşılaştırmasının diğer alanlara genişletilmesi, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
 Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıcı değildir. Main'e birleştirme ve modül geliştirme onayı verilmemiştir.
 
@@ -207,3 +207,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - SaaS kullanım ve finans görünümü: platformda 50 firma/sayfa, ürün/etkin bağlantı/personel/depo/varyasyon/etkin API anahtarı kullanım ve limitleri; firma sahibi yalnız kendi kullanımını görür. Süresi dolmuş, askıda, iptal ve deneme abonelik sayıları ayrı; etkin firma/paket ve süre kontrolüyle aktif abonelik sayısı. Son 12 takvim ayında onaylanan ödemeler, sıfır aylar dahil. Aktif paketlerin aylık liste fiyatı toplamı açıkça MRR/ARR değildir; gerçek sözleşme dönem ve değişiklik geçmişi, MRR/ARR/churn ve oransal paket değişimi açık. Kişisel modda servis ve rotalar kapalı, yeni tablo yok. MySQL ve tarayıcı kabul testleri eklendi; güncel CI sonucu ayrıca doğrulanır.
 
 - SaaS platform erişim regresyonu: firma yöneticisi için platform rotasının mevcut 404 sözleşmesi korunur; platform raporları firma paneline eklenmez.
+
+- Denetim değişiklik karşılaştırması (kısmi): 3.26.0-core migration ile denetim kaydına bağlı JSON değişiklik ayrıntısı; ürün adı/kategori/marka/maliyet/fiyat, kategori adı ve üst kategori eski/yeni değerleri. Ürün açıklaması ve firma bilgileri için yalnız alan değişim işareti, kişisel iletişim/vergi/adres içeriği saklanmaz. Kayıt işlemle aynı transaction içinde, panel aktörü doğrulanır, no-op ve geri alınan işlemler ayrıntı üretmez. Denetim ekranında açılır karşılaştırma, mevcut firma/owner yetkisi ve filtreler korunur; saklama politikası ayrıntıları da siler. API ve iç servislerde kullanıcı kimliği yoksa NULL; API token kimliği, toplu güncelleme, diğer varlıklar ve KVKK anonimleştirme açık. Birim/MySQL/tarayıcı testleri eklendi. Yeni CI doğrulanacak.

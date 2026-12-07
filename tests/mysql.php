@@ -786,6 +786,7 @@ $orders->transition(2,$customerOrder,'cancel');
 $retention=new \KodPazar\Core\AuditRetention($db);
 $db->execute("INSERT INTO audit_log(tenant_id,user_id,action,detail,created_at) VALUES(1,NULL,'fixture.old','old',DATE_SUB(NOW(),INTERVAL 500 DAY))");
 $oldAudit=$db->id();
+$db->execute("INSERT INTO audit_changes(audit_id,entity,entity_id,changes) VALUES(?, 'product', 1, ?)",[$oldAudit,'{"price":{"before":"1","after":"2"}}']);
 check($retention->run(365)['eligible']>=1&&$db->one('SELECT id FROM audit_log WHERE id=?',[$oldAudit])!==null,'audit retention dry run');
 try{$retention->run(365,true);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'audit purge requires maintenance');
@@ -795,6 +796,7 @@ try{
     check($denied,'maintenance blocks entry');
     check($retention->run(365,true)['deleted']>=1&&!$db->one('SELECT id FROM audit_log WHERE id=?',[$oldAudit]),'audit retention applies bounded purge');
     check((bool)$db->one("SELECT id FROM audit_log WHERE action='system.audit_retention'"),'audit purge recorded');
+    check(!$db->one('SELECT audit_id FROM audit_changes WHERE audit_id=?',[$oldAudit]),'audit retention cascades change details');
 }finally{\KodPazar\Core\Maintenance::set(false);}
 $maintenance=\KodPazar\Core\Maintenance::enter();check(is_resource($maintenance),'maintenance disabled permits entry');fclose($maintenance);
 $depManifest=['id'=>'dep-base','name'=>'Dependency base','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>[],'fields'=>[]];
@@ -904,6 +906,24 @@ if($mode==='saas'){
     check($denied,'SaaS metrics unavailable in personal mode');
 }
 
+$auditCategories=new \KodPazar\Domain\Categories($db);
+$auditCategory=$auditCategories->save(1,null,'Audit old category',null);
+$auditActor=(int)$db->one('SELECT id FROM users WHERE tenant_id=1 ORDER BY id LIMIT 1')['id'];
+$auditCategories->save(1,$auditCategory,'Audit new category',null,$auditActor);
+$auditRows=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.category']);
+check(json_decode($auditRows[0]['changes'],true)['name']===['before'=>'Audit old category','after'=>'Audit new category'],'category audit before and after');
+check((int)$db->one('SELECT user_id FROM audit_log WHERE id=?',[$auditRows[0]['id']])['user_id']===$auditActor,'audit actor identity');
+$auditCategories->save(1,$auditCategory,'Audit new category',null,$auditActor);
+check(count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.category']))===count($auditRows),'no-op has no change audit');
+try{$auditCategories->save(1,$auditCategory,'Rollback category',$auditCategory,$auditActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+check($denied&&count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.category']))===count($auditRows),'failed category change rolls back audit');
+check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.category'])===[],'audit change tenant isolation');
+$companyHistory=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.company']);
+check($companyHistory&&json_decode($companyHistory[0]['changes'],true)['email']===['redacted'=>true],'company changes redact contact content');
+$fixtureProduct=$db->one("SELECT * FROM products WHERE tenant_id=1 AND sku='X1'");
+$cat->update(1,(int)$fixtureProduct['id'],['price'=>'23.45']+$fixtureProduct,$auditActor);
+$history=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.product']);
+check(json_decode($history[0]['changes'],true)['price']['after']==='23.45','product price change recorded');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

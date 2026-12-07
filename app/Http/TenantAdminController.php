@@ -56,7 +56,7 @@ final class TenantAdminController extends TenantContext
             else throw new HttpError(405,'İşlem desteklenmiyor.');
             return [];
         }
-        if($route==='company'){(new \KodPazar\Domain\CompanyProfile($db))->save($t,$p);return [];}
+        if($route==='company'){(new \KodPazar\Domain\CompanyProfile($db))->save($t,$p,(int)$this->user['id']);return [];}
         if($route==='staff'){
             if($action==='password-reset'){
                 if(($_POST['new_password']??'')!==($_POST['confirmation']??''))throw new \InvalidArgumentException('Parolalar eşleşmiyor.');
