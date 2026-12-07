@@ -21,3 +21,27 @@ MySQL fixture'ları kurulum türüne özel şemayı, firma izolasyonunu, modül 
 Görsel tasarım kabulü, kapsamlı güvenlik/yük testi, statik kalite denetimi, gerçek ödeme ve sağlayıcı API bağlantıları henüz doğrulanmadı. Entegrasyon fixture'ı gerçek sağlayıcı değildir. Üretime hazır onayı yoktur; tüm Core kriterleri geçmeden main'e birleştirilmemelidir. Açık işlerin tek envanteri FEATURES.md'dir.
 
 - d5e215b66377e87d37757ecde94475bcb0f69631: PR CI başarılı (https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47839755886). Yeni şirket profili, güvenli silme ve parola kurtarma testleri bu committen sonraki çalışmada doğrulanmalıdır.
+
+## Core tamamlama turu — 7 Aralık 2026
+
+Aşağıdaki PR CI çalışmaları tamamlanmış ve başarılı olarak doğrulandı. Matris PHP 8.0/8.3 × personal/SaaS; PHP/JS, birim, MySQL ve Chromium kabul kontrollerini içerir.
+
+| Commit | İçerik | CI |
+|---|---|---|
+| ec1948e | Firma profili, güvenli silme, oturum iptali | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47854525938) |
+| 1b88908 | Kargo/belge yaşam döngüsü, kuponlar ve paket limitleri | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47855285979) |
+| fcbcc82 | Gelen sipariş durum geçişleri ve varyasyonlar | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47855477833) |
+| c3b7836 | E-posta parola kurtarma | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47855823694) |
+| 06ee55a | E-posta doğrulama ve SaaS paket tanıtımı | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47856146198) |
+| 7955509 | Şifreli modül durumu, migration ve rollback | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47856439969) |
+| b5e280f | XLSX ürün aktarımı ve finans raporları | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47856840075) |
+| c2ec78c | Sağlayıcı belge ve etiket arşivi | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47857166645) |
+| c8625f0 | İmzalı SaaS ödeme bildirimi, fatura arşivi | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47857531165) |
+| 7d4c929 | Transaction içi domain olayları ve test SQL düzeltmesi | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47858277968) |
+| ae5927a | Dashboard kart genişlikleri | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47858430497) |
+| 7f38696 | Kategori ağacı ve kart genişlik regresyonu | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47858692853) |
+| 71cfeea | Belirsiz kuyruk işleri için güvenli mutabakat | [Başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47858966691) |
+| 6451dbe | Ürün/varyasyon CSV/XLSX | [Sonuç bekliyor](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47859222251) |
+| 6856813 | Denetim filtreleri ve çözülmemiş yayın tekrarı engeli | [Sonuç bekliyor](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47859473974) |
+
+İlk kargo fixture'ı namespace yazım hatası ve ilk domain olay testi SQL tırnaklama hatası nedeniyle başarısız oldu; düzeltme commit'leri sonraki CI'da başarılı. Bu sonuçlar gerçek sağlayıcı tahsilatı, yasal belge üretimi, posta teslimatı, bağımsız güvenlik denetimi veya yük testi değildir. Core kabul kapısı açık. PR taslak kalır; main ve sağlayıcı modüllerine dokunulmaz.
