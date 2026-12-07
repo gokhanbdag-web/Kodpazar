@@ -971,7 +971,7 @@ if(getenv('KP_BROWSER_FIXTURE')==='1'){
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
     file_put_contents($storage.'/browser-token',$browserToken,LOCK_EX);
     $readScopes=array_values(array_filter(\KodPazar\Core\ApiTokens::SCOPES,fn($s)=>str_ends_with($s,'.read')));
-    $fullToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'HTTP resources',array_merge($readScopes,['products.write','categories.write','attributes.write','brands.write']));
+    $fullToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'HTTP resources',array_merge($readScopes,['products.write','categories.write','attributes.write','brands.write','warehouses.write','stock.write','orders.write','returns.write','documents.write','shipments.write']));
     file_put_contents($storage.'/browser-full-token',$fullToken,LOCK_EX);chmod($storage.'/browser-full-token',0600);
     chmod($storage.'/browser-token',0600);
 }

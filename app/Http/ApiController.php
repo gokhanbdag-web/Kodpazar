@@ -59,8 +59,7 @@ final class ApiController
             $service=new ApiResources($this->db,$this->config);
             if($method!=='GET'){
                 if(Mode::saas($this->config)&&!$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]))throw new HttpError(403,'Aktif abonelik gerekli.');
-                $input=json_decode($this->body(),true,512,JSON_THROW_ON_ERROR);
-                if(!is_array($input))throw new HttpError(422,'Geçersiz JSON.');
+                $input=ApiInput::object($this->body());
                 $this->response($service->mutate($tenant,$resource,$method,$input),$method==='POST'?201:200);
                 return;
             }

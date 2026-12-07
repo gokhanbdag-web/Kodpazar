@@ -48,9 +48,7 @@ final class ApiResources
 
     private function id(array $input,string $key='id'): int
     {
-        $v=$input[$key]??null;
-        if(!is_scalar($v)||!ctype_digit((string)$v)||(int)$v<1)throw new HttpError(422,$key.' gerekli.');
-        return (int)$v;
+        return ApiInput::integer($input[$key]??null,$key);
     }
 
     private function name(array $input): string
@@ -90,11 +88,15 @@ final class ApiResources
                     }else (new CatalogOperations($this->db))->active($tenant,$id,false);
                     break;
                 case 'orders':
-                    $id=(new Orders($this->db))->recordMany($tenant,'api',(string)($input['external_id']??''),$input['lines']??[],$input,(string)($input['status']??'pending'));
+                    $id=(new Orders($this->db))->recordMany($tenant,'api',(string)($input['external_id']??''),ApiInput::orderLines($input),$input,(string)($input['status']??'pending'));
                     break;
                 case 'stock':
                     $id=$this->id($input,'variant_id');
-                    (new WarehouseOperations($this->db))->countStock($tenant,$id,$this->id($input,'warehouse_id'),WarehouseOperations::quantity($input['quantity']??''));
+                    $warehouse=$this->id($input,'warehouse_id');
+                    $quantity=ApiInput::integer($input['quantity']??null,'quantity',0,2147483647);
+                    $this->row($tenant,'variants',$id);
+                    $this->row($tenant,'warehouses',$warehouse);
+                    (new WarehouseOperations($this->db))->countStock($tenant,$id,$warehouse,$quantity);
                     break;
                 case 'categories':
                     if($method==='DELETE')(new CatalogRemoval($this->db))->named($tenant,'categories',$id);
