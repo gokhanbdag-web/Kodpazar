@@ -33,10 +33,10 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | SaaS otomatik ödeme bildirimi ve fatura arşivi | Kısmi | İmzalı tutar/para birimi/olay doğrulaması, idempotent abonelik yenileme, yetkili gerçek fatura PDF arşivi; ödeme başlatma, kart tahsilatı ve yasal belge üretimi gerçek sağlayıcı seçimi gerektirir |
 | Abonelik limitleri | Kodlandı | Ürün, bağlantı, personel, depo, varyasyon, etkin API anahtarı; işlem sırasında sınır ve aktif abonelik kontrolü; düşürülen paketler mevcut kayıtları silmez |
 | Merkezi ürün oluşturma, düzenleme, liste | Kodlandı | SKU, barkod, açıklama, maliyet ve fiyat |
-| Ürün varyasyonları | Kısmi | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; bağlı kaydı olmayan ve yayınlanmamış varyasyon güvenli silinebilir |
+| Ürün varyasyonları | Kodlandı | Oluşturma, liste, düzenleme; varyasyon görselleri mevcut; bağlı kaydı olmayan ve yayınlanmamış varyasyon güvenli silinebilir |
 | Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Bağlı kaydı olmayan kayıtlar güvenle silinir; kategori ağacı, üst kategori, döngü/derinlik ve firma sınırı |
 | Ürün görselleri ve dosya yönetimi | Kodlandı | Özel depoda JPEG/PNG/WebP, varyasyon, sıra, silme; sağlayıcı aktarım sözleşmesi |
-| Toplu ürün içe/dışa aktarma | Kısmi | CSV ve gerçek XLSX oluşturma/güncelleme, satır hata raporu, formül ve makro reddi; ayrı varyasyon aktarım şeması eksik |
+| Toplu ürün içe/dışa aktarma | Kodlandı | CSV ve gerçek XLSX ürün/varyasyon oluşturma/güncelleme, satır hata raporu, formül ve makro reddi |
 | Kategori/marka eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma; otomatik uzak kategori keşfi henüz yok |
 | Depo bazlı stok ve hareket kayıtları | Kodlandı | Transaction ve satır kilidi |
 | Depolar arası transfer | Kodlandı | Stok düşme/artma tek transaction |

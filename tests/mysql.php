@@ -171,6 +171,12 @@ $sheet=\KodPazar\Domain\Xlsx::read($xlsx);
 check($sheet[1][2]==='00123'&&$sheet[1][5]==='=literal text','XLSX preserves text and leading zero without formula');
 $import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$xlsx,'xlsx',true);
 check($import['updated']===1&&$db->one("SELECT name FROM products WHERE tenant_id=1 AND sku='X2'")['name']==='Updated spreadsheet','explicit XLSX update applied');
+\KodPazar\Domain\Xlsx::write($xlsx,[['product_sku','sku','barcode','price','attributes'],['X2','X2','00123','13','{}']]);
+$import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$xlsx,'xlsx',true,true);
+check($import['updated']===1&&$db->one("SELECT price FROM variants WHERE tenant_id=1 AND sku='X2'")['price']==='13.00','variant XLSX update applied');
+$import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(2,$xlsx,'xlsx',true,true);
+check($import['updated']===0&&count($import['errors'])===1,'variant import tenant isolated');
+
 
 $inbound=new \KodPazar\Domain\Inbound($db,$config,$registry);
 $db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status) VALUES(1,?,'import_products','{}',?,'done')",[$targets[0],hash('sha256','fixture-inbound')]);
