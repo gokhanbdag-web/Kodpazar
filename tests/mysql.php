@@ -983,6 +983,15 @@ check($obligations->rows(2)[0]['remaining']==='0.00','partial payments settle ob
 $payable=$obligations->create(2,'payable','FIN-PAYABLE','Fixture supplier','20.00','2020-01-02','Independent payable');
 $payments->record(2,$payable,'PAY-OUT','20.00','2020-01-02','bank');
 check(count($payments->rows(2))===3,'receipts and payments recorded independently');
+$ledger=new \KodPazar\Domain\FinanceLedger($db);
+$ledgerData=$ledger->read(2,['ledger_direction'=>'receivable','ledger_state'=>'settled','ledger_q'=>'FIN-FIXTURE']);
+check(count($ledgerData['obligations'])===1&&count($ledgerData['payments'])===2,'ledger filters apply consistently to obligations and payments');
+check($ledger->read(1,['ledger_q'=>'FIN-FIXTURE'])['obligations']===[],'ledger tenant isolation');
+check($ledger->read(2,['ledger_q'=>'%'])['obligations']===[],'ledger search treats wildcard literally');
+$ledgerRows=\KodPazar\Domain\FinanceLedger::exportRows($ledgerData);
+check(in_array(['Alacak','FIN-FIXTURE','Fixture customer','2020-01-01',100.0,100.0,0.0],$ledgerRows,true),'ledger export retains numeric amounts');
+try{$ledger->read(2,['ledger_state'=>'bad']);$denied=false;}catch(InvalidArgumentException $e){$denied=true;}
+check($denied,'ledger invalid filter rejected');
 
 if($mode==='saas'){
     $metrics=new \KodPazar\Domain\SaasMetrics($db,$config);

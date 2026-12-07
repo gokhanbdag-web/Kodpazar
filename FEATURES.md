@@ -112,7 +112,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Pazaryeri ortak altyapısı | Keşif/eşleştirme, otomatik aktarım ve soru-cevap/kampanya nihai görsel/işlevsel kabulü |
 | E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
 | Kargo | Fiyat/desi karşılaştırma, kapıda ödeme, maliyet ve performans |
-| Finans | Genel tahsilat/ödeme görsel ve işlevsel kabulü |
+| Finans | Genel tahsilat/ödeme panel filtreleri, CSV/XLSX ve işlevsel HTTP kabul senaryoları kodlandı; nihai görsel kabul ve CI doğrulaması açık |
 | Dashboard | Doğrudan PDF, diğer gelişmiş grafikler ve nihai kabul; günlük sipariş/iade grafikleri ile kapsamlı CSV/XLSX kodlandı |
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
@@ -239,3 +239,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - İade faturası referansı: 3.28.0-core migration, doğrulanmış iade kaydına dışarıda düzenlenmiş iade ve asıl fatura numarası/tarihinin operatör tarafından onaylanarak bağlanması; firma ve aktör kontrolü, tekrar kayıt idempotent, farklı referans çakışması 409, sipariş işlem geçmişi, iade geçmişi ve tamamlanmış iade talebinde gösterim. Aynı belge birden çok iadeyi kapsayabilir; bir iade için tek referans kaydı tutulur. Belge içeriği doğrulanmaz, yasal fatura oluşturulmaz, para veya stok hareketi yapılmaz; otomatik belge doğrulama/iletim sağlayıcı aşamasında, düzeltme/iptal iş akışı ve nihai görsel kabul açık. MySQL ve tarayıcı testi eklendi.
 
 - İade fatura referans geçmişi: 3.29.0-core migration ile ilk kayıt korunur, firma sahibi gerekçe seçerek yerel referansı düzeltebilir veya geçersiz işaretleyebilir; yeniden ilişkilendirme mümkündür. Sürüm kontrolü eski formun yeni kaydı ezmesini önler, aynı etkin değere düzeltme no-op, firma/owner doğrulaması, işlem geçmişi ve son 200 revizyon + ilk kayıt görüntüleme. Mali belge iptali, sağlayıcı doğrulaması, para ve stok hareketi yapılmaz. MySQL yetki/izolasyon ve HTTP düzeltme/çatışma/geçersiz işaretleme testleri eklendi; yeni CI ve nihai kabul açık.
+
+- Genel finans defteri: cari/belge referansı arama (literal LIKE karakterleri), alacak/borç türü, açık/vadesi geçmiş/tamamlanmış durum filtreleri hem yükümlülük hem ilişkili ödeme listesinde uygulanır. Genel özet tüm kayıtları kapsar; filtreli listeler ve CSV/gerçek XLSX çıktıları bölüm başına 200 kayıtla sınırlandırılır, aşım uyarısı görünür. Sahip yetkisi korunur, CSV formül koruması, XLSX sayısal tutarlar, boş sonuç mesajları. HTTP senaryoları: alacak/borç oluşturma, mükerrer kayıt, kısmi ve nihai tahsilat, fazla ödeme reddi, borç ödeme, filtreli indirme ve personel reddi. Bu bağımsız defter banka işlemi başlatmaz veya satış/kâr toplamlarını değiştirmez. Nihai görsel kabul ve yeni CI doğrulaması açık.

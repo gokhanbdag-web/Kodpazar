@@ -10,7 +10,13 @@ final class TenantAdminController extends TenantContext
         switch($route){
             case 'system-health':$this->render('system_health',['title'=>'Sistem durumu','health'=>(new \KodPazar\Core\SystemHealth($db,$this->config))->snapshot($t)]);return;
             case 'notifications':$this->render('notifications',['title'=>'Bildirimler','preferences'=>(new \KodPazar\Domain\NotificationPreferences($db))->rows($this->user),'rows'=>(new \KodPazar\Domain\Notifications($db))->rows($t,$this->user)]);return;
-            case 'finance':$settlements=new \KodPazar\Domain\Settlements($db,$this->registry);$this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'receipts'=>(new \KodPazar\Domain\SettlementReceipts($db,$this->registry))->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t),'obligations'=>(new \KodPazar\Domain\FinanceObligations($db))->rows($t),'obligationTotals'=>(new \KodPazar\Domain\FinanceObligations($db))->totals($t),'financePayments'=>(new \KodPazar\Domain\FinancePayments($db))->rows($t)]);return;
+            case 'finance':
+                $ledger=(new \KodPazar\Domain\FinanceLedger($db))->read($t,$_GET);
+                if(in_array($_GET['ledger_export']??'',['csv','xlsx'],true)){
+                    \KodPazar\Domain\FinanceLedger::download($ledger,(string)$_GET['ledger_export']);return;
+                }
+                $settlements=new \KodPazar\Domain\Settlements($db,$this->registry);
+                $this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'receipts'=>(new \KodPazar\Domain\SettlementReceipts($db,$this->registry))->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t),'obligations'=>$ledger['obligations'],'obligationTotals'=>(new \KodPazar\Domain\FinanceObligations($db))->totals($t),'financePayments'=>$ledger['payments'],'ledgerFilters'=>$ledger['filters'],'ledgerTruncated'=>$ledger['truncated']]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
             case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t)]);return;
             case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>(new \KodPazar\Domain\CompanyProfile($db))->read($t)]);return;
