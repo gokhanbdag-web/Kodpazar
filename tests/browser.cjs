@@ -1,0 +1,83 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { chromium } = require('playwright');
+const base = 'http://127.0.0.1:8090/index.php';
+const mode = process.argv[2];
+const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + extra;
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    async function open(route, expected = 200, extra = '') {
+      const response = await page.goto(url(route, extra));
+      assert.equal(response.status(), expected, route + ' HTTP status');
+      return response;
+    }
+    async function login(email, password) {
+      await open('login');
+      await page.locator('[name=email]').fill(email);
+      await page.locator('[name=password]').fill(password);
+      await Promise.all([page.waitForURL('**/index.php?r=dashboard'), page.getByRole('button', { name: 'Giriş yap' }).click()]);
+    }
+    async function logout() {
+      await Promise.all([page.waitForURL('**/index.php?r=login'), page.getByRole('button', { name: 'Çıkış' }).click()]);
+    }
+    await open('login');
+    const denied = await ctx.request.post(url('login'), { form: { email: 'owner@example.invalid', password: 'ChangedPassword123!' } });
+    assert.equal(denied.status(), 403, 'CSRF required');
+    await login('owner@example.invalid', 'ChangedPassword123!');
+    if (mode === 'saas') {
+      await open('firms');
+      await open('plans');
+      await open('billing');
+      await open('support');
+      await open('products', 404);
+      await open('platform');
+      await logout();
+      await login('tenant@example.invalid', 'BrowserPassword123!');
+      await open('billing');
+      await open('support');
+      await open('subscription');
+      await open('firms', 404);
+    } else {
+      await open('billing', 404);
+      await open('support', 404);
+      await open('subscription', 404);
+      await open('firms', 404);
+    }
+    await open('dashboard');
+    assert.equal(await page.locator('nav a[href*="integration"]').count(), 0, 'uninstalled module absent');
+    if (mode === 'personal') assert.equal(await page.locator('nav a[href*="billing"], nav a[href*="subscription"], nav a[href*="support"]').count(), 0);
+    await open('products');
+    assert.ok(await page.getByText('Fixture item', { exact: true }).count(), 'tenant product visible');
+    await open('orders');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open('dashboard');
+    await page.locator('[data-menu]').click();
+    assert.ok(await page.locator('.sidebar').evaluate(el => el.classList.contains('open')), 'mobile menu opens');
+    await page.locator('[data-menu]').click();
+    assert.ok(!await page.locator('.sidebar').evaluate(el => el.classList.contains('open')), 'mobile menu closes');
+    await logout();
+    await login('staff@example.invalid', 'ExamplePassword123!');
+    await open('orders');
+    await open('products', 403);
+    await open('api-keys', 403);
+    const token = fs.readFileSync(process.env.KODPAZAR_STORAGE + '/browser-token', 'utf8').trim();
+    const headers = { Authorization: 'Bearer ' + token };
+    const noAuth = await ctx.request.get(url('api/v1/products'));
+    assert.equal(noAuth.status(), 401, 'API token mandatory');
+    const products = await ctx.request.get(url('api/v1/products'), { headers });
+    assert.equal(products.status(), 200);
+    const data = await products.json();
+    assert.ok(data.data.some(product => product.sku === 'X1'));
+    const write = await ctx.request.post(url('api/v1/products'), { headers, data: { sku: 'forbidden' } });
+    assert.equal(write.status(), 403, 'read-only token cannot create products');
+    assert.deepEqual(errors, [], 'browser JavaScript errors');
+    console.log('PASS browser/HTTP acceptance: ' + mode);
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

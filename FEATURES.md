@@ -67,7 +67,8 @@ Durumlar: **Kodlandı** = kaynak mevcut, ancak MySQL/üretim testleri yapılmad�
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül migration eksik |
 | Modül SDK | Kısmi | Manifest, adaptör, rapor ölçütleri ve dinamik doğrulamalı işlem formları; özel route ve veri migration sözleşmeleri eksik |
 | CI | Kodlandı | Önceki commit 8c398e5: dört PHP/MySQL matrisi başarılı; bu commit için CI bekleniyor |
-| PHPStan/PHPCS/Stylelint/Playwright, güvenlik kabul testleri | Planlandı | |
+| Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; CI sonucu gerekli |
+| PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
 ## Onaylanan 32 bağımsız entegrasyon hedefi (tamamı planlandı)
 

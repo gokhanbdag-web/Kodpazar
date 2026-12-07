@@ -15,6 +15,9 @@ jobs:
           MYSQL_DATABASE: kodpazar_test
         ports: ['3306:3306']
         options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      KODPAZAR_STORAGE: ${{ runner.temp }}/kodpazar-browser
+      KP_BROWSER_FIXTURE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -31,3 +34,18 @@ jobs:
           MYSQL_USER: root
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: kodpazar_test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Browser and HTTP acceptance
+        run: |
+          php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"; cat /tmp/kodpazar-http.log' EXIT
+          for i in $(seq 1 20); do
+            if curl --silent --fail 'http://127.0.0.1:8090/index.php?r=login' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/browser.cjs ${{ matrix.mode }}

@@ -5,7 +5,7 @@ require dirname(__DIR__).'/app/bootstrap.php';
 use KodPazar\Core\{Config,Installer,Database};use KodPazar\Domain\{Catalog,Inventory,Orders,Publishing};use KodPazar\Modules\{Registry,PackageManager,Worker};
 if(!extension_loaded('pdo_mysql')||!extension_loaded('zip')){fwrite(STDERR,"MySQL/ZIP extensions unavailable; integration suite not run.\n");exit(2);}
 function check(bool $v,string $m):void{if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
-$mode=$argv[1]??'personal';$storage=sys_get_temp_dir().'/kodpazar-test-'.bin2hex(random_bytes(8));putenv('KODPAZAR_STORAGE='.$storage);
+$mode=$argv[1]??'personal';$storage=getenv('KODPAZAR_STORAGE')?:sys_get_temp_dir().'/kodpazar-test-'.bin2hex(random_bytes(8));putenv('KODPAZAR_STORAGE='.$storage);
 $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('MYSQL_PORT')?:3306,'database'=>getenv('MYSQL_DATABASE')?:'kodpazar_test','username'=>getenv('MYSQL_USER')?:'root','db_password'=>getenv('MYSQL_PASSWORD')?:'root','email'=>'owner@example.invalid','admin_password'=>'TestPassword123!','company'=>'Test company'];
 (new Installer())->install($base);$config=Config::read();$db=new Database($config);$tables=array_map(fn($r)=>array_values($r)[0],$db->all('SHOW TABLES'));check(in_array('plans',$tables,true)===($mode==='saas'),'mode-specific tables');
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,product_limit,connection_limit) VALUES('Test',5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}
@@ -148,4 +148,11 @@ $manager->install($secondArchive,$signature2);
 check(count($manager->versions('fixture-module'))===2,'version history retained');
 $manager->change('fixture-module','rollback','1.0.0');
 check($db->one("SELECT version FROM modules WHERE id='fixture-module'")['version']==='1.0.0','module rollback restores recorded manifest');
-$manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');echo "MySQL integration suite passed: $mode\n";
+$manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');
+if(getenv('KP_BROWSER_FIXTURE')==='1'){
+    if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
+    $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);
+    file_put_contents($storage.'/browser-token',$browserToken,LOCK_EX);
+    chmod($storage.'/browser-token',0600);
+}
+echo "MySQL integration suite passed: $mode\n";
