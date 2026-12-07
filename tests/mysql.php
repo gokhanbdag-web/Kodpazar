@@ -544,6 +544,11 @@ $mfa->disable($mfaUser,$mfaPassword,$codes[1]);
 check(!$mfa->enabled($mfaUser),'MFA removal requires valid recovery code');
 $profiles=new \KodPazar\Core\UserProfile($db);$profiles->save($mfaUser,'Test user','123');
 check($profiles->read($mfaUser)['display_name']==='Test user','profile display fields saved');
+$bulkResult=$orderOps->bulkStage(2,$opsUser,[$allocatedOrder],'packed');
+check($bulkResult['updated']===1&&!$bulkResult['errors'],'bulk operation stage');
+check(count($orderOps->bulkStage(1,$opsUser,[$allocatedOrder],'shipped')['errors'])===1,'bulk operation tenant isolation');
+$period=new \KodPazar\Domain\PeriodComparison($db);
+check((int)$period->compare(2,30)['current']['orders']>=1,'period comparison uses paid records');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

@@ -61,6 +61,18 @@ final class OrderOperations
         });
     }
 
+    public function bulkStage(int $tenant,int $user,array $ids,string $next): array
+    {
+        $ids=BulkCatalog::ids($ids);
+        if(!in_array($next,['preparing','packed','shipped','delivered'],true))throw new HttpError(422,'Geçersiz operasyon durumu.');
+        $updated=0;$errors=[];
+        foreach($ids as $id){
+            try{$this->stage($tenant,$id,$user,$next);$updated++;}
+            catch(HttpError $e){$errors[]=['order'=>$id,'message'=>$e->getMessage()];}
+        }
+        return ['updated'=>$updated,'errors'=>$errors];
+    }
+
     public function export(int $tenant,array $filters): void
     {
         $rows=[['Sipariş','Kaynak','Ödeme durumu','Operasyon','Müşteri','Tutar','Tarih']];

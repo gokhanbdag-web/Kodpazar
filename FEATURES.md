@@ -107,13 +107,13 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 |---|---|
 | Katalog | nitelik/değer yeniden adlandırma, zengin metin editörü, çoklu görsel yükleme ve sürükle-bırak sıralama |
 | Depo/stok | mağazaya özel tahsis, rezervasyon süresi, ayrı hasarlı stok defteri |
-| Sipariş | Toplu sipariş durum işlemi, parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
+| Sipariş | parçalı gönderi, müşteri/adres defteri, indirim dağıtımı |
 | İade | Kısmi tutar iadesi, sağlayıcıdan iade talebi durum aktarımı, iade faturası ilişkilendirme |
-| Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, marj/komisyon fiyat kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
+| Pazaryeri ortak altyapısı | Uzak kategori/marka keşfi, eşleştirme sihirbazı, kalıcı otomatik marj/komisyon kuralları, otomatik içe alma kuralları, soru-cevap ve kampanya ortak veri modelleri |
 | E-belge | Mükellef sorgusu, otomatik e-fatura/e-arşiv seçimi, gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi, sağlayıcıdan mükellef doğrulamasına dayalı otomatik belge seçimi |
 | Kargo | Fiyat/desi karşılaştırma, toplu etiket, ZPL, parçalı gönderi, kapıda ödeme, maliyet ve performans |
 | Finans | Otomatik/parçalı hakediş, mağaza kârlılığı, sipariş geneli gider/indirim dağıtımı, tahsilat ve ödeme yönetimi, ayrıntılı vergi raporları |
-| Dashboard | Dönem karşılaştırma, özel tarih aralığı, satılmayan ürünler, doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
+| Dashboard | Özel tarih aralığı, doğrudan PDF, bütün gelişmiş raporlar ve grafikler |
 | Bildirim | İşlem hatası bildirimleri, e-posta, tercihler, SaaS abonelik süreleri |
 | Kullanıcı/yetki | Yönetici parola sıfırlama, depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı, oturum listesi |
 | SaaS | Aylık/yıllık fiyat seçenekleri, plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları, duyuru, destek önceliği; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
@@ -137,3 +137,9 @@ Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıc
 ### Belge ve kargo yönlendirme
 
 - Varsayılan ve mağazaya özel kurallar, ödeme gerçekleşince kargo/e-İrsaliye kuyruğu veya fatura türü doğrulama görevi, hata inceleme bildirimi ve toplu belge/gönderi (50 sipariş, bağımsız sonuç) kodlandı. Vergi numarasından mükellef statüsü tahmin edilmez; doğrulanmış tür seçimi gerekir. Aynı sipariş için e-Fatura ve e-Arşiv çifti engellenir. Gerçek sağlayıcı testi yapılmadı.
+
+### Operasyon ve raporlama
+
+- Mağaza varyasyon fiyatlarını KDV, komisyon, sabit gider ve net satış marjı ile hesaplama ve kaydetme; dış kanala gönderim ayrıca onaylanır. Kalıcı otomatik fiyat politikası değildir.
+- Ödenmiş siparişlerin toplu operasyon durum güncellemesi, geçiş ve firma izolasyonu, çift bazlı sonuç; ödeme ve iptal toplu çalıştırılmaz.
+- Eşit uzunluktaki önceki dönem ile ciro/sipariş karşılaştırması, aktif satılmayan ürün raporu. Test sonucu son committe doğrulanır.
