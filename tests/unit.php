@@ -70,4 +70,8 @@ try{
     file_put_contents($cipherDir.'/truncated',substr($bad,0,-50));
     check(rejects(fn()=>\KodPazar\Core\BackupCipher::open($cipherDir.'/truncated',$cipherDir.'/short',$backupKey)),'truncated backup denied');
 }finally{\KodPazar\Core\BackupFiles::clean($cipherDir);}
+foreach(['http://example.com','https://127.0.0.1','https://user@example.com','https://example.com:444','https://example.com/?secret=x','https://localhost','https://test.internal'] as $url)check(rejects(fn()=>\KodPazar\Core\WebhookEndpoint::validate($url)),'unsafe webhook URL denied');
+foreach(['127.0.0.1','10.0.0.1','169.254.169.254','100.64.0.1','198.18.0.1','224.1.2.3','::1'] as $ip)check(!\KodPazar\Core\WebhookEndpoint::publicIp($ip),'non-public webhook IP denied');
+check(\KodPazar\Core\WebhookEndpoint::publicIp('8.8.8.8'),'public webhook IP accepted');
+check(rejects(fn()=>\KodPazar\Core\WebhookEndpoint::resolve('example.com',fn()=>['8.8.8.8','10.0.0.1'])),'mixed public/private DNS rejected');
 echo "$count checks passed\n";

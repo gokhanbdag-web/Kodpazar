@@ -845,6 +845,26 @@ try{
     }
     unlink($archive);
 }finally{\KodPazar\Core\Maintenance::set(false);}
+$outbound=new \KodPazar\Domain\OutboundWebhooks($db,$config);
+$webhookSecret=$outbound->create(2,'Fixture receiver','https://hooks.example.com/events',['stock.low']);
+$webhook=$outbound->rows(2)[0];
+check(!isset($webhook['secret'])&&strlen($webhookSecret)===64,'outbound signing key shown once');
+$db->transaction(fn()=>(new \KodPazar\Domain\Events($db))->emit(2,'stock.low',['variant_id'=>$av,'available'=>1,'minimum'=>2,'customer_name'=>'not forwarded']));
+$delivery=new \KodPazar\Domain\OutboundDelivery($db,$config);$attempts=[];
+$transport=function($url,$body,$headers)use(&$attempts,$webhookSecret){
+    $map=[];foreach($headers as $h){[$k,$v]=explode(': ',$h,2);$map[$k]=$v;}
+    check(hash_equals(\KodPazar\Domain\OutboundDelivery::signature($webhookSecret,$map['X-KP-Timestamp'],$body),$map['X-KP-Signature']),'outbound HMAC signature valid');
+    check(!str_contains($body,'customer_name'),'outbound payload strips unknown fields');
+    $attempts[]=json_decode($body,true)['delivery_id'];
+    return count($attempts)===1?503:204;
+};
+check($delivery->tick($transport)===0,'temporary webhook failure retried');
+$db->execute("UPDATE outbound_deliveries SET available_at=NOW() WHERE tenant_id=2");
+check($delivery->tick($transport)===1&&$attempts[0]===$attempts[1],'webhook retry preserves delivery identity');
+check($outbound->deliveries(1)===[],'webhook tenant isolation');
+$outbound->disable(2,(int)$webhook['id']);
+$db->transaction(fn()=>(new \KodPazar\Domain\Events($db))->emit(2,'stock.low',['variant_id'=>$av]));
+check($delivery->tick(fn()=>204)===0,'disabled webhook receives no new events');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas')$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
     $browserToken=(new \KodPazar\Core\ApiTokens($db))->issue(1,'Browser',['products.read']);

@@ -23,3 +23,7 @@ Pending local API orders may specify optional `reservation_minutes` (5–10080).
 Order creation accepts optional `discount` in the order details (VAT-inclusive TRY). It is allocated to line totals with exact minor-unit rounding, and the recorded order total is discounted. A return amount is limited to the discounted line quantity value.
 
 Local order creation may specify `customer_address_id` for an active address in the authenticated tenant's customer book. Its contact and address data override manual customer fields and are snapshotted into the order; later address edits do not change previous orders.
+
+## Outbound webhooks
+
+The tenant owner creates an HTTPS endpoint and selects event types in API access. The generated 64-character hex signing secret is displayed once and used as the literal HMAC key. Requests contain JSON `delivery_id`, `event_id`, `type`, `data`; `X-KP-Timestamp` is Unix seconds, `X-KP-Signature` is lowercase HMAC-SHA256 of `timestamp + '.' + exact_raw_body`. Verify with constant-time comparison, reject stale timestamps, and deduplicate `delivery_id` persistently. 2xx means accepted; network/408/429/5xx errors retry at most five attempts with stable delivery ID and new timestamp/signature. Other responses fail. No redirects, proxy, private/reserved addresses or arbitrary ports; public IPv4 DNS is pinned before TLS connection. Configure egress firewall for defense in depth. Worker requires cURL. Delivery after a timeout may have already occurred; consumers must be idempotent.

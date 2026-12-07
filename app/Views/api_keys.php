@@ -16,3 +16,5 @@
         <?php if(!$row['revoked_at']):?><form method="post"><?=V::csrf()?><input type="hidden" name="action" value="revoke"><input type="hidden" name="id" value="<?=V::e($row['id'])?>"><button class="btn btn-outline-danger btn-sm">İptal et</button></form><?php else:?><span class="text-secondary">İptal edildi</span><?php endif;?>
     </div><?php endforeach;?>
 </section>
+
+<?php require __DIR__.'/outbound_webhooks.php';?>

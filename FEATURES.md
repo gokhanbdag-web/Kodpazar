@@ -118,7 +118,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, kullanım ve MRR/ARR/churn raporları; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
 | Modül SDK | Modül özel personel yetkileri, sağlık ve güncelleme bildirimleri |
-| API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri, dış sisteme imzalı olay teslimi/yeniden deneme; sağlayıcı doğrulaması modül aşamasında |
+| API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri; sağlayıcı doğrulaması modül aşamasında |
 | Sistem/kalite | Core güncelleme, hata ekranı iyileştirmeleri, denetim değişiklik karşılaştırma, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
 Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıcı değildir. Main'e birleştirme ve modül geliştirme onayı verilmemiştir.
@@ -196,3 +196,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Mağazaya özgü isteğe bağlı otomatik içe alma: ürün için yalnız SKU eşleştirme veya yeni oluşturma/eşleştirme; sipariş için seçilen depoya aktarım. Varsayılan manuel inceleme, mevcut ürün fiyat/stok üzerine yazılmaz. Uyuşmazlık ve doğrulama hatası incelemeye bırakılır, başarısız kalem işlemi geri alınır. CI sonucu ayrıca doğrulanır.
 
 - Fiziksel stok yetersizliği 409 iş kuralı hatası olarak iletilir; otomatik sipariş aktarımı geri alınır ve inceleme kaydı korunur. Stok sınırı değişmedi.
+
+- Firma sahibi için imzalı dış webhook: opt-in olaylar, şifreli tek gösterim anahtarı, transactional outbox, aynı teslimat kimliğiyle en fazla 5 deneme, etkin firma/abonelik/endpoint kontrolü, HTTPS 443, özel IP/DNS engeli ve IP sabitleme, yönlendirme/proxy kapalı. Yalnız izinli olay metadata alanları gönderilir. Gerçek uzak teslimat değil fixture transport test edilir; sunucu egress politikası ayrıca gereklidir.

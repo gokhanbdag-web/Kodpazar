@@ -24,6 +24,7 @@ final class Events
         $id=(new NotificationEvents($this->db))->record($tenant,$type,$payload);
         $config=Config::read();
         if(!$config)throw new \RuntimeException('Configuration unavailable.');
+        (new OutboundWebhooks($this->db,$config))->enqueue($tenant,$id,$type);
         $registry=new Registry($this->db,$config);
         $modules=array_column($registry->available($tenant),null,'id');
         foreach($registry->connections($tenant) as $account){

@@ -16,7 +16,9 @@ final class TenantAdminController extends TenantContext
             case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>(new \KodPazar\Domain\CompanyProfile($db))->read($t)]);return;
             case 'api-keys':
                 $token=$_SESSION['issued_api_token']??null;unset($_SESSION['issued_api_token']);
-                $this->render('api_keys',['title'=>'API erişimi','rows'=>(new \KodPazar\Core\ApiTokens($db))->rows($t),'issued'=>$token]);return;
+                $secret=$_SESSION['issued_webhook_secret']??null;unset($_SESSION['issued_webhook_secret']);
+                $webhooks=new \KodPazar\Domain\OutboundWebhooks($db,$this->config);
+                $this->render('api_keys',['title'=>'API erişimi','rows'=>(new \KodPazar\Core\ApiTokens($db))->rows($t),'issued'=>$token,'webhookSecret'=>$secret,'webhooks'=>$webhooks->rows($t),'deliveries'=>$webhooks->deliveries($t)]);return;
             case 'audit':$this->render('audit',['title'=>'İşlem kayıtları','rows'=>Audit::search($db,$t,$_GET)]);return;
             case 'subscription':$this->render('subscription',['title'=>'Aboneliğim','subscription'=>$db->one('SELECT s.*,p.name,p.product_limit,p.connection_limit FROM subscriptions s JOIN plans p ON p.id=s.plan_id WHERE s.tenant_id=?',[$t])]);return;
             default:throw new HttpError(404,'Sayfa bulunamadı.');
@@ -43,6 +45,9 @@ final class TenantAdminController extends TenantContext
         }
         if($route==='modules'){$this->registry->toggle($t,(string)$p['module_id'],$action==='activate');return [];}
         if($route==='api-keys'){
+            $webhooks=new \KodPazar\Domain\OutboundWebhooks($db,$this->config);
+            if($action==='webhook-create'){$_SESSION['issued_webhook_secret']=$webhooks->create($t,(string)$p['name'],(string)$p['endpoint'],$p['events']??[]);return [];}
+            if($action==='webhook-disable'){$webhooks->disable($t,(int)$p['id']);return [];}
             $tokens=new \KodPazar\Core\ApiTokens($db);
             if($action==='issue')$_SESSION['issued_api_token']=$tokens->issue($t,(string)$p['name'],$p['scopes']??[]);
             elseif($action==='revoke')$tokens->revoke($t,(int)$p['id']);
