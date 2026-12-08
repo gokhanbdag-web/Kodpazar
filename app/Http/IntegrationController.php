@@ -63,8 +63,8 @@ final class IntegrationController extends TenantContext
         if($post&&in_array($_POST['action']??'',['channel-pull','channel-apply','channel-answer'],true)){
             if($m['type']!=='marketplace')throw new HttpError(404,'Pazaryeri işlemi bulunamadı.');
             $action=(string)$_POST['action'];
-            if($action==='channel-pull')$channels->queue($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['operation'],(string)($_POST['cursor']??''));
-            elseif($action==='channel-answer')$channels->answer($this->tenant,$id,(int)$_POST['record_id'],(string)$_POST['answer']);
+            if($action==='channel-pull')$channels->queue($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['operation'],(string)($_POST['cursor']??''),$this->user);
+            elseif($action==='channel-answer')$channels->answer($this->tenant,$id,(int)$_POST['record_id'],(string)$_POST['answer'],$this->user);
             else (new \KodPazar\Domain\ChannelRecordApply($this->db,$this->registry))->apply($this->tenant,$id,(int)$_POST['record_id'],(int)($_POST['local_id']??0));
             Audit::record($this->db,$this->user,$action,$id);View::redirect('integration:'.$id);
         }
@@ -122,7 +122,7 @@ final class IntegrationController extends TenantContext
             View::redirect('integration:'.$id);
         }
         if($post&&in_array($_POST['action']??'',['inbound-pull','inbound-apply'],true)){
-            if($_POST['action']==='inbound-pull')$inbound->queue($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['kind'],(string)($_POST['cursor']??''));
+            if($_POST['action']==='inbound-pull')$inbound->queue($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['kind'],(string)($_POST['cursor']??''),$this->user);
             else $inbound->apply($this->tenant,$id,(int)$_POST['record_id'],(int)($_POST['warehouse_id']??0),(int)($_POST['product_id']??0));
             Audit::record($this->db,$this->user,'inbound.'.$_POST['action'],$id);
             View::redirect('integration:'.$id);

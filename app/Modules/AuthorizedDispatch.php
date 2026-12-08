@@ -11,17 +11,16 @@ final class AuthorizedDispatch
     public function run(array $job,array $connection,array $manifest,array $payload,callable $execute): array
     {
         $auth=$this->db->one('SELECT actor_id FROM module_job_authorizations WHERE job_id=?',[$job['id']]);
-        if(!$auth){
-            $this->authorize($job,$connection['module_id'],$manifest,$payload);
-            return $execute();
-        }
-        // Hold the same principal lock as permission revocation through the external call.
+        // Hold entitlement locks for system and user-initiated jobs; lock the principal when present.
+        // System jobs must not dispatch after a connection, package or module has been disabled.
         // Never automatically repeat an ambiguous call if commit or execution fails.
         return $this->db->transaction(function()use($auth,$job,$connection,$manifest,$payload,$execute){
-            $tenant=(int)$job['tenant_id'];$actor=(int)$auth['actor_id'];
+            $tenant=(int)$job['tenant_id'];
             try{
-                $identity=(new ModuleActorRevision($this->db))->lock($tenant,$actor);
-                if(!$identity['active'])throw new HttpError(403,'İşlem kullanıcısı etkin değil.');
+                if($auth){
+                    $identity=(new ModuleActorRevision($this->db))->lock($tenant,(int)$auth['actor_id']);
+                    if(!$identity['active'])throw new HttpError(403,'İşlem kullanıcısı etkin değil.');
+                }
                 if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR SHARE',[$tenant]))throw new HttpError(403,'Firma etkin değil.');
                 $current=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1 FOR SHARE',[$tenant,$job['connection_id']]);
                 $module=$this->db->one('SELECT manifest FROM modules WHERE id=? AND installed=1 AND active=1 FOR SHARE',[$connection['module_id']]);

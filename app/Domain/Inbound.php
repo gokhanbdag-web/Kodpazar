@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace KodPazar\Domain;
 use KodPazar\Core\{Database,HttpError};
-use KodPazar\Modules\Registry;
+use KodPazar\Modules\{Registry,IntegrationJobGrants};
 
 final class Inbound
 {
@@ -16,16 +16,22 @@ final class Inbound
         throw new HttpError(404,'Pazaryeri bağlantısı bulunamadı.');
     }
 
-    public function queue(int $tenant,string $module,int $connection,string $kind,string $cursor=''): int
+    public function queue(int $tenant,string $module,int $connection,string $kind,string $cursor='',?array $actor=null): int
     {
         if(!in_array($kind,['products','orders'],true)||strlen($cursor)>500)throw new \InvalidArgumentException('Geçersiz aktarım isteği.');
         try{$cursor=\KodPazar\Modules\ImportPagination::cursor($cursor);}
         catch(\RuntimeException $e){throw new HttpError(422,'Geçersiz aktarım sayfa anahtarı.');}
         $operation='import_'.$kind;
-        $this->account($tenant,$module,$connection,$operation);
-        $key=hash('sha256',$tenant.'|'.$connection.'|'.$operation.'|'.bin2hex(random_bytes(24)));
-        $this->db->execute('INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,json_encode(['cursor'=>$cursor],JSON_THROW_ON_ERROR),$key]);
-        return $this->db->id();
+        return $this->db->transaction(function()use($tenant,$module,$connection,$operation,$cursor,$actor){
+            $grants=new IntegrationJobGrants($this->db,$this->registry);
+            $revision=$actor===null?null:$grants->owner($tenant,$actor);
+            $this->account($tenant,$module,$connection,$operation);
+            $key=hash('sha256',$tenant.'|'.$connection.'|'.$operation.'|'.bin2hex(random_bytes(24)));
+            $this->db->execute('INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,json_encode(['cursor'=>$cursor],JSON_THROW_ON_ERROR),$key]);
+            $job=$this->db->id();
+            if($actor!==null)$grants->attach($tenant,$module,$job,$actor,$revision);
+            return $job;
+        });
     }
 
     // Remote records are staged, not silently merged into the central catalog.

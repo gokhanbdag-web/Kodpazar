@@ -574,6 +574,11 @@ try{
 $taxItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$taxOrder])['id'];
 $taxReturn=$returnService->record(1,$taxOrder,$taxItem,1,false,'provider-return-reference');
 $returnDocJob=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'create_return_document',$taxReturn);
+$db->execute("UPDATE jobs SET status='review' WHERE id=?",[$returnDocJob]);
+(new \KodPazar\Modules\JobReview($db,$registry))->resolve(1,'tax-fixture',$returnDocJob,$documentActor,'not_applied','Verified fixture no document');
+$priorReturnDocJob=$returnDocJob;
+$returnDocJob=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'create_return_document',$taxReturn);
+check($returnDocJob!==$priorReturnDocJob&&$db->one('SELECT status FROM jobs WHERE id=?',[$priorReturnDocJob])['status']==='resolved','verified not-applied document can be explicitly requeued, preserving old job');
 $returnDocRow=$db->one('SELECT * FROM jobs WHERE id=?',[$returnDocJob]);
 $returnDocPayload=$documentExchange->payload($returnDocRow,json_decode($returnDocRow['payload'],true));
 $returnDocResult=['status'=>'completed','reference'=>'RETURN-DOC-1','artifacts'=>['ubl'=>base64_encode('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>')],'return_document'=>['document_number'=>'RETURN-2026-1','original_document_number'=>'ORIGINAL-2026-1','original_reference'=>$returnDocPayload['return']['original_document'],'issued_on'=>date('Y-m-d'),'gross_amount'=>'0.01','currency'=>'TRY']];
@@ -791,7 +796,8 @@ check((int)$db->one('SELECT local_id FROM channel_records WHERE id=?',[$category
 $stageRemote('import_campaigns',[['external_id'=>'campaign-fixture','name'=>'Campaign','status'=>'active','start'=>'2026-01-01','end'=>'2026-12-31']]);
 $stageRemote('import_questions',[['external_id'=>'question-fixture','question'=>'Stock?','status'=>'open']]);
 $question=$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='question'");
-$answerJob=$channels->answer(1,'fixture-module',(int)$question['id'],'Available');
+$answerJob=$channels->answer(1,'fixture-module',(int)$question['id'],'Available',$documentActor);
+check((int)$db->one('SELECT actor_id FROM module_job_authorizations WHERE job_id=?',[$answerJob])['actor_id']===(int)$documentActor['id'],'interactive question reply retains owner authorization');
 $answerJobRow=$db->one('SELECT * FROM jobs WHERE id=?',[$answerJob]);
 $db->transaction(function()use($channels,$answerJobRow,$db){$channels->applyAnswer($answerJobRow,json_decode($answerJobRow['payload'],true),['status'=>'completed','question_status'=>'answered','external_id'=>'question-fixture']);$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$answerJobRow['id']]);});
 check(json_decode($db->one('SELECT payload FROM channel_records WHERE id=?',[$question['id']])['payload'],true)['status']==='answered','verified answer recorded');

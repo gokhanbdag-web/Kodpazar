@@ -169,3 +169,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `87e83455a60c8f08c2950564ff76caf76a538feb`: new transit-duration, import validation and terminal cancel UI regressions submitted. Shared 4–7 cross-module browser acceptance added for all three models to the next head; results must be verified independently.
 
 - `601f29ee7a6187b884aa45dcdfcb6c4ced24af51`: Push [48175231926](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175231926) 18/18 and PR [48175243494](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175243494) 18/18, 36/36 passed. New shared acceptance code (51e65ef) requires separate verification; PHP 8.0 fixture spread corrected and inbound/settlement cases extended.
+
+- `87e83455a60c8f08c2950564ff76caf76a538feb`: Push [48175753061](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175753061) and PR [48175763514](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175763514), 36/36 passed. Shared browser run 51e65ef first observed free SaaS strict locator ambiguity (invoice option vs archive cell), fixed on ce9ac66. Latest CI must pass with expanded shared tests and authorization changes.

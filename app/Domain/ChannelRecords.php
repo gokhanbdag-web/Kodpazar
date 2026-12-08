@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Domain;
 
 use KodPazar\Core\{Database,HttpError};
-use KodPazar\Modules\Registry;
+use KodPazar\Modules\{Registry,IntegrationJobGrants};
 
 final class ChannelRecords
 {
@@ -16,13 +16,19 @@ final class ChannelRecords
         throw new HttpError(404,'Etkin mağaza veya işlem bulunamadı.');
     }
 
-    public function queue(int $tenant,string $module,int $connection,string $operation,string $cursor=''): int
+    public function queue(int $tenant,string $module,int $connection,string $operation,string $cursor='',?array $actor=null): int
     {
         if(!isset(ChannelRecordData::OPERATIONS[$operation])||strlen($cursor)>500)throw new HttpError(422,'Geçersiz uzak sorgu.');
         try{$cursor=\KodPazar\Modules\ImportPagination::cursor($cursor);}
         catch(\RuntimeException $e){throw new HttpError(422,'Geçersiz uzak sayfa anahtarı.');}
-        $this->account($tenant,$module,$connection,$operation);
-        return $this->insert($tenant,$connection,$operation,['cursor'=>$cursor]);
+        return $this->db->transaction(function()use($tenant,$module,$connection,$operation,$cursor,$actor){
+            $grants=new IntegrationJobGrants($this->db,$this->registry);
+            $revision=$actor===null?null:$grants->owner($tenant,$actor);
+            $this->account($tenant,$module,$connection,$operation);
+            $job=$this->insert($tenant,$connection,$operation,['cursor'=>$cursor]);
+            if($actor!==null)$grants->attach($tenant,$module,$job,$actor,$revision);
+            return $job;
+        });
     }
 
     private function insert(int $tenant,int $connection,string $operation,array $payload): int
@@ -68,15 +74,19 @@ final class ChannelRecords
         return $row;
     }
 
-    public function answer(int $tenant,string $module,int $id,string $answer): int
+    public function answer(int $tenant,string $module,int $id,string $answer,array $actor): int
     {
         $answer=trim($answer);
         if($answer===''||strlen($answer)>3000)throw new HttpError(422,'Yanıt metni gerekli.');
-        return $this->db->transaction(function()use($tenant,$module,$id,$answer){
+        return $this->db->transaction(function()use($tenant,$module,$id,$answer,$actor){
+            $grants=new IntegrationJobGrants($this->db,$this->registry);
+            $revision=$grants->owner($tenant,$actor);
             $row=$this->locked($tenant,$module,$id,'question');$this->account($tenant,$module,(int)$row['connection_id'],'answer_question');
             if(json_decode($row['payload'],true)['status']!=='open')throw new HttpError(409,'Soru açık değil.');
             if($this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation='answer_question' AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? LIMIT 1",[$tenant,$row['connection_id'],(string)$id]))throw new HttpError(409,'Önceki yanıt işlemi sonuçlanmadı.');
-            return $this->insert($tenant,(int)$row['connection_id'],'answer_question',['record_id'=>$id,'external_id'=>$row['external_id'],'answer'=>$answer]);
+            $job=$this->insert($tenant,(int)$row['connection_id'],'answer_question',['record_id'=>$id,'external_id'=>$row['external_id'],'answer'=>$answer]);
+            $grants->attach($tenant,$module,$job,$actor,$revision);
+            return $job;
         });
     }
 

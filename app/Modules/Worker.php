@@ -107,6 +107,8 @@ final class Worker {
             $this->db->transaction(function()use($job,$payload,$result,$tenant,$manifest){
                 if(array_key_exists('module_state',$result)){
                     if(($manifest['state_version']??0)<1||!is_array($result['module_state']))throw new \RuntimeException('Unexpected module state.');
+                    $module=$this->db->one('SELECT version,manifest FROM modules WHERE id=? AND installed=1 FOR SHARE',[$manifest['id']]);
+                    if(!$module||$module['version']!==$manifest['version']||!AuthorizedDispatch::sameManifest(json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR),$manifest))throw new \RuntimeException('Module state changed after remote dispatch; review required.');
                     (new ModuleState($this->db,$this->config['key']))->save($tenant,(int)$job['connection_id'],$manifest['state_version'],$result['module_state']);
                 }
                 (new MetricRegistry($this->db))->record($job,$manifest,$result);

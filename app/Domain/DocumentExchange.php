@@ -37,10 +37,17 @@ final class DocumentExchange
                 if($operation==='create_return_document'&&!$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$target]))throw new HttpError(404,'İade bulunamadı.');
                 $this->target($tenant,$connection,$operation,$target,$reason);
                 if($operation==='create_return_document'&&$this->db->one("SELECT id FROM document_exchanges WHERE tenant_id=? AND operation='create_return_document' AND target_id=? AND state IN ('queued','pending','completed') FOR UPDATE",[$tenant,$target]))throw new HttpError(409,'İade için başka bir sağlayıcı belge işlemi mevcut.');
-                $existing=$this->db->one('SELECT job_id FROM document_exchanges WHERE tenant_id=? AND connection_id=? AND operation=? AND target_id=? FOR UPDATE',[$tenant,$connection,$operation,$target]);
-                if($existing)throw new HttpError(409,'Belge işlemi zaten kayıtlı; durumunu doğrulayın.');
-                $this->db->execute('INSERT INTO document_exchanges(tenant_id,connection_id,operation,target_id,reason) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,$target,$reason]);
-                $exchange=['id'=>$this->db->id()];
+                $existing=$this->db->one('SELECT id,job_id,state,provider_reference FROM document_exchanges WHERE tenant_id=? AND connection_id=? AND operation=? AND target_id=? FOR UPDATE',[$tenant,$connection,$operation,$target]);
+                if($existing){
+                    $prior=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND id=? AND status='resolved'",[$tenant,$existing['job_id']]);
+                    if($existing['state']!=='rejected'||$existing['provider_reference']!==null||!$prior)throw new HttpError(409,'Belge işlemi zaten kayıtlı; durumunu doğrulayın.');
+                    // Only a verified not-applied result authorizes a new explicit request. The old job and audit remain.
+                    $this->db->execute("UPDATE document_exchanges SET state='queued',reason=?,ubl=NULL,pdf=NULL WHERE tenant_id=? AND id=?",[$reason,$tenant,$existing['id']]);
+                    $exchange=$existing;
+                }else{
+                    $this->db->execute('INSERT INTO document_exchanges(tenant_id,connection_id,operation,target_id,reason) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,$target,$reason]);
+                    $exchange=['id'=>$this->db->id()];
+                }
                 $payload=['exchange_id'=>(int)$exchange['id']];
             }
             $key=hash('sha256',$tenant.'|'.$connection.'|'.$operation.'|'.bin2hex(random_bytes(24)));
