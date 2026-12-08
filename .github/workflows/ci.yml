@@ -43,6 +43,8 @@ jobs:
           MYSQL_USER: root
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: kodpazar_test
+      - name: Session 9 financial contract and cash acceptance
+        run: php tests/session9.php
       - name: Legacy account migration and integrity
         run: php tests/account-upgrade.php
       - uses: actions/setup-node@v4

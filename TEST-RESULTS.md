@@ -187,3 +187,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `1db2458be464f038a4e393c0bafeb58fa9bb2fbb`: [Push 48182030167](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48182030167) 18/18, [PR 48182039300](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48182039300) 18/18. Total 36/36, 0 failed, 0 pending. PHP 8.0–8.5 × personal, paid SaaS, free SaaS, including previous acceptance and new signed checkout, activation expiry/resend, conflict reconciliation, subscription lifecycle, API grace and mode isolation. Session 8 Core accepted. No live payment provider or production mail delivery claimed. Subsequent documentation-only commit is separately checked.
 
 - Session 9 finance report implementation: fresh verification required. Previous 50bb917 documentation CI is checked independently.
+
+- `50bb9179da52983e9031ecfad2c295f1b1da0c24`: [Push 48183242328](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48183242328) 18/18 and [PR 48183252426](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48183252426) 18/18 = 36/36. Session 9 historical fixtures and browser tests require their own matrix.

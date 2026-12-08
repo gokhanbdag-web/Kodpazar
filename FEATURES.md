@@ -406,3 +406,5 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 
 ## Oturum 9 — SaaS gelir ve finans analizleri (geliştirme)
 - Ödenmiş abonelik dönemleri, orijinal ödeme fiyatı/indirim snapshot'ı ve tarihli yükseltme geçmişiyle MRR/ARR, müşteri kaybı ve zamanında yenileme oranı. Aktivasyon bekleyen doğrulanmış tahsilat dahil, ilk ödeme çift sayılmaz; tahsilat ve sözleşme göstergeleri ayrı. Seçilen tarih/önceki eşit süre, aylık eğilim, paket/firma filtreleri, ödeme durumu geçmiş filtresi, paket bazlı gelir, ödeme ve abonelik geçmişi, sayfalama, CSV/XLSX ve yalnız ücretli SaaS platform yetkisi. Tarihçesiz eski abonelikler için fiyat tahmini yapılmaz. CI ve işlevsel kabul bekleniyor.
+
+- Oturum 9 bağımsız tarihsel kabul fixture'ları: aylık/yıllık ve indirimli sözleşmeler, yükseltme öncesi/sonrası tarihsel MRR, paket değişimi vs kayıp, dönem sonu yenileme, aktivasyon öncesi tahsilat, aktivasyon sonrası tek kayıt, başarısız/iptal/bekleyen/mutabakat hariç, eşit dönem ve filtreler, sıfır payda, CSV/XLSX. HTTP platform paneli, mobil genişlik ve kişisel/ücretsiz/ücretli müşteri erişim engeli. Yeni CI bekleniyor.

@@ -22,7 +22,7 @@ final class SaasFinanceRange
         }
         $start=new \DateTimeImmutable($from.' 00:00:00');
         $end=min(new \DateTimeImmutable($to.' 00:00:00 +1 day'),$now->modify('+1 second'));
-        if($start>=$end||(int)$start->diff($end)->format('%a')>366)throw new HttpError(422,'En fazla 366 günlük geçerli dönem seçin.');
+        if($start>=$end||(int)$start->diff(new \DateTimeImmutable($to.' 00:00:00 +1 day'))->format('%a')>366)throw new HttpError(422,'En fazla 366 günlük geçerli dönem seçin.');
         $previous=$start->setTimestamp($start->getTimestamp()-($end->getTimestamp()-$start->getTimestamp()));
         $plan=\KodPazar\Http\ApiInput::integer($query['plan_id']??0,'plan_id',0);
         $tenant=\KodPazar\Http\ApiInput::integer($query['tenant_id']??0,'tenant_id',0);
