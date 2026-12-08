@@ -161,6 +161,12 @@ $freeDamage->move($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],1,
 $freeDamageAudit=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.damage_recover']);
 check(count($freeDamageAudit)===1&&auditPair(json_decode($freeDamageAudit[0]['changes'],true)['damaged_quantity'],'1','0'),'free damage audit');
 $freeReturnOrder=(new \KodPazar\Domain\Orders($db))->recordMany($tenant,'manual','FREE-RETURN-AUDIT',[['variant_id'=>(int)$auditVariant['id'],'warehouse_id'=>(int)$auditWarehouse['id'],'quantity'=>1,'price'=>'2']],[],'paid');
+$freeOrderOps=new \KodPazar\Domain\OrderOperations($db);
+$freeOrderOps->stage($tenant,$freeReturnOrder,(int)$user['id'],'preparing');
+$freeOrderOps->stage($tenant,$freeReturnOrder,(int)$user['id'],'preparing');
+$freeOrderStageHistory=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.order_stage']);
+check(count($freeOrderStageHistory)===1&&auditPair(json_decode($freeOrderStageHistory[0]['changes'],true)['stage'],'new','preparing'),'free order stage audited once');
+check(\KodPazar\Core\Audit::search($db,$other,['action_filter'=>'change.order_stage'])===[],'free stage audit isolated');
 $freeReturnItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$freeReturnOrder])['id'];
 $freeReturnRequests=new \KodPazar\Domain\ReturnRequests($db);
 $freeReturnId=$freeReturnRequests->create($tenant,$freeReturnItem,1,'withdrawal','Private fixture note',(int)$user['id']);

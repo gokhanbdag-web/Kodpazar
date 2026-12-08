@@ -858,6 +858,14 @@ $orderOps=new \KodPazar\Domain\OrderOperations($db);
 $opsUser=(int)$userId;
 $orderOps->stage(2,$allocatedOrder,$opsUser,'preparing');
 $orderOps->note(2,$allocatedOrder,$opsUser,'Packing note');
+$orderStageAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_stage']);
+check(count($orderStageAudits)===1&&(int)$orderStageAudits[0]['entity_id']===$allocatedOrder&&auditPair(json_decode($orderStageAudits[0]['changes'],true)['stage'],'new','preparing'),'order stage field audit');
+$orderOps->stage(2,$allocatedOrder,$opsUser,'preparing');
+$outsideActor=(int)$db->one('SELECT id FROM users WHERE tenant_id=1 ORDER BY id LIMIT 1')['id'];
+try{$orderOps->stage(2,$allocatedOrder,$outsideActor,'packed');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=true;}
+check($denied&&$orderOps->detail(2,$allocatedOrder)['order']['stage']==='preparing','foreign actor cannot change order stage');
+check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_stage']))===1,'repeat and rejected stage do not create audit');
+check(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.order_stage'])===[],'order stage audit isolated');
 check($orderOps->detail(2,$allocatedOrder)['order']['stage']==='preparing','order operations stage recorded');
 try{$orderOps->stage(2,$allocatedOrder,$opsUser,'delivered');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'order cannot skip operation stage');
@@ -986,6 +994,8 @@ $profiles=new \KodPazar\Core\UserProfile($db);$profiles->save($mfaUser,'Test use
 check($profiles->read($mfaUser)['display_name']==='Test user','profile display fields saved');
 $bulkResult=$orderOps->bulkStage(2,$opsUser,[$allocatedOrder],'packed');
 check($bulkResult['updated']===1&&!$bulkResult['errors'],'bulk operation stage');
+$bulkStageAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_stage']);
+check(count($bulkStageAudits)===2&&auditPair(json_decode($bulkStageAudits[0]['changes'],true)['stage'],'preparing','packed'),'bulk operation shares field audit');
 check(count($orderOps->bulkStage(1,$opsUser,[$allocatedOrder],'shipped')['errors'])===1,'bulk operation tenant isolation');
 $period=new \KodPazar\Domain\PeriodComparison($db);
 check((int)$period->compare(2,30)['current']['orders']>=1,'period comparison uses paid records');

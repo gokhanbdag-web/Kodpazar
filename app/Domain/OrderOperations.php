@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace KodPazar\Domain;
 
-use KodPazar\Core\{Database,HttpError};
+use KodPazar\Core\{AuditChanges,Database,HttpError};
 
 final class OrderOperations
 {
@@ -52,12 +52,14 @@ final class OrderOperations
             $record=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]);
             if(!$record||$record['status']!=='paid')throw new HttpError(409,'Yalnız ödenmiş sipariş işlenebilir.');
             $current=$this->db->one('SELECT stage FROM order_operations WHERE tenant_id=? AND order_id=? FOR UPDATE',[$tenant,$order])['stage']??'new';
+            if(!$this->db->one('SELECT id FROM users WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
             if($current===$next)return;
             $sequence=array_keys(self::STAGES);
             $position=array_search($current,$sequence,true);
             if(!isset($sequence[$position+1])||$sequence[$position+1]!==$next)throw new HttpError(409,'Geçersiz operasyon durumu geçişi.');
             $this->db->execute('INSERT INTO order_operations(tenant_id,order_id,stage) VALUES(?,?,?) ON DUPLICATE KEY UPDATE stage=VALUES(stage)',[$tenant,$order,$next]);
             $this->history($tenant,$order,$user,'stage',$current.' → '.$next);
+            AuditChanges::record($this->db,$tenant,$user,'order_stage',$order,['stage'=>$current],['stage'=>$next]);
         });
     }
 
