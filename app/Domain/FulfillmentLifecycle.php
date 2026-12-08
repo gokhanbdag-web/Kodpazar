@@ -38,7 +38,7 @@ final class FulfillmentLifecycle
             }
             if(!$allowed)throw new HttpError(403,'İşlem desteklenmiyor.');
             if(!in_array($row['status'],['submitted','pending','completed','review','in_transit','delivered'],true))throw new HttpError(409,'Kayıt durumu işleme uygun değil.');
-            if(str_starts_with($operation,'cancel_')&&$row['status']==='delivered')throw new HttpError(409,'Teslim edilmiş gönderi iptal edilemez.');
+            if(str_starts_with($operation,'cancel_')&&in_array($row['status'],['in_transit','delivered'],true))throw new HttpError(409,'Teslim edilmiş gönderi iptal edilemez.');
             $payload=json_encode(['record_id'=>$record,'order_id'=>(int)$row['order_id'],'external_id'=>$row['external_id']],JSON_THROW_ON_ERROR);
             $existing=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation=? AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=?",[$tenant,$row['connection_id'],$operation,(string)$record]);
             if($existing)return (int)$existing['id'];
@@ -58,6 +58,8 @@ final class FulfillmentLifecycle
         $row=$this->db->one("SELECT status,external_id FROM $table WHERE tenant_id=? AND connection_id=? AND id=? FOR UPDATE",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
         if(!$row||$row['external_id']!==$payload['external_id'])throw new \RuntimeException('Fulfillment identity changed.');
         if(in_array($row['status'],['cancelled','returned','rejected'],true)&&$state!==$row['status'])throw new \RuntimeException('Terminal state cannot change.');
+        if($type==='shipping'&&$row['status']==='in_transit'&&!in_array($state,['in_transit','delivered','returned'],true))throw new \RuntimeException('Dispatched shipment cannot regress.');
+        if(str_starts_with($job['operation'],'cancel_')&&!in_array($state,['cancelled','pending','submitted'],true))throw new \RuntimeException('Cancellation unconfirmed.');
         if($row['status']==='delivered'&&!in_array($state,['delivered','returned'],true))throw new \RuntimeException('Invalid delivery transition.');
         if($type==='shipping'){
             $tracking=$result['tracking_number']??null;

@@ -123,10 +123,17 @@ final class Worker {
                 if($job['operation']==='publish_product'){$state=$result['status']??'submitted';if(!in_array($state,['submitted','published','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');$this->db->execute('UPDATE listings SET status=?,external_id=COALESCE(?,external_id) WHERE tenant_id=? AND product_id=? AND connection_id=?',[$state,$result['external_id']??null,$tenant,$payload['product_id'],$job['connection_id']]);}
                 if(in_array($job['operation'],['create_document','create_shipment'],true)) {
                     $state=$result['status']??'submitted';if(!in_array($state,['submitted','completed','pending','rejected'],true))throw new \RuntimeException('Invalid remote status');
-                    if($job['operation']==='create_document')$this->db->execute('UPDATE documents SET status=?,external_id=? WHERE tenant_id=? AND id=?',[$state,$result['external_id']??null,$tenant,$payload['record_id']]);
-                    else $this->db->execute('UPDATE shipments SET status=?,external_id=?,tracking_number=? WHERE tenant_id=? AND id=?',[$state,$result['external_id']??null,$result['tracking_number']??null,$tenant,$payload['record_id']]);
+                    $external=$result['external_id']??null;
+                    if(($external!==null&&(!is_string($external)||strlen($external)>190))||($state==='completed'&&(!is_string($external)||trim($external)==='')))throw new \RuntimeException('Confirmed fulfillment identity missing or invalid.');
+                    if($job['operation']==='create_document')$this->db->execute('UPDATE documents SET status=?,external_id=? WHERE tenant_id=? AND connection_id=? AND id=?',[$state,$external,$tenant,$job['connection_id'],$payload['record_id']]);
+                    else {
+                        $tracking=$result['tracking_number']??null;
+                        if($tracking!==null&&(!is_string($tracking)||strlen($tracking)>190))throw new \RuntimeException('Invalid tracking number.');
+                        $this->db->execute('UPDATE shipments SET status=?,external_id=?,tracking_number=? WHERE tenant_id=? AND connection_id=? AND id=?',[$state,$external,$tracking,$tenant,$job['connection_id'],$payload['record_id']]);
+                    }
                 }
                 (new \KodPazar\Domain\FulfillmentFiles($this->db,$this->registry))->record($job,$payload,$result);
+                (new \KodPazar\Domain\ShippingProviderObservations($this->db,$this->registry))->record($job,$payload,$result);
                 $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL WHERE id=?',[$job['id']]);
             });
         }catch(\Throwable $e){

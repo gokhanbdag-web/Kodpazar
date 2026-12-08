@@ -24,6 +24,7 @@ final class Fulfillment {
             if($table==='shipments'&&($this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$order])||$this->db->one("SELECT id FROM return_requests WHERE tenant_id=? AND order_id=? AND status IN ('requested','approved','received')",[$tenant,$order])))throw new HttpError(409,'İade geçmişi veya açık iade bulunan sipariş için parçalı gönderi kullanın.');
             $existing=$table==='documents'?$this->db->one('SELECT id FROM documents WHERE tenant_id=? AND order_id=? AND kind=?',[$tenant,$order,$kind]):$this->db->one('SELECT id FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$order]);if($existing)throw new HttpError(409,'Bu sipariş için işlem zaten oluşturulmuş.');
             if($table==='documents')$this->db->execute('INSERT INTO documents(tenant_id,connection_id,order_id,kind) VALUES(?,?,?,?)',[$tenant,$connection,$order,$kind]);else $this->db->execute('INSERT INTO shipments(tenant_id,connection_id,order_id) VALUES(?,?,?)',[$tenant,$connection,$order]);$id=$this->db->id();
+            if($table==='shipments')(new ShippingTariffSnapshots($this->db))->capture($tenant,$connection,'full',$id,(string)$details['shipping_desi']);
             $payload=json_encode(['record_id'=>$id,'order_id'=>$order,'kind'=>$kind],JSON_THROW_ON_ERROR);$key=hash('sha256',$tenant.'|'.$operation.'|'.$order.'|'.$kind);
             $this->db->execute('INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,$payload,$key]);
         });

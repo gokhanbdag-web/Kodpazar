@@ -1466,6 +1466,12 @@ $session4Request=$returnWorkflow->create(1,$session4Item,1,'other','Fixture');
 check((int)$parts->candidates(1,$session4Order)[0]['remaining']===0,'open return holds shipment candidate');
 $returnWorkflow->advance(1,$session4Request,(int)$tariffActor['id'],'reject',false);
 check((int)$parts->candidates(1,$session4Order)[0]['remaining']===4,'rejected request releases shipment hold');
+try{$parts->create(1,'shipping-fixture',$shipAccount,$session4Order,[$session4Item=>2],'1','0');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'uninstalled carrier cannot create package');
+$manager->install($shippingArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($shippingArchive),sodium_crypto_sign_secretkey($pair))));
+$manager->change('shipping-fixture','activate');
+$registry->toggle(1,'shipping-fixture',true);
+$settings->toggle(1,'shipping-fixture',$shipAccount,true);
 $session4Part=$parts->create(1,'shipping-fixture',$shipAccount,$session4Order,[$session4Item=>2],'1','0');
 try{$returnService->record(1,$session4Order,$session4Item,3,true,'session4-overlap');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
 check($denied,'refund cannot consume unresolved package units');
@@ -1483,4 +1489,37 @@ check((int)$parts->candidates(1,$session4Order)[0]['remaining']===1,'failed comp
 $orders->recordMany(1,'manual','SESSION4-BAD-ID-TEST',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'1']],[],'pending');
 try{$orders->recordMany(1,'manual','SESSION4-BAD-QTY',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>'1x','price'=>'1']],[],'pending');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
 check($denied,'malformed order quantity rejected before stock change');
+// Provider observations are immutable and not posted automatically to the accounting ledger.
+$tariffSnapshot=$db->one("SELECT desi,gross_price FROM shipping_tariff_snapshots WHERE tenant_id=1 AND connection_id=? AND record_kind='partial' AND record_id=?",[$shipAccount,$session4Part]);
+check($tariffSnapshot&&$tariffSnapshot['desi']==='1.00','package has creation-time tariff snapshot');
+$tariffs->change($tariffActor,'shipping-fixture',$shipAccount,'1','123.00');
+check($db->one("SELECT desi,gross_price FROM shipping_tariff_snapshots WHERE tenant_id=1 AND connection_id=? AND record_kind='partial' AND record_id=?",[$shipAccount,$session4Part])===$tariffSnapshot,'tariff edits do not alter historical estimate');
+$observationService=new \KodPazar\Domain\ShippingProviderObservations($db,$registry);
+$obsJob=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='partial_shipment_status' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$part2]);
+$obsPayload=json_decode($obsJob['payload'],true);
+$remote=$db->one('SELECT external_id FROM partial_shipments WHERE tenant_id=1 AND id=?',[$part2])['external_id'];
+$obsResult=['shipping_observation'=>['external_id'=>$remote,'charge'=>['kind'=>'estimate','gross_amount'=>'31.00','currency'=>'TRY']]];
+$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$obsResult));
+$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$obsResult));
+check(count($observationService->rows(1,'shipping-fixture'))===1,'duplicate carrier observation is idempotent');
+$bad=$obsResult;$bad['shipping_observation']['external_id']='wrong';
+try{$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$bad));$denied=false;}catch(RuntimeException $e){$denied=true;}
+check($denied,'carrier observation rejects wrong shipment identity');
+$observed=$observationService->rows(1,'shipping-fixture')[0];
+try{$observationService->accept($tariffActor,'shipping-fixture',(int)$observed['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'estimate cannot be posted to financial ledger');
+$obsResult['shipping_observation']['charge']=['kind'=>'billed','gross_amount'=>'30','currency'=>'TRY','invoice_reference'=>'INV-COST-1','billed_on'=>$chargeDate];
+$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$obsResult));
+$observed=$observationService->rows(1,'shipping-fixture')[0];
+$observationService->accept($tariffActor,'shipping-fixture',(int)$observed['id']);
+check(count($charges->rows(1,'shipping-fixture'))===3,'matching billed observation does not duplicate booked charge');
+$obsResult['shipping_observation']['charge']['gross_amount']='32';
+$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$obsResult));
+try{$observationService->accept($tariffActor,'shipping-fixture',(int)$observed['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'stale billed observation cannot be accepted');
+$latestObservation=$observationService->rows(1,'shipping-fixture')[0];
+try{$observationService->accept($tariffActor,'shipping-fixture',(int)$latestObservation['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'changed billed charge requires explicit accounting revision');
+$settings->toggle(1,'shipping-fixture',$shipAccount,false);
+$manager->change('shipping-fixture','deactivate');$manager->change('shipping-fixture','uninstall');
 echo "MySQL integration suite passed: $mode\n";

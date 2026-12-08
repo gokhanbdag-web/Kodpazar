@@ -19,6 +19,7 @@ final class ReturnInvoiceReferences
             $row=$this->db->one('SELECT id,order_id FROM order_returns WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$return]);
             if(!$row)throw new HttpError(404,'Doğrulanmış iade bulunamadı.');
             if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND active=1 AND role IN ('owner','staff')",[$tenant,$actor]))throw new HttpError(403,'İşlem yetkisi bulunamadı.');
+            if($this->db->one("SELECT id FROM document_exchanges WHERE tenant_id=? AND target_id=? AND operation='create_return_document' AND state IN ('queued','pending','completed') FOR UPDATE",[$tenant,$return]))throw new HttpError(409,'Sağlayıcı iade belgesi işlemi mevcut; önce mutabakat gerekli.');
             $existing=$this->db->one('SELECT * FROM return_invoice_refs WHERE return_id=?',[$return]);
             if($existing){
                 if($this->db->one('SELECT id FROM return_invoice_ref_revisions WHERE return_id=? LIMIT 1',[$return]))throw new HttpError(409,'Referans geçmişi mevcut; düzeltme işlemini kullanın.');

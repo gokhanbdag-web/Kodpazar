@@ -32,6 +32,7 @@ final class DocumentExchange
                 if($busy)throw new HttpError(409,'Önce mevcut işlem sonuçlandırılmalı.');
                 $payload=['exchange_id'=>(int)$exchange['id'],'provider_reference'=>$exchange['provider_reference'],'original_operation'=>$exchange['operation']];
             }elseif($operation!=='import_documents'){
+                if($operation==='create_return_document'&&!$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$target]))throw new HttpError(404,'İade bulunamadı.');
                 $this->target($tenant,$connection,$operation,$target,$reason);
                 $existing=$this->db->one('SELECT job_id FROM document_exchanges WHERE tenant_id=? AND connection_id=? AND operation=? AND target_id=? FOR UPDATE',[$tenant,$connection,$operation,$target]);
                 if($existing)throw new HttpError(409,'Belge işlemi zaten kayıtlı; durumunu doğrulayın.');

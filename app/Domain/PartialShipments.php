@@ -47,6 +47,7 @@ final class PartialShipments
             if(!$lines||count($lines)>100)throw new HttpError(422,'1–100 sipariş kalemi seçiniz.');
             $this->db->execute('INSERT INTO partial_shipments(tenant_id,connection_id,order_id,desi,weight) VALUES(?,?,?,?,?)',[$tenant,$connection,$order,$desi,$weight]);
             $id=$this->db->id();
+            (new ShippingTariffSnapshots($this->db))->capture($tenant,$connection,'partial',$id,$desi);
             foreach($lines as $item=>$qty)$this->db->execute('INSERT INTO partial_shipment_items(tenant_id,shipment_id,item_id,quantity) VALUES(?,?,?,?)',[$tenant,$id,$item,$qty]);
             $this->insert($tenant,$connection,'create_partial_shipment',['record_id'=>$id,'order_id'=>$order]);
             return $id;

@@ -52,7 +52,7 @@ final class ReturnShipments
             $r=$this->db->one('SELECT * FROM return_shipments WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$record]);
             if(!$r||!$r['external_id'])throw new HttpError(404,'Uzak iade gönderisi bulunamadı.');
             $this->account($tenant,$module,(int)$r['connection_id'],$operation);
-            if($operation==='cancel_return_shipment'&&in_array($r['status'],['delivered','returned','cancelled'],true))throw new HttpError(409,'İade gönderisi iptal edilemez.');
+            if($operation==='cancel_return_shipment'&&in_array($r['status'],['in_transit','delivered','returned','cancelled','rejected'],true))throw new HttpError(409,'İade gönderisi iptal edilemez.');
             $busy=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation IN ('create_return_shipment','return_shipment_status','cancel_return_shipment') AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? LIMIT 1",[$tenant,$r['connection_id'],(string)$record]);
             if($busy)throw new HttpError(409,'Mevcut iade kargo işlemi sonuçlanmadı.');
             return $this->insert($tenant,(int)$r['connection_id'],$operation,['record_id'=>$record,'order_id'=>(int)$r['order_id'],'external_id'=>$r['external_id']]);
@@ -77,9 +77,12 @@ final class ReturnShipments
         $state=$result['status']??null;
         if(!$r||!in_array($state,['submitted','pending','completed','in_transit','delivered','returned','rejected','cancelled'],true))throw new \RuntimeException('Return shipment outcome unconfirmed.');
         if(in_array($r['status'],['cancelled','returned','rejected'],true)&&$state!==$r['status'])throw new \RuntimeException('Terminal return shipment state.');
+        if($r['status']==='in_transit'&&!in_array($state,['in_transit','delivered','returned'],true))throw new \RuntimeException('Dispatched return shipment cannot regress.');
+        if($job['operation']==='cancel_return_shipment'&&!in_array($state,['cancelled','pending','submitted'],true))throw new \RuntimeException('Cancellation unconfirmed.');
         if($r['status']==='delivered'&&!in_array($state,['delivered','returned'],true))throw new \RuntimeException('Delivered return shipment cannot regress.');
         $external=$result['external_id']??$r['external_id'];$tracking=$result['tracking_number']??$r['tracking_number'];
         if(($external!==null&&(!is_string($external)||strlen($external)>190))||($tracking!==null&&(!is_string($tracking)||strlen($tracking)>190)))throw new \RuntimeException('Invalid return shipment identity.');
+        if(in_array($state,['completed','in_transit','delivered','returned'],true)&&(!$external||trim($external)===''))throw new \RuntimeException('Confirmed shipment identity missing.');
         if($r['external_id']&&$external!==$r['external_id'])throw new \RuntimeException('Return shipment identity changed.');
         $this->db->execute('UPDATE return_shipments SET status=?,external_id=?,tracking_number=? WHERE tenant_id=? AND connection_id=? AND id=?',[$state,$external,$tracking,$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
         (new DeliveryObservations($this->db))->record('return',(int)$job['tenant_id'],(int)$job['connection_id'],(int)$payload['record_id'],$r['status'],$state);

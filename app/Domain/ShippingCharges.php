@@ -25,6 +25,7 @@ final class ShippingCharges
         $gross=Money::decimal(Money::minor($amount));
         $this->db->transaction(function()use($actor,$tenant,$module,$kind,$id,$table,$gross,$reference,$date){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND active=1 AND role='owner'",[$tenant,$actor['id']]))throw new HttpError(403,'Etkin firma sahibi gerekli.');
             $shipment=$this->db->one("SELECT connection_id,external_id FROM $table WHERE tenant_id=? AND id=? FOR UPDATE",[$tenant,$id]);
             if(!$shipment||!$shipment['external_id']||!in_array((int)$shipment['connection_id'],array_map('intval',array_column($this->accounts($tenant,$module),'id')),true))throw new HttpError(404,'Doğrulanmış etkin gönderi bulunamadı.');
             $connection=(int)$shipment['connection_id'];

@@ -28,6 +28,7 @@ final class ShippingTariffs
         $gross=$price===null?null:Money::decimal(Money::minor($price));
         $this->db->transaction(function()use($actor,$tenant,$module,$connection,$upper,$gross){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND active=1 AND role='owner'",[$tenant,$actor['id']]))throw new HttpError(403,'Etkin firma sahibi gerekli.');
             $account=null;
             foreach($this->accounts($tenant) as $a)if((int)$a['id']===$connection&&$a['module_id']===$module)$account=$a;
             if(!$account)throw new HttpError(404,'Etkin kargo bağlantısı bulunamadı.');
