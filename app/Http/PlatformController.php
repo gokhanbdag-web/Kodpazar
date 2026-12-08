@@ -8,6 +8,7 @@ final class PlatformController {
     public function dispatch(string $route,bool $post): void {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
         if(in_array($route,['plans','subscriptions','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if($route==='saas-finance'){SaasFinanceController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}
         if($route==='purchases'){if(!Mode::packages($this->config)||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('purchases',['title'=>'Paket satın almaları','rows'=>(new \KodPazar\Domain\PurchaseIntents($this->db))->rows(),'reviews'=>$this->db->all('SELECT intent_id,payment_id,reference,amount,reason,received_at FROM billing_review_events ORDER BY received_at DESC LIMIT 200')],$this->menu,$this->user);return;}
         if($route==='registrations'){if(Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::platformPage($this->db,$this->user,$this->menu,$post);return;}

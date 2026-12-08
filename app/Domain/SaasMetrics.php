@@ -35,15 +35,12 @@ final class SaasMetrics
         $start=new \DateTimeImmutable('first day of this month 00:00:00');
         $start=$start->modify('-11 months');
         $end=$start->modify('+12 months');
-        $rows=$this->db->all("SELECT DATE_FORMAT(confirmed_at,'%Y-%m') month_key,COUNT(*) payments,
-            SUM(amount) amount FROM subscription_payments WHERE status='confirmed'
-            AND confirmed_at>=? AND confirmed_at<? GROUP BY month_key",
-            [$start->format('Y-m-d H:i:s'),$end->format('Y-m-d H:i:s')]);
-        $map=array_column($rows,null,'month_key');
+        $ledger=new SaasCashLedger($this->db);
         $result=[];
         for($i=0;$i<12;$i++){
-            $key=$start->modify('+'.$i.' months')->format('Y-m');
-            $result[]=$map[$key]??['month_key'=>$key,'payments'=>0,'amount'=>'0.00'];
+            $month=$start->modify('+'.$i.' months');
+            $row=$ledger->totals($month->format('Y-m-d H:i:s'),$month->modify('+1 month')->format('Y-m-d H:i:s'));
+            $result[]=['month_key'=>$month->format('Y-m'),'payments'=>$row['payments'],'amount'=>$row['amount']];
         }
         return $result;
     }

@@ -5,6 +5,7 @@
     <?php endforeach;?>
     <div class="col-6 col-xl-3"><section class="panel metric"><div class="metric-label">Kurulu modüller</div><strong><?=V::e($installedModules)?></strong></section></div>
 </div>
+<section class="panel mb-4"><h2>SaaS finans ve gelir analizleri</h2><p>Ödenmiş sözleşme dönemleri, gerçek tahsilat, MRR, ARR, müşteri kaybı ve yenileme oranlarını inceleyin.</p><a class="btn btn-primary" href="<?=V::e(V::url('saas-finance'))?>">Finans raporlarını aç</a></section>
 <section class="panel mb-4">
     <h2>Aktif paketlerin aylık liste fiyatı toplamı</h2>
     <p class="h4"><?=number_format((float)$overview['list_price_monthly'],2,',','.')?> TL</p>
@@ -12,7 +13,7 @@
 </section>
 <section class="panel mb-4">
     <h2>Onaylı abonelik tahsilatları</h2>
-    <p class="small text-secondary">Son 12 takvim ayı; ödeme onay tarihine göre. Sipariş cirosu değildir. İçinde bulunulan ay henüz tamamlanmamıştır.</p>
+    <p class="small text-secondary">Son 12 takvim ayı; doğrulanmış ödeme tarihine göre (aktivasyon bekleyen ödemeler dahil). Sipariş cirosu değildir. İçinde bulunulan ay henüz tamamlanmamıştır.</p>
     <div class="table-responsive"><table class="table" data-saas-collections><thead><tr><th>Ay</th><th>Onaylı ödeme</th><th>Tutar (TL)</th></tr></thead><tbody>
     <?php foreach($collections as $r):?><tr><td><?=V::e($r['month_key'])?></td><td><?=V::e($r['payments'])?></td><td><?=number_format((float)$r['amount'],2,',','.')?></td></tr><?php endforeach;?>
     </tbody></table></div>
