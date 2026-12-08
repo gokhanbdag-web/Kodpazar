@@ -132,3 +132,7 @@ check(\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixt
 check(!\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixture:other'),'unselected page denied');
 $pageScopedStaff['module_page_restrictions']['page-fixture']=[];
 check(!\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixture:lookup'),'empty page allowlist denies');
+
+check(\KodPazar\Domain\ShippingTariffs::desi('3.1')==='3.10','desi normalized exactly');
+check(rejects(fn()=>\KodPazar\Domain\ShippingTariffs::desi('0')),'zero desi rejected');
+check(rejects(fn()=>\KodPazar\Domain\ShippingTariffs::desi('3.001')),'excess desi precision rejected');

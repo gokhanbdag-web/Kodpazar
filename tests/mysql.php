@@ -311,6 +311,22 @@ $registry->toggle(1,'shipping-fixture',true);
 $settings->toggle(1,'fixture-module',(int)$targets[1],false);
 $registry->addConnection(1,'shipping-fixture','Shipping',[]);
 $shipAccount=(int)$registry->connections(1,'shipping')[0]['id'];
+$tariffActor=$db->one("SELECT id,tenant_id,role FROM users WHERE tenant_id=1 AND role='owner' LIMIT 1");
+if(!$tariffActor){$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tariff-owner@example.invalid',?,'owner')",[password_hash('TariffOwnerPassword123!',PASSWORD_DEFAULT)]);$tariffActor=$db->one("SELECT id,tenant_id,role FROM users WHERE email='tariff-owner@example.invalid'");}
+$tariffs=new \KodPazar\Domain\ShippingTariffs($db,$registry);
+$tariffs->change($tariffActor,'shipping-fixture',$shipAccount,'3','60');
+$tariffs->change($tariffActor,'shipping-fixture',$shipAccount,'5','85.50');
+check($tariffs->compare(1,'3')[0]['gross_price']==='60.00','tariff inclusive upper boundary');
+check($tariffs->compare(1,'3.01')[0]['gross_price']==='85.50','tariff selects next band');
+check($tariffs->compare(1,'5.01')[0]['gross_price']===null,'tariff outside maximum not fabricated');
+$tariffs->change($tariffActor,'shipping-fixture',$shipAccount,'3','55');
+check($tariffs->compare(1,'1')[0]['gross_price']==='55.00','tariff updates existing band');
+check($tariffs->compare(2,'1')===[],'tariffs tenant isolated');
+try{$tariffs->change(['role'=>'staff','tenant_id'=>1,'id'=>$staff],'shipping-fixture',$shipAccount,'3','1');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied,'tariff staff write denied');
+$tariffs->change($tariffActor,'shipping-fixture',$shipAccount,'3',null);
+check($tariffs->compare(1,'1')[0]['gross_price']==='85.50','removed band selects remaining tier');
+
 $shipOrder=$orders->recordMany(1,'manual','SHIP1',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20']],['customer_name'=>'Test','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District','shipping_desi'=>'1'],'paid');
 (new \KodPazar\Domain\Fulfillment($db,$registry))->enqueue(1,'shipping-fixture',$shipAccount,$shipOrder,'shipment');
 while($worker->runOne()){}
@@ -415,6 +431,7 @@ check($shippingReport->read(1,'2000-01-01','2000-01-02')['accounts']===[],'shipp
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);
 check($shippingReport->read(1,$shippingStart,$shippingEnd)['accounts']===[],'disabled shipping account hidden from report');
 check($shippingReport->read(1,$shippingStart,$shippingEnd)['return_accounts']===[],'disabled return shipping account hidden');
+check($tariffs->compare(1,'1')===[]&&$tariffs->bands(1,'shipping-fixture')===[],'disabled account tariffs hidden');
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
 $taxZip=$storage.'/tax-fixture.zip';$z=new ZipArchive();$z->open($taxZip,ZipArchive::CREATE);

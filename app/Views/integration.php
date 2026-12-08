@@ -19,3 +19,5 @@
 <?php if($module['type']==='shipping'&&$fulfillmentFiles)require __DIR__.'/label_archive.php';?>
 
 <?php if($module['type']==='marketplace')require __DIR__.'/channel_records.php';?>
+
+<?php if($module['type']==='shipping'&&$connections)require __DIR__.'/shipping_tariffs.php';?>
