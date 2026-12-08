@@ -7,12 +7,14 @@ final class PlatformController {
     public function __construct(Database $db,array $config,array $user,array $menu){$this->db=$db;$this->config=$config;$this->user=$user;$this->menu=$menu;}
     public function dispatch(string $route,bool $post): void {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
+        if(in_array($route,['plans','subscriptions','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}
         if($route==='registrations'){RegistrationController::platformPage($this->db,$this->user,$this->menu,$post);return;}
         if(in_array($route,['packages','package-upload'],true)){PackageController::handle($this->db,$this->config,$this->user,$this->menu,$post,$route);return;}
         if($post){$this->mutate($route);Audit::record($this->db,$this->user,'platform.'.$route);$_SESSION['flash']='Kaydedildi.';View::redirect($route);}
         switch($route){
             case 'platform':
+                if(!Mode::packages($this->config)){$data=['title'=>'Platform genel bakış','overview'=>$this->db->one('SELECT COUNT(*) firms,COALESCE(SUM(active=1),0) active_firms FROM tenants'),'installedModules'=>$this->db->one('SELECT COUNT(*) n FROM modules WHERE installed=1')['n']];$view='platform_free';break;}
                 $metrics=new \KodPazar\Domain\SaasMetrics($this->db,$this->config);
                 $data=['title'=>'Platform genel bakış','overview'=>$metrics->overview(),
                     'collections'=>$metrics->collections(),'firms'=>$metrics->firms(max(0,(int)($_GET['after']??0))),

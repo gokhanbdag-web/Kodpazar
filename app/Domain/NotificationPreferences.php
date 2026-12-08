@@ -19,7 +19,7 @@ final class NotificationPreferences
             $config=Config::read();
             // Do not expose even a preference for uninstalled modules.
             if($config&&(new \KodPazar\Modules\Registry($this->db,$config))->connections((int)($user['tenant_id']??0)))$types[]='job.review';
-            if($config&&Mode::saas($config))$types[]='subscription.expiring';
+            if($config&&Mode::packages($config))$types[]='subscription.expiring';
         }
         return $types;
     }

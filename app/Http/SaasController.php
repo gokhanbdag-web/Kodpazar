@@ -8,7 +8,7 @@ final class SaasController
 {
     public static function handle(Database $db,array $config,array $user,array $menu,string $route,bool $post): void
     {
-        if(!Mode::saas($config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if(!Mode::saas($config)||($route==='billing'&&!Mode::packages($config)))throw new HttpError(404,'Sayfa bulunamadı.');
         Auth::requireRole($user,['owner','platform_admin']);
         $platform=$user['role']==='platform_admin';
         $tenant=$platform?null:Auth::tenant($user);

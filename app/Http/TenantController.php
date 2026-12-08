@@ -6,9 +6,10 @@ final class TenantController extends TenantContext
 {
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
+        if(in_array($route,['subscription','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($db,$this->config,$this->user,$this->menu,$route,$post);return;}
         \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&($_POST['action']??'')==='dashboard-layout')&&$route!=='notifications');
-        if($post&&Mode::saas($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
+        if($post&&Mode::packages($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
         if($route==='dashboard'&&$post&&($_POST['action']??'')==='dashboard-layout'){
             \KodPazar\Core\Permissions::enforce($this->user,'dashboard',false);
             $allowed=array_column($this->registry->available($t),'id');

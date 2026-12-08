@@ -17,7 +17,7 @@ final class PlanLimits
     public function enforce(int $tenant,string $resource): void
     {
         $config=Config::read();
-        if(!$config||!Mode::saas($config))return;
+        if(!$config||!Mode::packages($config))return;
         if(!$this->db->pdo->inTransaction()||!isset(self::COUNTS[$resource]))throw new \LogicException('Resource check requires transaction.');
         $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
         $plan=$this->db->one("SELECT p.id FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=? AND p.active=1 AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]);

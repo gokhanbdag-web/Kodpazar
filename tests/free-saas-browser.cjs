@@ -1,0 +1,51 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {chromium}=require('playwright');
+const base='http://127.0.0.1:8090/index.php';
+const url=r=>base+'?r='+encodeURIComponent(r);
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const ctx=await browser.newContext();
+  const page=await ctx.newPage();
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const open=async(r,status=200)=>assert.equal((await page.goto(url(r))).status(),status,r);
+  const login=async(email,password)=>{
+   await open('login');
+   await page.locator('[name=email]').fill(email);
+   await page.locator('[name=password]').fill(password);
+   await Promise.all([page.waitForURL('**/index.php?r=dashboard'),page.getByRole('button',{name:'Giriş yap'}).click()]);
+  };
+  const logout=async()=>Promise.all([page.waitForURL('**/index.php?r=login'),page.getByRole('button',{name:'Çıkış'}).click()]);
+  await open('login');assert.equal(await page.locator('a[href*="plans-public"]').count(),0);
+  await open('plans-public',404);await open('register');
+  assert.ok(await page.getByText('Ücretsiz üyelik başvurusu.',{exact:false}).count());
+  assert.equal((await ctx.request.post(url('billing-webhook'),{data:{}})).status(),404);
+  await login('platform@example.invalid','PlatformPassword123!');
+  await open('platform');assert.equal(await page.locator('[data-free-platform]').count(),1);
+  assert.equal(await page.locator('[data-saas-collections],[data-saas-usage]').count(),0);
+  for(const r of ['plans','subscriptions','billing'])await open(r,404);
+  await open('registrations');assert.equal(await page.locator('[name=plan_id],[name=trial_days]').count(),0);
+  await open('package-mode');
+  const modeCsrf=await page.locator('[data-package-mode] [name=_csrf]').getAttribute('value');
+  const switchMode=async(expected,enabled)=>ctx.request.post(url('package-mode'),{form:{_csrf:modeCsrf,expected,enabled,confirmed:'1'},maxRedirects:0});
+  assert.equal((await switchMode('0','1')).status(),303);
+  await open('plans');await open('subscriptions');await open('billing');
+  assert.equal((await switchMode('0','1')).status(),409,'stale switch denied');
+  assert.equal((await switchMode('1','0')).status(),303);
+  await open('platform');assert.equal(await page.locator('[data-free-platform]').count(),1);
+  await open('billing',404);
+  await logout();
+  await login('free@example.invalid','FreePassword123!');
+  await open('products');assert.ok(await page.getByText('Free fixture',{exact:true}).count());
+  await open('modules');await open('integration:free-fixture');
+  await open('support');await open('announcements');await open('subscription',404);await open('billing',404);await open('package-mode',404);
+  await open('dashboard');assert.equal(await page.locator('nav a[href*="subscription"],nav a[href*="billing"]').count(),0);
+  const token=fs.readFileSync(process.env.KODPAZAR_STORAGE+'/free-browser-token','utf8').trim();
+  const headers={Authorization:'Bearer '+token};
+  const response=await ctx.request.post(url('api/v1/products'),{headers,data:{name:'Free API product',sku:'FREE-HTTP',cost:'1',price:'2'}});
+  assert.equal(response.status(),201,'free API mutation without subscription');
+  assert.deepEqual(errors,[]);
+  console.log('PASS free SaaS browser acceptance');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

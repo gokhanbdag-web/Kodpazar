@@ -38,7 +38,7 @@ final class Worker {
                 JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id AND c.active=1
                 JOIN modules m ON m.id=c.module_id AND m.installed=1 AND m.active=1
                 JOIN tenant_modules tm ON tm.tenant_id=j.tenant_id AND tm.module_id=m.id AND tm.active=1";
-            if(\KodPazar\Core\Mode::saas($this->config)){
+            if(\KodPazar\Core\Mode::packages($this->config)){
                 $sql.=" JOIN subscriptions s ON s.tenant_id=j.tenant_id AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())
                     JOIN plans p ON p.id=s.plan_id AND p.active=1
                     JOIN plan_modules pm ON pm.plan_id=p.id AND pm.module_id=m.id";

@@ -20,7 +20,7 @@ if (menu && sidebar) {
 }
 const personal = document.querySelector('[data-personal]');
 if (personal) {
-  const update = () => { personal.hidden = document.querySelector('[name="mode"]:checked').value !== 'personal'; };
+  const update = () => { const saas = document.querySelector('[name="mode"]:checked').value === 'saas'; personal.hidden = saas; const packages = document.querySelector('[data-saas-packages]'); if (packages) packages.hidden = !saas; };
   document.querySelectorAll('[name="mode"]').forEach((radio) => radio.addEventListener('change', update));
   update();
 }

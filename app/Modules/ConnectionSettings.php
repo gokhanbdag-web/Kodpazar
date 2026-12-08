@@ -42,7 +42,7 @@ final class ConnectionSettings
             $row=$this->db->one('SELECT active FROM connections WHERE tenant_id=? AND module_id=? AND id=? FOR UPDATE',[$tenant,$module,$id]);
             if(!$row)throw new HttpError(404,'Bağlantı bulunamadı.');
             if((bool)$row['active']===$enabled)return;
-            if($enabled&&Mode::saas($this->config)){
+            if($enabled&&Mode::packages($this->config)){
                 $limit=$this->db->one("SELECT p.connection_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=? AND p.active=1 AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]);
                 $count=$this->db->one('SELECT COUNT(*) n FROM connections WHERE tenant_id=? AND active=1',[$tenant]);
                 if(!$limit||($limit['connection_limit']!==null&&(int)$count['n']>=(int)$limit['connection_limit']))throw new HttpError(403,'Mağaza bağlantısı limitine ulaşıldı.');

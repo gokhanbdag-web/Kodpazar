@@ -32,7 +32,7 @@ final class ApiController
         try{
             if((new Migrations($this->db,$this->config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli.');
             if($route==='billing-webhook'){
-                if(!Mode::saas($this->config)||!\KodPazar\Domain\BillingWebhook::enabled())throw new HttpError(404,'API adresi bulunamadı.');
+                if(!Mode::packages($this->config)||!\KodPazar\Domain\BillingWebhook::enabled())throw new HttpError(404,'API adresi bulunamadı.');
                 if($method!=='POST')throw new HttpError(405,'POST gerekli.');
                 (new \KodPazar\Domain\BillingWebhook($this->db,(string)getenv('KODPAZAR_BILLING_WEBHOOK_KEY')))->receive((string)($_SERVER['HTTP_X_KP_TIMESTAMP']??''),(string)($_SERVER['HTTP_X_KP_SIGNATURE']??''),$this->body());
                 $this->response(['accepted'=>true]);
@@ -58,7 +58,7 @@ final class ApiController
             }
             $service=new ApiResources($this->db,$this->config);
             if($method!=='GET'){
-                if(Mode::saas($this->config)&&!$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]))throw new HttpError(403,'Aktif abonelik gerekli.');
+                if(Mode::packages($this->config)&&!$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]))throw new HttpError(403,'Aktif abonelik gerekli.');
                 $input=ApiInput::object($this->body());
                 $this->response($service->mutate($tenant,$resource,$method,$input,(int)$token['id']),$method==='POST'?201:200);
                 return;

@@ -11,7 +11,7 @@ if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())exit("Run mig
 (new \KodPazar\Domain\ReservationExpiry($db))->tick();
 (new \KodPazar\Domain\ManualReservations($db))->tick();
 (new \KodPazar\Modules\Schedules($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
-if(\KodPazar\Core\Mode::saas($config))(new \KodPazar\Domain\SubscriptionReminders($db))->tick();
+if(\KodPazar\Core\Mode::packages($config))(new \KodPazar\Domain\SubscriptionReminders($db))->tick();
 $worker=new Worker($db,$config);
 for($i=0;$i<100&&$worker->runOne();$i++){}
 

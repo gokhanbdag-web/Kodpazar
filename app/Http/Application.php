@@ -23,14 +23,28 @@ final class Application {
             if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!hash_equals(trim((string)file_get_contents($secret)),(string)($_POST['setup_key']??'')))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
             $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
             if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}
-            if($route==='plans-public'){if(!Mode::saas($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('public_plans',['title'=>'KodPazar işletme platformu','publicPage'=>true,'plans'=>$db->all('SELECT name,monthly_price,product_limit,connection_limit FROM plans WHERE active=1 ORDER BY monthly_price,id'),'registrationOpen'=>(new \KodPazar\Domain\Registration($db))->enabled()&&\KodPazar\Core\AccountMail::enabled()]);return;}
+            if($route==='plans-public'){if(!Mode::packages($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('public_plans',['title'=>'KodPazar işletme platformu','publicPage'=>true,'plans'=>$db->all('SELECT name,monthly_price,product_limit,connection_limit FROM plans WHERE active=1 ORDER BY monthly_price,id'),'registrationOpen'=>(new \KodPazar\Domain\Registration($db))->enabled()&&\KodPazar\Core\AccountMail::enabled()]);return;}
             if($route==='register'){if(!Mode::saas($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::publicPage($db,$post);return;}
-            if(!$user){if($post&&$route==='login'){if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??''),(string)($_POST['mfa_code']??'')))View::redirect('dashboard');throw new HttpError(401,'Giriş bilgileri hatalı.');}View::render('login',['title'=>'Giriş','saasPublic'=>Mode::saas($config),'registrationOpen'=>Mode::saas($config)&&(new \KodPazar\Domain\Registration($db))->enabled()]);return;}
+            if(!$user){if($post&&$route==='login'){if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??''),(string)($_POST['mfa_code']??'')))View::redirect('dashboard');throw new HttpError(401,'Giriş bilgileri hatalı.');}View::render('login',['title'=>'Giriş','saasPublic'=>Mode::packages($config),'registrationOpen'=>Mode::saas($config)&&(new \KodPazar\Domain\Registration($db))->enabled()]);return;}
             if($route==='logout'&&$post){Auth::logout($db);View::redirect('login');}
-            $saas=Mode::saas($config);$registry=new Registry($db,$config);
+            $saas=Mode::saas($config);$packages=Mode::packages($config);$registry=new Registry($db,$config);
             if ($user['role'] === 'platform_admin' && !$saas) throw new HttpError(403,'Platform kapalı.');
+            if($route==='package-mode'){
+                if(!$saas||$user['role']!=='platform_admin')throw new HttpError(404,'Sayfa bulunamadı.');
+                if($post){
+                    if(!in_array($_POST['enabled']??null,['0','1'],true)||!in_array($_POST['expected']??null,['0','1'],true)||($_POST['confirmed']??'')!=='1')throw new HttpError(422,'Mod değişikliğini doğrulayın.');
+                    // Upgrade the request's shared maintenance lock; no concurrent web or worker operation can observe a partial switch.
+                    if(!flock($maintenance,LOCK_EX|LOCK_NB))throw new HttpError(409,'Başka işlemler sürüyor. Yeniden deneyin.');
+                    $current=Config::read();
+                    if(!$current||!Mode::saas($current)||Mode::packages($current)!==(($_POST['expected']??'')==='1'))throw new HttpError(409,'Ayar değişti; sayfayı yenileyin.');
+                    $enabled=$_POST['enabled']==='1';
+                    if(Mode::packages($current)!==$enabled){$current['packages_enabled']=$enabled;Config::write($current);\KodPazar\Core\Audit::record($db,$user,'platform.package_mode',$enabled?'enabled':'disabled');}
+                    View::redirect('package-mode');
+                }
+                View::render('package_mode',['title'=>'Paket yönetimi modu','packagesEnabled'=>$packages],Navigation::build($user,true,[],$packages),$user);return;
+            }
             if ($route === 'profile') {
-                $menu = Navigation::build($user,$saas,$user['tenant_id'] ? $registry->available((int)$user['tenant_id']) : []);
+                $menu = Navigation::build($user,$saas,$user['tenant_id'] ? $registry->available((int)$user['tenant_id']) : [],$packages);
                 $mfa=new \KodPazar\Core\Mfa($db,$config['key']);
                 $profile=new \KodPazar\Core\UserProfile($db);
                 $uid=(int)$user['id'];
@@ -84,10 +98,10 @@ final class Application {
             }
             if($user['role']==='platform_admin') {
                 if(!$saas)throw new HttpError(403,'Platform kapalı.');
-                $controller=new PlatformController($db,$config,$user,Navigation::build($user,true));$controller->dispatch($route==='dashboard'?'platform':$route,$post);return;
+                $controller=new PlatformController($db,$config,$user,Navigation::build($user,true,[],$packages));$controller->dispatch($route==='dashboard'?'platform':$route,$post);return;
             }
             if($route==='dashboard'&&!$post&&!\KodPazar\Core\Permissions::allows($user,'dashboard')) View::redirect('profile');
-            $tenant=Auth::tenant($user);$menu=Navigation::build($user,$saas,$registry->available($tenant));
+            $tenant=Auth::tenant($user);$menu=Navigation::build($user,$saas,$registry->available($tenant),$packages);
             (new TenantController($db,$config,$user,$menu,$registry))->dispatch($route,$post);
         }catch(HttpError $e){
             ErrorResponse::send($e->status,$e->getMessage(),$menu,$user);

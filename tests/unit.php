@@ -114,3 +114,9 @@ $customerDiff=\KodPazar\Core\AuditChanges::diff('customer',['active'=>1,'custome
 check($customerDiff===['active'=>['before'=>'1','after'=>'0'],'customer_name'=>['redacted'=>true],'customer_email'=>['redacted'=>true]],'customer audit stores only status and redacted field markers');
 $addressDiff=\KodPazar\Core\AuditChanges::diff('customer_address',['shipping_address'=>'Private address','shipping_city'=>'Old city'],['shipping_address'=>'Other address','shipping_city'=>'New city']);
 check($addressDiff===['shipping_address'=>['redacted'=>true],'shipping_city'=>['redacted'=>true]],'customer address audit never stores address values');
+
+check(!Mode::packages(['mode'=>'personal']),'personal has no packages');
+check(Mode::packages(['mode'=>'saas']),'legacy SaaS retains packages');
+check(!Mode::packages(['mode'=>'saas','packages_enabled'=>false]),'free SaaS has no packages');
+check(!isset(Navigation::build($owner,true,[],false)['Hesabım']['subscription']),'free tenant subscription hidden');
+check(!isset(Navigation::build($platform,true,[],false)['Platform']['plans']),'free platform plans hidden');

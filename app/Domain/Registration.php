@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace KodPazar\Domain;
-use KodPazar\Core\{Database,HttpError};
+use KodPazar\Core\{Database,HttpError,Config,Mode};
 
 final class Registration
 {
@@ -15,11 +15,12 @@ final class Registration
     public function enabled(): bool
     {
         $s=$this->settings();
-        return (bool)$s['enabled']&&(bool)$s['plan_active'];
+        return (bool)$s['enabled']&&(!Mode::packages(Config::read()??[])||(bool)$s['plan_active']);
     }
 
     public function configure(bool $enabled,?int $plan,int $days): void
     {
+        if(!Mode::packages(Config::read()??[])){$this->db->execute('UPDATE registration_settings SET enabled=? WHERE id=1',[(int)$enabled]);return;}
         if($days<1||$days>365)throw new \InvalidArgumentException('Deneme süresi 1–365 gün olmalıdır.');
         if($enabled&&(!$plan||!$this->db->one('SELECT id FROM plans WHERE id=? AND active=1',[$plan])))throw new \InvalidArgumentException('Etkin bir deneme paketi seçiniz.');
         $this->db->execute('UPDATE registration_settings SET enabled=?,plan_id=?,trial_days=? WHERE id=1',[(int)$enabled,$plan,$days]);
@@ -76,13 +77,14 @@ final class Registration
             if($row['status']!=='pending')throw new HttpError(409,'Başvuru artık beklemiyor.');
             if(!$this->db->one('SELECT request_id FROM registration_verifications WHERE request_id=? AND verified_at IS NOT NULL',[$id]))throw new HttpError(409,'E-posta doğrulaması gerekli.');
             $settings=$this->settings();
-            if(!$settings['plan_active'])throw new HttpError(409,'Etkin deneme paketi gerekli.');
+            $packages=Mode::packages(Config::read()??[]);
+            if($packages&&!$settings['plan_active'])throw new HttpError(409,'Etkin deneme paketi gerekli.');
             if($this->db->one('SELECT id FROM users WHERE email=?',[$row['email']]))throw new HttpError(409,'Bu e-posta için kullanıcı zaten mevcut.');
             $this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$row['company']]);
             $tenant=$this->db->id();
             $this->db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,'owner')",[$tenant,$row['email'],$row['password_hash']]);
             $days=(int)$settings['trial_days'];
-            $this->db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status,ends_at) VALUES(?,?,'trial',DATE_ADD(NOW(),INTERVAL ".$days." DAY))",[$tenant,$settings['plan_id']]);
+            if($packages)$this->db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status,ends_at) VALUES(?,?,'trial',DATE_ADD(NOW(),INTERVAL ".$days." DAY))",[$tenant,$settings['plan_id']]);
             $this->db->execute("UPDATE registration_requests SET status='approved',tenant_id=?,password_hash='' WHERE id=?",[$tenant,$id]);
         });
     }

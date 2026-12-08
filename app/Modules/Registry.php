@@ -7,7 +7,7 @@ final class Registry {
     public function __construct(Database $db,array $config) {$this->db=$db;$this->config=$config;}
     public function available(int $tenant,bool $activeOnly=true): array {
         $sql='SELECT m.*,COALESCE(tm.active,0) AS tenant_active FROM modules m LEFT JOIN tenant_modules tm ON tm.module_id=m.id AND tm.tenant_id=?';$params=[$tenant];
-        if(Mode::saas($this->config)) {$sql.=' JOIN plan_modules pm ON pm.module_id=m.id JOIN plans p ON p.id=pm.plan_id AND p.active=1 JOIN subscriptions s ON s.plan_id=p.id AND s.tenant_id=? AND s.status IN (\'active\',\'trial\') AND (s.ends_at IS NULL OR s.ends_at>NOW())';$params[]=$tenant;}
+        if(Mode::packages($this->config)) {$sql.=' JOIN plan_modules pm ON pm.module_id=m.id JOIN plans p ON p.id=pm.plan_id AND p.active=1 JOIN subscriptions s ON s.plan_id=p.id AND s.tenant_id=? AND s.status IN (\'active\',\'trial\') AND (s.ends_at IS NULL OR s.ends_at>NOW())';$params[]=$tenant;}
         $sql.=' WHERE m.installed=1 AND m.active=1'; if($activeOnly) $sql.=' AND tm.active=1';
         $rows=$this->db->all($sql.' ORDER BY m.type,m.name',$params);
         return $activeOnly?Dependencies::filter($rows):$rows;
@@ -46,7 +46,7 @@ final class Registry {
         if(trim($name)===''||strlen($name)>180) throw new \InvalidArgumentException('Hesap adı zorunlu.');
         $this->db->transaction(function()use($tenant,$id,$name,$values){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
-            if(Mode::saas($this->config)) { $limit=$this->db->one('SELECT p.connection_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=?',[$tenant]);$count=$this->db->one('SELECT COUNT(*) n FROM connections WHERE tenant_id=? AND active=1',[$tenant]);if(!$limit||($limit['connection_limit']!==null&&(int)$count['n']>=(int)$limit['connection_limit'])) throw new HttpError(403,'Mağaza bağlantısı limitine ulaşıldı.'); }
+            if(Mode::packages($this->config)) { $limit=$this->db->one('SELECT p.connection_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=?',[$tenant]);$count=$this->db->one('SELECT COUNT(*) n FROM connections WHERE tenant_id=? AND active=1',[$tenant]);if(!$limit||($limit['connection_limit']!==null&&(int)$count['n']>=(int)$limit['connection_limit'])) throw new HttpError(403,'Mağaza bağlantısı limitine ulaşıldı.'); }
             $this->db->execute('INSERT INTO connections(tenant_id,module_id,name,credentials) VALUES(?,?,?,?)',[$tenant,$id,$name,Security::encrypt(json_encode($values,JSON_THROW_ON_ERROR),$this->config['key'])]);
         });
     }
