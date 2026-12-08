@@ -33,10 +33,11 @@ final class AccountCredentials
 
     public function set(int $user,string $hash): void
     {
-        [$table,$key]=$this->table($user);
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Credential update requires transaction.');
+        $identity=$this->db->one('SELECT tenant_id FROM account_identities WHERE id=? FOR UPDATE',[$user]);
+        if(!$identity)throw new HttpError(403,'Hesap bulunamadı.');
+        [$table,$key]=$this->table($user);
         if($this->db->execute("UPDATE $table SET password_hash=? WHERE $key=?",[$hash,$user])->rowCount()!==1)throw new HttpError(403,'Hesap kimlik bilgisi güncellenemedi.');
-        $identity=$this->db->one('SELECT tenant_id FROM account_identities WHERE id=?',[$user]);
         if($identity['tenant_id']!==null)(new ModuleActorRevision($this->db))->bump((int)$identity['tenant_id'],$user);
     }
 

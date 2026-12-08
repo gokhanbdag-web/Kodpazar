@@ -24,6 +24,7 @@ final class StaffModulePages
         $tenant=Auth::tenant($actor);
         if(!in_array($access,['none','read','execute'],true))throw new \InvalidArgumentException('Geçersiz modül yetkisi.');
         $this->db->transaction(function()use($actor,$tenant,$user,$module,$access){
+            if(!(new ModuleActorRevision($this->db))->lock($tenant,(int)$actor['id'])['active']||!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='owner'",[$tenant,$actor['id']]))throw new HttpError(403,'Firma yönetici yetkisi gerekli.');
             if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$user]))throw new HttpError(404,'Personel bulunamadı.');
             if(!in_array($module,array_column($this->eligible($tenant),'id'),true))throw new HttpError(404,'Modül sayfası bulunamadı.');
             $old=$this->grants($tenant,$user);

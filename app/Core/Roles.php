@@ -27,6 +27,9 @@ final class Roles
                 $previous=array_column($this->db->all('SELECT permission FROM role_permissions WHERE tenant_id=? AND role_id=?',[$tenant,$id]),'permission');
                 sort($previous,SORT_STRING);
                 $before=['name'=>$old['name'],'permissions'=>implode(', ',$previous)];
+                if($previous!==$permissions){
+                    foreach($this->db->all('SELECT user_id FROM staff_roles WHERE tenant_id=? AND role_id=? ORDER BY user_id',[$tenant,$id]) as $member)(new ModuleActorRevision($this->db))->bump($tenant,(int)$member['user_id']);
+                }
                 $this->db->execute('UPDATE tenant_roles SET name=? WHERE tenant_id=? AND id=?',[$name,$tenant,$id]);
             }else{
                 $this->db->execute('INSERT INTO tenant_roles(tenant_id,name) VALUES(?,?)',[$tenant,$name]);

@@ -244,6 +244,10 @@ $otherDispatchDb=new Database($config);$otherDispatchDb->pdo->exec('SET SESSION 
 $otherRegistry=new Registry($otherDispatchDb,$config);
 $db->execute("UPDATE jobs SET status='running',claimed_at=NOW() WHERE id=?",[$jobId]);
 $called=0;
+check(\KodPazar\Modules\AuthorizedDispatch::sameManifest($manifest,json_decode($db->one("SELECT manifest FROM modules WHERE id='free-fixture'")['manifest'],true)),'JSON object key order is not a manifest change');
+$changedManifest=$manifest;$changedManifest['version']='99.0.0';
+try{(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$changedManifest,$dispatchPayload,function()use(&$called){$called++;return [];});$denied=false;}catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
+check($denied&&$called===0,'changed manifest rejected before adapter');
 (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$manifest,$dispatchPayload,function()use($otherDispatchDb,$otherRegistry,$user,$combinedStaff,&$called){
     $called++;
     try{(new \KodPazar\Core\StaffModulePages($otherDispatchDb,$otherRegistry))->save($user,$combinedStaff,'free-fixture','read');$blocked=false;}

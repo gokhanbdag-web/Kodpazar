@@ -12,7 +12,7 @@ final class JobAuthorization
     {
         $auth=$this->db->one('SELECT * FROM module_job_authorizations WHERE job_id=?',[$job['id']]);
         if(!$auth){
-            if(in_array($job['operation'],array_column($manifest['actions']??[],'operation'),true))throw new HttpError(403,'Eski etkileşimli işlem için yeni onay gerekli.');
+            if(!Actions::systemOperation($job['operation']))throw new HttpError(403,'Eski etkileşimli işlem için yeni onay gerekli.');
             return; // Reserved system operations are not delegated custom actions.
         }
         $grant=$this->db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$job['id']]);

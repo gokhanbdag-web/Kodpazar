@@ -180,3 +180,8 @@ check(!\KodPazar\Core\Permissions::allows(['role'=>'staff'],'orders',true),'unas
 check(\KodPazar\Http\AdminLoginPath::validate('/yonetim/giris/abc/df')==='/yonetim/giris/abc/df','custom nested admin path');
 check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('/api/login')),'reserved admin path denied');
 check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('//foreign.example')),'invalid admin path denied');
+
+check(\KodPazar\Modules\AuthorizedDispatch::sameManifest(['b'=>['y'=>2,'x'=>1],'a'=>[1,2]],['a'=>[1,2],'b'=>['x'=>1,'y'=>2]]),'manifest object order independent');
+check(!\KodPazar\Modules\AuthorizedDispatch::sameManifest(['a'=>[1,2]],['a'=>[2,1]]),'manifest list order preserved');
+check(!\KodPazar\Modules\AuthorizedDispatch::sameManifest(['a'=>1],['a'=>'1']),'manifest scalar types preserved');
+check(!\KodPazar\Modules\Actions::systemOperation('removed_custom_action'),'unknown legacy actions fail closed');

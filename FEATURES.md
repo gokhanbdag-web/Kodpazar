@@ -312,3 +312,26 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 
 - **a6e4b84 doğrulama:** PHP 8.0–8.5 × kişisel/paketli/ücretsiz SaaS × push/PR 36/36 başarı; eski veriyle migrasyon ve FK, MFA, denetim, hesap ayrımı testleri geçti.
 - 3.43.0-core: özel modül işlemlerinde hesap yetki sürümü iş kaydına bağlanır. Personel rol ataması, modül sayfası/işlem/bağlantı/depo kapsamı değişikliği, hesap etkinlik değişikliği ve parola/MFA bilgisi değişikliğinde sürüm artar. İzin yeniden verilse dahi önceki iş canlanmaz. Worker hesap satırını, etkin firma/bağlantı/modül ve çalışan iş kaydını kilitleyerek adapter çağrısından hemen önce tekrar doğrular; aynı hesap için yetki iptali çağrı bitene kadar bekler. Daha önce başlamış uzak işlem geri alınamaz. Eski aktörsüz özel işlemler ve sürüm kaydı bulunmayan yetkili işler incelemeye alınır; zamanlanmış sistem test_connection ve diğer ayrılmış sistem işlemleri korunur. Firma sahibi entegrasyon ekranından özel işlemi artık aktörle kaydeder. İptal edilmiş iş yeniden denenemez. İki DB bağlantılı kilit testi, iptal/tekrar izin ve eski işin adapter öncesi reddedilmesi testleri eklendi. Yeni CI bekleniyor; gerçek sağlayıcı timeout ve yük testleri, bağımlılık/paket değişimi için geniş kapsamlı eşzamanlılık doğrulaması açık.
+
+## Core bitirme planı — 14 oturum
+
+Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hataları giderir, ilgili iş grubunu geliştirir ve yeni CI çalışmasını doğrular. Bir önceki oturumun henüz sonuçlanmamış CI kontrolleri sonraki oturuma devredilir. Tamamlanmamış özellikler açık kalır; 14 oturum hedef olup garanti değildir. Main birleştirme ve sağlayıcı modülleri nihai Core kabulünden önce yasak.
+
+| Oturum | Kapsam | Durum |
+|---|---|---|
+| 1 | Önceki CI, kimlik ve eşzamanlı yetkilendirme | Kodlandı; yeni CI bekleniyor |
+| 2 | Münhasır mağaza stok tahsisi, rezervasyon, fazla satış | Planlandı |
+| 3 | Katalog, varyasyon ve personel kapsamı | Planlandı |
+| 4 | Sipariş, parçalı gönderi, iptal, iade | Planlandı |
+| 5 | E-belge ortak altyapısı | Planlandı |
+| 6 | Kargo, maliyet, teslimat ve mutabakat | Planlandı |
+| 7 | Pazaryeri ortak altyapısı ve SDK | Planlandı |
+| 8 | SaaS paket değişikliği, oransal ücret, abonelik | Planlandı |
+| 9 | SaaS gelir ve finans analizleri | Planlandı |
+| 10 | Dashboard, PDF, grafik, bildirim | Planlandı |
+| 11 | REST API, OpenAPI ve Webhook | Planlandı |
+| 12 | Core güncelleme, yedek, KVKK | Planlandı |
+| 13 | Kalite, güvenlik, performans ve eşzamanlılık | Planlandı |
+| 14 | Tüm ekranlar, üç kurulum modeli, nihai kabul | Planlandı |
+
+Oturum 1: JSON nesne anahtarı sırası nedeniyle yanlış manifest değişikliği reddi düzeltildi; iç içe nesnelerde sıralama, liste sırası ve veri türleri korunur. Bilinmeyen aktörsüz özel işler artık manifestten kaldırılmış olsa bile reddedilir. Firma/modül/bağımlılık/paket erişim kayıtlarının paylaşımlı kilitleri adapter çağrısı süresince tutulur. Yetki sürümü güncel kilitli okuma, rol izin düzenlemesi üyelerinin sürümünü geçersizleştirme, parola güncelleme ve giriş işlemlerinde hesap kilidi, modül ve depo yetkisi değişikliklerinde etkin firma yöneticisini tekrar doğrulama eklendi. Gerçek sağlayıcı çağrı süre sınırı, kapsamlı operasyon ve yük kabulü 7/13. oturumlarda açık. Yeni CI sonuçlanmadan tamamlandı sayılmaz.

@@ -25,7 +25,7 @@ final class StaffResourceScope
         Auth::requireRole($actor,['owner']);$tenant=Auth::tenant($actor);
         if(!in_array($mode,['all','warehouse','store','combined'],true)||count($ids)>200||count($storeIds)>200||count($operations)>count(self::OPERATIONS))throw new \InvalidArgumentException('Geçersiz kaynak kapsamı.');
         $this->db->transaction(function()use($actor,$tenant,$user,$mode,$ids,$operations,$storeIds,$localOrders,$storeOperations){
-            if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='owner' AND active=1",[$tenant,$actor['id']]))throw new HttpError(403,'Yönetici yetkisi gerekli.');
+            if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='owner' AND active=1 FOR UPDATE",[$tenant,$actor['id']]))throw new HttpError(403,'Yönetici yetkisi gerekli.');
             if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$user]))throw new HttpError(404,'Personel bulunamadı.');
             $after=null;
             if($mode!=='all'){

@@ -12,6 +12,25 @@ final class Registry {
         $rows=$this->db->all($sql.' ORDER BY m.type,m.name',$params);
         return $activeOnly?Dependencies::filter($rows):$rows;
     }
+    /** Lock the entitlement rows for the target and its dependencies until dispatch returns. */
+    public function lockEntitlements(int $tenant,string $id): void {
+        if(!$this->db->pdo->inTransaction())throw new \LogicException('Entitlement lock requires transaction.');
+        $seen=[];
+        $visit=function(string $module)use(&$visit,&$seen,$tenant){
+            if(isset($seen[$module]))return;
+            $seen[$module]=true;
+            $row=$this->db->one('SELECT manifest FROM modules WHERE id=? AND active=1 AND installed=1 FOR SHARE',[$module]);
+            if(!$row||!$this->db->one('SELECT module_id FROM tenant_modules WHERE tenant_id=? AND module_id=? AND active=1 FOR SHARE',[$tenant,$module]))throw new HttpError(403,'Modül yetkisi değişti.');
+            if(Mode::packages($this->config)){
+                $grant=$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 JOIN plan_modules pm ON pm.plan_id=p.id AND pm.module_id=? WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW()) FOR SHARE",[$module,$tenant]);
+                if(!$grant)throw new HttpError(403,'Paket yetkisi değişti.');
+            }
+            foreach(array_keys(json_decode($row['manifest'],true,512,JSON_THROW_ON_ERROR)['dependencies']??[]) as $dependency)$visit($dependency);
+        };
+        $visit($id);
+        $this->require($tenant,$id);
+    }
+
     public function require(int $tenant,string $id): array {foreach($this->available($tenant) as $m) if($m['id']===$id) return $m;throw new HttpError(404,'Entegrasyon bulunamadı.');}
     public function toggle(int $tenant,string $id,bool $active): void {
         foreach($this->available($tenant,false) as $m) if($m['id']===$id) {

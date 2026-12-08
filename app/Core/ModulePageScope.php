@@ -46,6 +46,7 @@ final class ModulePageScope
         Auth::requireRole($actor,['owner']);$tenant=Auth::tenant($actor);
         if(count($connections)>200||count($operations)>40||count($pages??[])>20)throw new \InvalidArgumentException('Yetki kapsamı çok geniş.');
         $this->db->transaction(function()use($actor,$tenant,$user,$module,$restricted,$connections,$operations,$pages){
+            if(!(new ModuleActorRevision($this->db))->lock($tenant,(int)$actor['id'])['active']||!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='owner'",[$tenant,$actor['id']]))throw new HttpError(403,'Firma yönetici yetkisi gerekli.');
             if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$user]))throw new HttpError(404,'Personel bulunamadı.');
             $grant=$this->db->one('SELECT can_execute FROM staff_module_pages WHERE tenant_id=? AND user_id=? AND module_id=? FOR UPDATE',[$tenant,$user,$module]);
             if(!$grant)throw new HttpError(409,'Önce modül sayfası yetkisi verin.');

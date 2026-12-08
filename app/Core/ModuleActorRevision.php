@@ -17,7 +17,9 @@ final class ModuleActorRevision
 
     public function current(int $user): string
     {
-        return (string)($this->db->one('SELECT revision FROM module_actor_revisions WHERE user_id=?',[$user])['revision']??'0');
+        $sql='SELECT revision FROM module_actor_revisions WHERE user_id=?';
+        if($this->db->pdo->inTransaction())$sql.=' FOR UPDATE';
+        return (string)($this->db->one($sql,[$user])['revision']??'0');
     }
 
     public function bump(int $tenant,int $user): void

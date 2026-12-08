@@ -10,6 +10,11 @@ final class Actions
 
     public function __construct(private Database $db,private Registry $registry) {}
 
+    public static function systemOperation(string $operation): bool
+    {
+        return in_array($operation,self::RESERVED,true);
+    }
+
     public static function validate($actions,array $capabilities): array
     {
         if(!is_array($actions)||count($actions)>40)throw new \InvalidArgumentException('Geçersiz modül işlemleri.');

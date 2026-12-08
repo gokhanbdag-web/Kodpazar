@@ -35,16 +35,20 @@ final class Auth {
         $ipLimit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$ipBucket]);
         if ((int)$ipLimit['attempts'] > 100) throw new HttpError(429,'Çok fazla giriş denemesi.');
         $limit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket]); if((int)$limit['attempts']>10) throw new HttpError(429,'Çok fazla giriş denemesi.');
-        $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM account_identities u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role=? AND u.active=1 AND ((u.role=\'platform_admin\' AND u.tenant_id IS NULL) OR (u.role IN (\'owner\',\'staff\') AND t.active=1))',[$email,$role]);
+        $authenticated=$this->db->transaction(function()use($email,$password,$code,$role){
+        $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM account_identities u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role=? AND u.active=1 AND ((u.role=\'platform_admin\' AND u.tenant_id IS NULL) OR (u.role IN (\'owner\',\'staff\') AND t.active=1)) FOR UPDATE',[$email,$role]);
         if(!$user)return false;
         $hash=(new AccountCredentials($this->db))->hash((int)$user['id']);
         if(!password_verify($password,$hash))return false;
         $config=Config::read();
         if(!$config||!(new Mfa($this->db,$config['key']))->verify((int)$user['id'],$code))return false;
-        $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]); session_regenerate_id(true);
         $stamp=hash('sha256',$hash);
         $token=(new SessionStore($this->db))->issue((int)$user['id'],$stamp,(string)($_SERVER['HTTP_USER_AGENT']??''));
-        $_SESSION=['uid'=>(int)$user['id'],'account_role'=>$role,'credential_stamp'=>$stamp,'session_token'=>$token]; return true;
+        return ['uid'=>(int)$user['id'],'account_role'=>$role,'credential_stamp'=>$stamp,'session_token'=>$token];
+        });
+        if($authenticated===false)return false;
+        $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]);
+        session_regenerate_id(true);$_SESSION=$authenticated;return true;
     }
     public static function requireRole(array $user,array $roles): void { if(!in_array($user['role'],$roles,true)) throw new HttpError(403,'Bu işlem için yetkiniz yok.'); }
     public static function tenant(array $user): int { if(empty($user['tenant_id'])) throw new HttpError(403,'Firma oturumu gerekli.'); return (int)$user['tenant_id']; }
