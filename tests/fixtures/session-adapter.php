@@ -52,7 +52,7 @@ return new class implements \KodPazar\Modules\Adapter {
                 if((int)$payload['return_request']['quantity']!==1)throw new RuntimeException('Incorrect return quantity.');
                 return ['status'=>'completed','external_id'=>'ACCEPT-RETURN-'.$payload['record_id'],'tracking_number'=>'ACCEPT-RETURN-TRACK'];
             case 'create_shipment':
-                return ['status'=>'completed','external_id'=>'ACCEPT-FULL-'.$payload['record_id'],'tracking_number'=>'ACCEPT-FULL-TRACK'];
+                return ['status'=>'completed','external_id'=>'ACCEPT-FULL-'.$payload['record_id'],'tracking_number'=>'ACCEPT-FULL-TRACK','metrics'=>['accept_billed'=>'10.00','accept_balance'=>'-5.00']];
             case 'partial_shipment_status':
             case 'return_shipment_status':
             case 'shipment_status':

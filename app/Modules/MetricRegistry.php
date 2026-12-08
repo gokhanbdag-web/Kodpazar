@@ -59,6 +59,21 @@ final class MetricRegistry
         }
         return $cards;
     }
+    public function dashboardSeries(int $tenant,array $module,string $start,string $end): array
+    {
+        $manifest=json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR);
+        $out=[];
+        foreach($manifest['reports']??[] as $definition){
+            $params=[$tenant,$module['id'],$definition['key'],$start,$end];
+            $source="FROM module_metrics m JOIN connections c ON c.tenant_id=m.tenant_id AND c.id=m.connection_id WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at>=? AND m.recorded_at<?";
+            if($definition['aggregate']==='latest'){
+                $rows=$this->db->all("SELECT day,SUM(metric_value) value FROM (SELECT DATE(m.recorded_at) day,m.metric_value,ROW_NUMBER() OVER(PARTITION BY m.connection_id,DATE(m.recorded_at) ORDER BY m.recorded_at DESC,m.id DESC) rn ".$source.") observations WHERE rn=1 GROUP BY day ORDER BY day",$params);
+            }else $rows=$this->db->all("SELECT DATE(m.recorded_at) day,SUM(m.metric_value) value ".$source." GROUP BY DATE(m.recorded_at) ORDER BY day",$params);
+            $out[]=$definition+['rows'=>$rows];
+        }
+        return $out;
+    }
+
     public function daily(int $tenant,array $module,string $key,?array $connections=null): array
     {
         $scope=$connections===null?'':($connections?' AND m.connection_id IN ('.implode(',',array_fill(0,count($connections),'?')).')':' AND 1=0');

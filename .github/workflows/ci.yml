@@ -45,6 +45,14 @@ jobs:
           MYSQL_DATABASE: kodpazar_test
       - name: Session 9 financial contract and cash acceptance
         run: php tests/session9.php
+      - name: Session 10 notification, layout and PDF acceptance
+        run: |
+          php tests/session10.php
+          if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
+          pdftotext "$KODPAZAR_STORAGE/session10-report.pdf" "$KODPAZAR_STORAGE/session10-report.txt"
+          grep -F 'Şişli' "$KODPAZAR_STORAGE/session10-report.txt"
+          grep -F 'İşletme' "$KODPAZAR_STORAGE/session10-report.txt"
+          pdfinfo "$KODPAZAR_STORAGE/session10-report.pdf" | grep -E 'Pages:[[:space:]]+3'
       - name: Legacy account migration and integrity
         run: php tests/account-upgrade.php
       - uses: actions/setup-node@v4

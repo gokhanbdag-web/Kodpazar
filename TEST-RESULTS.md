@@ -201,3 +201,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 10 dashboard personalization and role-scoped charts added; current matrix pending.
 
 - Session 10 notification visibility, pagination, unread and mail handoff hardening requires fresh acceptance.
+
+- Session 10 shared three-mode dashboard/module chart/PDF/browser and notification mail regressions added. Verify the latest Push and PR matrix before acceptance.

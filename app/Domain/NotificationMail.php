@@ -35,7 +35,8 @@ final class NotificationMail
                     $user=(new NotificationAudience($this->db))->actor((int)$row['tenant_id'],(int)$row['user_id'],true);
                     $preferences=$user?(new NotificationPreferences($this->db))->rows($user):[];
                     $data=json_decode($row['payload'],true,32,JSON_THROW_ON_ERROR);
-                    if(!$user||empty($preferences[$row['event_type']]['email'])||!(new NotificationEvents($this->db))->visible((int)$row['tenant_id'],$row['event_type'],$data)){
+                    $staleReminder=$row['event_type']==='subscription.expiring'&&empty($this->db->one("SELECT tenant_id FROM subscriptions WHERE tenant_id=? AND ends_at=? AND ends_at>NOW() AND status IN ('active','trial')",[$row['tenant_id'],$data['expires_at']??'']));
+                    if(!$user||$staleReminder||empty($preferences[$row['event_type']]['email'])||!(new NotificationEvents($this->db))->visible((int)$row['tenant_id'],$row['event_type'],$data)){
                         $this->db->execute("UPDATE notification_deliveries SET status='skipped' WHERE id=?",[$row['id']]);return false;
                     }
                     $label=NotificationPreferences::LABELS[$row['event_type']];

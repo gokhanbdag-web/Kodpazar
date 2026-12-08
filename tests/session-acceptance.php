@@ -41,7 +41,7 @@ if($phase==='setup'){
         foreach($modules as $id=>[$type,$caps,$paging]){
             $path=$storage.'/'.$id.'.zip';
             $zip=new ZipArchive();checkSession($zip->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE)===true,'Test archive open failed');
-            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>[],'auto_pagination'=>$paging],JSON_THROW_ON_ERROR));
+            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>[],'auto_pagination'=>$paging,'reports'=>$type==='shipping'?[['key'=>'accept_billed','label'=>'Acceptance billed','aggregate'=>'sum','format'=>'money'],['key'=>'accept_balance','label'=>'Acceptance balance','aggregate'=>'latest','format'=>'money']]:[]],JSON_THROW_ON_ERROR));
             $zip->addFile(__DIR__.'/fixtures/session-adapter.php','adapter.php');$zip->close();
             $signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($path),sodium_crypto_sign_secretkey($pair)));
             $manager->install($path,$signature);$manager->change($id,'activate');
@@ -107,6 +107,12 @@ if($phase==='snapshot'){
     $state['stock']=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$state['variant'],$state['warehouse']])['quantity'];
     $state['badJobs']=$db->all("SELECT operation,status,error FROM jobs WHERE tenant_id=? AND connection_id IN (?,?,?) AND status<>'done'",[$tenant,$m['accept-market'],$m['accept-invoice'],$m['accept-carrier']]);
     echo json_encode($state,JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='dashboard'){
+    $period=\KodPazar\Domain\ReportPeriod::fromQuery(['days'=>30]);
+    $sales=(new \KodPazar\Domain\FinancialReports($db))->daily($tenant,$period->start,$period->end);
+    $service=new \KodPazar\Domain\Notifications($db);
+    echo json_encode(['gross'=>array_sum(array_column($sales,'total')),'unread'=>$service->unreadCount($tenant,$owner)],JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='verify'){
     $from=date('Y-m-d H:i:s',time()-86400);$to=date('Y-m-d H:i:s',time()+86400);

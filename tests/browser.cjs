@@ -66,6 +66,10 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       assert.ok(financeText.includes('s9-e-paid')&&financeText.includes('190.00')&&!financeText.includes('s9-unrelated'));
       const financeXlsx=await ctx.request.get(new URL(await page.locator('[data-saas-finance-xlsx]').getAttribute('href'),base).href);
       assert.equal(financeXlsx.status(),200);assert.equal((await financeXlsx.body()).subarray(0,2).toString(),'PK');
+      const financePdf=await ctx.request.get(new URL(await page.locator('[data-saas-finance-pdf]').getAttribute('href'),base).href);
+      assert.equal(financePdf.status(),200);
+      const financePdfText=require('node:child_process').execFileSync('pdftotext',['-','-'],{input:await financePdf.body(),encoding:'utf8'});
+      assert.ok(financePdfText.includes('MRR (TL)')&&financePdfText.includes('s9-e-paid')&&!financePdfText.includes('s9-unrelated'));
       await open('saas-finance',200,financeQuery+'&tenant_id='+financeFixture.a);
       assert.equal(Number(await page.locator('[data-metric=mrr]').innerText()),160);
       assert.equal(Number(await page.locator('[data-metric=amount]').innerText()),140);
@@ -75,7 +79,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await logout();
       await login('tenant@example.invalid', 'BrowserPassword123!');
       await open('billing');
-      await open('saas-finance',403);await open('saas-finance',403,'&export=csv');
+      await open('saas-finance',403);await open('saas-finance',403,'&export=csv');await open('saas-finance',403,'&export=pdf');
       await open('support');
       await open('subscription');
       assert.ok(await page.locator('[data-subscription-usage]').isVisible());
@@ -85,7 +89,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await open('firms', 404);
     } else {
       await open('billing', 404);
-      await open('saas-finance',404);await open('saas-finance',404,'&export=xlsx');
+      await open('saas-finance',404);await open('saas-finance',404,'&export=xlsx');await open('saas-finance',404,'&export=pdf');
       assert.equal((await ctx.request.post(url('billing-webhook'), {data: {}})).status(), 404);
       await open('support', 404);
       await open('subscription', 404);
@@ -197,6 +201,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await open('orders');
     await open('products', 403);
     assert.equal((await ctx.request.get(url('reports','&export=csv&detail=1'))).status(),403,'advanced export requires report permission');
+    assert.equal((await ctx.request.get(url('reports','&export=pdf'))).status(),403,'PDF cannot bypass report permission');
     await open('api-keys', 403);
     assert.equal(await page.locator('[data-error-status]').innerText(), '403');
     assert.ok(await page.getByRole('link', {name: 'Ana sayfaya dön'}).isVisible());

@@ -41,7 +41,11 @@ final class NotificationPreferences
         $allowed=$this->allowed($user);
         foreach(array_merge($panel,$email) as $type)if(!is_string($type))throw new HttpError(422,'Bildirim türü geçersiz.');
         if(array_diff($panel,$allowed)||array_diff($email,$allowed))throw new HttpError(422,'Bildirim türü geçersiz.');
-        $this->db->transaction(function()use($user,$allowed,$panel,$email){
+        $this->db->transaction(function()use($tenant,$user,$panel,$email){
+            $current=(new NotificationAudience($this->db))->actor($tenant,(int)$user['id'],true);
+            if(!$current)throw new HttpError(403,'Bildirim yetkisi değişti.');
+            $allowed=$this->allowed($current);
+            if(array_diff($panel,$allowed)||array_diff($email,$allowed))throw new HttpError(403,'Bildirim yetkisi değişti.');
             foreach($allowed as $type)$this->db->execute('INSERT INTO notification_preferences(user_id,event_type,panel,email) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE panel=VALUES(panel),email=VALUES(email)',[$user['id'],$type,(int)in_array($type,$panel,true),(int)in_array($type,$email,true)]);
         });
     }
