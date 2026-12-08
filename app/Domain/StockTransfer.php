@@ -8,11 +8,11 @@ final class StockTransfer
 {
     public function __construct(private Database $db) {}
 
-    public function import(int $tenant,string $file): int
+    public function import(int $tenant,string $file,?int $actor=null): int
     {
         $rows=Xlsx::read($file);
         if(array_shift($rows)!==['sku','warehouse_id','quantity']||!$rows)throw new \InvalidArgumentException('SKU, warehouse_id ve quantity sütunları gerekli.');
-        return $this->db->transaction(function()use($tenant,$rows){
+        return $this->db->transaction(function()use($tenant,$rows,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $seen=[];$items=[];
             foreach($rows as $i=>$r){
@@ -26,7 +26,7 @@ final class StockTransfer
             }
             ksort($items);
             $ops=new WarehouseOperations($this->db);
-            foreach($items as [$v,$w,$q])$ops->countStock($tenant,$v,$w,$q);
+            foreach($items as [$v,$w,$q])$ops->countStock($tenant,$v,$w,$q,$actor);
             return count($items);
         });
     }

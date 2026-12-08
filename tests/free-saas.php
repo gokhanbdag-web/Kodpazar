@@ -138,6 +138,9 @@ $auditWarehouse=$db->one('SELECT id FROM warehouses WHERE tenant_id=? ORDER BY i
 if(!$auditWarehouse){$db->execute('INSERT INTO warehouses(tenant_id,name) VALUES(?,?)',[$tenant,'Audit fixture warehouse']);$auditWarehouse=['id'=>$db->id()];}
 $auditVariant=$db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? ORDER BY id LIMIT 1',[$tenant,$product]);
 (new \KodPazar\Domain\WarehouseOperations($db))->policy($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],0,1,(int)$user['id']);
+(new \KodPazar\Domain\WarehouseOperations($db))->countStock($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],3,(int)$user['id']);
+$freeCountAudit=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.stock_count']);
+check(count($freeCountAudit)===1&&auditPair(json_decode($freeCountAudit[0]['changes'],true)['quantity'],'0','3'),'free physical count audited');
 $freePolicyAudits=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.inventory_policy']);
 check(count($freePolicyAudits)===1&&auditPair(json_decode($freePolicyAudits[0]['changes'],true)['safety_stock'],'0','1'),'free SaaS threshold audit');
 check(\KodPazar\Core\Audit::search($db,$other,['action_filter'=>'change.inventory_policy'])===[],'free threshold audit isolated');

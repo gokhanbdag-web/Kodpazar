@@ -811,11 +811,20 @@ $av=(int)$db->one('SELECT id FROM variants WHERE tenant_id=2 AND product_id=? OR
 $specs->cost(2,$av,'4.50');
 $warehouses=new \KodPazar\Domain\WarehouseOperations($db);
 $warehouses->save(2,3,['name'=>'Other','city'=>'Izmir','priority'=>'1']);
-$warehouses->countStock(2,$av,3,8);
-$warehouses->policy(2,$av,3,2,1,(int)$userId);
+$warehouseActor=(int)$db->one("SELECT id FROM users WHERE tenant_id=2 AND email='other@example.invalid'")['id'];
+$countBefore=(string)($db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']??0);
+$countAuditBefore=count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']));
+$warehouses->countStock(2,$av,3,8,$warehouseActor);
+$countAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']);
+check(count($countAudit)===$countAuditBefore+1&&auditPair(json_decode($countAudit[0]['changes'],true)['quantity'],$countBefore,'8')&&str_contains($countAudit[0]['detail'],'warehouse_id=3'),'physical stock count audit records values and warehouse');
+$warehouses->countStock(2,$av,3,8,$warehouseActor);
+check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']))===$countAuditBefore+1,'unchanged count does not create duplicate audit');
+try{$warehouses->countStock(2,$av,3,9,(int)$userId);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===8,'foreign count actor rolls back stock');
+$warehouses->policy(2,$av,3,2,1,$warehouseActor);
 $thresholdAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inventory_policy']);
 check(count($thresholdAudits)===1&&str_contains($thresholdAudits[0]['detail'],'warehouse_id=3')&&auditPair(json_decode($thresholdAudits[0]['changes'],true)['minimum_stock'],'0','2'),'stock threshold audit includes warehouse and values');
-$warehouses->policy(2,$av,3,2,1,(int)$userId);
+$warehouses->policy(2,$av,3,2,1,$warehouseActor);
 check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inventory_policy']))===1,'identical threshold not audited twice');
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===8,'physical count sets inventory');
 $allocatedOrder=$orders->recordMany(2,'manual','ATTR-ORDER',[['variant_id'=>$av,'warehouse_id'=>0,'quantity'=>1,'price'=>'12']],[],'paid');

@@ -59,16 +59,19 @@ final class WarehouseOperations
         });
     }
 
-    public function countStock(int $tenant,int $variant,int $warehouse,int $quantity): void
+    public function countStock(int $tenant,int $variant,int $warehouse,int $quantity,?int $actor=null): void
     {
         if($quantity<0)throw new \InvalidArgumentException('Stok negatif olamaz.');
-        $this->db->transaction(function()use($tenant,$variant,$warehouse,$quantity){
+        $this->db->transaction(function()use($tenant,$variant,$warehouse,$quantity,$actor){
             $params=[$tenant,$variant,$warehouse];
             $this->db->execute('INSERT INTO inventory(tenant_id,variant_id,warehouse_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity',$params);
             $current=$this->db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=? FOR UPDATE',$params);
             if($quantity<(int)$current['reserved'])throw new HttpError(409,'Sayım miktarı rezerve stoktan az olamaz.');
             $delta=$quantity-(int)$current['quantity'];
-            if($delta)(new Inventory($this->db))->change($tenant,$variant,$warehouse,$delta,'stock_count');
+            if($delta){
+                (new Inventory($this->db))->change($tenant,$variant,$warehouse,$delta,'stock_count');
+                \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'stock_count',$variant,['quantity'=>(int)$current['quantity']],['quantity'=>$quantity],['warehouse_id'=>$warehouse]);
+            }
         });
     }
 
