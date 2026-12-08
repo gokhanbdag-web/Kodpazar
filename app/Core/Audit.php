@@ -8,7 +8,10 @@ final class Audit {
         $sql='SELECT a.id,a.created_at,a.action,a.detail,u.email,c.entity,c.entity_id,c.changes,aa.token_id api_token_id FROM audit_log a LEFT JOIN audit_changes c ON c.audit_id=a.id LEFT JOIN audit_api_actors aa ON aa.audit_id=a.id LEFT JOIN users u ON u.id=a.user_id AND u.tenant_id=a.tenant_id WHERE a.tenant_id=?';
         $params=[$tenant];
         $action=trim((string)($filters['action_filter']??''));
-        if($action!==''){$sql.=' AND a.action LIKE ?';$params[]='%'.substr($action,0,100).'%';}
+        if($action!==''){
+            $sql.=" AND a.action LIKE ? ESCAPE '!'";
+            $params[]='%'.strtr(substr($action,0,100),['!'=>'!!','%'=>'!%','_'=>'!_']).'%';
+        }
         foreach(['from'=>'>=','to'=>'<'] as $field=>$operator){
             $day=(string)($filters[$field]??'');
             if($day==='')continue;

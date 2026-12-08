@@ -570,6 +570,8 @@ try{$review->resolve(1,'fixture-module',$reviewId,$reviewUser,'retry','fixture')
 check($denied,'ambiguous document retry denied');
 check(count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'job.review.retry']))===1,'review audit searchable');
 check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'job.review.retry'])===[],'audit search tenant isolated');
+check(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'job_review.retry'])===[],'audit search underscore treated literally');
+check(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'job%retry'])===[],'audit search percent treated literally');
 
 $db->execute('DELETE FROM jobs WHERE id=?',[$reviewId]);
 $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);
@@ -931,11 +933,16 @@ $stockFile=$storage.'/stock-bulk.xlsx';
 $stockTransfer=new \KodPazar\Domain\StockTransfer($db);
 $avSku=$db->one('SELECT sku FROM variants WHERE id=?',[$av])['sku'];
 \KodPazar\Domain\Xlsx::write($stockFile,[['sku','warehouse_id','quantity'],[$avSku,3,2]]);
-check($stockTransfer->import(2,$stockFile)===1,'XLSX count applies');
+$importBefore=(string)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity'];
+$importAuditBefore=count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']));
+check($stockTransfer->import(2,$stockFile,$warehouseActor)===1,'XLSX count applies');
+$importAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']);
+check($importBefore!=='2'&&count($importAudits)===$importAuditBefore+1&&auditPair(json_decode($importAudits[0]['changes'],true)['quantity'],$importBefore,'2')&&$importAudits[0]['email']==='other@example.invalid','XLSX count records actor and previous quantity');
 check((bool)$db->one("SELECT id FROM domain_events WHERE tenant_id=2 AND event_type='stock.low'"),'critical stock crossing event');
 \KodPazar\Domain\Xlsx::write($stockFile,[['sku','warehouse_id','quantity'],[$avSku,3,6],['MISSING',3,7]]);
-try{$stockTransfer->import(2,$stockFile);$denied=false;}catch(Throwable $e){$denied=true;}
+try{$stockTransfer->import(2,$stockFile,$warehouseActor);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid XLSX rolls back count');
+check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']))===count($importAudits),'invalid XLSX creates no count audit');
 unlink($stockFile);
 $mfaEmail='mfa-fixture@example.invalid';$mfaPassword='MfaFixturePassword123!';
 $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(2,?,?,'staff')",[$mfaEmail,password_hash($mfaPassword,PASSWORD_DEFAULT)]);
