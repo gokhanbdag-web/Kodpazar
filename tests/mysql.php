@@ -703,8 +703,8 @@ $healthConnection=(int)$targets[0];
 $baseline=array_column($connectionHealth->rows(1,'fixture-module'),null,'connection_id')[$healthConnection];
 $healthJobIds=[];
 foreach(['ready'=>['queued','DATE_SUB(NOW(),INTERVAL 1 HOUR)','NULL'],'deferred'=>['queued','DATE_ADD(NOW(),INTERVAL 1 HOUR)','NULL'],'stale'=>['running','NOW()','DATE_SUB(NOW(),INTERVAL 30 MINUTE)'],'review'=>['review','NOW()','NULL']] as $key=>$fixture){
-    [$state,$available,$claimed]=$fixture;
-    $db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status,available_at,claimed_at) VALUES(1,?,'test_connection','{}',?,?,$available,$claimed)",[$healthConnection,hash('sha256','connection-health-'.$key),$state]);
+    [$healthJobState,$available,$claimed]=$fixture;
+    $db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status,available_at,claimed_at) VALUES(1,?,'test_connection','{}',?,?,$available,$claimed)",[$healthConnection,hash('sha256','connection-health-'.$key),$healthJobState]);
     $healthJobIds[]=$db->id();
 }
 $observed=array_column($connectionHealth->rows(1,'fixture-module'),null,'connection_id')[$healthConnection];

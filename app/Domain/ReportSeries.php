@@ -4,6 +4,22 @@ namespace KodPazar\Domain;
 
 final class ReportSeries
 {
+    public static function comparison(ReportPeriod $period,array $currentSales,array $previousSales): array
+    {
+        $previous=new ReportPeriod($period->previousStart(),$period->start,$period->days);
+        $current=self::calendar($period,$currentSales);
+        $prior=self::calendar($previous,$previousSales);
+        $rows=[];
+        foreach($current as $i=>$day){
+            // Use the corresponding calendar day offset, never an unrelated calendar date.
+            $old=$prior[$i]??null;
+            $rows[]=['day'=>$day['day'],'previous_day'=>$old['day']??'',
+                'gross'=>$day['total'],'previous_gross'=>$old['total']??'0.00',
+                'orders'=>$day['orders'],'previous_orders'=>$old['orders']??0];
+        }
+        return $rows;
+    }
+
     // The requested interval may begin or end partway through a calendar day.
     public static function calendar(ReportPeriod $period,array $sales,array $returns=[]): array
     {

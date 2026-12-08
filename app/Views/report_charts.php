@@ -36,3 +36,5 @@ $chartSets=[
         </tbody></table></div>
     </details>
 </section>
+
+<?php if(!empty($dailyComparison))require __DIR__.'/report_comparison.php';?>

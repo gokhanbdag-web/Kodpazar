@@ -32,6 +32,7 @@ final class ReportExport
             ['Katalog kırılımları: ciroya göre ilk 20; iadeler: adede göre ilk 20; satılmayan ürünler: en fazla 100.']];
         self::section($rows,'Günlük satış ve iade',['Tarih','Ciro','Sipariş','İade tutarı','İade adedi'],
             $data['daily'],['day','total','orders','refund','returned_quantity'],['total','orders','refund','returned_quantity']);
+        if(isset($data['dailyComparison']))self::section($rows,'Günlük dönem karşılaştırması',['Seçilen gün','Önceki dönem günü','Ciro (TL)','Önceki ciro (TL)','Sipariş','Önceki sipariş'],$data['dailyComparison'],['day','previous_day','gross','previous_gross','orders','previous_orders'],['gross','previous_gross','orders','previous_orders']);
         $comparison=$data['comparison'];
         $rows[]=[];$rows[]=['Dönem karşılaştırması','Seçilen dönem','Önceki dönem'];
         foreach(['gross'=>'Ciro','orders'=>'Ödenmiş sipariş'] as $key=>$label){

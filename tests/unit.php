@@ -136,3 +136,8 @@ check(!\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fix
 check(\KodPazar\Domain\ShippingTariffs::desi('3.1')==='3.10','desi normalized exactly');
 check(rejects(fn()=>\KodPazar\Domain\ShippingTariffs::desi('0')),'zero desi rejected');
 check(rejects(fn()=>\KodPazar\Domain\ShippingTariffs::desi('3.001')),'excess desi precision rejected');
+
+$comparisonPeriod=new \KodPazar\Domain\ReportPeriod('2026-01-03 12:00:00','2026-01-05 12:00:00',2);
+$aligned=\KodPazar\Domain\ReportSeries::comparison($comparisonPeriod,[['day'=>'2026-01-04','total'=>'45.00','orders'=>3]],[['day'=>'2026-01-01','total'=>'10.00','orders'=>1]]);
+check(count($aligned)===3&&$aligned[0]['day']==='2026-01-03'&&$aligned[0]['previous_day']==='2026-01-01'&&$aligned[0]['previous_gross']==='10.00','comparison aligns partial calendar days');
+check($aligned[1]['gross']==='45.00'&&$aligned[1]['orders']===3&&$aligned[1]['previous_orders']===0&&$aligned[2]['gross']==='0.00','comparison fills quiet days');

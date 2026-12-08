@@ -24,6 +24,7 @@ final class ReportDetails
         $returns=$this->db->all('SELECT DATE(created_at) day,SUM(refund_amount) refund,SUM(quantity) quantity FROM order_returns WHERE tenant_id=? AND created_at>=? AND created_at<? GROUP BY DATE(created_at) ORDER BY day',[$tenant,$from,$to]);
         return [
             'daily'=>ReportSeries::calendar($period,$sales,$returns),
+            'dailyComparison'=>ReportSeries::comparison($period,$sales,$financial->daily($tenant,$period->previousStart(),$from)),
             'comparison'=>$comparison->comparePeriod($tenant,$period),
             'finance'=>$financial->totals($tenant,$from,$to),
             'breakdowns'=>$groups,

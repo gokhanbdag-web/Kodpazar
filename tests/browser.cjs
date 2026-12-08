@@ -126,12 +126,16 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     assert.equal(await page.locator('[data-shipping-performance]').count(),0,'uninstalled shipping account report hidden');
     assert.equal(await page.locator('[data-return-shipping-performance]').count(),0,'uninstalled return shipping report hidden');
     assert.equal(await page.locator('[data-report-daily] tbody tr').count(), 2, 'quiet calendar days included');
+    assert.equal(await page.locator('[data-report-comparison-table] tbody tr').count(),2,'equal period comparison included');
+    assert.equal(await page.locator('[data-report-comparison-table] tbody tr').first().locator('td').nth(1).textContent(),'1999-12-30','previous period aligned');
     const detailCsv = await page.locator('[data-report-detail-csv]').getAttribute('href');
     const detailXlsx = await page.locator('[data-report-detail-xlsx]').getAttribute('href');
     const csvResponse = await ctx.request.get(new URL(detailCsv, base).href);
     assert.equal(csvResponse.status(), 200, 'advanced CSV downloads');
     assert.match(csvResponse.headers()['content-type'], /text\/csv/);
-    assert.ok((await csvResponse.text()).includes('2000-01-01;0;0;0;0'), 'CSV includes quiet day');
+    const reportCsvText=await csvResponse.text();
+    assert.ok(reportCsvText.includes('2000-01-01;0;0;0;0'), 'CSV includes quiet day');
+    assert.ok(reportCsvText.includes('2000-01-01;1999-12-30;0;0;0;0'),'CSV includes aligned prior period');
     const xlsxResponse = await ctx.request.get(new URL(detailXlsx, base).href);
     assert.equal(xlsxResponse.status(), 200, 'advanced Excel downloads');
     assert.match(xlsxResponse.headers()['content-type'], /spreadsheetml/);

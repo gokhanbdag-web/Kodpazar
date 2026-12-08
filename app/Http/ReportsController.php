@@ -15,16 +15,16 @@ final class ReportsController extends TenantContext
         $layout=new \KodPazar\Domain\DashboardPreferences($db);
         $preferences=$layout->read($t,(int)$this->user['id']);
         $modules=$layout->arrange($modules,$preferences);
-        $breakdowns=[];$stock=[];$returnReport=[];$expenseTotals=[];$storeFinance=[];$vatReport=[];$dailyDetails=[];$unsold=[];$shippingReport=null;
+        $breakdowns=[];$stock=[];$returnReport=[];$expenseTotals=[];$storeFinance=[];$vatReport=[];$dailyDetails=[];$dailyComparison=[];$unsold=[];$shippingReport=null;
         if(\KodPazar\Core\Permissions::allows($this->user,'reports')){
             if($route==='reports'){
                 $details=(new \KodPazar\Domain\ReportDetails($db,$this->registry))->read($t,$period);
                 $breakdowns=$details['breakdowns'];$stock=$details['stockReport'];$returnReport=$details['returnReport'];
                 $storeFinance=$details['storeFinance'];$vatReport=$details['vatReport'];$expenseTotals=$details['expenseTotals'];
-                $dailyDetails=$details['daily'];$unsold=$details['unsold'];$shippingReport=$details['shippingReport'];
+                $dailyDetails=$details['daily'];$dailyComparison=$details['dailyComparison'];$unsold=$details['unsold'];$shippingReport=$details['shippingReport'];
                 $series=$dailyDetails;$comparison=$details['comparison'];$finance=$details['finance'];
             }
         }
-        $this->render('dashboard',['finance'=>\KodPazar\Core\Permissions::allows($this->user,'reports')?$finance:null,'comparison'=>$comparison,'unsold'=>$unsold,'dailyDetails'=>$dailyDetails,'shippingReport'=>$shippingReport,'storeFinance'=>$storeFinance,'vatReport'=>$vatReport,'breakdowns'=>$breakdowns,'stockReport'=>$stock,'returnReport'=>$returnReport,'expenseTotals'=>$expenseTotals,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'period'=>$period,'route'=>$route]);
+        $this->render('dashboard',['finance'=>\KodPazar\Core\Permissions::allows($this->user,'reports')?$finance:null,'comparison'=>$comparison,'unsold'=>$unsold,'dailyDetails'=>$dailyDetails,'dailyComparison'=>$dailyComparison,'shippingReport'=>$shippingReport,'storeFinance'=>$storeFinance,'vatReport'=>$vatReport,'breakdowns'=>$breakdowns,'stockReport'=>$stock,'returnReport'=>$returnReport,'expenseTotals'=>$expenseTotals,'preferences'=>$preferences,'title'=>$route==='reports'?'Raporlar':'Genel bakış','metrics'=>$metrics,'series'=>$series,'modules'=>$modules,'days'=>$days,'period'=>$period,'route'=>$route]);
     }
 }
