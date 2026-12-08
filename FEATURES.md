@@ -427,3 +427,5 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Eski bildirim kabul verisi artık gerçek firma sahibini kullanır; sahte firma/rol birleşimi reddedilir. Kişisel/ücretsiz modda eski abonelik hatırlatma kuyruğu abonelik tablosu sorgulanmadan atlanır. CI bekleniyor.
 
 - Ortak bildirim kabul senaryosu, önceki ücretsiz SaaS sağlık uyarısı tercihini dikkate alarak sipariş/stok panel bildirimlerini açıkça etkinleştirir; kullanıcı tercihleri korunur ve gerçek yeni olaylar doğrulanır. CI bekleniyor.
+
+- Oturum 10 platform dashboard: ücretli/ücretsiz SaaS yönetici kimliğine ayrı sıralama/gizleme/genişlik/sıfırlama, ücretsiz modda ücretli abonelik/tahsilat/finans kart ve tercihleri yok. Gerçek firma durumu ve 12 aylık doğrulanmış tahsilat grafiği. Yerel test MTA üzerinden gerçek mail() çağrısı, kabul kaydı ve veri sızıntısı kontrolü. Kişisel modda platform tercihi tablosu/servisi bulunmaz. CI bekleniyor.

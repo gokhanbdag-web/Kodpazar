@@ -49,6 +49,12 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await open('platform');
       assert.equal(await page.locator('[data-saas-collections] tbody tr').count(), 12);
       assert.ok(await page.locator('[data-saas-usage] tbody tr').count() > 0);
+      assert.equal(await page.locator('[data-platform-collections-chart] rect').count(),12);
+      await page.locator('input[name="hidden[]"][value="platform:collections"]').check();
+      await page.locator('[data-dashboard-layout] button.btn-primary').click();await open('platform');
+      assert.equal(await page.locator('[data-saas-collections]').count(),0);
+      await page.locator('button[value=dashboard-reset]').click();await open('platform');
+      assert.equal(await page.locator('[data-saas-collections] tbody tr').count(),12);
       const financeFixture=JSON.parse(fs.readFileSync(process.env.KODPAZAR_STORAGE+'/session9-fixture.json','utf8'));
       const financeQuery='&from=2025-02-01&to=2025-02-28';
       await open('saas-finance',200,financeQuery);

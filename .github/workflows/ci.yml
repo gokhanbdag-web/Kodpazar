@@ -46,8 +46,10 @@ jobs:
       - name: Session 9 financial contract and cash acceptance
         run: php tests/session9.php
       - name: Session 10 notification, layout and PDF acceptance
+        env:
+          KODPAZAR_MAIL_FROM: 'test@example.invalid'
         run: |
-          php tests/session10.php
+          php -d "sendmail_path=php $PWD/tests/fixtures/capture-mail.php" tests/session10.php
           if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
           pdftotext "$KODPAZAR_STORAGE/session10-report.pdf" "$KODPAZAR_STORAGE/session10-report.txt"
           grep -F 'Şişli' "$KODPAZAR_STORAGE/session10-report.txt"

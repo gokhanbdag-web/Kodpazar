@@ -8,6 +8,7 @@ final class PlatformController {
     public function dispatch(string $route,bool $post): void {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
         if(in_array($route,['plans','subscriptions','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if($route==='platform'){PlatformDashboardController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if($route==='saas-finance'){SaasFinanceController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}
         if($route==='purchases'){if(!Mode::packages($this->config)||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('purchases',['title'=>'Paket satın almaları','rows'=>(new \KodPazar\Domain\PurchaseIntents($this->db))->rows(),'reviews'=>$this->db->all('SELECT intent_id,payment_id,reference,amount,reason,received_at FROM billing_review_events ORDER BY received_at DESC LIMIT 200')],$this->menu,$this->user);return;}
@@ -15,13 +16,6 @@ final class PlatformController {
         if(in_array($route,['packages','package-upload'],true)){PackageController::handle($this->db,$this->config,$this->user,$this->menu,$post,$route);return;}
         if($post){$this->mutate($route);Audit::record($this->db,$this->user,'platform.'.$route);$_SESSION['flash']='Kaydedildi.';View::redirect($route);}
         switch($route){
-            case 'platform':
-                if(!Mode::packages($this->config)){$data=['title'=>'Platform genel bakış','overview'=>$this->db->one('SELECT COUNT(*) firms,COALESCE(SUM(active=1),0) active_firms FROM tenants'),'installedModules'=>$this->db->one('SELECT COUNT(*) n FROM modules WHERE installed=1')['n']];$view='platform_free';break;}
-                $metrics=new \KodPazar\Domain\SaasMetrics($this->db,$this->config);
-                $data=['title'=>'Platform genel bakış','overview'=>$metrics->overview(),
-                    'collections'=>$metrics->collections(),'firms'=>$metrics->firms(max(0,(int)($_GET['after']??0))),
-                    'installedModules'=>$this->db->one('SELECT COUNT(*) n FROM modules WHERE installed=1')['n']];
-                $view='platform';break;
             case 'firms':$data=['title'=>'Firmalar','packagesEnabled'=>Mode::packages($this->config),'rows'=>$this->db->all('SELECT t.id,t.name,t.active,COALESCE(l.maximum,50) staff_maximum FROM tenants t LEFT JOIN tenant_staff_limits l ON l.tenant_id=t.id ORDER BY t.id DESC')];$view='firms';break;
             case 'plans':$data=['title'=>'Abonelik paketleri','rows'=>$this->db->all('SELECT p.*,y.annual_price FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id ORDER BY p.id'),'modules'=>$this->db->all('SELECT id,name FROM modules WHERE installed=1'),'grants'=>$this->db->all('SELECT * FROM plan_modules'),'limits'=>$this->db->all('SELECT * FROM plan_resource_limits')];$view='plans';break;
             case 'subscriptions':(new \KodPazar\Domain\SubscriptionLifecycle($this->db))->tick();$data=['title'=>'Abonelikler','rows'=>$this->db->all('SELECT s.*,t.name,p.name plan,COALESCE(x.grace_days,7) grace_days,COALESCE(x.cancel_at_end,0) cancel_at_end,x.next_plan_id FROM subscriptions s JOIN tenants t ON t.id=s.tenant_id JOIN plans p ON p.id=s.plan_id LEFT JOIN subscription_policies x ON x.tenant_id=s.tenant_id')];$view='subscriptions';break;

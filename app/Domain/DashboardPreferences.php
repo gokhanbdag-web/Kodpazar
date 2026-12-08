@@ -16,6 +16,12 @@ final class DashboardPreferences
 
     public function save(int $tenant,int $user,array $allowed,array $order,array $hidden,array $widths=[]): void
     {
+        $preferences=self::normalize($allowed,$order,$hidden,$widths);
+        $this->db->execute('INSERT INTO dashboard_preferences(tenant_id,user_id,preferences) VALUES(?,?,?) ON DUPLICATE KEY UPDATE preferences=VALUES(preferences)',[$tenant,$user,json_encode($preferences,JSON_THROW_ON_ERROR)]);
+    }
+
+    public static function normalize(array $allowed,array $order,array $hidden,array $widths=[]): array
+    {
         $order=array_values(array_filter($order,'is_string'));$hidden=array_values(array_filter($hidden,'is_string'));
         $preferences=[
             'order'=>array_values(array_unique(array_intersect($order,$allowed))),
@@ -26,7 +32,7 @@ final class DashboardPreferences
             if(isset($widths[$id])&&in_array($widths[$id],['4','6','12'],true))$valid[$id]=$widths[$id];
         }
         if($valid)$preferences['widths']=$valid;
-        $this->db->execute('INSERT INTO dashboard_preferences(tenant_id,user_id,preferences) VALUES(?,?,?) ON DUPLICATE KEY UPDATE preferences=VALUES(preferences)',[$tenant,$user,json_encode($preferences,JSON_THROW_ON_ERROR)]);
+        return $preferences;
     }
 
     public function arrange(array $modules,array $preferences): array

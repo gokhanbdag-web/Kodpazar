@@ -60,6 +60,17 @@ try{
     $db->execute('UPDATE account_identities SET active=0 WHERE id=?',[$ids['a']]);
     $mail->tick($transport);ensure10($calls===3&&$db->one('SELECT status FROM notification_deliveries WHERE id=?',[$delivery])['status']==='skipped','inactive account skipped');
     $db->execute('UPDATE account_identities SET active=1 WHERE id=?',[$ids['a']]);
+    $db->execute("UPDATE notification_deliveries SET status='queued',attempts=0,available_at=NOW() WHERE id=?",[$delivery]);
+    ensure10($mail->tick()===1&&$db->one('SELECT status FROM notification_deliveries WHERE id=?',[$delivery])['status']==='accepted','configured local mail transport accepted');
+    $captured=file_get_contents(Config::directory().'/session8-mail.log');
+    ensure10(str_contains($captured,'session10-a@example.invalid')&&str_contains($captured,'Kritik stok eşiği')&&!str_contains($captured,'123456'),'captured MTA notification body');
+    if(!Mode::saas($config)){
+        try{new \KodPazar\Domain\PlatformDashboardPreferences($db);$denied=false;}catch(HttpError $e){$denied=$e->status===404;}
+        ensure10($denied,'platform dashboard service unavailable in personal mode');
+    }else{
+        try{(new \KodPazar\Domain\PlatformDashboardPreferences($db))->read((int)$owner['id']);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+        ensure10($denied,'tenant owner cannot read platform dashboard preferences');
+    }
     $layout=new DashboardPreferences($db);$components=new DashboardComponents($db,$registry);
     $items=$components->items($actors['a'],$components->modules($tenant,$actors['a'],ReportPeriod::fromQuery([])));
     ensure10(array_column($items,'id')===['core:sales','core:orders'],'staff cannot request financial or module cards');

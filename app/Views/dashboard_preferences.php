@@ -1,7 +1,7 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
 <section class="panel mt-4">
     <h2>Dashboard düzeni</h2>
-    <p class="small text-secondary">Sıralama oklarını kullanın veya kartı sürükleyin. Yeni etkin modüller otomatik olarak eklenir.</p>
+    <p class="small text-secondary">Sıralama oklarını kullanın veya kartı sürükleyin. <?=!empty($platformDashboard)?'Yalnız geçerli kurulum modelinin kartları gösterilir.':'Yeni etkin modüller otomatik olarak eklenir.'?></p>
     <form method="post" data-dashboard-layout>
         <?=V::csrf()?><input type="hidden" name="action" value="dashboard-layout">
         <div data-layout-list>
