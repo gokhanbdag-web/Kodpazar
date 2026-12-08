@@ -24,6 +24,7 @@ final class ChannelRecordData
     public static function normalize(string $kind,array $row): array
     {
         $out=['external_id'=>self::text($row,'external_id',190)];
+        if(preg_match('/[\x00-\x1f\x7f]/',$out['external_id']))throw new \InvalidArgumentException('Geçersiz uzak kayıt kimliği.');
         if($kind==='category'||$kind==='brand'){
             $out['name']=self::text($row,'name',180);
             if($kind==='category')$out['parent_external_id']=self::text($row,'parent_external_id',190,false);

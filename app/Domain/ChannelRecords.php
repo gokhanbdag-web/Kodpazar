@@ -43,9 +43,14 @@ final class ChannelRecords
             if(isset($seen[$data['external_id']]))throw new \RuntimeException('Duplicate remote record.');
             $seen[$data['external_id']]=true;
             $this->db->execute('INSERT INTO channel_records(tenant_id,connection_id,kind,external_id,payload) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload),refreshed_at=NOW()',[$job['tenant_id'],$job['connection_id'],$kind,$data['external_id'],json_encode($data,JSON_THROW_ON_ERROR)]);
+            if(in_array($kind,['category','brand'],true)){
+                // Refresh the display link from persisted mappings, not from stale discovery state.
+                $existing=$this->db->one('SELECT local_id FROM channel_records WHERE tenant_id=? AND connection_id=? AND kind=? AND external_id=?',[$job['tenant_id'],$job['connection_id'],$kind,$data['external_id']]);
+                $mapped=$this->db->one('SELECT local_id FROM mappings WHERE tenant_id=? AND connection_id=? AND kind=? AND external_id=? ORDER BY (local_id=?) DESC,local_id LIMIT 1',[$job['tenant_id'],$job['connection_id'],$kind,$data['external_id'],$existing['local_id']??0]);
+                $this->db->execute('UPDATE channel_records SET local_id=? WHERE tenant_id=? AND connection_id=? AND kind=? AND external_id=?',[$mapped['local_id']??null,$job['tenant_id'],$job['connection_id'],$kind,$data['external_id']]);
+            }
         }
-        $cursor=$result['next_cursor']??'';
-        if(!is_string($cursor)||strlen($cursor)>500)throw new \RuntimeException('Invalid channel cursor.');
+        $cursor=\KodPazar\Modules\ImportPagination::cursor($result['next_cursor']??'');
         $this->db->execute('INSERT INTO job_results(job_id,tenant_id,connection_id,result_json) VALUES(?,?,?,?)',[$job['id'],$job['tenant_id'],$job['connection_id'],json_encode(['Kayıt sayısı'=>count($result['records']),'Sonraki sayfa'=>$cursor],JSON_THROW_ON_ERROR)]);
     }
 

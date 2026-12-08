@@ -375,3 +375,5 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Oturum 4–7 için açık Core kabulü ve eksikler kapanmadan oturum 8 başlamaz. Yalnız dış sağlayıcıya gerçekten bağımlı canlı doğrulamalar entegrasyon aşamasına bırakılabilir. Oturum tablosu yeni CI ve kapsam kabulü olmadan tamamlandı olarak değiştirilmez.
 
 - Oturum 7 telafi ek: kurulum/güncelleme/etkinleştirme/pasifleştirme/geri alma/kaldırma ortak dosya kilidiyle serileştirilir; yarışta diğer işlem hiçbir kayıt değiştirmeden reddedilir. Sayfalama manifestinde işlem türü doğrulanır ve kontrol karakterli cursor kuyruğa alınmaz. E-belge import için gerçek Worker → ilk sayfa → yetkili devam sayfası → arşiv zincir testi eklendi. Yeni CI bekleniyor; açık kabul kapısı değişmedi.
+
+- 4–7 telafi: keşif kayıtları manuel eşleştirme değiştirme/silme ve yeni keşif sırasında gerçek mağaza eşleştirmeleriyle aynı transaction içinde uyumlu tutulur, firma/mağaza kilidi ve negatif regresyonlar. E-belge ekranında yalnız ilgili etkin sağlayıcı hesabının referanssız ve çakışmasız iade adayları gösterilir. API dakika sınırı testinde sabit saat ve yeni dakika testi. Yeni CI doğrulaması gerekli.

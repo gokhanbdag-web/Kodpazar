@@ -5,12 +5,12 @@ namespace KodPazar\Core;
 final class ApiTraffic
 {
     public const LIMIT=120;
-    public function __construct(private Database $db) {}
+    public function __construct(private Database $db,private ?\Closure $clock=null) {}
 
     public function allow(int $token): bool
     {
         return $this->db->transaction(function()use($token){
-            $minute=intdiv(time(),60);
+            $minute=intdiv($this->clock===null?time():($this->clock)(),60);
             $this->db->execute('INSERT INTO api_rate_buckets(token_id,minute_bucket,requests) VALUES(?,?,0) ON DUPLICATE KEY UPDATE token_id=token_id',[$token,$minute]);
             $row=$this->db->one('SELECT minute_bucket,requests FROM api_rate_buckets WHERE token_id=? FOR UPDATE',[$token]);
             $count=(int)$row['minute_bucket']===$minute?(int)$row['requests']:0;
