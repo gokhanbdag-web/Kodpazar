@@ -6,7 +6,7 @@ use KodPazar\Core\{Config,Database,Mode,Permissions,HttpError};
 
 final class NotificationPreferences
 {
-    public const LABELS=['order.created'=>'Yeni sipariş','order.paid'=>'Ödeme alındı','order.cancelled'=>'Sipariş iptal edildi','order.returned'=>'İade kaydı','stock.changed'=>'Stok değişti','stock.reserved'=>'Stok rezervasyonu','stock.low'=>'Kritik stok eşiği','return.requested'=>'Yeni iade talebi','fulfillment.review'=>'Belge/gönderi işlemi incelenmeli','job.review'=>'Entegrasyon işlemi incelenmeli','connection.health'=>'Bağlantı işlem sağlığı uyarısı','subscription.expiring'=>'Abonelik süresi yaklaşıyor'];
+    public const LABELS=['order.created'=>'Yeni sipariş','order.paid'=>'Ödeme alındı','order.cancelled'=>'Sipariş iptal edildi','order.returned'=>'İade kaydı','stock.changed'=>'Stok değişti','stock.reserved'=>'Stok rezervasyonu','stock.low'=>'Kritik stok eşiği','return.requested'=>'Yeni iade talebi','fulfillment.review'=>'Belge/gönderi işlemi incelenmeli','job.review'=>'Entegrasyon işlemi incelenmeli','connection.health'=>'Bağlantı işlem sağlığı uyarısı','module.version_changed'=>'Modül sürümü değişti','subscription.expiring'=>'Abonelik süresi yaklaşıyor'];
 
     public function __construct(private Database $db) {}
 
@@ -19,6 +19,7 @@ final class NotificationPreferences
             $config=Config::read();
             // Do not expose even a preference for uninstalled modules.
             if($config&&(new \KodPazar\Modules\Registry($this->db,$config))->connections((int)($user['tenant_id']??0)))$types=array_merge($types,['job.review','connection.health']);
+            if($config&&(new \KodPazar\Modules\Registry($this->db,$config))->available((int)($user['tenant_id']??0)))$types[]='module.version_changed';
             if($config&&Mode::packages($config))$types[]='subscription.expiring';
         }
         return $types;

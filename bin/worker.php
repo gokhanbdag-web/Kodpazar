@@ -16,6 +16,7 @@ $worker=new Worker($db,$config);
 for($i=0;$i<100&&$worker->runOne();$i++){}
 
 (new \KodPazar\Modules\ConnectionHealthAlerts($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
+(new \KodPazar\Modules\ModuleVersionNotices($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
 (new \KodPazar\Domain\NotificationMail($db))->tick();
 
 (new \KodPazar\Domain\OutboundDelivery($db,$config))->tick();

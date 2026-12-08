@@ -25,10 +25,15 @@ final class NotificationEvents
 
     public function visible(int $tenant,string $type,array $data): bool
     {
-        if(!in_array($type,['job.review','connection.health'],true))return true;
+        if(!in_array($type,['job.review','connection.health','module.version_changed'],true))return true;
         $config=Config::read();
         if(!$config)return false;
-        $ids=array_map('intval',array_column((new Registry($this->db,$config))->connections($tenant),'id'));
+        $registry=new Registry($this->db,$config);
+        if($type==='module.version_changed'){
+            foreach($registry->available($tenant) as $module)if($module['id']===($data['module_id']??null))return true;
+            return false;
+        }
+        $ids=array_map('intval',array_column($registry->connections($tenant),'id'));
         return in_array((int)($data['connection_id']??0),$ids,true);
     }
 }

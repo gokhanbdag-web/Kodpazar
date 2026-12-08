@@ -719,6 +719,9 @@ check($healthEvent!==null&&json_decode($healthEvent['payload'],true)['review_cou
 check($healthAlerts->inspect(1)===0,'same health episode deduplicated');
 check($healthAlerts->inspect(2)===0,'health alerts tenant isolated');
 foreach($healthJobIds as $jobId)$db->execute('DELETE FROM jobs WHERE tenant_id=1 AND id=?',[$jobId]);
+$versionNotices=new \KodPazar\Modules\ModuleVersionNotices($db,$registry);
+check($versionNotices->inspect(1)===0,'first version observation is baseline');
+check($versionNotices->inspect(2)===0,'other firm receives no module version notice');
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 check($connectionHealth->rows(1,'fixture-module')===[],'inactive connection health hidden');
 check(!(new \KodPazar\Domain\NotificationEvents($db))->visible(1,'connection.health',json_decode($healthEvent['payload'],true)),'inactive health notice hidden');
@@ -739,11 +742,24 @@ $signature2=base64_encode(sodium_crypto_sign_detached(file_get_contents($secondA
 $manager->install($secondArchive,$signature2);
 check(count($manager->versions('fixture-module'))===2,'version history retained');
 check($state->read(1,(int)$targets[0],2)===['next'=>'secret-cursor'],'module data migration applied');
+check($versionNotices->inspect(1)===0,'inactive upgraded module generates no notice');
+$manager->change('fixture-module','activate');
+check($versionNotices->inspect(1)===1&&$versionNotices->inspect(1)===0,'signed module upgrade observed once');
+$versionEvent=$db->one("SELECT payload FROM domain_events WHERE tenant_id=1 AND event_type='module.version_changed' ORDER BY id DESC LIMIT 1");
+$versionPayload=json_decode($versionEvent['payload'],true);
+check($versionPayload['previous_version']==='1.0.0'&&$versionPayload['version']==='1.1.0','module version change payload');
+$manager->change('fixture-module','deactivate');
+check(!(new \KodPazar\Domain\NotificationEvents($db))->visible(1,'module.version_changed',$versionPayload),'inactive version notice hidden');
 try{$manager->change('fixture-module','rollback','1.0.0');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied&&$db->one("SELECT version FROM modules WHERE id='fixture-module'")['version']==='1.1.0','incompatible rollback preserves current version and state');
 $db->execute('DELETE FROM module_state WHERE tenant_id=1 AND connection_id=?',[$targets[0]]);
 $manager->change('fixture-module','rollback','1.0.0');
 check($db->one("SELECT version FROM modules WHERE id='fixture-module'")['version']==='1.0.0','module rollback restores recorded manifest');
+$manager->change('fixture-module','activate');
+check($versionNotices->inspect(1)===1,'rollback version notice emitted');
+$rollbackNotice=$db->one("SELECT payload FROM domain_events WHERE tenant_id=1 AND event_type='module.version_changed' ORDER BY id DESC LIMIT 1");
+check(json_decode($rollbackNotice['payload'],true)['version']==='1.0.0','rollback reports restored version');
+$manager->change('fixture-module','deactivate');
 $manager->change('fixture-module','uninstall');check($registry->available(1)===[],'uninstalled module hidden');
 $attributes=new \KodPazar\Domain\Attributes($db);
 $color=$attributes->create(2,'Color',true);$red=$attributes->value(2,$color,'Red');$blue=$attributes->value(2,$color,'Blue');

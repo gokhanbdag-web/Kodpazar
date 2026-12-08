@@ -76,6 +76,24 @@ check(!(new \KodPazar\Domain\NotificationEvents($db))->visible($tenant,'connecti
 check($healthAlerts->inspect($tenant)===0,'disabled free module emits no alert');
 $registry->toggle($tenant,'free-fixture',true);
 check($db->one('SELECT status FROM listings WHERE tenant_id=? AND product_id=?',[$tenant,$product])['status']==='published','free listing confirmed by test adapter');
+$versionNotices=new \KodPazar\Modules\ModuleVersionNotices($db,$registry);
+check($versionNotices->inspect($tenant)===0,'free module first observation is baseline');
+$healthPrefs->save($tenant,$user,['connection.health','module.version_changed'],['module.version_changed']);
+$sourceZip=new ZipArchive();check($sourceZip->open($archive)===true,'original signed fixture readable');
+$versionManifest=json_decode($sourceZip->getFromName('manifest.json'),true);$versionManifest['version']='1.1.0';
+$versionAdapter=$sourceZip->getFromName('adapter.php');$sourceZip->close();
+$versionArchive=$storage.'/free-fixture-v2.zip';
+$versionZip=new ZipArchive();check($versionZip->open($versionArchive,ZipArchive::CREATE)===true,'new signed fixture archive');
+$versionZip->addFromString('manifest.json',json_encode($versionManifest));$versionZip->addFromString('adapter.php',$versionAdapter);$versionZip->close();
+$manager->change('free-fixture','deactivate');
+$manager->install($versionArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($versionArchive),sodium_crypto_sign_secretkey($pair))));
+check($versionNotices->inspect($tenant)===0,'free inactive upgrade hidden');
+$manager->change('free-fixture','activate');
+check($versionNotices->inspect($tenant)===1&&$versionNotices->inspect($tenant)===0,'free version change notified once');
+$versionNotice=$db->one("SELECT id,payload FROM domain_events WHERE tenant_id=? AND event_type='module.version_changed' ORDER BY id DESC LIMIT 1",[$tenant]);
+check((bool)$db->one('SELECT id FROM notification_deliveries WHERE event_id=? AND user_id=?',[$versionNotice['id'],$user['id']]),'version mail opt-in queued');
+check((new \KodPazar\Domain\NotificationMail($db))->tick(static fn($email,$subject,$body)=>$email==='free@example.invalid'&&str_contains($body,'Modül sürümü değişti'))===1,'version notice fixture mail accepted');
+
 $db->execute("INSERT INTO tenants(name) VALUES('Other firm')");
 $other=$db->id();
 check($registry->connections($other)===[],'firm connection isolation');
