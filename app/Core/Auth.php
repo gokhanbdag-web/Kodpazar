@@ -16,6 +16,8 @@ final class Auth {
         if($user['role']==='staff'){
             $grants=(new Roles($this->db))->grants((int)$user['tenant_id'],(int)$user['id']);
             if($grants!==null)$user['permissions']=$grants;
+            $config=Config::read();
+            if($config)$user['module_pages']=(new StaffModulePages($this->db,new \KodPazar\Modules\Registry($this->db,$config)))->grants((int)$user['tenant_id'],(int)$user['id']);
         }
         return $user;
     }

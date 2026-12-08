@@ -35,7 +35,6 @@ final class TenantController extends TenantContext
         if(in_array($route,['staff','company','modules','audit','subscription','api-keys','finance','system-health'],true)||str_starts_with($route,'integration:'))Auth::requireRole($this->user,['owner']);
         if($route==='subscription'&&!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(str_starts_with($route,'module-page:')){
-            Auth::requireRole($this->user,['owner']);
             $parts=explode(':',$route);
             if(count($parts)!==3)throw new HttpError(404,'Sayfa bulunamadı.');
             $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2]);
@@ -45,6 +44,7 @@ final class TenantController extends TenantContext
                 Audit::record($db,$this->user,'module.page.action',$route);
                 View::redirect($route);
             }
+            if(!\KodPazar\Core\Permissions::allows($this->user,$route,true))$page['actions']=[];
             $this->render('module_page',['title'=>$page['page']['label']]+$page);
             return;
         }

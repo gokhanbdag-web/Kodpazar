@@ -489,6 +489,21 @@ $pages=new \KodPazar\Modules\Pages($db,$registry);
 check(count($pages->page(1,'fixture-module','lookup')['actions'])===1,'manifest module page builds validated actions');
 try{$pages->page(2,'fixture-module','lookup');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'module page tenant authorization');
+$pageAccess=new \KodPazar\Core\StaffModulePages($db,$registry);
+$pageActor=$db->one("SELECT id,tenant_id,role FROM users WHERE tenant_id=1 AND role='owner' LIMIT 1");
+if(!$pageActor){$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'page-owner@example.invalid',?,'owner')",[password_hash('PageOwnerPassword123!',PASSWORD_DEFAULT)]);$pageActor=$db->one("SELECT id,tenant_id,role FROM users WHERE email='page-owner@example.invalid'");}
+$pageAccess->save($pageActor,$staff,'fixture-module','read');
+$pageUser=['role'=>'staff','module_pages'=>$pageAccess->grants(1,$staff)];
+check(\KodPazar\Core\Permissions::allows($pageUser,'module-page:fixture-module:lookup')&&!\KodPazar\Core\Permissions::allows($pageUser,'module-page:fixture-module:lookup',true),'staff read-only page access');
+$pageAccess->save($pageActor,$staff,'fixture-module','execute');
+$pageUser['module_pages']=$pageAccess->grants(1,$staff);
+check(\KodPazar\Core\Permissions::allows($pageUser,'module-page:fixture-module:lookup',true)&&!\KodPazar\Core\Permissions::allows($pageUser,'integration:fixture-module',true),'page execution does not grant credentials access');
+$foreignStaff=(int)$db->one("SELECT id FROM users WHERE email='other@example.invalid'")['id'];
+try{$pageAccess->save($pageActor,$foreignStaff,'fixture-module','read');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'foreign staff grant rejected');
+$pageAccess->save($pageActor,$staff,'fixture-module','none');
+check($pageAccess->grants(1,$staff)===[],'page access revoked');
+
 $schedule=new \KodPazar\Modules\Schedules($db,$registry);
 $schedule->save(1,'fixture-module',(int)$targets[0],'test_connection',5,true);
 $db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');

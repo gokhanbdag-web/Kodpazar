@@ -4,3 +4,5 @@
 
 <section class="panel mt-4"><h2>Personel parola sıfırlama</h2><p class="small text-secondary">Personelin mevcut oturumları sonlandırılır; iki adımlı doğrulaması kaldırılmaz. Yeni parolayı güvenli bir kanaldan iletin.</p>
 <?php foreach($rows as $r):if($r['role']!=='staff')continue;?><details class="border rounded p-3 mb-2"><summary><?=V::e($r['email'])?></summary><form method="post" class="mt-3"><?=V::csrf()?><input type="hidden" name="action" value="password-reset"><input type="hidden" name="id" value="<?=V::e($r['id'])?>"><?=V::field('current_password','Yönetici mevcut parolası','password')?><?=V::field('mfa_code','Yönetici doğrulama kodu (etkinse)','text','',false)?><?=V::field('new_password','Personel yeni parolası','password')?><?=V::field('confirmation','Yeni parola tekrar','password')?><button class="btn btn-outline-danger">Parolayı sıfırla</button></form></details><?php endforeach;?></section>
+
+<?php if($staffModules)require __DIR__.'/staff_module_pages.php';?>

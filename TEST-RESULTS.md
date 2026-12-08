@@ -71,3 +71,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 
 - `847998dd309adae864eaf64f622d1e1a1c41509c`: Push [47953086202](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953086202), PR [47953093114](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953093114) completed 12/12 successfully (PHP 8.0 and 8.3 × personal, saas, saas-free on both events). Optional package-mode integration and browser checks passed. No failed jobs.
 - Next head expands the matrix to PHP 8.0 through 8.5 × all three modes, 18 jobs per event, 36 total. A runtime/extension assertion prevents accidental testing on a substituted PHP version. Results for the expanded matrix remain pending until the actual new-head runs are inspected.
+
+- `415e33c490177ce5c6d45d943461a46f12dd4f9a`: Push [47953973305](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953973305) 18/18 success; PR [47953981339](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953981339) last observed 17/18 success, PHP 8.1 saas running. No failed jobs; new module page access checks require separate CI verification.

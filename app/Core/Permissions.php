@@ -20,6 +20,12 @@ final class Permissions
         if (($user['role'] ?? '') === 'owner') return true;
         if (($user['role'] ?? '') !== 'staff') return false;
         if (in_array($route,['profile','notifications'],true)) return true;
+        if(str_starts_with($route,'module-page:')){
+            $parts=explode(':',$route);
+            if(count($parts)!==3)return false;
+            $grants=$user['module_pages']??[];
+            return array_key_exists($parts[1],$grants)&&(!$write||(int)$grants[$parts[1]]===1);
+        }
         $group = [
             'dashboard'=>'dashboard','reports'=>'reports',
             'products'=>'catalog','product'=>'catalog','product-image'=>'catalog','categories'=>'catalog','brands'=>'catalog','attributes'=>'catalog',

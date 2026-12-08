@@ -120,3 +120,9 @@ check(Mode::packages(['mode'=>'saas']),'legacy SaaS retains packages');
 check(!Mode::packages(['mode'=>'saas','packages_enabled'=>false]),'free SaaS has no packages');
 check(!isset(Navigation::build($owner,true,[],false)['Hesabım']['subscription']),'free tenant subscription hidden');
 check(!isset(Navigation::build($platform,true,[],false)['Platform']['plans']),'free platform plans hidden');
+
+$pageModule=['id'=>'page-fixture','name'=>'Page fixture','type'=>'marketplace','manifest'=>json_encode(['pages'=>[['id'=>'lookup','label'=>'Lookup']]])];
+$pageStaff=['role'=>'staff','module_pages'=>['page-fixture'=>0]];
+check(isset(Navigation::build($pageStaff,false,[$pageModule])['Pazaryerleri']['module-page:page-fixture:lookup']),'granted module page navigation');
+check(!isset(Navigation::build($pageStaff,false,[$pageModule])['Pazaryerleri']['integration:page-fixture']),'staff integration settings hidden');
+check(!\KodPazar\Core\Permissions::allows($pageStaff,'module-page:page-fixture:lookup',true),'staff read-only grant');
