@@ -14,10 +14,11 @@ final class SaasFinanceController
         if($post)throw new HttpError(405,'Finans raporu salt okunurdur.');
         $range=SaasFinanceRange::read($db,$_GET);
         $format=$_GET['export']??'';
-        if(!in_array($format,['','csv','xlsx'],true))throw new HttpError(422,'Geçersiz dışa aktarma biçimi.');
+        if(!in_array($format,['','csv','xlsx','pdf'],true))throw new HttpError(422,'Geçersiz dışa aktarma biçimi.');
         $data=(new SaasFinanceReport($db))->read($range,$format!=='');
         if($format!==''){
             Audit::record($db,$user,'platform.saas_finance_export',$format);
+            if($format==='pdf'){\KodPazar\Domain\ReportPdf::download('KodPazar - SaaS finans raporu','kodpazar-saas-finans',SaasFinanceExport::rows($range,$data));return;}
             SaasFinanceExport::download($format,$range,$data);return;
         }
         View::render('saas_finance',['title'=>'SaaS finans ve gelir analizleri','range'=>$range,'report'=>$data],$menu,$user);

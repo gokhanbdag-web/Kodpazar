@@ -26,6 +26,9 @@ final class TenantController extends TenantContext
         if($route==='product-image'&&!$post){(new \KodPazar\Domain\ProductImages($db))->send($t,(int)($_GET['id']??0));return;}
         if($route==='inventory'&&!$post&&($_GET['export']??'')==='xlsx'){(new \KodPazar\Domain\StockTransfer($db))->export($t,$this->user['resource_scope']['ids']??null);return;}
         if($route==='products'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){if(isset($this->user['resource_scope'])||!\KodPazar\Core\Permissions::cost($this->user))throw new HttpError(403,'Maliyet içeren katalog aktarımı yetkisi yok.');(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t,(string)$_GET['export'],($_GET['kind']??'')==='variants',($_GET['kind']??'')==='central-variants');return;}
+        if($route==='reports'&&!$post&&($_GET['export']??'')==='pdf'){
+            \KodPazar\Domain\ReportPdfExport::tenant($db,$this->registry,$t,$this->user,\KodPazar\Domain\ReportPeriod::fromQuery($_GET));return;
+        }
         if($route==='reports'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){
             $period=\KodPazar\Domain\ReportPeriod::fromQuery($_GET);
             if(isset($this->user['resource_scope'])&&\KodPazar\Core\Permissions::financial($this->user)){(new \KodPazar\Domain\ScopedFinancialReport($db))->export($t,$this->user['resource_scope'],$period,(string)$_GET['export']);return;}
