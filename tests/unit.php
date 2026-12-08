@@ -141,3 +141,7 @@ $comparisonPeriod=new \KodPazar\Domain\ReportPeriod('2026-01-03 12:00:00','2026-
 $aligned=\KodPazar\Domain\ReportSeries::comparison($comparisonPeriod,[['day'=>'2026-01-04','total'=>'45.00','orders'=>3]],[['day'=>'2026-01-01','total'=>'10.00','orders'=>1]]);
 check(count($aligned)===3&&$aligned[0]['day']==='2026-01-03'&&$aligned[0]['previous_day']==='2026-01-01'&&$aligned[0]['previous_gross']==='10.00','comparison aligns partial calendar days');
 check($aligned[1]['gross']==='45.00'&&$aligned[1]['orders']===3&&$aligned[1]['previous_orders']===0&&$aligned[2]['gross']==='0.00','comparison fills quiet days');
+
+$returnAligned=\KodPazar\Domain\ReportSeries::comparison($comparisonPeriod,[],[],[['day'=>'2026-01-04','refund'=>'17.50','quantity'=>2]],[['day'=>'2026-01-01','refund'=>'9.25','quantity'=>1]]);
+check($returnAligned[0]['previous_refund']==='9.25'&&$returnAligned[0]['previous_returned_quantity']===1&&$returnAligned[0]['refund']==='0.00','prior return aligned without current sales');
+check($returnAligned[1]['refund']==='17.50'&&$returnAligned[1]['returned_quantity']===2&&$returnAligned[1]['previous_refund']==='0.00'&&$returnAligned[2]['returned_quantity']===0,'return comparison preserves zero and nonzero days');

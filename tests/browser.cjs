@@ -135,7 +135,8 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     assert.match(csvResponse.headers()['content-type'], /text\/csv/);
     const reportCsvText=await csvResponse.text();
     assert.ok(reportCsvText.includes('2000-01-01;0;0;0;0'), 'CSV includes quiet day');
-    assert.ok(reportCsvText.includes('2000-01-01;1999-12-30;0;0;0;0'),'CSV includes aligned prior period');
+    assert.ok(reportCsvText.includes('2000-01-01;1999-12-30;0;0;0;0;0;0;0;0'),'CSV includes aligned prior period and return values');
+    assert.equal(await page.locator('[data-report-comparison-table] thead th').count(),10,'return comparison columns present');
     const xlsxResponse = await ctx.request.get(new URL(detailXlsx, base).href);
     assert.equal(xlsxResponse.status(), 200, 'advanced Excel downloads');
     assert.match(xlsxResponse.headers()['content-type'], /spreadsheetml/);

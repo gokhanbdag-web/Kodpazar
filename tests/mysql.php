@@ -936,9 +936,20 @@ check((new \KodPazar\Domain\Analytics($db))->sales(2,$historic->start,'product',
 $reportDetails=(new \KodPazar\Domain\ReportDetails($db,$registry))->read(2,$historic);
 check(count($reportDetails['daily'])===2&&array_sum(array_column($reportDetails['daily'],'orders'))===0,'detailed report zero days and historical boundary');
 check($reportDetails['breakdowns']['Ürün']===[]&&$reportDetails['returnReport']===[],'detailed report excludes later sales and returns');
+check(count($reportDetails['dailyComparison'])===2&&array_sum(array_column($reportDetails['dailyComparison'],'refund'))==0&&array_sum(array_column($reportDetails['dailyComparison'],'previous_returned_quantity'))===0,'historical return comparison excludes later records');
+$comparisonEnd=(new DateTimeImmutable('tomorrow'))->format('Y-m-d H:i:s');
+$comparisonStart=(new DateTimeImmutable('today'))->modify('-29 days')->format('Y-m-d H:i:s');
+$returnPeriod=new \KodPazar\Domain\ReportPeriod($comparisonStart,$comparisonEnd,30);
+$returnDetails=(new \KodPazar\Domain\ReportDetails($db,$registry))->read(2,$returnPeriod);
+$expectedReturn=$db->one('SELECT COALESCE(SUM(refund_amount),0) refund,COALESCE(SUM(quantity),0) quantity FROM order_returns WHERE tenant_id=? AND created_at>=? AND created_at<?',[2,$comparisonStart,$comparisonEnd]);
+check((int)$expectedReturn['quantity']>0,'return comparison fixture has recorded returns');
+check(abs(array_sum(array_column($returnDetails['dailyComparison'],'refund'))-(float)$expectedReturn['refund'])<0.001&&array_sum(array_column($returnDetails['dailyComparison'],'returned_quantity'))===(int)$expectedReturn['quantity'],'comparison matches tenant return amounts and quantities');
+check(array_sum(array_column($returnDetails['dailyComparison'],'previous_returned_quantity'))===0,'prior period excludes current returns');
+
 $exportRows=\KodPazar\Domain\ReportExport::rows($historic,$reportDetails);
 check(in_array(['Günlük satış ve iade'],$exportRows,true)&&in_array(['KDV oranına göre satış ve iade'],$exportRows,true)&&in_array(['Satılmayan aktif ürünler'],$exportRows,true),'advanced export includes report sections');
 check(in_array(['2000-01-01',0.0,0.0,0.0,0.0],$exportRows,true),'advanced export preserves zero day');
+check(in_array(['2000-01-01','1999-12-30',0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],$exportRows,true),'advanced export includes return comparison values');
 $sessionStore=new \KodPazar\Core\SessionStore($db);
 $stamp=hash('sha256',$db->one('SELECT password_hash FROM users WHERE id=?',[$mfaUser])['password_hash']);
 $sessionToken=$sessionStore->issue($mfaUser,$stamp,'Fixture browser');

@@ -4,18 +4,20 @@ namespace KodPazar\Domain;
 
 final class ReportSeries
 {
-    public static function comparison(ReportPeriod $period,array $currentSales,array $previousSales): array
+    public static function comparison(ReportPeriod $period,array $currentSales,array $previousSales,array $currentReturns=[],array $previousReturns=[]): array
     {
         $previous=new ReportPeriod($period->previousStart(),$period->start,$period->days);
-        $current=self::calendar($period,$currentSales);
-        $prior=self::calendar($previous,$previousSales);
+        $current=self::calendar($period,$currentSales,$currentReturns);
+        $prior=self::calendar($previous,$previousSales,$previousReturns);
         $rows=[];
         foreach($current as $i=>$day){
             // Use the corresponding calendar day offset, never an unrelated calendar date.
             $old=$prior[$i]??null;
             $rows[]=['day'=>$day['day'],'previous_day'=>$old['day']??'',
                 'gross'=>$day['total'],'previous_gross'=>$old['total']??'0.00',
-                'orders'=>$day['orders'],'previous_orders'=>$old['orders']??0];
+                'orders'=>$day['orders'],'previous_orders'=>$old['orders']??0,
+                'refund'=>$day['refund'],'previous_refund'=>$old['refund']??'0.00',
+                'returned_quantity'=>$day['returned_quantity'],'previous_returned_quantity'=>$old['returned_quantity']??0];
         }
         return $rows;
     }

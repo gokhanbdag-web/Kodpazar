@@ -41,6 +41,7 @@ const url=r=>base+'?r='+encodeURIComponent(r);
   assert.equal((await page.goto(url('reports')+'&from=2000-01-01&to=2000-01-02')).status(),200);
   assert.equal(await page.locator('[data-report-comparison-table] tbody tr').count(),2,'free SaaS comparison report');
   assert.equal(await page.locator('[data-report-comparison-table] tbody tr').first().locator('td').nth(1).textContent(),'1999-12-30');
+  assert.equal(await page.locator('[data-report-comparison-table] thead th').count(),10,'free return comparison columns');
   await open('modules');assert.ok(await page.getByText('Sürüm 1.1.0',{exact:false}).count(),'installed version displayed');await open('integration:free-fixture');
   assert.equal(await page.locator('[data-connection-health]').count(),1,'owner sees connection health');
   await open('system-health');assert.equal(await page.locator('[data-connection-health]').count(),1,'system health shows active connections');

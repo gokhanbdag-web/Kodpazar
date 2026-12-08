@@ -9,6 +9,11 @@ final class ReportDetails
 {
     public function __construct(private Database $db,private Registry $registry) {}
 
+    private function dailyReturns(int $tenant,string $from,string $to): array
+    {
+        return $this->db->all('SELECT DATE(created_at) day,SUM(refund_amount) refund,SUM(quantity) quantity FROM order_returns WHERE tenant_id=? AND created_at>=? AND created_at<? GROUP BY DATE(created_at) ORDER BY day',[$tenant,$from,$to]);
+    }
+
     public function read(int $tenant,ReportPeriod $period): array
     {
         $from=$period->start;$to=$period->end;
@@ -21,10 +26,10 @@ final class ReportDetails
             $groups[$label]=$analytics->sales($tenant,$from,$key,$to);
         }
         $sales=$financial->daily($tenant,$from,$to);
-        $returns=$this->db->all('SELECT DATE(created_at) day,SUM(refund_amount) refund,SUM(quantity) quantity FROM order_returns WHERE tenant_id=? AND created_at>=? AND created_at<? GROUP BY DATE(created_at) ORDER BY day',[$tenant,$from,$to]);
+        $returns=$this->dailyReturns($tenant,$from,$to);
         return [
             'daily'=>ReportSeries::calendar($period,$sales,$returns),
-            'dailyComparison'=>ReportSeries::comparison($period,$sales,$financial->daily($tenant,$period->previousStart(),$from)),
+            'dailyComparison'=>ReportSeries::comparison($period,$sales,$financial->daily($tenant,$period->previousStart(),$from),$returns,$this->dailyReturns($tenant,$period->previousStart(),$from)),
             'comparison'=>$comparison->comparePeriod($tenant,$period),
             'finance'=>$financial->totals($tenant,$from,$to),
             'breakdowns'=>$groups,
