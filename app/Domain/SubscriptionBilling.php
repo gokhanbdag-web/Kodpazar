@@ -10,6 +10,7 @@ final class SubscriptionBilling
 
     public function request(int $tenant,int $plan,string $code='',int $months=1): int
     {
+        BillingGuard::paidMode();
         return $this->db->transaction(function()use($tenant,$plan,$code,$months){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $price=(new PlanTerms($this->db))->quote($plan,$months);
@@ -27,9 +28,12 @@ final class SubscriptionBilling
     // Only platform staff may call this after independently verifying receipt of funds.
     public function confirm(int $id,string $reference): void
     {
+        BillingGuard::paidMode();
         $reference=trim($reference);
         if($reference===''||strlen($reference)>160)throw new \InvalidArgumentException('Ödeme referansı gerekli.');
         $this->db->transaction(function()use($id,$reference){
+            BillingGuard::lock($this->db);
+            BillingGuard::reference($this->db,$reference,null,$id);
             $identity=$this->db->one('SELECT tenant_id FROM subscription_payments WHERE id=?',[$id]);
             if(!$identity)throw new HttpError(404,'Ödeme bulunamadı.');
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$identity['tenant_id']]);
@@ -51,11 +55,13 @@ final class SubscriptionBilling
 
     public function cancel(int $tenant,int $id): void
     {
+        BillingGuard::paidMode();
         $this->db->execute("UPDATE subscription_payments SET status='cancelled' WHERE id=? AND tenant_id=? AND status='pending'",[$id,$tenant]);
     }
 
     public function rows(?int $tenant=null): array
     {
+        BillingGuard::paidMode();
         $sql='SELECT b.*,t.name company,p.name plan,i.id invoice_id,i.invoice_number,COALESCE(pt.months,1) months FROM subscription_payments b JOIN tenants t ON t.id=b.tenant_id JOIN plans p ON p.id=b.plan_id LEFT JOIN subscription_invoices i ON i.payment_id=b.id AND i.tenant_id=b.tenant_id LEFT JOIN payment_terms pt ON pt.payment_id=b.id';
         return $tenant===null?$this->db->all($sql.' ORDER BY b.id DESC LIMIT 200'):$this->db->all($sql.' WHERE b.tenant_id=? ORDER BY b.id DESC LIMIT 200',[$tenant]);
     }

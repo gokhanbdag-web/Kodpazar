@@ -29,7 +29,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     }
     await open('login');
     if (mode === 'personal') { await open('register', 404); await open('plans-public', 404); }
-    else { await open('register'); await open('plans-public'); }
+    else { await open('register',404); await open('plans-public'); await open('purchase'); await open('purchase-activate'); }
     await open('login');
     const denied = await ctx.request.post(url('login'), { form: { email: 'owner@example.invalid', password: 'ChangedPassword123!' } });
     assert.equal(denied.status(), 403, 'CSRF required');
@@ -37,7 +37,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     if (mode === 'saas') {
       await open('firms');
       await open('plans');
-      await open('registrations');
+      await open('registrations',404); await open('purchases');
       await open('billing');
       await open('support');
       await open('products', 404);

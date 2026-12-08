@@ -1,0 +1,4 @@
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V;?>
+<section class="panel" data-purchase-status><h2><?=V::e($intent['plan'])?></h2><p><?=V::e($intent['amount'])?> TL · <?=((int)$intent['months']===12?'Yıllık':'Aylık')?></p><p>Durum: <?=V::e($intent['state']==='pending'&&!$intent['valid']?'Süresi doldu':$intent['state'])?></p><p class="small text-secondary">Satın alma numarası: <span class="text-break"><?=V::e($intent['id'])?></span></p>
+<?php if($checkout):?><a class="btn btn-primary w-100" rel="noreferrer" href="<?=V::e($checkout)?>">Güvenli ödeme sayfasına git</a><?php endif;?>
+<?php if($intent['state']==='paid'):?><p>Ödemeniz doğrulandı. E-postanızdaki kodla hesabınızı etkinleştirin.</p><a class="btn btn-primary" href="<?=V::e(V::url('purchase-activate'))?>">Hesabı etkinleştir</a><?php endif;?><a class="btn btn-link" href="<?=V::e(V::url('purchase-status'))?>">Durumu yenile</a></section>

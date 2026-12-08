@@ -1,0 +1,42 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Http;
+
+use KodPazar\Core\{AccountMail,Database,HttpError};
+use KodPazar\Domain\{BillingGuard,HostedCheckout,PurchaseIntents,PlanTerms};
+
+final class PurchaseController
+{
+    public static function handle(Database $db,string $route,bool $post): void
+    {
+        BillingGuard::paidMode();$service=new PurchaseIntents($db);
+        $ip=(string)($_SERVER['REMOTE_ADDR']??'');
+        if($route==='purchase'){
+            if($post){
+                if(!HostedCheckout::enabled()||!AccountMail::enabled())throw new HttpError(503,'Ödeme ve e-posta hizmeti henüz yapılandırılmadı.');
+                $id=$service->create((string)($_POST['company']??''),(string)($_POST['email']??''),(int)($_POST['plan_id']??0),(int)($_POST['months']??0),$ip);
+                $_SESSION['purchase_intent']=$id;View::redirect('purchase-status');
+            }
+            View::render('purchase',['title'=>'Paket satın al','plans'=>(new PlanTerms($db))->options(),'ready'=>HostedCheckout::enabled()&&AccountMail::enabled(),'selected'=>(int)($_GET['plan_id']??0)]);return;
+        }
+        if($route==='purchase-status'){
+            if($post)throw new HttpError(405,'Geçersiz yöntem.');
+            $intent=$service->read((string)($_SESSION['purchase_intent']??''));
+            View::render('purchase_status',['title'=>'Satın alma durumu','intent'=>$intent,'checkout'=>$intent['state']==='pending'&&$intent['valid']&&HostedCheckout::enabled()?HostedCheckout::url($intent):null]);return;
+        }
+        if($route==='purchase-activate'){
+            if($post){
+                if(($_POST['action']??'')==='resend'){
+                    if(!AccountMail::enabled())throw new HttpError(503,'E-posta yapılandırılmalı.');
+                    HostedCheckout::sendActivation($service->resend((string)($_POST['intent_id']??''),(string)($_POST['email']??''),$ip));
+                    $_SESSION['flash']='Uygun bir satın alma varsa yeni kod gönderilir.';View::redirect('purchase-activate');
+                }
+                if(($_POST['password']??'')!==($_POST['confirmation']??''))throw new HttpError(422,'Parolalar eşleşmiyor.');
+                $service->activate((string)($_POST['intent_id']??''),(string)($_POST['code']??''),(string)($_POST['password']??''),$ip);
+                unset($_SESSION['purchase_intent']);$_SESSION['flash']='Hesabınız etkinleştirildi. Giriş yapabilirsiniz.';View::redirect('login');
+            }
+            View::render('purchase_activate',['title'=>'Ödenmiş paketi etkinleştir','intentId'=>(string)($_SESSION['purchase_intent']??'')]);return;
+        }
+        throw new HttpError(404,'Sayfa bulunamadı.');
+    }
+}

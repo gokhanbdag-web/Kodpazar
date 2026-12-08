@@ -1,0 +1,4 @@
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V;?>
+<p class="text-secondary">Paketinizin tutarı ödeme öncesinde sunucuda sabitlenir. Ödeme doğrulanana kadar firma, müşteri hesabı veya abonelik oluşturulmaz.</p>
+<?php if(!$ready):?><p class="alert alert-warning">Ödeme ve e-posta hizmetleri henüz yapılandırılmadı.</p><?php else:?><form method="post"><?=V::csrf()?><?=V::options('plan_id','Paket',$plans,$selected)?><?=V::options('months','Dönem',[['id'=>1,'name'=>'Aylık'],['id'=>12,'name'=>'Yıllık (tanımlıysa)']])?><?=V::field('company','Firma adı')?><?=V::field('email','E-posta','email')?><button class="btn btn-primary w-100">Satın alma oluştur</button></form><?php endif;?>
+<a class="btn btn-link w-100 mt-2" href="<?=V::e(V::url('purchase-activate'))?>">Ödenmiş paketi etkinleştir</a><a class="btn btn-link w-100" href="<?=V::e(V::url('plans-public'))?>">Paketler</a>

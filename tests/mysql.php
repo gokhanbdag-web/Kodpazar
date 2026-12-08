@@ -20,21 +20,32 @@ foreach(['plan_yearly_prices','payment_terms','support_priorities','saas_announc
 check(in_array('registration_requests',$tables,true)===($mode==='saas'),'registration tables are SaaS only');
 if($mode==='saas'){
     $registration=new \KodPazar\Domain\Registration($db);
-    check(!$registration->enabled(),'public registration disabled by default');
-    $registration->configure(true,1,14);
-    $signupCode=$registration->request('New tenant','signup@example.invalid','SignupPassword123!','127.0.0.1');
-    $registration->request('Duplicate','signup@example.invalid','OtherPassword123!','127.0.0.1');
-    check(count($registration->rows())===1,'duplicate registration does not replace pending credentials');
-    $request=(int)$registration->rows()[0]['id'];
-    try{$registration->approve($request);$denied=false;}catch(Throwable $e){$denied=true;}
-    check($denied,'unverified registration cannot be approved');
-    $registration->verify('signup@example.invalid',$signupCode,'SignupPassword123!','127.0.0.1');
-    check($registration->rows()[0]['verified_at']!==null,'registration email verified');
-    $registration->approve($request);
-    $registration->approve($request);
+    check(!$registration->enabled(),'paid SaaS never permits free registration');
+    try{$registration->configure(true,1,14);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    check($denied,'paid registration configuration forbidden');
+    $db->execute("INSERT INTO plans(name,monthly_price) VALUES('Purchase fixture',100)");
+    $purchasePlan=$db->id();
+    $purchase=new \KodPazar\Domain\PurchaseIntents($db);
+    $intent=$purchase->create('New tenant','signup@example.invalid',$purchasePlan,1,'127.0.0.1');
+    check(!$db->one("SELECT id FROM account_identities WHERE email='signup@example.invalid'")&&(int)$db->one('SELECT COUNT(*) n FROM tenants')['n']===2,'purchase intent creates no account or firm');
+    try{$purchase->activate($intent,str_repeat('a',64),'SignupPassword123!','127.0.0.1');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied,'activation before payment forbidden');
+    $purchaseKey=bin2hex(random_bytes(32));$activation=null;
+    $purchaseGateway=new \KodPazar\Domain\BillingWebhook($db,$purchaseKey,function($value)use(&$activation){$activation=$value;});
+    $paymentEvent=['intent_id'=>$intent,'event_id'=>'purchase-fixture','plan_id'=>$purchasePlan,'months'=>1,'reference'=>'purchase-fixture','currency'=>'TRY','status'=>'paid','amount'=>'100.00'];
+    $signed=function(array $data)use($purchaseGateway,$purchaseKey){$stamp=(string)time();$body=json_encode($data,JSON_THROW_ON_ERROR);$purchaseGateway->receive($stamp,hash_hmac('sha256',$stamp.'.'.$body,hex2bin($purchaseKey)),$body);};
+    try{$signed(array_replace($paymentEvent,['amount'=>'0.01']));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+    check($denied&&$activation===null,'wrong purchase amount rejected');
+    $db->execute('UPDATE plans SET monthly_price=120 WHERE id=?',[$purchasePlan]);
+    $signed($paymentEvent);
+    check($activation!==null&&!$db->one("SELECT id FROM account_identities WHERE email='signup@example.invalid'"),'verified payment alone does not create identity');
+    $first=$activation;$signed($paymentEvent);check($first===$activation,'payment replay does not rotate activation');
+    $signupTenant=$purchase->activate($intent,$activation['code'],'SignupPassword123!','127.0.0.1');
     $signup=$db->one("SELECT i.tenant_id,u.password_hash FROM account_identities i JOIN users u ON u.user_id=i.id WHERE i.email='signup@example.invalid'");
-    check(password_verify('SignupPassword123!',$signup['password_hash']),'approved registration retains original credential');
-    check($db->one('SELECT status FROM subscriptions WHERE tenant_id=?',[$signup['tenant_id']])['status']==='trial','approved registration creates trial');
+    check(password_verify('SignupPassword123!',$signup['password_hash'])&&(int)$signup['tenant_id']===$signupTenant,'paid activation creates owner atomically');
+    check($db->one('SELECT status FROM subscriptions WHERE tenant_id=?',[$signupTenant])['status']==='active','paid activation creates active subscription, no trial');
+    try{$purchase->activate($intent,$activation['code'],'SignupPassword123!','127.0.0.1');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied,'activation single use');
     $billing=new \KodPazar\Domain\SubscriptionBilling($db);
     $payment=$billing->request(1,1);
     try{$billing->request(1,1);$denied=false;}catch(Throwable $e){$denied=true;}
@@ -624,7 +635,7 @@ if($mode==='saas'){
     $otherPayment=$billing->request(2,1,'TEST25');
     check($db->one('SELECT amount FROM subscription_payments WHERE id=?',[$otherPayment])['amount']==='75.00','cancelled payment releases coupon capacity');
     $key=bin2hex(random_bytes(32));$gateway=new \KodPazar\Domain\BillingWebhook($db,$key);$timestamp=(string)time();
-    $data=['event_id'=>'fixture-event','payment_id'=>$otherPayment,'reference'=>'test-remote','currency'=>'TRY','status'=>'paid','amount'=>'75.00'];
+    $data=['event_id'=>'fixture-event','payment_id'=>$otherPayment,'plan_id'=>1,'months'=>1,'reference'=>'test-remote','currency'=>'TRY','status'=>'paid','amount'=>'75.00'];
     $body=json_encode($data);
     try{$gateway->receive($timestamp,str_repeat('0',64),$body);$denied=false;}catch(Throwable $e){$denied=true;}
     check($denied,'billing webhook rejects wrong signature');

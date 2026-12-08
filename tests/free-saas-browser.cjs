@@ -20,7 +20,7 @@ const url=r=>base+'?r='+encodeURIComponent(r);
   };
   const logout=async()=>Promise.all([page.waitForURL('**/index.php?r=login'),page.getByRole('button',{name:'Çıkış'}).click()]);
   await open('login');assert.equal(await page.locator('a[href*="plans-public"]').count(),0);
-  await open('plans-public',404);await open('register');
+  await open('plans-public',404);await open('purchase',404);await open('purchase-activate',404);await open('register');
   assert.ok(await page.getByText('Ücretsiz üyelik başvurusu.',{exact:false}).count());
   assert.equal((await ctx.request.post(url('billing-webhook'),{data:{}})).status(),404);
   await open('login');

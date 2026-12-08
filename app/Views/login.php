@@ -5,6 +5,6 @@
 <button class="btn btn-primary w-100">Giriş yap</button></form>
 <?php if(!empty($registrationOpen)):?><a class="btn btn-outline-primary w-100 mt-3" href="<?=V::e(V::url('register'))?>">Firma başvurusu</a><?php endif;?>
 <?php if($role!=='platform_admin'&&\KodPazar\Core\AccountMail::enabled()):?><a class="btn btn-link w-100 mt-2" href="<?=V::e(V::url('password-reset'))?>">Parolamı unuttum</a><?php endif;?>
-<?php if(!empty($saasPublic)):?><a class="btn btn-link w-100" href="<?=V::e(V::url('plans-public'))?>">Paketleri incele</a><?php endif;?>
+<?php if(!empty($saasPublic)):?><a class="btn btn-link w-100" href="<?=V::e(V::url('plans-public'))?>">Paketleri incele</a><a class="btn btn-link w-100" href="<?=V::e(V::url('purchase-activate'))?>">Ödenmiş paketi etkinleştir</a><?php endif;?>
 
 <?php if($role==='staff'):?><a class="btn btn-link w-100" href="<?=V::e(V::url('personnel-activate'))?>">Daveti etkinleştir</a><?php endif;?>

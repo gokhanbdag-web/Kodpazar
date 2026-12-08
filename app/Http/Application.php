@@ -25,8 +25,9 @@ final class Application {
             $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
             if($route==='personnel-activate'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');StaffActivationController::handle($db,$post);return;}
             if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}
-            if($route==='plans-public'){if(!Mode::packages($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('public_plans',['title'=>'KodPazar işletme platformu','publicPage'=>true,'plans'=>$db->all('SELECT name,monthly_price,product_limit,connection_limit FROM plans WHERE active=1 ORDER BY monthly_price,id'),'registrationOpen'=>(new \KodPazar\Domain\Registration($db))->enabled()&&\KodPazar\Core\AccountMail::enabled()]);return;}
-            if($route==='register'){if(!Mode::saas($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::publicPage($db,$post);return;}
+            if($route==='plans-public'){if(!Mode::packages($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('public_plans',['title'=>'KodPazar işletme platformu','publicPage'=>true,'plans'=>$db->all('SELECT p.id,p.name,p.monthly_price,p.product_limit,p.connection_limit,y.annual_price FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id WHERE p.active=1 AND (p.monthly_price>0 OR y.annual_price>0) ORDER BY p.monthly_price,p.id')]);return;}
+            if(in_array($route,['purchase','purchase-status','purchase-activate'],true)){if(!Mode::packages($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');PurchaseController::handle($db,$route,$post);return;}
+            if($route==='register'){if(!Mode::saas($config)||Mode::packages($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::publicPage($db,$post);return;}
             if(!$user){
                 $role=['login'=>'owner','personnel-login'=>'staff','admin-login'=>'platform_admin'][$route]??'owner';
                 if($post&&in_array($route,['login','personnel-login','admin-login'],true)){
@@ -52,7 +53,7 @@ final class Application {
                     $current=Config::read();
                     if(!$current||!Mode::saas($current)||Mode::packages($current)!==(($_POST['expected']??'')==='1'))throw new HttpError(409,'Ayar değişti; sayfayı yenileyin.');
                     $enabled=$_POST['enabled']==='1';
-                    if(Mode::packages($current)!==$enabled){$current['packages_enabled']=$enabled;Config::write($current);\KodPazar\Core\Audit::record($db,$user,'platform.package_mode',$enabled?'enabled':'disabled');}
+                    if(Mode::packages($current)!==$enabled){$db->execute("UPDATE purchase_intents SET state='cancelled' WHERE state='pending'");$current['packages_enabled']=$enabled;Config::write($current);\KodPazar\Core\Audit::record($db,$user,'platform.package_mode',$enabled?'enabled':'disabled');}
                     View::redirect('package-mode');
                 }
                 View::render('package_mode',['title'=>'Paket yönetimi modu','packagesEnabled'=>$packages],Navigation::build($user,true,[],$packages),$user);return;
