@@ -109,7 +109,7 @@ final class SubscriptionBilling
     public function rows(?int $tenant=null): array
     {
         BillingGuard::paidMode();
-        $sql="SELECT b.*,t.name company,p.name plan,i.id invoice_id,i.invoice_number,COALESCE(pt.months,1) months,COALESCE(q.kind,'renewal') kind,q.expires_at,(q.expires_at IS NULL OR q.expires_at>NOW()) valid FROM subscription_payments b JOIN tenants t ON t.id=b.tenant_id JOIN plans p ON p.id=b.plan_id LEFT JOIN subscription_invoices i ON i.payment_id=b.id AND i.tenant_id=b.tenant_id LEFT JOIN payment_terms pt ON pt.payment_id=b.id LEFT JOIN subscription_payment_quotes q ON q.payment_id=b.id";
+        $sql="SELECT b.*,t.name company,p.name plan,i.id invoice_id,i.invoice_number,COALESCE(pt.months,1) months,COALESCE(q.kind,'renewal') kind,q.expires_at,UNIX_TIMESTAMP(q.expires_at) expiry_epoch,(q.expires_at IS NULL OR q.expires_at>NOW()) valid FROM subscription_payments b JOIN tenants t ON t.id=b.tenant_id JOIN plans p ON p.id=b.plan_id LEFT JOIN subscription_invoices i ON i.payment_id=b.id AND i.tenant_id=b.tenant_id LEFT JOIN payment_terms pt ON pt.payment_id=b.id LEFT JOIN subscription_payment_quotes q ON q.payment_id=b.id";
         return $tenant===null?$this->db->all($sql.' ORDER BY b.id DESC LIMIT 200'):$this->db->all($sql.' WHERE b.tenant_id=? ORDER BY b.id DESC LIMIT 200',[$tenant]);
     }
 }

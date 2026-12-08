@@ -53,7 +53,7 @@ final class Application {
                     $current=Config::read();
                     if(!$current||!Mode::saas($current)||Mode::packages($current)!==(($_POST['expected']??'')==='1'))throw new HttpError(409,'Ayar değişti; sayfayı yenileyin.');
                     $enabled=$_POST['enabled']==='1';
-                    if(Mode::packages($current)!==$enabled){$db->execute("UPDATE purchase_intents SET state='cancelled' WHERE state='pending'");$current['packages_enabled']=$enabled;Config::write($current);\KodPazar\Core\Audit::record($db,$user,'platform.package_mode',$enabled?'enabled':'disabled');}
+                    if(Mode::packages($current)!==$enabled){$db->transaction(function()use($db){\KodPazar\Domain\BillingGuard::lock($db);$db->execute("UPDATE purchase_intents SET state='cancelled' WHERE state='pending'");$db->execute("UPDATE subscription_payments SET status='cancelled' WHERE status='pending'");});$current['packages_enabled']=$enabled;Config::write($current);\KodPazar\Core\Audit::record($db,$user,'platform.package_mode',$enabled?'enabled':'disabled');}
                     View::redirect('package-mode');
                 }
                 View::render('package_mode',['title'=>'Paket yönetimi modu','packagesEnabled'=>$packages],Navigation::build($user,true,[],$packages),$user);return;

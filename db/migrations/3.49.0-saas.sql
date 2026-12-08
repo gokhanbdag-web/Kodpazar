@@ -52,3 +52,10 @@ CREATE TABLE IF NOT EXISTS subscription_change_history (
  FOREIGN KEY(tenant_id) REFERENCES tenants(id), FOREIGN KEY(payment_id) REFERENCES subscription_payments(id),
  INDEX(tenant_id,id)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS billing_review_events (
+ body_hash CHAR(64) PRIMARY KEY, event_hash CHAR(64) NOT NULL,
+ intent_id CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, payment_id BIGINT UNSIGNED NULL,
+ reference VARCHAR(160) NOT NULL, amount DECIMAL(14,2) NOT NULL,
+ reason VARCHAR(500) NOT NULL, received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX(received_at)
+) ENGINE=InnoDB;

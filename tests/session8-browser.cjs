@@ -65,7 +65,7 @@ const sign=(secret,body)=>crypto.createHmac('sha256',Buffer.from(secret,'hex')).
   assert.equal(checkout.searchParams.get('signature'),sign(process.env.KODPAZAR_CHECKOUT_KEY,payload));
   assert.equal(checkout.hostname,'checkout.example.invalid');
   const intent=JSON.parse(payload);
-  assert.equal(intent.amount,'100.00');assert.equal(intent.plan_id,p.basic);assert.equal(intent.months,1);
+  assert.equal(intent.amount,'100.00');assert.equal(intent.plan_id,p.basic);assert.equal(intent.months,1);assert.ok(Number.isInteger(intent.expires_at)&&intent.expires_at>Date.now()/1000);
   assert.ok(!payload.includes('session8@example.invalid'),'no PII in checkout URL');
   let s=snap();assert.equal(s.tenant,0);assert.equal(s.firms,setup.firms);assert.equal(s.owners,setup.owners);
   await open('purchase-activate');
@@ -77,8 +77,14 @@ const sign=(secret,body)=>crypto.createHmac('sha256',Buffer.from(secret,'hex')).
   await event({...paid,plan_id:p.higher},409);
   await event({...paid,currency:'USD'},422);
   await event(paid);s=snap();assert.equal(s.intent.state,'paid');assert.equal(s.tenant,0);assert.equal(s.firms,setup.firms);
-  const code=mailCode();await event(paid);assert.equal(mailCode(),code,'replay cannot rotate activation');
+  const firstCode=mailCode();await event(paid);assert.equal(mailCode(),firstCode,'replay cannot rotate activation');
   await event({...paid,amount:'99.00'},409);
+  assert.ok(snap().reviews>=4,'signed mismatches are recorded for reconciliation');
+  phase('expire-activation',intent.intent_id);await open('purchase-activate');
+  await post('purchase-activate',{intent_id:intent.intent_id,code:firstCode,password,confirmation:password},422);
+  await post('purchase-activate',{action:'resend',intent_id:intent.intent_id,email:'session8@example.invalid'});
+  const code=mailCode();assert.notEqual(code,firstCode,'resend invalidates previous code');
+  await open('purchase-activate');await post('purchase-activate',{intent_id:intent.intent_id,code:firstCode,password,confirmation:password},422);
   assert.equal(phase('race',intent.intent_id,code).blocked,true);
   await open('purchase-activate');await post('purchase-activate',{intent_id:intent.intent_id,code,password,confirmation:password});
   s=snap();assert.equal(s.intent.state,'activated');assert.ok(s.tenant);assert.equal(s.firms,setup.firms+1);assert.equal(s.owners,setup.owners+1);

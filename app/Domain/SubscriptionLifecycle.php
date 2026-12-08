@@ -82,7 +82,8 @@ final class SubscriptionLifecycle
 
     public function policy(int $tenant): array
     {
-        return ($this->db->one('SELECT * FROM subscription_policies WHERE tenant_id=?',[$tenant])??['grace_days'=>7,'cancel_at_end'=>0,'next_plan_id'=>null,'next_months'=>null])+['access'=>$this->access($tenant)];
+        $access=$this->access($tenant);
+        return ($this->db->one('SELECT * FROM subscription_policies WHERE tenant_id=?',[$tenant])??['grace_days'=>7,'cancel_at_end'=>0,'next_plan_id'=>null,'next_months'=>null])+['access'=>$access];
     }
 
     public function noPending(int $tenant): void

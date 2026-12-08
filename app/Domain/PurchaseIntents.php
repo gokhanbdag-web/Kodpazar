@@ -31,7 +31,7 @@ final class PurchaseIntents
     {
         BillingGuard::paidMode();
         if(!preg_match('/^[a-f0-9]{64}$/D',$id))throw new HttpError(404,'Satın alma bulunamadı.');
-        $row=$this->db->one('SELECT i.*,p.name plan,(i.expires_at>NOW()) valid FROM purchase_intents i JOIN plans p ON p.id=i.plan_id WHERE i.id=?',[$id]);
+        $row=$this->db->one('SELECT i.*,p.name plan,(i.expires_at>NOW()) valid,UNIX_TIMESTAMP(i.expires_at) expiry_epoch FROM purchase_intents i JOIN plans p ON p.id=i.plan_id WHERE i.id=?',[$id]);
         if(!$row)throw new HttpError(404,'Satın alma bulunamadı.');
         return $row;
     }
@@ -53,6 +53,10 @@ final class PurchaseIntents
             $reference='gateway:'.$data['reference'];
             if($row['state']==='paid'||$row['state']==='activated'){
                 if($data['status']!=='paid'||$row['reference']!==$reference)throw new HttpError(409,'Ödenmiş satın alma değiştirilemez.');
+                $this->db->execute('INSERT INTO purchase_events(event_hash,body_hash,intent_id) VALUES(?,?,?)',[$eventHash,$bodyHash,$row['id']]);
+                return null;
+            }
+            if(in_array($row['state'],['failed','cancelled'],true)&&$row['state']===$data['status']&&$row['reference']===$reference){
                 $this->db->execute('INSERT INTO purchase_events(event_hash,body_hash,intent_id) VALUES(?,?,?)',[$eventHash,$bodyHash,$row['id']]);
                 return null;
             }
@@ -108,6 +112,7 @@ final class PurchaseIntents
             $start=$this->db->one('SELECT NOW() stamp')['stamp'];$end=SubscriptionPeriods::end($start,(int)$row['months']);
             $this->db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status,ends_at) VALUES(?,?,'active',?)",[$tenant,$row['plan_id'],$end]);
             (new SubscriptionPeriods($this->db))->record($tenant,(int)$row['plan_id'],$payment,(int)$row['months'],$start,$end,$row['amount'],$row['amount']);
+            (new SubscriptionLifecycle($this->db))->history($tenant,$payment,null,(int)$row['plan_id'],'initial_purchase',$row['amount'],$start);
             $this->db->execute("UPDATE purchase_intents SET state='activated',tenant_id=?,payment_id=?,activation_hash=NULL,activation_expires=NULL,activated_at=NOW() WHERE id=?",[$tenant,$payment,$id]);
             return $tenant;
         });
@@ -116,6 +121,6 @@ final class PurchaseIntents
     public function rows(): array
     {
         BillingGuard::paidMode();
-        return $this->db->all('SELECT i.id,i.company,i.email,p.name plan,i.months,i.amount,i.state,i.reference,i.created_at,i.expires_at,i.paid_at,i.activated_at FROM purchase_intents i JOIN plans p ON p.id=i.plan_id ORDER BY i.created_at DESC LIMIT 200');
+        return $this->db->all('SELECT i.id,i.company,i.email,p.name plan,i.months,i.amount,i.state,i.reference,i.created_at,i.expires_at,i.paid_at,i.activated_at,(i.expires_at>NOW()) valid FROM purchase_intents i JOIN plans p ON p.id=i.plan_id ORDER BY i.created_at DESC LIMIT 200');
     }
 }

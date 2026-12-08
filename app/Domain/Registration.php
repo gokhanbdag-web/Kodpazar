@@ -40,7 +40,8 @@ final class Registration
         $this->db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);
         if((int)$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket])['attempts']>5)throw new HttpError(429,'Çok fazla başvuru.');
         return $this->db->transaction(function()use($company,$email,$password){
-            if($this->db->one('SELECT id FROM account_identities WHERE email=?',[$email]))return null;
+            BillingGuard::lock($this->db);
+            if($this->db->one('SELECT id FROM account_identities WHERE email=?',[$email])||$this->db->one("SELECT id FROM purchase_intents WHERE email=? AND state='paid'",[$email]))return null;
             $row=$this->db->one('SELECT * FROM registration_requests WHERE email=? FOR UPDATE',[$email]);
             if($row){
                 if($row['status']!=='pending')return null;
@@ -78,13 +79,14 @@ final class Registration
     {
         $this->freeMode();
         $this->db->transaction(function()use($id){
+            BillingGuard::lock($this->db);
             $row=$this->db->one('SELECT * FROM registration_requests WHERE id=? FOR UPDATE',[$id]);
             if(!$row)throw new HttpError(404,'Başvuru bulunamadı.');
             if($row['status']==='approved')return;
             if($row['status']!=='pending')throw new HttpError(409,'Başvuru artık beklemiyor.');
             if(!$this->db->one('SELECT request_id FROM registration_verifications WHERE request_id=? AND verified_at IS NOT NULL',[$id]))throw new HttpError(409,'E-posta doğrulaması gerekli.');
             if(!$this->enabled())throw new HttpError(409,'Ücretsiz kayıt kapalı.');
-            if($this->db->one('SELECT id FROM account_identities WHERE email=?',[$row['email']]))throw new HttpError(409,'Bu e-posta için kullanıcı zaten mevcut.');
+            if($this->db->one('SELECT id FROM account_identities WHERE email=?',[$row['email']])||$this->db->one("SELECT id FROM purchase_intents WHERE email=? AND state='paid'",[$row['email']]))throw new HttpError(409,'Bu e-posta için mevcut hesap veya açık işlem var; destek gerekli.');
             $this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$row['company']]);
             $tenant=$this->db->id();
             (new \KodPazar\Core\AccountCredentials($this->db))->createOwnerHash($tenant,$row['email'],$row['password_hash']);

@@ -42,6 +42,10 @@ if($phase==='expire-intent'){
     $db->execute('UPDATE purchase_intents SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE id=?',[$argv[2]]);
     output(['expired'=>true]);
 }
+if($phase==='expire-activation'){
+    $db->execute('UPDATE purchase_intents SET activation_expires=DATE_SUB(NOW(),INTERVAL 1 SECOND),activation_sent_at=DATE_SUB(NOW(),INTERVAL 3 MINUTE) WHERE id=?',[$argv[2]]);
+    output(['expired'=>true]);
+}
 if($phase==='race'){
     $id=$argv[2];$code=$argv[3];$other=new Database($config);$other->pdo->exec('SET SESSION innodb_lock_wait_timeout=1');
     $db->pdo->beginTransaction();BillingGuard::lock($db);
@@ -56,11 +60,12 @@ $owner=$db->one('SELECT id,tenant_id FROM account_identities WHERE email=?',[$em
 if($phase==='snapshot'){
     $intent=$db->one('SELECT id,state,tenant_id,payment_id,amount,months,plan_id,activation_hash FROM purchase_intents WHERE email=? ORDER BY created_at DESC LIMIT 1',[$email]);
     if($intent)unset($intent['activation_hash']);
+    $reviews=(int)$db->one('SELECT COUNT(*) n FROM billing_review_events')['n'];
     $sub=$tenant?$db->one('SELECT * FROM subscriptions WHERE tenant_id=?',[$tenant]):null;
     $policy=$tenant?$db->one('SELECT * FROM subscription_policies WHERE tenant_id=?',[$tenant]):null;
     $payments=$tenant?$db->all('SELECT b.id,b.plan_id,b.amount,b.reference,b.status,q.kind FROM subscription_payments b LEFT JOIN subscription_payment_quotes q ON q.payment_id=b.id WHERE b.tenant_id=? ORDER BY b.id',[$tenant]):[];
     $periods=$tenant?$db->all('SELECT id,plan_id,starts_at,ends_at,list_price,paid_price FROM subscription_periods WHERE tenant_id=? ORDER BY starts_at',[$tenant]):[];
-    output(compact('tenant','intent','sub','policy','payments','periods')+['firms'=>(int)$db->one('SELECT COUNT(*) n FROM tenants')['n'],'owners'=>(int)$db->one('SELECT COUNT(*) n FROM account_identities')['n']]);
+    output(compact('tenant','intent','sub','policy','payments','periods','reviews')+['firms'=>(int)$db->one('SELECT COUNT(*) n FROM tenants')['n'],'owners'=>(int)$db->one('SELECT COUNT(*) n FROM account_identities')['n']]);
 }
 ensure($mode==='saas'&&$tenant>0,'paid fixture owner required');
 if($phase==='proration-window'){

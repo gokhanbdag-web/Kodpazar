@@ -9,7 +9,7 @@ final class PlatformController {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
         if(in_array($route,['plans','subscriptions','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}
-        if($route==='purchases'){if(!Mode::packages($this->config)||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('purchases',['title'=>'Paket satın almaları','rows'=>(new \KodPazar\Domain\PurchaseIntents($this->db))->rows()],$this->menu,$this->user);return;}
+        if($route==='purchases'){if(!Mode::packages($this->config)||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('purchases',['title'=>'Paket satın almaları','rows'=>(new \KodPazar\Domain\PurchaseIntents($this->db))->rows(),'reviews'=>$this->db->all('SELECT intent_id,payment_id,reference,amount,reason,received_at FROM billing_review_events ORDER BY received_at DESC LIMIT 200')],$this->menu,$this->user);return;}
         if($route==='registrations'){if(Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::platformPage($this->db,$this->user,$this->menu,$post);return;}
         if(in_array($route,['packages','package-upload'],true)){PackageController::handle($this->db,$this->config,$this->user,$this->menu,$post,$route);return;}
         if($post){$this->mutate($route);Audit::record($this->db,$this->user,'platform.'.$route);$_SESSION['flash']='Kaydedildi.';View::redirect($route);}
@@ -36,7 +36,7 @@ final class PlatformController {
             if(($p['action']??'')==='toggle'){$this->db->execute('UPDATE tenants SET active=1-active WHERE id=?',[(int)$p['id']]);return;}
             if(Mode::packages($this->config))throw new HttpError(403,'Ücretli firma yalnız doğrulanmış paket satın alma sonrası açılabilir.');
             $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$password=(string)($p['password']??'');$name=trim((string)($p['name']??''));if(!$email||strlen($password)<12||strlen($password)>72||$name==='')throw new \InvalidArgumentException('Firma, e-posta ve 12–72 bayt parola gerekli.');
-            $this->db->transaction(function()use($name,$email,$password){$this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$name]);$id=$this->db->id();(new \KodPazar\Core\AccountCredentials($this->db))->createOwner($id,$email,$password);});return;
+            $this->db->transaction(function()use($name,$email,$password){\KodPazar\Domain\BillingGuard::lock($this->db);if($this->db->one("SELECT id FROM purchase_intents WHERE email=? AND state='paid'",[$email]))throw new HttpError(409,'Bu e-posta için açık işlem var; destek gerekli.');$this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$name]);$id=$this->db->id();(new \KodPazar\Core\AccountCredentials($this->db))->createOwner($id,$email,$password);});return;
         }
         if($route==='plans'){
             if(($p['action']??'')==='annual-price'){(new \KodPazar\Domain\PlanTerms($this->db))->save((int)$p['plan_id'],(string)($p['annual_price']??''));return;}
