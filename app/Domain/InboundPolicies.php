@@ -10,7 +10,7 @@ final class InboundPolicies
     public const POLICIES=['product'=>['review','match','create_or_match'],'order'=>['review','auto']];
     public function __construct(private Database $db,private array $config,private Registry $registry) {}
 
-    public function save(int $tenant,string $module,int $connection,string $kind,string $policy,int $warehouse): void
+    public function save(int $tenant,string $module,int $connection,string $kind,string $policy,int $warehouse,?int $actor=null): void
     {
         if(!isset(self::POLICIES[$kind])||!in_array($policy,self::POLICIES[$kind],true))throw new HttpError(422,'Geçersiz aktarım politikası.');
         $operation=$kind==='product'?'import_products':'import_orders';
@@ -18,9 +18,12 @@ final class InboundPolicies
         if($kind==='order'&&$policy==='auto'){
             if(!$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,$warehouse]))throw new HttpError(422,'Otomatik sipariş aktarımı için depo seçin.');
         }else $warehouse=null;
-        $this->db->transaction(function()use($tenant,$connection,$kind,$policy,$warehouse){
+        $this->db->transaction(function()use($tenant,$connection,$kind,$policy,$warehouse,$actor,$module,$operation){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            (new ChannelRecords($this->db,$this->registry))->account($tenant,$module,$connection,$operation);
+            $before=$this->db->one('SELECT policy,warehouse_id FROM inbound_policies WHERE tenant_id=? AND connection_id=? AND kind=? FOR UPDATE',[$tenant,$connection,$kind])??[];
             $this->db->execute('INSERT INTO inbound_policies(tenant_id,connection_id,kind,policy,warehouse_id) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE policy=VALUES(policy),warehouse_id=VALUES(warehouse_id)',[$tenant,$connection,$kind,$policy,$warehouse]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'inbound_'.$kind.'_policy',$connection,$before,['policy'=>$policy,'warehouse_id'=>$warehouse]);
         });
     }
 

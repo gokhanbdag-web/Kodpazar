@@ -21,6 +21,8 @@ final class AuditChanges
         'inventory_policy'=>['minimum_stock','safety_stock'],
         'channel_price_rule'=>['fixed_cost','commission','margin'],
         'channel_stock_cap'=>['maximum'],
+        'inbound_product_policy'=>['policy'],
+        'inbound_order_policy'=>['policy','warehouse_id'],
     ];
     private const REDACTED=[
         'product'=>['description'],
@@ -38,6 +40,8 @@ final class AuditChanges
         'inventory_policy'=>[],
         'channel_price_rule'=>[],
         'channel_stock_cap'=>[],
+        'inbound_product_policy'=>[],
+        'inbound_order_policy'=>[],
     ];
 
     public static function diff(string $entity,array $before,array $after): array

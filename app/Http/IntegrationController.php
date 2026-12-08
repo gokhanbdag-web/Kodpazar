@@ -12,7 +12,7 @@ final class IntegrationController extends TenantContext
         $inbound=new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry);
         $inboundPolicies=new \KodPazar\Domain\InboundPolicies($this->db,$this->config,$this->registry);
         if($post&&($_POST['action']??'')==='inbound-policy'){
-            $inboundPolicies->save($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['kind'],(string)$_POST['policy'],(int)($_POST['warehouse_id']??0));
+            $inboundPolicies->save($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['kind'],(string)$_POST['policy'],(int)($_POST['warehouse_id']??0),(int)$this->user['id']);
             Audit::record($this->db,$this->user,'inbound.policy',$id);View::redirect('integration:'.$id);
         }
         $charges=new \KodPazar\Domain\ShippingCharges($this->db,$this->registry);

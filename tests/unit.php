@@ -22,7 +22,7 @@ check(rejects(fn()=>\KodPazar\Domain\ChannelPricing::calculate('100','0','20','8
 check(\KodPazar\Core\Totp::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',1)==='287082','RFC TOTP vector');
 check(\KodPazar\Core\Totp::match('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ','287082',59,1)===null,'TOTP replay denied');
 $_SESSION=[];ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[],'days'=>30,'route'=>'dashboard'],$personal,$owner);$html=ob_get_clean();check(!str_contains($html,'Etkin entegrasyonlar')&&!str_contains($html,'Abonelik'),'empty dashboard omits modules and SaaS');
-ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[['name'=>'Test Fixture','type'=>'marketplace','accounts'=>1,'jobs'=>2,'errors'=>0]],'days'=>30,'route'=>'dashboard'],$with,$owner);$html=ob_get_clean();check(str_contains($html,'Test Fixture')&&str_contains($html,'Etkin entegrasyonlar'),'new module dashboard contribution');
+ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[['id'=>'fixture-module','name'=>'Test Fixture','type'=>'marketplace','accounts'=>1,'jobs'=>2,'errors'=>0]],'days'=>30,'route'=>'dashboard'],$with,$owner);$html=ob_get_clean();check(str_contains($html,'Test Fixture')&&str_contains($html,'Etkin entegrasyonlar'),'new module dashboard contribution');
 $restricted=['role'=>'staff','permissions'=>['orders.read']];
 check(\KodPazar\Core\Permissions::allows($restricted,'orders',false),'custom role read permission');
 check(!\KodPazar\Core\Permissions::allows($restricted,'orders',true),'custom role cannot mutate');
@@ -148,3 +148,5 @@ check($returnAligned[1]['refund']==='17.50'&&$returnAligned[1]['returned_quantit
 
 check(\KodPazar\Core\AuditChanges::diff('inventory_policy',['minimum_stock'=>2,'safety_stock'=>1],['minimum_stock'=>'2','safety_stock'=>4,'secret'=>'hidden'])===['safety_stock'=>['before'=>'1','after'=>'4']],'inventory policy audit only changed allowlisted values');
 check(\KodPazar\Core\AuditChanges::diff('channel_stock_cap',['maximum'=>0],[])===['maximum'=>['before'=>'0','after'=>null]],'zero cap distinct from missing rule');
+
+check(\KodPazar\Core\AuditChanges::diff('inbound_order_policy',['policy'=>'auto','warehouse_id'=>3],['policy'=>'review','warehouse_id'=>null,'token'=>'secret'])===['policy'=>['before'=>'auto','after'=>'review'],'warehouse_id'=>['before'=>'3','after'=>null]],'inbound order policy audit redacts unrelated fields');

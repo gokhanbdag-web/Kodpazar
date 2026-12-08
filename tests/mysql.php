@@ -4,6 +4,11 @@ if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require dirname(__DIR__).'/app/bootstrap.php';
 use KodPazar\Core\{Config,Installer,Database};use KodPazar\Domain\{Catalog,Inventory,Orders,Publishing};use KodPazar\Modules\{Registry,PackageManager,Worker};
 if(!extension_loaded('pdo_mysql')||!extension_loaded('zip')){fwrite(STDERR,"MySQL/ZIP extensions unavailable; integration suite not run.\n");exit(2);}
+
+function auditPair(array $change,?string $before,?string $after): bool
+{
+    return count($change)===2&&array_key_exists('before',$change)&&array_key_exists('after',$change)&&$change['before']===$before&&$change['after']===$after;
+}
 function check(bool $v,string $m):void{if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
 $mode=$argv[1]??'personal';$storage=getenv('KODPAZAR_STORAGE')?:sys_get_temp_dir().'/kodpazar-test-'.bin2hex(random_bytes(8));putenv('KODPAZAR_STORAGE='.$storage);
 $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('MYSQL_PORT')?:3306,'database'=>getenv('MYSQL_DATABASE')?:'kodpazar_test','username'=>getenv('MYSQL_USER')?:'root','db_password'=>getenv('MYSQL_PASSWORD')?:'root','email'=>'owner@example.invalid','admin_password'=>'TestPassword123!','company'=>'Test company'];
@@ -632,8 +637,8 @@ $policy->savePrice(1,$product,(int)$targets[0],true,['fixed'=>'0','commission'=>
 $policy->saveStock(1,$product,(int)$targets[0],[$v=>'2'],$policyActor);
 $priceAudits=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_price_rule']);
 $capAudits=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_stock_cap']);
-check(count($priceAudits)===1&&json_decode($priceAudits[0]['changes'],true)['commission']===['before'=>null,'after'=>'10.00']&&str_contains($priceAudits[0]['detail'],'connection_id='.$targets[0]),'price rule audit includes old/new and connection');
-check(count($capAudits)===1&&json_decode($capAudits[0]['changes'],true)['maximum']===['before'=>null,'after'=>'2'],'stock cap audit includes old/new');
+check(count($priceAudits)===1&&auditPair(json_decode($priceAudits[0]['changes'],true)['commission'],null,'10.00')&&str_contains($priceAudits[0]['detail'],'connection_id='.$targets[0]),'price rule audit includes old/new and connection');
+check(count($capAudits)===1&&auditPair(json_decode($capAudits[0]['changes'],true)['maximum'],null,'2'),'stock cap audit includes old/new');
 $policy->savePrice(1,$product,(int)$targets[0],true,['fixed'=>'0.00','commission'=>'10.00','margin'=>'20.00'],$policyActor);
 $policy->saveStock(1,$product,(int)$targets[0],[$v=>'2'],$policyActor);
 check(count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_price_rule']))===1&&count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_stock_cap']))===1,'identical policies do not duplicate audit');
@@ -649,7 +654,7 @@ $policy->saveStock(1,$product,(int)$targets[0],[$v=>'']);
 check(!$policy->read(1,$product,(int)$targets[0])['price_rule'],'persistent rule disabled');
 $priceRemoval=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_price_rule'])[0];
 $capRemoval=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_stock_cap'])[0];
-check(json_decode($priceRemoval['changes'],true)['margin']===['before'=>'20.00','after'=>null]&&json_decode($capRemoval['changes'],true)['maximum']===['before'=>'2','after'=>null],'policy removal retains original values');
+check(auditPair(json_decode($priceRemoval['changes'],true)['margin'],'20.00',null)&&auditPair(json_decode($capRemoval['changes'],true)['maximum'],'2',null),'policy removal retains original values');
 while($worker->runOne()){}
 $channels=new \KodPazar\Domain\ChannelRecords($db,$registry);
 $channelJob=['id'=>null,'tenant_id'=>1,'connection_id'=>$targets[0],'operation'=>'discover_categories'];
@@ -691,7 +696,10 @@ $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-m
 $manifest['capabilities']=array_values(array_unique(array_merge($manifest['capabilities'],['import_products','import_orders'])));
 $db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
 $policies=new \KodPazar\Domain\InboundPolicies($db,$config,$registry);
-$policies->save(1,'fixture-module',(int)$targets[0],'product','match',0);
+$policies->save(1,'fixture-module',(int)$targets[0],'product','match',0,$policyActor);
+$policies->save(1,'fixture-module',(int)$targets[0],'product','match',0,$policyActor);
+$inboundAudits=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.inbound_product_policy']);
+check(count($inboundAudits)===1&&auditPair(json_decode($inboundAudits[0]['changes'],true)['policy'],null,'match')&&(int)$inboundAudits[0]['entity_id']===(int)$targets[0],'product import policy audit and no duplicate');
 $stageInbound=function(string $operation,array $record)use($db,$inbound,$targets){
     $id=$inbound->queue(1,'fixture-module',(int)$targets[0],$operation==='import_products'?'products':'orders');
     $job=$db->one('SELECT * FROM jobs WHERE id=?',[$id]);
@@ -710,7 +718,11 @@ $stageInbound('import_orders',['external_id'=>'auto-insufficient','status'=>'pai
 $insufficient=$db->one("SELECT id,status FROM inbound_records WHERE tenant_id=1 AND external_id='auto-insufficient'");
 check($insufficient['status']==='pending'&&(bool)$db->one('SELECT reason FROM inbound_policy_errors WHERE record_id=?',[$insufficient['id']]),'insufficient stock leaves order in review');
 check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-insufficient'"),'failed auto import rolls back order');
-$policies->save(1,'fixture-module',(int)$targets[0],'order','review',0);
+$policies->save(1,'fixture-module',(int)$targets[0],'order','review',0,$policyActor);
+$orderPolicyAudits=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.inbound_order_policy']);
+$orderPolicyChange=json_decode($orderPolicyAudits[0]['changes'],true);
+check(count($orderPolicyAudits)===2&&auditPair($orderPolicyChange['policy'],'auto','review')&&auditPair($orderPolicyChange['warehouse_id'],'1',null),'order import policy audit records warehouse removal');
+check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inbound_order_policy'])===[],'inbound policy audit tenant isolated');
 $stageInbound('import_orders',['external_id'=>'auto-off','status'=>'pending','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']]]);
 check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-off'"),'disabled order policy stays in review');
 $connectionHealth=new \KodPazar\Modules\ConnectionHealth($db,$registry);
@@ -802,7 +814,7 @@ $warehouses->save(2,3,['name'=>'Other','city'=>'Izmir','priority'=>'1']);
 $warehouses->countStock(2,$av,3,8);
 $warehouses->policy(2,$av,3,2,1,(int)$userId);
 $thresholdAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inventory_policy']);
-check(count($thresholdAudits)===1&&str_contains($thresholdAudits[0]['detail'],'warehouse_id=3')&&json_decode($thresholdAudits[0]['changes'],true)['minimum_stock']===['before'=>'0','after'=>'2'],'stock threshold audit includes warehouse and values');
+check(count($thresholdAudits)===1&&str_contains($thresholdAudits[0]['detail'],'warehouse_id=3')&&auditPair(json_decode($thresholdAudits[0]['changes'],true)['minimum_stock'],'0','2'),'stock threshold audit includes warehouse and values');
 $warehouses->policy(2,$av,3,2,1,(int)$userId);
 check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inventory_policy']))===1,'identical threshold not audited twice');
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===8,'physical count sets inventory');
