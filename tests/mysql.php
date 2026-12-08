@@ -443,6 +443,29 @@ check(in_array(['Belgelenmiş paket maliyetleri'],$shippingExport,true),'documen
 check(in_array(['Normal gönderilerde gözlenen teslim süresi'],$shippingExport,true)&&in_array(['İade gönderilerinde gözlenen teslim süresi'],$shippingExport,true),'delivery timing exported separately');
 check($shippingReport->read(2,$shippingStart,$shippingEnd)['accounts']===[],'shipping report tenant isolated');
 check($shippingReport->read(1,'2000-01-01','2000-01-02')['accounts']===[],'shipping report creation date boundary');
+$chargeKey=[$tariffActor,'shipping-fixture',$shipAccount,'return',$returnShipment];
+$corrected=['gross_amount'=>'25','invoice_reference'=>'INV-COST-2','billed_on'=>$chargeDate];
+$charges->revise(...array_merge($chargeKey,[0,'correct','entry_error',$corrected]));
+$history=$charges->history(1,'shipping-fixture',$shipAccount,'return',$returnShipment);
+check(count($history)===2&&$history[0]['gross_amount']==='25.00'&&$history[1]['gross_amount']==='20.00','charge correction preserves original');
+$revision=(int)$history[0]['id'];
+$charges->revise(...array_merge($chargeKey,[$revision,'correct','entry_error',$corrected]));
+check(count($charges->history(1,'shipping-fixture',$shipAccount,'return',$returnShipment))===2,'identical correction no-op');
+try{$charges->revise(...array_merge($chargeKey,[0,'void','external_cancel',[]]));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'stale charge revision rejected');
+check((float)array_sum(array_column($charges->summary(1,'2000-01-01','2099-01-01'),'gross_amount'))===95.0,'corrected charge counted once');
+$charges->revise(...array_merge($chargeKey,[$revision,'void','external_cancel',[]]));
+$history=$charges->history(1,'shipping-fixture',$shipAccount,'return',$returnShipment);
+check(count($history)===3&&$history[0]['action']==='void','charge void retains history');
+check((float)array_sum(array_column($charges->summary(1,'2000-01-01','2099-01-01'),'gross_amount'))===70.0,'void excluded from summary');
+try{$charges->record($tariffActor,'shipping-fixture','return',$returnShipment,'20','INV-COST-1',$chargeDate);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'initial cost cannot bypass revision workflow');
+$charges->revise(...array_merge($chargeKey,[(int)$history[0]['id'],'correct','replacement',$corrected]));
+check((float)array_sum(array_column($charges->summary(1,'2000-01-01','2099-01-01'),'gross_amount'))===95.0,'revalidated charge included once');
+try{$charges->history(2,'shipping-fixture',$shipAccount,'return',$returnShipment);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'charge history tenant isolated');
+try{$charges->revise(['id'=>$staff,'tenant_id'=>1,'role'=>'staff'],'shipping-fixture',$shipAccount,'return',$returnShipment,0,'void','external_cancel',[]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied,'staff cannot revise charges');
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);
 check($shippingReport->read(1,$shippingStart,$shippingEnd)['accounts']===[],'disabled shipping account hidden from report');
 check($shippingReport->read(1,$shippingStart,$shippingEnd)['return_accounts']===[],'disabled return shipping account hidden');

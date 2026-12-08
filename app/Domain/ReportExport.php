@@ -63,7 +63,7 @@ final class ReportExport
             $rows[]=['Maliyet ödeme tarihine, normal gönderiler oluşturma tarihine göre seçilir; durumlar güncel kayıttır. İade kargoları ayrı raporlanır. Sağlayıcı tarifeleri dahil değildir.'];
             if(!empty($shipping['charges'])){
                 self::section($rows,'Belgelenmiş paket maliyetleri',['Bağlantı','Paket türü','Kayıtlı paket','KDV dahil tutar (TL)'],$shipping['charges'],['name','record_kind','packages','gross_amount'],['packages','gross_amount']);
-                $rows[]=['Belge tarihi bazında manuel kayıtlar. Sipariş maliyetlerine eklenmez ve otomatik finans işlemi oluşturmaz.'];
+                $rows[]=['Son geçerli revizyonun belge tarihi bazında manuel kayıtlar; geçersiz kayıtlar hariç. Sipariş maliyetlerine eklenmez ve otomatik finans işlemi oluşturmaz.'];
             }
             self::deliveryTiming($rows,$shipping['accounts'],'Normal gönderilerde gözlenen teslim süresi');
             if(!empty($shipping['return_accounts'])){
