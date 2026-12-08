@@ -18,7 +18,7 @@ final class Inventory {
         $this->db->execute('UPDATE inventory SET quantity=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$p]);
         $this->db->execute('INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(?,?,?,?,?)',[$tenant,$variant,$warehouse,$delta,$reason]);
         if($auditEntity!==null){
-            if(!in_array($auditEntity,['stock_adjustment','stock_transfer'],true))throw new \LogicException('Invalid inventory audit entity.');
+            if(!in_array($auditEntity,['stock_adjustment','stock_transfer','damage_sellable'],true))throw new \LogicException('Invalid inventory audit entity.');
             \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,$auditEntity,$variant,['quantity'=>(int)$row['quantity']],['quantity'=>$next],['warehouse_id'=>$warehouse]);
         }
         (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');

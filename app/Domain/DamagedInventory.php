@@ -18,7 +18,7 @@ final class DamagedInventory
         return $this->db->all('SELECT d.*,v.sku,w.name warehouse FROM damaged_movements d JOIN variants v ON v.tenant_id=d.tenant_id AND v.id=d.variant_id JOIN warehouses w ON w.tenant_id=d.tenant_id AND w.id=d.warehouse_id WHERE d.tenant_id=? ORDER BY d.id DESC LIMIT 100',[$tenant]);
     }
 
-    private function change(int $tenant,int $variant,int $warehouse,int $delta,string $reason): void
+    private function change(int $tenant,int $variant,int $warehouse,int $delta,string $reason,?string $auditEntity=null,?int $actor=null): void
     {
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Damage ledger requires transaction.');
         $keys=[$tenant,$variant,$warehouse];
@@ -28,21 +28,22 @@ final class DamagedInventory
         if($next<0||$next>2147483647)throw new HttpError(409,'Hasarlı stok miktarı yetersiz veya sınır aşıldı.');
         $this->db->execute('UPDATE damaged_inventory SET quantity=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$keys]);
         $this->db->execute('INSERT INTO damaged_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(?,?,?,?,?)',[$tenant,$variant,$warehouse,$delta,$reason]);
+        if($auditEntity!==null)\KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,$auditEntity,$variant,['damaged_quantity'=>$current],['damaged_quantity'=>$next],['warehouse_id'=>$warehouse]);
     }
 
-    public function move(int $tenant,int $variant,int $warehouse,int $qty,string $action): void
+    public function move(int $tenant,int $variant,int $warehouse,int $qty,string $action,?int $actor=null): void
     {
         if($qty<1||!in_array($action,['quarantine','recover','writeoff'],true))throw new \InvalidArgumentException('Geçersiz hasarlı stok işlemi.');
-        $this->db->transaction(function()use($tenant,$variant,$warehouse,$qty,$action){
+        $this->db->transaction(function()use($tenant,$variant,$warehouse,$qty,$action,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $inventory=new Inventory($this->db);
             if($action==='quarantine'){
-                $inventory->change($tenant,$variant,$warehouse,-$qty,'damage:quarantine');
-                $this->change($tenant,$variant,$warehouse,$qty,'quarantine');
+                $inventory->change($tenant,$variant,$warehouse,-$qty,'damage:quarantine','damage_sellable',$actor);
+                $this->change($tenant,$variant,$warehouse,$qty,'quarantine','damage_quarantine',$actor);
             }else{
                 // Lock sellable row before damaged row, consistent with quarantine.
-                if($action==='recover')$inventory->change($tenant,$variant,$warehouse,$qty,'damage:recover');
-                $this->change($tenant,$variant,$warehouse,-$qty,$action);
+                if($action==='recover')$inventory->change($tenant,$variant,$warehouse,$qty,'damage:recover','damage_sellable',$actor);
+                $this->change($tenant,$variant,$warehouse,-$qty,$action,'damage_'.$action,$actor);
             }
         });
     }

@@ -23,6 +23,12 @@ final class AuditChanges
         'stock_adjustment'=>['quantity'],
         'stock_transfer'=>['quantity'],
         'stock_reservation'=>['reserved'],
+        'timed_reservation'=>['quantity','active','expires_at'],
+        'timed_reservation_expiry'=>['active'],
+        'damage_quarantine'=>['damaged_quantity'],
+        'damage_recover'=>['damaged_quantity'],
+        'damage_writeoff'=>['damaged_quantity'],
+        'damage_sellable'=>['quantity'],
         'channel_price_rule'=>['fixed_cost','commission','margin'],
         'channel_stock_cap'=>['maximum'],
         'inbound_product_policy'=>['policy'],
@@ -46,6 +52,12 @@ final class AuditChanges
         'stock_adjustment'=>[],
         'stock_transfer'=>[],
         'stock_reservation'=>[],
+        'timed_reservation'=>[],
+        'timed_reservation_expiry'=>[],
+        'damage_quarantine'=>[],
+        'damage_recover'=>[],
+        'damage_writeoff'=>[],
+        'damage_sellable'=>[],
         'channel_price_rule'=>[],
         'channel_stock_cap'=>[],
         'inbound_product_policy'=>[],
@@ -74,7 +86,7 @@ final class AuditChanges
         if(!$changes)return;
         // Actor IDs are accepted only from trusted callers and must belong to the tenant.
         if($user!==null&&!$db->one('SELECT id FROM users WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new \LogicException('Invalid audit actor.');
-        $contextFields=['inventory_policy'=>['warehouse_id'],'stock_count'=>['warehouse_id'],'stock_adjustment'=>['warehouse_id'],'stock_transfer'=>['warehouse_id'],'stock_reservation'=>['warehouse_id'],'channel_price_rule'=>['connection_id'],'channel_stock_cap'=>['connection_id']];
+        $contextFields=['inventory_policy'=>['warehouse_id'],'stock_count'=>['warehouse_id'],'stock_adjustment'=>['warehouse_id'],'stock_transfer'=>['warehouse_id'],'stock_reservation'=>['warehouse_id'],'timed_reservation'=>['variant_id','warehouse_id'],'timed_reservation_expiry'=>['variant_id','warehouse_id'],'damage_quarantine'=>['warehouse_id'],'damage_recover'=>['warehouse_id'],'damage_writeoff'=>['warehouse_id'],'damage_sellable'=>['warehouse_id'],'channel_price_rule'=>['connection_id'],'channel_stock_cap'=>['connection_id']];
         if(array_keys($context)!==($contextFields[$entity]??[]))throw new \LogicException('Invalid audit context.');
         $detail=(string)$id;
         foreach($context as $field=>$value){

@@ -8,21 +8,23 @@ final class ManualReservations
 {
     public function __construct(private Database $db) {}
 
-    public function create(int $tenant,int $variant,int $warehouse,int $quantity,int $minutes): int
+    public function create(int $tenant,int $variant,int $warehouse,int $quantity,int $minutes,?int $actor=null): int
     {
         if($quantity<1||$minutes<5||$minutes>10080)throw new \InvalidArgumentException('Pozitif adet ve 5–10080 dakika gerekli.');
-        return $this->db->transaction(function()use($tenant,$variant,$warehouse,$quantity,$minutes){
+        return $this->db->transaction(function()use($tenant,$variant,$warehouse,$quantity,$minutes,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $this->db->execute('INSERT INTO manual_reservations(tenant_id,variant_id,warehouse_id,quantity,expires_at) VALUES(?,?,?,?,DATE_ADD(NOW(),INTERVAL ? MINUTE))',[$tenant,$variant,$warehouse,$quantity,$minutes]);
             $id=$this->db->id();
             (new Reservations($this->db))->change($tenant,$variant,$warehouse,$quantity);
+            $row=$this->db->one('SELECT expires_at FROM manual_reservations WHERE tenant_id=? AND id=?',[$tenant,$id]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'timed_reservation',$id,[],['quantity'=>$quantity,'active'=>1,'expires_at'=>$row['expires_at']],['variant_id'=>$variant,'warehouse_id'=>$warehouse]);
             return $id;
         });
     }
 
-    public function release(int $tenant,int $id,bool $expiredOnly=false): bool
+    public function release(int $tenant,int $id,bool $expiredOnly=false,?int $actor=null): bool
     {
-        return $this->db->transaction(function()use($tenant,$id,$expiredOnly){
+        return $this->db->transaction(function()use($tenant,$id,$expiredOnly,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $row=$this->db->one('SELECT * FROM manual_reservations WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$row)throw new HttpError(404,'Rezervasyon bulunamadı.');
@@ -30,6 +32,7 @@ final class ManualReservations
             if($expiredOnly&&!$this->db->one('SELECT id FROM manual_reservations WHERE id=? AND expires_at<=NOW()',[$id]))return false;
             $this->db->execute('UPDATE manual_reservations SET released_at=NOW() WHERE tenant_id=? AND id=?',[$tenant,$id]);
             (new Reservations($this->db))->change($tenant,(int)$row['variant_id'],(int)$row['warehouse_id'],-(int)$row['quantity']);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$expiredOnly?null:$actor,$expiredOnly?'timed_reservation_expiry':'timed_reservation',$id,['active'=>1],['active'=>0],['variant_id'=>(int)$row['variant_id'],'warehouse_id'=>(int)$row['warehouse_id']]);
             return true;
         });
     }

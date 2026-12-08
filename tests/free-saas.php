@@ -150,6 +150,16 @@ $freeReserve->adjust($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id']
 $freeReserve->adjust($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],-1,(int)$user['id']);
 $freeReserveAudit=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.stock_reservation']);
 check(count($freeReserveAudit)===2&&auditPair(json_decode($freeReserveAudit[0]['changes'],true)['reserved'],'1','0'),'free reservation and release audited');
+$freeTimed=new \KodPazar\Domain\ManualReservations($db);
+$freeTimedId=$freeTimed->create($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],1,5,(int)$user['id']);
+check($freeTimed->release($tenant,$freeTimedId,false,(int)$user['id']),'free timed reservation released');
+$freeTimedAudits=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.timed_reservation']);
+check(count($freeTimedAudits)===2&&auditPair(json_decode($freeTimedAudits[0]['changes'],true)['active'],'1','0'),'free timed reservation audit');
+$freeDamage=new \KodPazar\Domain\DamagedInventory($db);
+$freeDamage->move($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],1,'quarantine',(int)$user['id']);
+$freeDamage->move($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],1,'recover',(int)$user['id']);
+$freeDamageAudit=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.damage_recover']);
+check(count($freeDamageAudit)===1&&auditPair(json_decode($freeDamageAudit[0]['changes'],true)['damaged_quantity'],'1','0'),'free damage audit');
 check(\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.stock%'])===[],'free audit search treats percent literally');
 $freePolicyAudits=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.inventory_policy']);
 check(count($freePolicyAudits)===1&&auditPair(json_decode($freePolicyAudits[0]['changes'],true)['safety_stock'],'0','1'),'free SaaS threshold audit');

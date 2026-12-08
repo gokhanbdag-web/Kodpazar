@@ -153,3 +153,6 @@ check(\KodPazar\Core\AuditChanges::diff('inbound_order_policy',['policy'=>'auto'
 
 check(\KodPazar\Core\AuditChanges::diff('stock_transfer',['quantity'=>5],['quantity'=>2])===['quantity'=>['before'=>'5','after'=>'2']],'stock transfer audit quantity');
 check(\KodPazar\Core\AuditChanges::diff('stock_reservation',['reserved'=>1],['reserved'=>0,'quantity'=>9])===['reserved'=>['before'=>'1','after'=>'0']],'manual reservation audit allowlist');
+
+check(\KodPazar\Core\AuditChanges::diff('damage_quarantine',['damaged_quantity'=>0],['damaged_quantity'=>1])===['damaged_quantity'=>['before'=>'0','after'=>'1']],'damaged quantity audit allowlist');
+check(\KodPazar\Core\AuditChanges::diff('timed_reservation_expiry',['active'=>1],['active'=>0,'secret'=>'ignored'])===['active'=>['before'=>'1','after'=>'0']],'system timed expiration audit allowlist');

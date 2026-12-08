@@ -984,10 +984,19 @@ $attributes->rename(2,'attribute',$color,'Shade');
 check((int)$db->one("SELECT COUNT(*) n FROM variants WHERE tenant_id=2 AND product_id=? AND JSON_UNQUOTE(JSON_EXTRACT(attributes,'$.Shade'))='Crimson'",[$attributeProduct])['n']===2,'attribute rename updates managed snapshot');
 $damage=new \KodPazar\Domain\DamagedInventory($db);
 check((int)$db->one('SELECT quantity FROM damaged_inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===1,'damaged physical return separately recorded');
-$damage->move(2,$av,3,1,'quarantine');
+$damage->move(2,$av,3,1,'quarantine',$warehouseActor);
 check((int)$db->one('SELECT quantity FROM damaged_inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'quarantine adds damaged stock');
-$damage->move(2,$av,3,1,'recover');
-$damage->move(2,$av,3,1,'writeoff');
+$damage->move(2,$av,3,1,'recover',$warehouseActor);
+$damage->move(2,$av,3,1,'writeoff',$warehouseActor);
+foreach(['quarantine'=>['1','2'],'recover'=>['2','1'],'writeoff'=>['1','0']] as $damageAction=>$expectedDamage){
+    $damageAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.damage_'.$damageAction]);
+    check(count($damageAudit)===1&&auditPair(json_decode($damageAudit[0]['changes'],true)['damaged_quantity'],$expectedDamage[0],$expectedDamage[1])&&$damageAudit[0]['email']==='other@example.invalid','damage '.$damageAction.' audit');
+}
+$damageSellableAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.damage_sellable']);
+check(count($damageSellableAudits)===2,'quarantine and recover record sellable stock changes');
+$damageBeforeFailure=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av]);
+try{$damage->move(2,$av,3,1,'quarantine',$userId);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])===$damageBeforeFailure&&count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.damage_sellable']))===2,'foreign actor damage rollback');
 check((int)$db->one('SELECT quantity FROM damaged_inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===0,'recover and writeoff preserve separate ledger');
 $historic=\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2000-01-01','to'=>'2000-01-02']);
 $reports=new \KodPazar\Domain\FinancialReports($db);
@@ -1048,12 +1057,22 @@ check(!$db->one('SELECT order_id FROM order_reservation_deadlines WHERE tenant_i
 check(!$expiry->due(2,$pendingPaid),'paid order never expired');
 $manual=new \KodPazar\Domain\ManualReservations($db);
 $beforeTimed=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av]);
-$timed=$manual->create(2,$av,3,1,5);
+$timed=$manual->create(2,$av,3,1,5,$warehouseActor);
+$timedAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.timed_reservation'])[0];
+check((int)$timedAudit['entity_id']===$timed&&$timedAudit['email']==='other@example.invalid'&&auditPair(json_decode($timedAudit['changes'],true)['active'],null,'1'),'timed reservation creation audited');
+try{$manual->release(2,$timed,false,$userId);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&$db->one('SELECT released_at FROM manual_reservations WHERE tenant_id=2 AND id=?',[$timed])['released_at']===null,'foreign release actor rollback');
 try{(new \KodPazar\Domain\Reservations($db))->adjust(2,$av,3,-1);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'generic release cannot consume timed reserve');
 check(!$manual->release(2,$timed,true),'timed reserve not due');
 $db->execute('UPDATE manual_reservations SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE id=?',[$timed]);
 check($manual->tick()===1&&$manual->tick()===0,'timed reserve expired once');
+$expiryAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.timed_reservation_expiry']);
+check(count($expiryAudit)===1&&(int)$expiryAudit[0]['entity_id']===$timed&&$expiryAudit[0]['email']===null&&auditPair(json_decode($expiryAudit[0]['changes'],true)['active'],'1','0'),'automatic expiration audited as system');
+$manualTimed=$manual->create(2,$av,3,1,5,$warehouseActor);
+check($manual->release(2,$manualTimed,false,$warehouseActor)&&!$manual->release(2,$manualTimed,false,$warehouseActor),'manual timed release idempotent');
+$releaseAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.timed_reservation'])[0];
+check((int)$releaseAudit['entity_id']===$manualTimed&&$releaseAudit['email']==='other@example.invalid'&&auditPair(json_decode($releaseAudit['changes'],true)['active'],'1','0'),'manual timed release audit');
 check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])===$beforeTimed,'timed reserve leaves physical stock unchanged');
 $refundItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=2 AND order_id=?',[$pendingPaid])['id'];
 try{$returnService->record(2,$pendingPaid,$refundItem,1,false,'refund-cap',null,'16.00');$denied=false;}catch(Throwable $e){$denied=true;}

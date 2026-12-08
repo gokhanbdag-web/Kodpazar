@@ -113,3 +113,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 
 - `9f1cc2f0d8558771fd3c9d05b04dbd9042aa0675`: Push [47970265563](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970265563) and PR [47970272165](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970272165) 36/36 passed.
 - `de00440edddc961d8dd866e23fc0df660ed2504c`: Push [47970476748](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970476748) and PR [47970483309](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970483309) 36/36 passed, PHP 8.0–8.5 and three modes. Literal search and stock count/import audit verified. New adjustment/transfer/manual reservation field audit checks pending.
+
+- `c1a68b7a3040ff8f8f733ee67ed20d1113c87223`: Push [47974746760](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47974746760) and PR [47974751825](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47974751825) 18/18 each, 36/36 passed on PHP 8.0–8.5 and three installation models. Manual adjustments/transfers/reservation audits verified. New timed reservation and damaged inventory audit regressions pending.
