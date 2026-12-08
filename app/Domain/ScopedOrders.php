@@ -9,11 +9,12 @@ final class ScopedOrders
     public function __construct(private Database $db) {}
 
     // All lines must have a known, allowed warehouse; an order is never partially exposed.
-    private function condition(?array $scope): array
+    public static function condition(?array $scope): array
     {
         if($scope===null)return ['',[]];
-        if($scope['mode']!=='combined'||!$scope['ids']||empty($scope['store_ids']))return [' AND 1=0',[]];
-        $stores=array_map(static fn($id)=>'connection:'.$id,$scope['store_ids']);
+        if($scope['mode']!=='combined'||!$scope['ids']||(empty($scope['store_ids'])&&empty($scope['local_orders'])))return [' AND 1=0',[]];
+        $stores=array_map(static fn($id)=>'connection:'.$id,$scope['store_ids']??[]);
+        if(!empty($scope['local_orders']))$stores[]='manual';
         $storeSlots=implode(',',array_fill(0,count($stores),'?'));
         $warehouseSlots=implode(',',array_fill(0,count($scope['ids']),'?'));
         return [" AND o.source IN ($storeSlots)
@@ -23,13 +24,34 @@ final class ScopedOrders
 
     public function requireOrder(int $tenant,array $scope,int $id): void
     {
-        [$where,$args]=$this->condition($scope);
+        [$where,$args]=self::condition($scope);
         if(!$this->db->one('SELECT o.id FROM orders o WHERE o.tenant_id=? AND o.id=?'.$where,[$tenant,$id,...$args]))throw new HttpError(403,'Sipariş kapsamı dışında.');
+    }
+
+    public function requireRelated(int $tenant,array $scope,string $table,int $id): void
+    {
+        if(!in_array($table,['order_items','return_requests'],true))throw new \LogicException('Invalid order relation.');
+        $row=$this->db->one('SELECT order_id FROM '.$table.' WHERE tenant_id=? AND id=?',[$tenant,$id]);
+        if(!$row)throw new HttpError(403,'Sipariş kapsamı dışında.');
+        $this->requireOrder($tenant,$scope,(int)$row['order_id']);
+    }
+
+    public function validateLocalCreation(int $tenant,array $scope,array $input): void
+    {
+        if($scope['mode']!=='combined'||empty($scope['local_orders'])||!empty($input['customer_address_id']))throw new HttpError(403,'Yerel sipariş yetkisi yok.');
+        $lines=$input['lines']??[];
+        if(!is_array($lines)||!$lines||count($lines)>100)throw new HttpError(422,'Sipariş kalemleri gerekli.');
+        foreach($lines as $line){
+            if(!is_array($line)||!in_array((int)($line['warehouse_id']??0),$scope['ids'],true))throw new HttpError(403,'Depo yetkisi yok.');
+        }
+        $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+        $existing=$this->db->one("SELECT id FROM orders WHERE tenant_id=? AND source='manual' AND external_id=?",[$tenant,trim((string)($input['external_id']??''))]);
+        if($existing)$this->requireOrder($tenant,$scope,(int)$existing['id']);
     }
 
     public function search(int $tenant,array $scope,array $filters): array
     {
-        [$where,$args]=$this->condition($scope);
+        [$where,$args]=self::condition($scope);
         $sql="SELECT o.id,o.external_id,o.source,o.status,o.total,o.created_at,COALESCE(op.stage,'new') stage FROM orders o LEFT JOIN order_operations op ON op.tenant_id=o.tenant_id AND op.order_id=o.id WHERE o.tenant_id=?".$where;
         $params=[$tenant,...$args];
         $q=trim((string)($filters['q']??''));
@@ -41,7 +63,7 @@ final class ScopedOrders
 
     public function daily(int $tenant,?array $scope,ReportPeriod $period): array
     {
-        [$where,$args]=$this->condition($scope);
+        [$where,$args]=self::condition($scope);
         return $this->db->all("SELECT DATE(d.paid_at) day,COUNT(*) orders,SUM(o.total) total FROM orders o JOIN order_details d ON d.tenant_id=o.tenant_id AND d.order_id=o.id WHERE o.tenant_id=? AND o.status='paid' AND d.paid_at>=? AND d.paid_at<?".$where.' GROUP BY DATE(d.paid_at) ORDER BY day',[$tenant,$period->start,$period->end,...$args]);
     }
 

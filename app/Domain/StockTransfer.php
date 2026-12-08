@@ -8,15 +8,16 @@ final class StockTransfer
 {
     public function __construct(private Database $db) {}
 
-    public function import(int $tenant,string $file,?int $actor=null): int
+    public function import(int $tenant,string $file,?int $actor=null,?array $warehouses=null): int
     {
         $rows=Xlsx::read($file);
         if(array_shift($rows)!==['sku','warehouse_id','quantity']||!$rows)throw new \InvalidArgumentException('SKU, warehouse_id ve quantity sütunları gerekli.');
-        return $this->db->transaction(function()use($tenant,$rows,$actor){
+        return $this->db->transaction(function()use($tenant,$rows,$actor,$warehouses){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $seen=[];$items=[];
             foreach($rows as $i=>$r){
                 if(count($r)!==3||!ctype_digit($r[1]))throw new HttpError(422,'Geçersiz satır: '.($i+2));
+                if($warehouses!==null&&!in_array((int)$r[1],$warehouses,true))throw new HttpError(403,'Depo yetkisi yok; satır '.($i+2));
                 $v=$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND sku=?',[$tenant,trim($r[0])]);
                 $w=$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,(int)$r[1]]);
                 if(!$v||!$w)throw new HttpError(422,'SKU veya depo bulunamadı; satır '.($i+2));

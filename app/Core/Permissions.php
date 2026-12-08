@@ -46,7 +46,7 @@ final class Permissions
             'warehouses'=>'inventory','inventory'=>'inventory','orders'=>'orders','customers'=>'orders','order-detail'=>'orders','returns'=>'orders',
         ][$route] ?? null;
         if ($group === null) return false;
-        if(in_array($route,['products','product'],true)&&!self::cost($user))return false;
+        if($route==='product'&&!self::cost($user))return false;
         $permission = $group.'.'.($write?'write':'read');
         $grants = $user['permissions'] ?? array_keys(self::LABELS);
         return in_array($permission,$grants,true);

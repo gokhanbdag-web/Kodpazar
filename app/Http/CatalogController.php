@@ -7,6 +7,10 @@ final class CatalogController extends TenantContext
     public function read(string $route): void
     {
         $t=$this->tenant;$db=$this->db;
+        if($route==='products'&&!\KodPazar\Core\Permissions::cost($this->user)){
+            $rows=(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET);
+            $this->render('products_no_cost',['title'=>'Ürünler','rows'=>array_map(static fn($r)=>array_intersect_key($r,array_flip(['id','sku','name','price','active','category','brand'])),$rows)]);return;
+        }
         switch($route){
             case 'attributes':$attributes=new \KodPazar\Domain\Attributes($db);$this->render('attributes',['title'=>'Ürün nitelikleri','attributes'=>$attributes->rows($t),'rules'=>$attributes->rules($t),'categories'=>$this->rows('categories')]);return;
             case 'categories':$this->render('categories',['title'=>'Kategoriler','rows'=>$this->rows('categories')]);return;
@@ -20,6 +24,10 @@ final class CatalogController extends TenantContext
     public function mutate(string $route): array
     {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if($route==='products'&&!\KodPazar\Core\Permissions::cost($this->user)){
+            if($action!=='sale-price'||array_diff(array_keys($p),['_csrf','action','id','price']))throw new HttpError(403,'Maliyet veya katalog işlem yetkisi yok.');
+            (new \KodPazar\Domain\CatalogOperations($db))->price($t,[(int)$p['id']],(string)$p['price'],(int)$this->user['id']);return [];
+        }
         if(in_array($route,['categories','brands'],true)&&$action==='delete'){(new \KodPazar\Domain\CatalogRemoval($db))->named($t,$route,(int)$p['id']);return [];}
         if($route==='attributes'){
             $attributes=new \KodPazar\Domain\Attributes($db);

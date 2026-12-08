@@ -6,6 +6,9 @@ final class ReportsController extends TenantContext
 {
     public function read(string $route): void {
         $t=$this->tenant;$db=$this->db;$period=\KodPazar\Domain\ReportPeriod::fromQuery($_GET);$days=$period->days;$since=$period->start;$until=$period->end;
+        if(isset($this->user['resource_scope'])&&\KodPazar\Core\Permissions::financial($this->user)){
+            $this->render('sales_scoped',['title'=>'Yetkili finansal rapor','route'=>$route,'period'=>$period,'rows'=>(new \KodPazar\Domain\ScopedOrders($db))->daily($t,$this->user['resource_scope'],$period),'financialRows'=>(new \KodPazar\Domain\ScopedFinancialReport($db))->rows($t,$this->user['resource_scope'],$period)]);return;
+        }
         if(isset($this->user['resource_scope'])||!\KodPazar\Core\Permissions::financial($this->user)){
             $this->render('sales_scoped',['title'=>$route==='reports'?'Yetkili satış raporu':'Genel bakış','route'=>$route,'period'=>$period,'rows'=>(new \KodPazar\Domain\ScopedOrders($db))->daily($t,$this->user['resource_scope']??null,$period)]);return;
         }

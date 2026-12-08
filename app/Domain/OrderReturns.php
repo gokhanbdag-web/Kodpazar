@@ -49,13 +49,15 @@ final class OrderReturns
         });
     }
 
-    public function lines(int $tenant): array
+    public function lines(int $tenant,?array $scope=null): array
     {
-        return $this->db->all("SELECT i.id,i.order_id,i.quantity,i.unit_price,o.external_id,v.sku,i.quantity-COALESCE((SELECT SUM(r.quantity) FROM order_returns r WHERE r.tenant_id=i.tenant_id AND r.item_id=i.id),0) remaining FROM order_items i JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.order_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.item_id=i.id AND d.order_id=i.order_id WHERE i.tenant_id=? AND o.status='paid' HAVING remaining>0 ORDER BY i.id DESC LIMIT 500",[$tenant]);
+        [$where,$args]=ScopedOrders::condition($scope);
+        return $this->db->all("SELECT i.id,i.order_id,i.quantity,i.unit_price,o.external_id,v.sku,i.quantity-COALESCE((SELECT SUM(r.quantity) FROM order_returns r WHERE r.tenant_id=i.tenant_id AND r.item_id=i.id),0) remaining FROM order_items i JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.order_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.item_id=i.id AND d.order_id=i.order_id WHERE i.tenant_id=? AND o.status='paid'".$where.' HAVING remaining>0 ORDER BY i.id DESC LIMIT 500',[$tenant,...$args]);
     }
 
-    public function rows(int $tenant): array
+    public function rows(int $tenant,?array $scope=null): array
     {
-        return $this->db->all('SELECT r.*,o.external_id,v.sku,COALESCE(rv.invoice_number,ref.invoice_number) invoice_number,COALESCE(rv.original_invoice_number,ref.original_invoice_number) original_invoice_number,COALESCE(rv.issued_on,ref.issued_on) issued_on,COALESCE(rv.id,0) invoice_revision_id,COALESCE(rv.action,\'link\') invoice_revision_action FROM order_returns r LEFT JOIN return_invoice_refs ref ON ref.return_id=r.id LEFT JOIN return_invoice_ref_revisions rv ON rv.id=(SELECT MAX(h.id) FROM return_invoice_ref_revisions h WHERE h.return_id=ref.return_id) JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=? ORDER BY r.id DESC LIMIT 200',[$tenant]);
+        [$where,$args]=ScopedOrders::condition($scope);
+        return $this->db->all('SELECT r.*,o.external_id,v.sku,COALESCE(rv.invoice_number,ref.invoice_number) invoice_number,COALESCE(rv.original_invoice_number,ref.original_invoice_number) original_invoice_number,COALESCE(rv.issued_on,ref.issued_on) issued_on,COALESCE(rv.id,0) invoice_revision_id,COALESCE(rv.action,\'link\') invoice_revision_action FROM order_returns r LEFT JOIN return_invoice_refs ref ON ref.return_id=r.id LEFT JOIN return_invoice_ref_revisions rv ON rv.id=(SELECT MAX(h.id) FROM return_invoice_ref_revisions h WHERE h.return_id=ref.return_id) JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=?'.$where.' ORDER BY r.id DESC LIMIT 200',[$tenant,...$args]);
     }
 }

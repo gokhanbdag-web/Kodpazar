@@ -10,8 +10,9 @@ final class OrderController extends TenantContext
         $scope=$this->user['resource_scope']??null;
         if($scope!==null){
             $service=new \KodPazar\Domain\ScopedOrders($db);
-            if($route==='orders'){$this->render('orders_scoped',['title'=>'Yetkili siparişler','rows'=>$service->search($t,$scope,$_GET)]);return;}
+            if($route==='orders'){$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders_scoped',['title'=>'Yetkili siparişler','rows'=>$service->search($t,$scope,$_GET),'warehouses'=>\KodPazar\Core\StaffResourceScope::filter($this->rows('warehouses'),$scope['ids'],'id'),'variants'=>$this->variants(),'bulkResult'=>$bulkResult]);return;}
             if($route==='order-detail'){$id=(int)($_GET['id']??0);$service->requireOrder($t,$scope,$id);$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,$id));return;}
+            if($route==='returns'){$this->render('returns',['title'=>'Yetkili iade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t,$scope),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t,$scope)]);return;}
             throw new HttpError(403,'Sipariş kapsamı dışında.');
         }
         switch($route){
@@ -28,7 +29,13 @@ final class OrderController extends TenantContext
         if(isset($this->user['resource_scope'])){
             $scope=$this->user['resource_scope'];$service=new \KodPazar\Domain\ScopedOrders($db);
             if(($route==='order-detail'&&in_array($action,['stage','note'],true))||($route==='orders'&&in_array($action,['pay','cancel'],true))){$service->requireOrder($t,$scope,(int)($p['id']??0));}
-            else throw new HttpError(403,'Kapsamlı sipariş işlemi desteklenmiyor.');
+            elseif($route==='orders'&&$action==='bulk-stage'){
+                foreach(\KodPazar\Domain\BulkCatalog::ids($p['ids']??[]) as $id)$service->requireOrder($t,$scope,$id);
+            }elseif($route==='orders'&&$action==='create'){
+                $service->validateLocalCreation($t,$scope,$p);
+            }elseif($route==='returns'){
+                $service->requireRelated($t,$scope,$action==='create'?'order_items':'return_requests',(int)($p[$action==='create'?'item_id':'id']??0));
+            }else throw new HttpError(403,'Kapsamlı sipariş işlemi desteklenmiyor.');
         }
         if($route==='order-detail'){
             $id=(int)$p['id'];$ops=new \KodPazar\Domain\OrderOperations($db);

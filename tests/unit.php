@@ -169,3 +169,5 @@ check(!\KodPazar\Core\StaffResourceScope::route(['resource_scope'=>['mode'=>'sto
 
 check(!\KodPazar\Core\Permissions::financial(['role'=>'staff','permissions'=>['cost.read']]),'profit requires explicit permission');
 check(\KodPazar\Core\Permissions::financial(['role'=>'staff','permissions'=>['cost.read','profit.read']]),'explicit financial read permissions');
+
+check(\KodPazar\Core\StaffResourceScope::route(['resource_scope'=>['mode'=>'combined','ids'=>[1],'store_ids'=>[2]]],'returns',true),'combined return route eligible');

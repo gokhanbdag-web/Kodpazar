@@ -206,6 +206,20 @@ check(array_map('intval',array_column($scopedOrders->search($tenant,$combinedSco
 try{$scopedOrders->requireOrder($tenant,$combinedScope,$hiddenOrder);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied,'combined order detail denies unassigned order');
 check(count($scopedOrders->daily($tenant,$combinedScope,\KodPazar\Domain\ReportPeriod::fromQuery([])))===1,'combined scoped sales report');
-file_put_contents($storage.'/combined-browser-fixture',json_encode(['allowed'=>$allowedOrder,'hidden'=>$hiddenOrder]),LOCK_EX);
+$allowedItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$allowedOrder])['id'];
+$hiddenItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$hiddenOrder])['id'];
+$scopedOrders->requireRelated($tenant,$combinedScope,'order_items',$allowedItem);
+try{$scopedOrders->requireRelated($tenant,$combinedScope,'order_items',$hiddenItem);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'foreign scope return line denied');
+check(array_map('intval',array_column((new \KodPazar\Domain\OrderReturns($db))->lines($tenant,$combinedScope),'id'))===[$allowedItem],'return options scoped in SQL');
+$financeRows=(new \KodPazar\Domain\ScopedFinancialReport($db))->rows($tenant,$combinedScope,\KodPazar\Domain\ReportPeriod::fromQuery([]));
+check(count($financeRows)===1&&(float)$financeRows[0]['gross']===2.0,'scoped financial aggregate excludes hidden order');
+$beforeImport=$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]);
+$importFile=$storage.'/scoped-import.xlsx';
+\KodPazar\Domain\Xlsx::write($importFile,[['sku','warehouse_id','quantity'],['FREE-1',(int)$auditWarehouse['id'],8],['FREE-1',2147483647,9]]);
+try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'forbidden Excel row rolls back entire import');
+unlink($importFile);
+file_put_contents($storage.'/combined-browser-fixture',json_encode(['allowed'=>$allowedOrder,'hidden'=>$hiddenOrder,'allowedItem'=>$allowedItem,'hiddenItem'=>$hiddenItem]),LOCK_EX);
 file_put_contents($storage.'/free-browser-token',$api,LOCK_EX);chmod($storage.'/free-browser-token',0600);
 echo "Free SaaS integration suite passed\n";

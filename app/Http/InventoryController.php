@@ -50,7 +50,7 @@ final class InventoryController extends TenantContext
         if($route==='inventory'&&$action==='stock-import'){
             $file=$_FILES['stock_file']??[];
             if(($file['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))throw new HttpError(422,'XLSX dosyası seçin.');
-            (new \KodPazar\Domain\StockTransfer($db))->import($t,$file['tmp_name'],(int)$this->user['id']);
+            (new \KodPazar\Domain\StockTransfer($db))->import($t,$file['tmp_name'],(int)$this->user['id'],$this->user['resource_scope']['ids']??null);
             return [];
         }
         if($route==='inventory'&&in_array($action,['count','policy'],true)){

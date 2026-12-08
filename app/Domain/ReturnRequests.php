@@ -9,9 +9,10 @@ final class ReturnRequests
     public const REASONS=['wrong_item'=>'Yanlış ürün','damaged'=>'Hasarlı ürün','withdrawal'=>'Cayma','defective'=>'Kusurlu ürün','other'=>'Diğer'];
     public function __construct(private Database $db) {}
 
-    public function rows(int $tenant): array
+    public function rows(int $tenant,?array $scope=null): array
     {
-        return $this->db->all('SELECT r.*,o.external_id,v.sku,COALESCE(rv.invoice_number,ref.invoice_number) invoice_number,COALESCE(rv.original_invoice_number,ref.original_invoice_number) original_invoice_number,COALESCE(rv.issued_on,ref.issued_on) issued_on,COALESCE(rv.id,0) invoice_revision_id,COALESCE(rv.action,\'link\') invoice_revision_action FROM return_requests r LEFT JOIN return_invoice_refs ref ON ref.return_id=r.resolution_id LEFT JOIN return_invoice_ref_revisions rv ON rv.id=(SELECT MAX(h.id) FROM return_invoice_ref_revisions h WHERE h.return_id=ref.return_id) JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=? ORDER BY r.id DESC LIMIT 200',[$tenant]);
+        [$where,$args]=ScopedOrders::condition($scope);
+        return $this->db->all('SELECT r.*,o.external_id,v.sku,COALESCE(rv.invoice_number,ref.invoice_number) invoice_number,COALESCE(rv.original_invoice_number,ref.original_invoice_number) original_invoice_number,COALESCE(rv.issued_on,ref.issued_on) issued_on,COALESCE(rv.id,0) invoice_revision_id,COALESCE(rv.action,\'link\') invoice_revision_action FROM return_requests r LEFT JOIN return_invoice_refs ref ON ref.return_id=r.resolution_id LEFT JOIN return_invoice_ref_revisions rv ON rv.id=(SELECT MAX(h.id) FROM return_invoice_ref_revisions h WHERE h.return_id=ref.return_id) JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=?'.$where.' ORDER BY r.id DESC LIMIT 200',[$tenant,...$args]);
     }
 
     public function create(int $tenant,int $item,int $quantity,string $reason,string $description,?int $actor=null): int
