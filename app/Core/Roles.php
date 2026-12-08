@@ -49,11 +49,13 @@ final class Roles
             $before=['role_id'=>(int)($previous['role_id']??0)];
             if($role===0){
                 $this->db->execute('DELETE FROM staff_roles WHERE tenant_id=? AND user_id=?',[$tenant,$user]);
+                if((int)$before['role_id']!==0)(new ModuleActorRevision($this->db))->bump($tenant,$user);
                 AuditChanges::record($this->db,$tenant,$actor,'staff_role',$user,$before,['role_id'=>0]);
                 return;
             }
             if(!$this->db->one('SELECT id FROM tenant_roles WHERE tenant_id=? AND id=?',[$tenant,$role])) throw new HttpError(404,'Rol bulunamadı.');
             $this->db->execute('INSERT INTO staff_roles(tenant_id,user_id,role_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE role_id=VALUES(role_id)',[$tenant,$user,$role]);
+            if((int)$before['role_id']!==$role)(new ModuleActorRevision($this->db))->bump($tenant,$user);
             AuditChanges::record($this->db,$tenant,$actor,'staff_role',$user,$before,['role_id'=>$role]);
         });
     }

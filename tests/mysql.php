@@ -189,7 +189,7 @@ check(count($registry->connections(1))===1,'disabled connection removed from tar
 $settings->toggle(1,'fixture-module',(int)$targets[0],true);
 $actions=new \KodPazar\Modules\Actions($db,$registry);
 $testJob=$actions->queue(1,'fixture-module',(int)$targets[0],'test_connection',[]);
-$lookupJob=$actions->queue(1,'fixture-module',(int)$targets[0],'lookup_remote',['query'=>'123']);
+$lookupJob=$actions->queue(1,'fixture-module',(int)$targets[0],'lookup_remote',['query'=>'123'],null,$resourceOwner,'@integration');
 while($worker->runOne()){}
 check((int)$db->one('SELECT COUNT(*) n FROM job_results WHERE tenant_id=1 AND job_id IN (?,?)',[$testJob,$lookupJob])['n']===2,'declared actions and connection test executed');
 

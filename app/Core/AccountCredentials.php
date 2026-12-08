@@ -34,7 +34,10 @@ final class AccountCredentials
     public function set(int $user,string $hash): void
     {
         [$table,$key]=$this->table($user);
+        if(!$this->db->pdo->inTransaction())throw new \LogicException('Credential update requires transaction.');
         if($this->db->execute("UPDATE $table SET password_hash=? WHERE $key=?",[$hash,$user])->rowCount()!==1)throw new HttpError(403,'Hesap kimlik bilgisi güncellenemedi.');
+        $identity=$this->db->one('SELECT tenant_id FROM account_identities WHERE id=?',[$user]);
+        if($identity['tenant_id']!==null)(new ModuleActorRevision($this->db))->bump((int)$identity['tenant_id'],$user);
     }
 
     public function createStaff(int $tenant,string $email,string $password,bool $active=true): int

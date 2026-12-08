@@ -31,6 +31,7 @@ final class StaffModulePages
             if($previous===$access)return;
             if($access==='none')$this->db->execute('DELETE FROM staff_module_pages WHERE tenant_id=? AND user_id=? AND module_id=?',[$tenant,$user,$module]);
             else $this->db->execute('INSERT INTO staff_module_pages(tenant_id,user_id,module_id,can_execute) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE can_execute=VALUES(can_execute)',[$tenant,$user,$module,(int)($access==='execute')]);
+            (new ModuleActorRevision($this->db))->bump($tenant,$user);
             Audit::record($this->db,$actor,'staff.module_page_access','Personel #'.$user.' / '.$module.' / '.$previous.' → '.$access);
         });
     }

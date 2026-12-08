@@ -52,11 +52,19 @@ final class Actions
         }
         $key=hash('sha256',$tenant.'|'.$connection.'|'.$operation.'|'.bin2hex(random_bytes(32)));
         return $this->db->transaction(function()use($tenant,$module,$connection,$operation,$payload,$key,$actor,$page,$manifest){
-            if(($actor===null)!==($page===null))throw new \InvalidArgumentException('Incomplete job authorization.');
+            if(($actor===null)!==($page===null)||($actor===null&&$operation!=='test_connection'))throw new HttpError(403,'Etkileşimli işlem için hesap yetkisi gerekli.');
+            $revision=null;
+            if($actor!==null){
+                $epochs=new \KodPazar\Core\ModuleActorRevision($this->db);
+                $principal=$epochs->lock($tenant,(int)$actor['id']);
+                if(!$principal['active']||$principal['role']!==($actor['role']??null))throw new HttpError(403,'İşlem kullanıcısı etkin değil.');
+                $revision=$epochs->current((int)$actor['id']);
+            }
             $this->db->execute('INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,json_encode($payload,JSON_THROW_ON_ERROR),$key]);
             $id=$this->db->id();
             if($actor!==null){
                 $this->db->execute('INSERT INTO module_job_authorizations(job_id,tenant_id,actor_id,module_id,page_id,module_version) VALUES(?,?,?,?,?,?)',[$id,$tenant,(int)$actor['id'],$module,$page,$manifest['version']]);
+                $this->db->execute('INSERT INTO module_job_grants(job_id,actor_revision) VALUES(?,?)',[$id,$revision]);
                 (new JobAuthorization($this->db,$this->registry))->enforce(['id'=>$id,'tenant_id'=>$tenant,'connection_id'=>$connection,'operation'=>$operation],$module,$manifest,$payload);
             }
             return $id;

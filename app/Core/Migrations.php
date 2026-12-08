@@ -12,6 +12,7 @@ final class Migrations
         if($this->mode===Mode::SAAS){$definitions['1.8.0-saas']=KP_ROOT.'/db/migrations/1.8.0-saas.sql';$definitions['1.9.0-saas']=KP_ROOT.'/db/migrations/1.9.0-saas.sql';$definitions['2.3.0-saas']=KP_ROOT.'/db/migrations/2.3.0-saas.sql';$definitions['2.5.0-saas']=KP_ROOT.'/db/migrations/2.5.0-saas.sql';$definitions['2.8.0-saas']=KP_ROOT.'/db/migrations/2.8.0-saas.sql';$definitions['3.17.0-saas']=KP_ROOT.'/db/migrations/3.17.0-saas.sql';$definitions['3.20.0-saas']=KP_ROOT.'/db/migrations/3.20.0-saas.sql';}
         // Apply identity rename after all historical migrations referencing users(id).
         $definitions['3.42.0-core']=KP_ROOT.'/db/migrations/3.42.0-core.sql';
+        $definitions['3.43.0-core']=KP_ROOT.'/db/migrations/3.43.0-core.sql';
         return $definitions;
     }
 

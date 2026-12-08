@@ -23,6 +23,7 @@ final class JobReview
             $allowed=array_column($this->registry->connections($tenant),'id');
             if(!in_array((int)$job['connection_id'],array_map('intval',$allowed),true))throw new HttpError(403,'Bağlantı etkin değil.');
             if($decision==='retry'){
+                if(str_contains((string)$job['error'],'uzak işlem başlatılmadı'))throw new HttpError(409,'Yetki iptal edilen iş yeniden denenemez; yeni işlem oluşturun.');
                 if(!in_array($operation,self::READ_ONLY,true)||(int)$job['attempts']>=5)throw new HttpError(422,'Bu işlem güvenli biçimde yeniden denenemez.');
                 $this->db->execute("UPDATE jobs SET status='queued',available_at=NOW(),claimed_at=NULL,error=NULL WHERE id=?",[$jobId]);
             }elseif(in_array($decision,['confirmed','not_applied'],true)){

@@ -237,12 +237,43 @@ try{\KodPazar\Modules\WarehouseActionScope::enforce($db,$tenant,$def,['warehouse
 check($denied,'warehouse module action denies forged warehouse');
 $actionService=new \KodPazar\Modules\Actions($db,$registry);
 $jobId=$actionService->queue($tenant,'free-fixture',$connection,'warehouse_lookup',['warehouse_id'=>(string)$auditWarehouse['id']],$combinedScope,$combinedUser,'lookup');
-$pageGrant->save($user,$combinedStaff,'free-fixture','read');
 $queuedJob=$db->one('SELECT * FROM jobs WHERE id=?',[$jobId]);
+$dispatchConnection=$db->one('SELECT * FROM connections WHERE id=?',[$connection]);
+$dispatchPayload=json_decode($queuedJob['payload'],true);
+$otherDispatchDb=new Database($config);$otherDispatchDb->pdo->exec('SET SESSION innodb_lock_wait_timeout=1');
+$otherRegistry=new Registry($otherDispatchDb,$config);
+$db->execute("UPDATE jobs SET status='running',claimed_at=NOW() WHERE id=?",[$jobId]);
+$called=0;
+(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$manifest,$dispatchPayload,function()use($otherDispatchDb,$otherRegistry,$user,$combinedStaff,&$called){
+    $called++;
+    try{(new \KodPazar\Core\StaffModulePages($otherDispatchDb,$otherRegistry))->save($user,$combinedStaff,'free-fixture','read');$blocked=false;}
+    catch(PDOException $e){$blocked=(int)($e->errorInfo[1]??0)===1205;}
+    check($blocked,'concurrent permission revocation waits for authorized dispatch');
+    return ['status'=>'completed'];
+});
+check($called===1,'authorized dispatch callback executed once');
+$pageGrant->save($user,$combinedStaff,'free-fixture','read');
 try{(new \KodPazar\Modules\JobAuthorization($db,$registry))->enforce($queuedJob,'free-fixture',$manifest,json_decode($queuedJob['payload'],true));$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied,'queued job loses authority after grant revoked');
 $pageGrant->save($user,$combinedStaff,'free-fixture','execute');
-$db->execute("UPDATE jobs SET status='review' WHERE id=?",[$jobId]);
+try{(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$manifest,$dispatchPayload,function()use(&$called){$called++;return ['status'=>'completed'];});$denied=false;}
+catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
+check($denied&&$called===1,'regranted permission does not revive stale queued action');
+$db->execute("UPDATE jobs SET status='queued',claimed_at=NULL WHERE id=?",[$jobId]);
+$legacyKey=hash('sha256','legacy-fixture-action');
+$db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)",[$tenant,$connection,'warehouse_lookup',json_encode($dispatchPayload),$legacyKey]);
+$legacyJob=$db->id();
+$dispatchWorker=new Worker($db,$config);
+for($attempt=0;$attempt<100;$attempt++){
+    $states=$db->all('SELECT status FROM jobs WHERE id IN (?,?)',[$jobId,$legacyJob]);
+    if(count(array_filter($states,fn($r)=>$r['status']==='review'))===2)break;
+    if(!$dispatchWorker->runOne())break;
+}
+foreach([$jobId,$legacyJob] as $deniedJob){
+    $state=$db->one('SELECT status,error FROM jobs WHERE id=?',[$deniedJob]);
+    check($state['status']==='review'&&str_contains($state['error'],'uzak işlem başlatılmadı'),'worker blocks stale or legacy interactive job before adapter');
+    check($db->one('SELECT job_id FROM job_results WHERE job_id=?',[$deniedJob])===null,'blocked job has no adapter result');
+}
 $draft=$catalog->create($tenant,['name'=>'Cost draft fixture','sku'=>'FREE-DRAFT','price'=>'25'],true);
 check(!(bool)$db->one('SELECT active FROM products WHERE tenant_id=? AND id=?',[$tenant,$draft])['active'],'no-cost creation is inactive');
 try{(new \KodPazar\Domain\CatalogOperations($db))->active($tenant,$draft,true,(int)$user['id']);$denied=false;}catch(HttpError $e){$denied=$e->status===409;}

@@ -121,7 +121,7 @@ final class IntegrationController extends TenantContext
             $action=(string)$_POST['action'];
             if($action==='connection-update')$settings->update($this->tenant,$id,$connection,(string)$_POST['name'],$_POST['fields']??[]);
             elseif($action==='connection-toggle')$settings->toggle($this->tenant,$id,$connection,($_POST['enabled']??'')==='1');
-            else $actions->queue($this->tenant,$id,$connection,(string)$_POST['operation'],$_POST['values']??[]);
+            else $actions->queue($this->tenant,$id,$connection,(string)$_POST['operation'],$_POST['values']??[],null,$this->user,'@integration');
             Audit::record($this->db,$this->user,$action,$id);
             $_SESSION['flash']='İşlem kaydedildi.';
             View::redirect('integration:'.$id);

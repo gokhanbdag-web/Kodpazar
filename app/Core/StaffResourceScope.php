@@ -44,6 +44,7 @@ final class StaffResourceScope
             if($before===null&&$after===null)return;
             if($after===null)$this->db->execute('DELETE FROM staff_resource_scopes WHERE tenant_id=? AND user_id=?',[$tenant,$user]);
             else $this->db->execute('INSERT INTO staff_resource_scopes(tenant_id,user_id,scope_json) VALUES(?,?,?) ON DUPLICATE KEY UPDATE scope_json=VALUES(scope_json)',[$tenant,$user,json_encode($after,JSON_THROW_ON_ERROR)]);
+            (new ModuleActorRevision($this->db))->bump($tenant,$user);
             Audit::record($this->db,$actor,'staff.resource_scope','Personel #'.$user.' / '.json_encode($before,JSON_THROW_ON_ERROR).' → '.json_encode($after,JSON_THROW_ON_ERROR));
         });
     }
