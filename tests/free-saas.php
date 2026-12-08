@@ -384,4 +384,46 @@ check($allocationService->available($tenant,$allocationVariant,$allocationWareho
 try{$allocationService->save($tenant,$allocationVariant,$allocationWarehouse,$connection,1,$combinedUser,$registry);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied,'personnel cannot assign store stock');
 file_put_contents($storage.'/allocation-browser-fixture',json_encode(['variant'=>$allocationVariant,'warehouse'=>$allocationWarehouse,'connection'=>$connection]),LOCK_EX);
+// Session 3: scoped catalog and safe import/duplicate fixtures, after prior worker tests.
+$catalogScope=new \KodPazar\Domain\ScopedCatalog($db);
+$detail=$catalogScope->detail($tenant,$product,$combinedScope);
+check($detail['product']['id']===$product&&!array_key_exists('cost',$detail['product']),'scoped product detail contains no cost');
+$catalog->addVariant($tenant,$product,['sku'=>'HIDDEN-DEPOT-VARIANT','barcode'=>'HIDDEN-BARCODE-947','price'=>'22','attributes'=>'{"fixture":"hidden"}']);
+$hiddenVariant=(int)$db->one("SELECT id FROM variants WHERE tenant_id=? AND sku='HIDDEN-DEPOT-VARIANT'",[$tenant])['id'];
+(new \KodPazar\Domain\Inventory($db))->adjust($tenant,$hiddenVariant,$allocationDestination,2,'fixture');
+$detail=$catalogScope->detail($tenant,$product,$combinedScope);
+check(!in_array($hiddenVariant,array_map('intval',array_column($detail['variants'],'id')),true),'scope omits other depot variant');
+check((new \KodPazar\Domain\CatalogOperations($db))->search($tenant,['q'=>'HIDDEN-BARCODE-947'],$combinedScope)===[],'hidden barcode cannot disclose product membership');
+try{$catalogScope->detail($tenant,$draft,$combinedScope);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'direct unassigned product detail denied');
+$draftCopy=(new \KodPazar\Domain\BulkCatalog($db,$config))->duplicate($tenant,$draft,'FREE-DRAFT-COPY');
+check((bool)$db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$draftCopy]),'duplicating unapproved product preserves cost draft');
+$catalogFile=tempnam($storage,'catalog-safe-');
+$writeRows=static function(string $path,array $rows):void{$out=fopen($path,'wb');foreach($rows as $row)fputcsv($out,$row,';','"','');fclose($out);};
+$transfer=new \KodPazar\Domain\CatalogTransfer($db,$config);
+try{
+    $writeRows($catalogFile,[['sku','name','barcode','price','description'],['SAFE-IMPORT','Safe import fixture','','19','Description']]);
+    $import=$transfer->import($tenant,$catalogFile,'csv',false,false,true);
+    check($import['created']===1&&!$import['errors'],'cost-free CSV import creates draft');
+    $safeProduct=$db->one("SELECT id,active,cost FROM products WHERE tenant_id=? AND sku='SAFE-IMPORT'",[$tenant]);
+    check(!$safeProduct['active']&&(bool)$db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$safeProduct['id']]),'imported draft cannot sell before cost approval');
+    $costBefore=$db->one('SELECT cost FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])['cost'];
+    $writeRows($catalogFile,[['sku','name','barcode','price','description'],['FREE-1','Free fixture','','24','Updated']]);
+    $import=$transfer->import($tenant,$catalogFile,'csv',true,false,true);
+    check($import['updated']===1&&$db->one('SELECT cost FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])['cost']===$costBefore,'cost-free import update preserves cost');
+    $writeRows($catalogFile,[['sku','name','barcode','cost','price','description'],['FREE-1','Forged','','0','24','']]);
+    try{$transfer->import($tenant,$catalogFile,'csv',true,false,true);$denied=false;}catch(InvalidArgumentException $e){$denied=true;}
+    check($denied,'cost-bearing workbook denied on cost-free import');
+    $attrs=new \KodPazar\Domain\Attributes($db);
+    $attribute=$attrs->create($tenant,'Session 3 size',true);$value=$attrs->value($tenant,$attribute,'Large');
+    $writeRows($catalogFile,[['product_sku','sku','barcode','price','attribute_values'],['SAFE-IMPORT','SAFE-IMPORT-L','','19',json_encode([$attribute=>$value])],['SAFE-IMPORT','SAFE-IMPORT-BAD','','19',json_encode([$attribute=>2147483647])]]);
+    $import=$transfer->import($tenant,$catalogFile,'csv',false,true,true,true);
+    check($import['created']===1&&count($import['errors'])===1,'central variant import validates attribute ID and rejects invalid row');
+    $variantId=(int)$db->one("SELECT id FROM variants WHERE tenant_id=? AND sku='SAFE-IMPORT-L'",[$tenant])['id'];
+    check((int)$attrs->selected($tenant,$variantId,true)[$attribute]===$value,'central ID persisted on imported variant');
+    $writeRows($catalogFile,[['product_sku','sku','barcode','price','attribute_values'],['SAFE-IMPORT','SAFE-IMPORT-DUP','','19',json_encode([$attribute=>$value])]]);
+    $import=$transfer->import($tenant,$catalogFile,'csv',false,true,true,true);
+    check($import['created']===0&&count($import['errors'])===1,'duplicate managed combination rejected');
+}finally{unlink($catalogFile);}
+file_put_contents($storage.'/scoped-catalog-browser-fixture',json_encode(['visible'=>$product,'hidden'=>$draft]),LOCK_EX);
 echo "Free SaaS integration suite passed\n";

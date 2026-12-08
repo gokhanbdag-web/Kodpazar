@@ -31,7 +31,8 @@ final class Catalog {
             if(!$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]))throw new HttpError(404,'Ürün bulunamadı.');
             $attributes=new Attributes($this->db);
             $selection=isset($input['attribute_values'])?$attributes->normalize($tenant,$product,$input['attribute_values'],true):null;
-            if($selection){$attrs=$selection['labels'];$attributes->assertUnique($tenant,$product,$attrs);}
+            if($selection)$attrs=$selection['labels'];
+            $attributes->assertUnique($tenant,$product,$attrs);
             (new \KodPazar\Core\PlanLimits($this->db))->enforce($tenant,'variants');
             $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$product,$sku,trim((string)($input['barcode']??''))?:null,json_encode($attrs,JSON_THROW_ON_ERROR),self::money($input['price'])]);
             $variantId=$this->db->id();
@@ -68,6 +69,7 @@ final class Catalog {
             }elseif($managed&&$attributes!==json_decode($previous['attributes'],true,512,JSON_THROW_ON_ERROR)){
                 throw new HttpError(422,'Merkezi nitelikler ürün ekranından değiştirilmelidir.');
             }
+            $service->assertUnique($tenant,$product,$attributes,$variant);
             $this->db->execute(
                 'UPDATE variants SET sku=?,barcode=?,attributes=?,price=? WHERE tenant_id=? AND product_id=? AND id=?',
                 [$sku, $barcode ?: null, json_encode($attributes, JSON_THROW_ON_ERROR), self::money($input['price']), $tenant, $product, $variant]
@@ -84,9 +86,16 @@ final class Catalog {
     public function update(int $tenant,int $id,array $input,?int $actor=null,bool $preserveCost=false): void {
         $name=trim((string)$input['name']);if($name===''||strlen($name)>240) throw new \InvalidArgumentException('Ürün adı zorunlu.');
         $this->db->transaction(function()use($name,$input,$tenant,$id,$actor,$preserveCost){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $before=$this->db->one('SELECT name,description,category_id,brand_id,cost,price FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$before)throw new HttpError(404,'Ürün bulunamadı.');
             $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,DescriptionMarkup::sanitize((string)$input['description']),(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$preserveCost?$before['cost']:self::money($input['cost']),self::money($input['price']),$tenant,$id]);
+            $newCategory=(int)($input['category_id']??0)?:null;
+            if((int)$before['category_id']!==(int)$newCategory){
+                $attributes=new Attributes($this->db);
+                $attributes->normalize($tenant,$id,$attributes->selected($tenant,$id),false);
+                foreach($this->db->all('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$id]) as $variant)$attributes->normalize($tenant,$id,$attributes->selected($tenant,(int)$variant['id'],true),true);
+            }
             if(!$preserveCost)$this->db->execute('DELETE FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$id]);
             if(isset($input['specs']))(new ProductSpecs($this->db))->save($tenant,$id,$input['specs']);
             (new SyncQueue($this->db))->forProduct($tenant,$id,'sync_price');

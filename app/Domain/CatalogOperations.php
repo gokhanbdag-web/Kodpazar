@@ -10,14 +10,15 @@ final class CatalogOperations
 
     public function search(int $tenant,array $filters,?array $scope=null): array
     {
-        $sql='SELECT p.*,c.name category,b.name brand,(SELECT COUNT(*) FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id) variant_count FROM products p LEFT JOIN categories c ON c.tenant_id=p.tenant_id AND c.id=p.category_id LEFT JOIN brands b ON b.tenant_id=p.tenant_id AND b.id=p.brand_id WHERE p.tenant_id=?';
+        $sql='SELECT p.*,EXISTS(SELECT 1 FROM catalog_cost_drafts d WHERE d.tenant_id=p.tenant_id AND d.product_id=p.id) cost_pending,c.name category,b.name brand,(SELECT COUNT(*) FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id) variant_count FROM products p LEFT JOIN categories c ON c.tenant_id=p.tenant_id AND c.id=p.category_id LEFT JOIN brands b ON b.tenant_id=p.tenant_id AND b.id=p.brand_id WHERE p.tenant_id=?';
         $args=[$tenant];
         [$resourceWhere,$resourceArgs]=CatalogResourceFilter::condition($filters,$scope);$sql.=$resourceWhere;$args=array_merge($args,$resourceArgs);
         $q=trim((string)($filters['q']??''));
         if($q!==''){
             $q='%'.substr($q,0,150).'%';
-            $sql.=' AND (p.sku LIKE ? OR p.name LIKE ? OR EXISTS(SELECT 1 FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id AND (v.sku LIKE ? OR v.barcode LIKE ?)))';
-            array_push($args,$q,$q,$q,$q);
+            [$variantWhere,$variantArgs]=CatalogResourceFilter::variantCondition($filters,$scope);
+            $sql.=' AND (p.sku LIKE ? OR p.name LIKE ? OR EXISTS(SELECT 1 FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id AND (v.sku LIKE ? OR v.barcode LIKE ?)'.$variantWhere.'))';
+            array_push($args,$q,$q,$q,$q,...$variantArgs);
         }
         foreach(['category_id','brand_id'] as $field)if((int)($filters[$field]??0)>0){$sql.=" AND p.$field=?";$args[]=(int)$filters[$field];}
         if(in_array($filters['active']??'',['0','1'],true)){$sql.=' AND p.active=?';$args[]=(int)$filters['active'];}

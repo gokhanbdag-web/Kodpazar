@@ -11,6 +11,7 @@ final class BulkCatalog
 
     public static function ids(array $ids): array
     {
+        foreach($ids as $id)if(!is_int($id)&&(!is_string($id)||!preg_match('/^[1-9][0-9]*$/D',$id)||(string)(int)$id!==$id))throw new \InvalidArgumentException('Geçersiz kayıt kimliği.');
         $ids=array_values(array_unique(array_map('intval',$ids)));
         if(!$ids||count($ids)>50||min($ids)<1)throw new \InvalidArgumentException('1–50 geçerli ürün seçin.');
         sort($ids);
@@ -55,7 +56,8 @@ final class BulkCatalog
             $catalog=new Catalog($this->db,$this->config);
             $specs=new ProductSpecs($this->db);
             $attrs=new Attributes($this->db);
-            $id=$catalog->create($tenant,['sku'=>$sku,'name'=>$p['name'],'description'=>$p['description'],'cost'=>$p['cost'],'price'=>$p['price'],'category_id'=>$p['category_id'],'brand_id'=>$p['brand_id'],'specs'=>$specs->read($tenant,$source)]);
+            $draft=(bool)$this->db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$source]);
+            $id=$catalog->create($tenant,['sku'=>$sku,'name'=>$p['name'],'description'=>$p['description'],'cost'=>$p['cost'],'price'=>$p['price'],'category_id'=>$p['category_id'],'brand_id'=>$p['brand_id'],'specs'=>$specs->read($tenant,$source)],$draft);
             $attrs->saveProduct($tenant,$id,$attrs->selected($tenant,$source));
             $base=(int)$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$id])['id'];
             $rows=$this->db->all('SELECT v.*,c.cost variant_cost FROM variants v LEFT JOIN variant_costs c ON c.tenant_id=v.tenant_id AND c.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=? ORDER BY v.id',[$tenant,$source]);

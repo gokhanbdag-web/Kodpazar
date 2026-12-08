@@ -8,7 +8,7 @@ final class Publishing {
     public function queue(int $tenant,int $product,array $targets,array $prices=[]): int {
         if(!$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])) throw new HttpError(404,'Ürün bulunamadı.');
         $allowed=[];foreach($this->registry->connections($tenant,'marketplace') as $c)if(in_array('publish_product',$c['capabilities'],true))$allowed[(int)$c['id']]=$c;
-        $targets=array_unique(array_map('intval',$targets));foreach($targets as $id)if(!isset($allowed[$id])) throw new HttpError(403,'Bu mağazada yayınlama yapılamaz.');
+        $targets=BulkCatalog::ids($targets);foreach($targets as $id)if(!isset($allowed[$id])) throw new HttpError(403,'Bu mağazada yayınlama yapılamaz.');
         return $this->db->transaction(function()use($tenant,$product,$targets,$prices){
             $current=$this->db->one('SELECT active FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]);
             if(!$current||!$current['active'])throw new HttpError(409,'Pasif ürün yayınlanamaz.');
