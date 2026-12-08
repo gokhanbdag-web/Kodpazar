@@ -41,7 +41,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Kategori, marka, depo oluşturma/ad değiştirme | Kodlandı | Bağlı kaydı olmayan kayıtlar güvenle silinir; kategori ağacı, üst kategori, döngü/derinlik ve firma sınırı |
 | Ürün görselleri ve dosya yönetimi | Kodlandı | Özel depoda JPEG/PNG/WebP, varyasyon, sıra, silme; sağlayıcı aktarım sözleşmesi |
 | Toplu ürün içe/dışa aktarma | Kodlandı | CSV ve gerçek XLSX ürün/varyasyon oluşturma/güncelleme, satır hata raporu, formül ve makro reddi |
-| Kategori/marka/nitelik/değer eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma; otomatik uzak kategori keşfi henüz yok |
+| Kategori/marka/nitelik/değer eşleştirme | Kodlandı | Aktif mağaza bazında manuel kayıt/güncelleme/kaldırma, sayfalı uzak kategori/marka keşfi ve eski eşleştirme temizliği; Core fixture kabulü 36/36 |
 | Depo bazlı stok ve hareket kayıtları | Kodlandı | Transaction ve satır kilidi; fiziksel sayım, kritik stok ve güvenlik stoğu, gönderici adresi, öncelik bazlı depo seçimi; bildirim ve hasarlı stok açık |
 | Depolar arası transfer | Kodlandı | Stok düşme/artma tek transaction |
 | Stok rezervasyonu | Kodlandı | Manuel rezervasyon, sipariş bazlı rezervasyon, ödeme/iptal ve manuel serbest bırakmada sipariş rezervasyonu koruması |
@@ -53,15 +53,15 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Stok/fiyat değişimlerinin otomatik dış senkronizasyonu | Kısmi | Aktif yayımlanmış listelere transaction içinde sync_stock/sync_price işi; modül aktivasyonu, abonelik yenilemesi ve paket yetki değişiminde resync; uzak API doğrulaması modül aşamasında |
 | Merkezi ürün → çoklu mağaza yayın kuyruğu | Kodlandı | Etkin marketplace modülü, fiyat override, bağımsız işler |
 | Uzak listeleme yaşam döngüsü ve kanal içeriği | Kodlandı | Mağaza başlık/açıklama/varyasyon fiyatı, durum sorgusu, güncelleme, satışa kapatma/açma; doğrulanan adaptör sonucu ve açık iş engeli; toplu yayın ve fiyat kuralları açık |
-| Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Kısmi | Sayfalı normalize aktarım kuyruğu, firma izolasyonlu inceleme ve SKU/depo eşleştirme; yeni ürün varyasyon aktarımı ve mevcut SKU kontrolü, kesin eşleşen bekleyen siparişin ödeme/iptal senkronizasyonu; ödenmiş iptal/iade ve uzak sağlayıcı testi açık |
+| Pazaryerinden ürün/sipariş içe alma ve durum senkronizasyonu | Core doğrulandı; canlı sağlayıcı aşaması ayrı | Sayfalı normalize aktarım kuyruğu, firma izolasyonlu inceleme ve SKU/depo eşleştirme; yeni ürün varyasyon aktarımı ve mevcut SKU kontrolü, kesin eşleşen bekleyen siparişin ödeme/iptal senkronizasyonu; uzak iade talebi fiziksel kabulden ayrı, ödenmiş iptal/para hareketleri doğrulanmış finans ve stok teyidine bağlı; canlı sağlayıcı testi ayrı |
 | Modül manifest doğrulama ve uyumluluk | Yerel test | Kimlik, giriş noktası, min core/PHP |
 | İmzalı ZIP yükleme, güvenli path, boyut kontrolü | Kodlandı | Path birim testleri, imzalı ZIP yükleme ve sürüm geri alma MySQL fixture testleri |
 | Modül global ve firma aktivasyonları | Kodlandı | Paket izinleri dahil |
-| Modül güncelleme ve kaldırma | Kısmi | İmzalı sürüm geçmişi, pasifken rollback ve dosya kaldırma; şifreli bağlantı verisi için atomik sürüm migration ve rollback sözleşmesi mevcut |
+| Modül güncelleme ve kaldırma | Core doğrulandı | İmzalı sürüm geçmişi, pasifken rollback, dosya kaldırma, ortak yaşam döngüsü kilidi, şifreli state migration/rollback; etkin olmayan modül rotası erişilemez; Core kabulü 36/36 |
 | Kurulmamış/pasif modülün menü/ayar ve dashboard'da gizlenmesi | Yerel test / Kodlandı | Registry filtreleri, firma bazlı aktivasyon ve kaldırma MySQL testleri; ürün listeleme ekranında aktif bağlantı filtresi |
 | Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Şifreli oluşturma/düzenleme, aktif-pasif, desteklenirse test_connection işi; gerçek sağlayıcı testi modül aşamasında |
-| Merkezi e-belge iş kuyruğu ve kayıt | Kısmi | Müşteri/vergi/adres ve satır KDV verileri payload'da; durum sorgulama ve iptal sözleşmesi mevcut; sağlayıcı UBL/PDF arşivi, yetkili indirme; mükellef sorgusu ve gerçek yasal doğrulama modüle bağlı |
-| Merkezi kargo iş kuyruğu ve kayıt | Kısmi | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; takip numarası, durum sorgusu ve iptal sözleşmesi; sağlayıcı PDF/PNG etiket arşivi; onaylı iade talebine ayrı gönderi, iade deposu, takip/iptal ve etiket sözleşmesi |
+| Merkezi e-belge iş kuyruğu ve kayıt | Core doğrulandı; canlı sağlayıcı aşaması ayrı | Müşteri/vergi/adres ve satır KDV verileri payload'da; durum sorgulama ve iptal sözleşmesi mevcut; sağlayıcı UBL/PDF arşivi, yetkili indirme, sayfalama, itiraz/durum, pazaryerine fatura iletimi, iade belgesi finans referansı ve doğrulanmış uygulanmamış işlem yeniden açma; mükellef sorgusu ve gerçek yasal doğrulama modüle bağlı |
+| Merkezi kargo iş kuyruğu ve kayıt | Core doğrulandı; canlı sağlayıcı aşaması ayrı | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; takip numarası, durum sorgusu ve iptal sözleşmesi; sağlayıcı PDF/PNG etiket arşivi; onaylı iade talebine ayrı gönderi, iade deposu, takip/iptal ve etiket sözleşmesi; fiyat teklifi, takip olayları, gerçek taşıma süresi ve belgelenmiş maliyet mutabakatı Core fixture ile doğrulandı |
 | Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu, gerçek sipariş ve modül ölçütü MySQL testleri |
 | Dinamik modül dashboard kartları | Kodlandı | Bağlantı, iş, hata, manifest tanımlı sum/latest ölçütler; yalnız etkin ve yetkili modüller |
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, maliyet, komisyon/kargo, katkı; manuel sipariş hakediş/vade/doğrulama/fark, genel giderler, ürün/varyasyon/kategori/marka raporu ve stok değerlemesi; sağlayıcı kaynaklı otomatik hakediş, parçalı hakediş, mağaza finansı ve maliyet dağıtımı açık |
@@ -81,7 +81,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
 | Modül SDK | Kısmi | Manifest, adaptör, dinamik doğrulamalı işlem formları, ayrı menü/rota ve rapor sayfası (günlük metrik grafikleri), şifreli state migration/rollback; bağımlılıklar ve özel personel izinleri açık |
 | Modül zamanlanmış sorguları | Kodlandı | Bağlantı bazlı 5–10080 dakika, test/ürün/sipariş sorguları, aktif/yetkili bağlantı kontrolü; CLI worker çalıştırılması gerekli |
-| CI ve PHP 8.x uyumluluğu | Kodlandı / kısmi doğrulandı | Minimum PHP 8.0, hedef PHP 8.0, 8.1, 8.2, 8.3, 8.4 ve 8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 18 Push + 18 PR. PHP 8.0–8.5 üç modda önceki 415e33c commitinde 36/36 başarılı; yeni head ayrı doğrulanır |
+| CI ve PHP 8.x uyumluluğu | CI doğrulandı | PHP 8.0–8.5 × kişisel, paketli SaaS, ücretsiz SaaS; caeb1ef kod commit'inde 18 Push + 18 PR, 36/36 başarılı; yeni kod head'i ayrıca doğrulanır |
 | Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
@@ -315,17 +315,17 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 
 ## Core bitirme planı — 15 oturum
 
-Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hataları giderir, ilgili iş grubunu geliştirir ve yeni CI çalışmasını doğrular. Bir önceki oturumun henüz sonuçlanmamış CI kontrolleri sonraki oturuma devredilir. Tamamlanmamış özellikler açık kalır; 15 oturum hedef olup garanti değildir. Main birleştirme ve sağlayıcı modülleri nihai Core kabulünden önce yasak.
+Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hataları giderir, ilgili iş grubunun bütün Core kabul kriterlerini geliştirir ve yeni CI çalışmasını doğrular. Bir oturumun eksik Core özellikleri veya sonuçlanmamış CI kontrolleri sonraki oturuma devredilemez. Kapsam ve 36/36 kabulü tamamlanmadan sonraki oturum başlatılmaz. Gerçek dış sağlayıcı erişimine bağımlı doğrulamalar sağlayıcı aşamasına, önceden planlanmış genel kalite/görsel kabul işleri 13–15. oturumlara aittir. Main birleştirme ve sağlayıcı modülleri nihai Core kabulünden önce yasak.
 
 | Oturum | Kapsam | Durum |
 |---|---|---|
 | 1 | Önceki CI, kimlik ve eşzamanlı yetkilendirme | Doğrulandı: 36/36 |
 | 2 | Münhasır mağaza stok tahsisi, rezervasyon, fazla satış | Doğrulandı: 36/36 |
 | 3 | Katalog, varyasyon ve personel kapsamı | Doğrulandı: 36/36 |
-| 4 | Sipariş, parçalı gönderi, iptal, iade | Kodlandı; yeni CI bekleniyor |
-| 5 | E-belge ortak altyapısı | Kısmi kodlandı; CI bekleniyor |
-| 6 | Kargo, maliyet, teslimat ve mutabakat | Kısmi kodlandı; CI bekleniyor |
-| 7 | Pazaryeri ortak altyapısı ve SDK | Kısmi kodlandı; CI bekleniyor |
+| 4 | Sipariş, parçalı gönderi, iptal, iade | Core kabul edildi: 36/36 (caeb1ef) |
+| 5 | E-belge ortak altyapısı | Core kabul edildi: 36/36 (caeb1ef) |
+| 6 | Kargo, maliyet, teslimat ve mutabakat | Core kabul edildi: 36/36 (caeb1ef) |
+| 7 | Pazaryeri ortak altyapısı ve SDK | Core kabul edildi: 36/36 (caeb1ef) |
 | 8 | SaaS satın alma sonrası hesap aktivasyonu, paket değişikliği, oransal ücret, abonelik | Planlandı |
 | 9 | SaaS gelir ve finans analizleri | Planlandı |
 | 10 | Dashboard, PDF, grafik, bildirim | Planlandı |
@@ -385,3 +385,7 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Oturum 7 ortak kabul genişletmesi: varsayılan manuel ürün inceleme, açık SKU eşleştirme, opt-in otomatik sipariş/depo aktarımı, bekleyen→ödenmiş/iptal ve aynı terminal durum tekrarında tek stok hareketi, uzak iade talebi (fiziksel kabul otomatik değildir), hakediş ve tekrar tahsilat engeli. PHP 8.0 uyumlu test fixture sözdizimi. Son CI doğrulaması gerekli.
 
 - Oturum 7 SDK yetkisi: sistem işlerinde de tenant/bağlantı/modül/paket erişimleri dispatch boyunca kilitlenir ve güncel sürüm doğrulanır. Panel kaynaklı ürün/sipariş/keşif ve müşteri yanıt işleri aktör ve yetki sürümüne bağlanır; devam sayfası özgün yetkiyi korur. Aktörsüz eski soru-yanıt uzak işlemi başlatamaz. Modül state yazımı uzak çağrı sonrası sürüm değişmişse incelemeye alınır. Oturum 5: dışarıda uygulanmadığı açıkça doğrulanmış belge işlemi eski işi/audit'i koruyarak yeni kullanıcı onayı ile tekrar açılabilir; belirsiz veya sağlayıcı referansı olan işlem kör tekrarlanmaz. Yeni CI gerekli.
+
+## 1–7 oturumları — Core kapsamı kabul kaydı (9 Aralık 2026, Türkiye saati)
+
+**1–7. oturumların tanımlı Core kapsamı kabul edildi.** Son kod commit'i `caeb1ef53a9a82d2fd3d57eae636313f813fd1bb`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48177129838), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48177148246), 36/36 başarılı; PHP 8.0–8.5 × kişisel/ücretsiz SaaS/ücretli SaaS. Önceki tarihsel geliştirme notlarındaki bu oturumlara ilişkin CI bekleme ifadelerinin yerine bu kabul kaydı geçer. Kod ve kabul testleri: oturum 4 sipariş, paket, iptal, iade ve stok; oturum 5 arşiv, sayfalama, itiraz, durum, iletim, finans referansı ve işlem mutabakatı; oturum 6 teklif, takip, tam/parçalı/iade kargo, devirden teslimata doğrulanmış süre, belgelenmiş maliyet ve rapor; oturum 7 keşif, eşleştirme, soru/yanıt, kampanya, ürün/sipariş aktarımı, hakediş, yetki, SDK ve modül yaşam döngüsü. Ortak HTTP/Worker/tarayıcı kabulü her üç modelde çalışır; dar ekran işlevsel kontrolü ve ekran görüntüsü üretimi içerir, genel görsel tasarım onayı değildir. İmzalı CI fixture'ları gerçek sağlayıcı modülü, gerçek para hareketi veya yasal belge değildir. Gerçek dış sağlayıcı kabulü ve önceden planlanmış 13–15. oturumların genel güvenlik/yük/görsel kabulü kendi aşamasında yapılacaktır. 8. oturum başlayabilir; 8–15 geliştirmesi henüz tamamlanmamıştır. PR taslak kalır, main birleştirilmez.
