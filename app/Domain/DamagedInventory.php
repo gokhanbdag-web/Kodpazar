@@ -48,9 +48,9 @@ final class DamagedInventory
         });
     }
 
-    public function receiveReturn(int $tenant,int $request,int $variant,int $warehouse,int $qty): void
+    public function receiveReturn(int $tenant,int $request,int $variant,int $warehouse,int $qty,?int $actor=null): void
     {
         if($qty<1)throw new \InvalidArgumentException('Geçersiz iade adedi.');
-        $this->change($tenant,$variant,$warehouse,$qty,'return-request:'.$request);
+        $this->change($tenant,$variant,$warehouse,$qty,'return-request:'.$request,'damage_return',$actor);
     }
 }

@@ -156,3 +156,6 @@ check(\KodPazar\Core\AuditChanges::diff('stock_reservation',['reserved'=>1],['re
 
 check(\KodPazar\Core\AuditChanges::diff('damage_quarantine',['damaged_quantity'=>0],['damaged_quantity'=>1])===['damaged_quantity'=>['before'=>'0','after'=>'1']],'damaged quantity audit allowlist');
 check(\KodPazar\Core\AuditChanges::diff('timed_reservation_expiry',['active'=>1],['active'=>0,'secret'=>'ignored'])===['active'=>['before'=>'1','after'=>'0']],'system timed expiration audit allowlist');
+
+check(\KodPazar\Core\AuditChanges::diff('return_request',['status'=>'approved'],['status'=>'received','description'=>'private note'])===['status'=>['before'=>'approved','after'=>'received']],'return request audit excludes free text');
+check(\KodPazar\Core\AuditChanges::diff('order_refund',[],['refund_amount'=>'2.00','reference'=>'private'])===['refund_amount'=>['before'=>null,'after'=>'2.00']],'refund audit excludes external reference');

@@ -235,6 +235,7 @@ $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?
 $before=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity'];
 $returnId=$returnService->record(1,$a,$item,1,true,'fixture-return');
 check($returnId===$returnService->record(1,$a,$item,1,true,'fixture-return'),'return idempotent');
+check(count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.order_refund']))===1&&count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.return_restock']))===1,'idempotent refund does not repeat audit or sellable restock');
 $invoiceRefs=new \KodPazar\Domain\ReturnInvoiceReferences($db);
 $invoiceRefs->link(1,$returnId,$staff,'RETURN-FIXTURE-1','ORIGINAL-FIXTURE-1','2026-01-01');
 $invoiceRefs->link(1,$returnId,$staff,'RETURN-FIXTURE-1','ORIGINAL-FIXTURE-1','2026-01-01');
@@ -359,7 +360,7 @@ check($lifecycle->rows(1,'shipping-fixture')[0]['status']==='cancelled','confirm
 $shipItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$shipOrder])['id'];
 $returnWorkflow=new \KodPazar\Domain\ReturnRequests($db);
 $returnRequest=$returnWorkflow->create(1,$shipItem,1,'wrong_item','Return shipping fixture');
-$returnWorkflow->advance(1,$returnRequest,(int)$userId,'approve',false);
+$returnWorkflow->advance(1,$returnRequest,(int)$tariffActor['id'],'approve',false);
 (new \KodPazar\Domain\WarehouseOperations($db))->save(1,1,['name'=>'A','address'=>'Return address','city'=>'Izmir','phone'=>'123']);
 $returnShipments=new \KodPazar\Domain\ReturnShipments($db,$registry);
 $returnShipment=$returnShipments->create(1,'shipping-fixture',$shipAccount,$returnRequest,1);
@@ -370,7 +371,7 @@ $returnShipments->queue(1,'shipping-fixture',$returnShipment,'return_shipment_st
 while($worker->runOne()){}
 check($returnShipments->rows(1,'shipping-fixture')[0]['status']==='delivered','return shipment status independently recorded');
 check($returnWorkflow->rows(1)[0]['status']==='approved','carrier delivery does not imply physical stock receipt');
-$returnWorkflow->advance(1,$returnRequest,(int)$userId,'reject',false);
+$returnWorkflow->advance(1,$returnRequest,(int)$tariffActor['id'],'reject',false);
 $rules=new \KodPazar\Domain\FulfillmentRules($db,$registry);
 $rules->save(1,'manual',$shipAccount,'shipment',true);
 $ruleOrder=$orders->recordMany(1,'manual','AUTO-SHIP-1',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20']],['customer_name'=>'Auto ship','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District','shipping_desi'=>'1'],'paid');
@@ -864,12 +865,22 @@ try{$orderOps->detail(1,$allocatedOrder);$denied=false;}catch(Throwable $e){$den
 check($denied,'order detail isolated');
 $returnRequests=new \KodPazar\Domain\ReturnRequests($db);
 $allocatedItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=2 AND order_id=?',[$allocatedOrder])['id'];
-$requestId=$returnRequests->create(2,$allocatedItem,1,'damaged','Fixture damage');
+$requestId=$returnRequests->create(2,$allocatedItem,1,'damaged','Fixture damage',$warehouseActor);
 try{$returnRequests->create(2,$allocatedItem,1,'other','Duplicate');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'open return request reserves return quantity');
-$returnRequests->advance(2,$requestId,$opsUser,'approve',false);
-$returnRequests->advance(2,$requestId,$opsUser,'receive',false);
-$returnRequests->advance(2,$requestId,$opsUser,'complete',false,'attr-return-fixture');
+$returnRequests->advance(2,$requestId,$warehouseActor,'approve',false);
+try{$returnRequests->advance(2,$requestId,$userId,'receive',false);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&$returnRequests->rows(2)[0]['status']==='approved'&&!\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.damage_return']),'invalid return actor leaves receipt and damage history unchanged');
+$returnRequests->advance(2,$requestId,$warehouseActor,'receive',false);
+$returnRequests->advance(2,$requestId,$warehouseActor,'complete',false,'attr-return-fixture');
+$requestAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.return_request']);
+check(count($requestAudits)===4&&array_column($requestAudits,'email')===array_fill(0,4,'other@example.invalid'),'all four return stages attributed');
+check(auditPair(json_decode($requestAudits[0]['changes'],true)['status'],'received','completed')&&auditPair(json_decode($requestAudits[3]['changes'],true)['status'],null,'requested')&&!str_contains(json_encode($requestAudits),'Fixture damage'),'return history preserves status without private description');
+$receivedDamageAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.damage_return']);
+check(count($receivedDamageAudit)===1&&auditPair(json_decode($receivedDamageAudit[0]['changes'],true)['damaged_quantity'],'0','1')&&$receivedDamageAudit[0]['email']==='other@example.invalid','damaged return receipt audit');
+$refundAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_refund'])[0];
+check(auditPair(json_decode($refundAudit['changes'],true)['refund_amount'],null,'12.00')&&$refundAudit['email']==='other@example.invalid'&&!str_contains($refundAudit['changes'],'attr-return-fixture'),'confirmed refund amount audited without reference');
+check(!array_filter(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.return_request']),static fn($row)=>(int)$row['entity_id']===$requestId),'return request audit tenant isolated');
 check($returnRequests->rows(2)[0]['status']==='completed','return workflow recorded');
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===7,'damaged return does not increase sellable stock');
 $expenses=new \KodPazar\Domain\Expenses($db);

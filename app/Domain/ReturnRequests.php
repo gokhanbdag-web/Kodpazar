@@ -14,10 +14,10 @@ final class ReturnRequests
         return $this->db->all('SELECT r.*,o.external_id,v.sku,COALESCE(rv.invoice_number,ref.invoice_number) invoice_number,COALESCE(rv.original_invoice_number,ref.original_invoice_number) original_invoice_number,COALESCE(rv.issued_on,ref.issued_on) issued_on,COALESCE(rv.id,0) invoice_revision_id,COALESCE(rv.action,\'link\') invoice_revision_action FROM return_requests r LEFT JOIN return_invoice_refs ref ON ref.return_id=r.resolution_id LEFT JOIN return_invoice_ref_revisions rv ON rv.id=(SELECT MAX(h.id) FROM return_invoice_ref_revisions h WHERE h.return_id=ref.return_id) JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id JOIN order_items i ON i.tenant_id=r.tenant_id AND i.id=r.item_id JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE r.tenant_id=? ORDER BY r.id DESC LIMIT 200',[$tenant]);
     }
 
-    public function create(int $tenant,int $item,int $quantity,string $reason,string $description): int
+    public function create(int $tenant,int $item,int $quantity,string $reason,string $description,?int $actor=null): int
     {
         if($quantity<1||!isset(self::REASONS[$reason])||strlen($description)>2000)throw new \InvalidArgumentException('Geçersiz iade talebi.');
-        return $this->db->transaction(function()use($tenant,$item,$quantity,$reason,$description){
+        return $this->db->transaction(function()use($tenant,$item,$quantity,$reason,$description,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $line=$this->db->one("SELECT i.order_id,i.quantity FROM order_items i JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.order_id WHERE i.tenant_id=? AND i.id=? AND o.status='paid' FOR UPDATE",[$tenant,$item]);
             if(!$line)throw new HttpError(404,'Ödenmiş sipariş kalemi bulunamadı.');
@@ -26,6 +26,7 @@ final class ReturnRequests
             if($returned+$pending+$quantity>(int)$line['quantity'])throw new HttpError(409,'İade adedi siparişin kalan adedini aşıyor.');
             $this->db->execute('INSERT INTO return_requests(tenant_id,order_id,item_id,quantity,reason,description) VALUES(?,?,?,?,?,?)',[$tenant,$line['order_id'],$item,$quantity,$reason,$description]);
             $id=$this->db->id();
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'return_request',$id,[],['status'=>'requested','quantity'=>$quantity,'reason'=>$reason],['order_id'=>(int)$line['order_id'],'item_id'=>$item]);
             (new Events($this->db))->emit($tenant,'return.requested',['order_id'=>(int)$line['order_id'],'request_id'=>$id]);
             return $id;
         });
@@ -42,11 +43,13 @@ final class ReturnRequests
             if($next==='received'&&!$restock){
                 $line=$this->db->one('SELECT i.variant_id,d.warehouse_id FROM order_items i JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.item_id=i.id AND d.order_id=i.order_id WHERE i.tenant_id=? AND i.id=? AND i.order_id=?',[$tenant,$r['item_id'],$r['order_id']]);
                 if(!$line)throw new HttpError(409,'İade deposu bulunamadı.');
-                (new DamagedInventory($this->db))->receiveReturn($tenant,$id,(int)$line['variant_id'],(int)$line['warehouse_id'],(int)$r['quantity']);
+                (new DamagedInventory($this->db))->receiveReturn($tenant,$id,(int)$line['variant_id'],(int)$line['warehouse_id'],(int)$r['quantity'],$user);
             }
             $resolution=null;
-            if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference,$id,$amount);
+            if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference,$id,$amount,$user);
             $this->db->execute('UPDATE return_requests SET status=?,restock=?,resolution_id=? WHERE tenant_id=? AND id=?',[$next,$next==='received'?(int)$restock:$r['restock'],$resolution,$tenant,$id]);
+            $after=['status'=>$next,'quantity'=>$r['quantity'],'reason'=>$r['reason'],'restock'=>$next==='received'?(int)$restock:$r['restock'],'resolution_id'=>$resolution];
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$user,'return_request',$id,$r,$after,['order_id'=>(int)$r['order_id'],'item_id'=>(int)$r['item_id']]);
             (new OrderOperations($this->db))->history($tenant,(int)$r['order_id'],$user,'return.request',$id.' · '.$next);
         });
     }
