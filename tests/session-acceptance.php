@@ -1,0 +1,121 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'||getenv('KP_BROWSER_FIXTURE')!=='1'){http_response_code(404);exit(2);}
+require dirname(__DIR__).'/app/bootstrap.php';
+
+use KodPazar\Core\{Config,Database,Mode,PlanLimits};
+use KodPazar\Domain\{Catalog,Orders,WarehouseOperations,CarrierDeliveryTimes,CarrierTransitTimes};
+use KodPazar\Modules\{PackageManager,Registry,Worker};
+
+function checkSession(bool $ok,string $message): void
+{
+    if(!$ok)throw new RuntimeException($message);
+}
+$config=Config::read();$db=new Database($config);$registry=new Registry($db,$config);
+$mode=$argv[2]??'';$phase=$argv[1]??'';
+checkSession(in_array($mode,['personal','saas','saas-free'],true),'Unexpected test mode');
+checkSession(Mode::saas($config)===($mode!=='personal')&&Mode::packages($config)===($mode==='saas'),'Incorrect installation mode');
+$email=['personal'=>'owner@example.invalid','saas'=>'tenant@example.invalid','saas-free'=>'free@example.invalid'][$mode];
+$owner=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE email=? AND role='owner' AND active=1",[$email]);
+checkSession($owner!==null,'Acceptance owner missing');$tenant=(int)$owner['tenant_id'];
+$storage=Config::directory();$statePath=$storage.'/sessions-4-7.json';
+$manager=new PackageManager($db);
+
+if($phase==='setup'){
+    $modules=[
+        'accept-market'=>['marketplace',['discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','deliver_invoice'],['discover_categories']],
+        'accept-invoice'=>['invoice',['create_document','import_documents','dispute_document','document_exchange_status','create_return_document'],['import_documents']],
+        'accept-carrier'=>['shipping',['create_shipment','shipment_status','cancel_shipment','create_partial_shipment','partial_shipment_status','cancel_partial_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment','shipping_quote'],[]],
+    ];
+    $pair=sodium_crypto_sign_keypair();
+    // This installation is the disposable CI database and private CI storage only.
+    $priorKey=file_get_contents($storage.'/module-public.key');
+    file_put_contents($storage.'/module-public.key',base64_encode(sodium_crypto_sign_publickey($pair)),LOCK_EX);
+    if(Mode::packages($config)){
+        $plan=(int)$db->one('SELECT plan_id FROM subscriptions WHERE tenant_id=?',[$tenant])['plan_id'];
+        $db->execute('UPDATE plans SET product_limit=product_limit+10,connection_limit=connection_limit+10 WHERE id=?',[$plan]);
+        (new PlanLimits($db))->save($plan,[]);
+    }
+    $state=['tenant'=>$tenant,'email'=>$email,'modules'=>[]];
+    try{
+        foreach($modules as $id=>[$type,$caps,$paging]){
+            $path=$storage.'/'.$id.'.zip';
+            $zip=new ZipArchive();checkSession($zip->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE)===true,'Test archive open failed');
+            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>[],'auto_pagination'=>$paging],JSON_THROW_ON_ERROR));
+            $zip->addFile(__DIR__.'/fixtures/session-adapter.php','adapter.php');$zip->close();
+            $signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($path),sodium_crypto_sign_secretkey($pair)));
+            $manager->install($path,$signature);$manager->change($id,'activate');
+            if(Mode::packages($config))$db->execute('INSERT INTO plan_modules(plan_id,module_id) VALUES(?,?)',[$plan,$id]);
+            $registry->toggle($tenant,$id,true);$registry->addConnection($tenant,$id,$id.' account',[]);
+            $state['modules'][$id]=(int)$db->one('SELECT id FROM connections WHERE tenant_id=? AND module_id=?',[$tenant,$id])['id'];
+            unlink($path);
+        }
+    }finally{file_put_contents($storage.'/module-public.key',$priorKey,LOCK_EX);}
+    $db->execute("INSERT INTO categories(tenant_id,name) VALUES(?,'Acceptance local category')",[$tenant]);$category=$db->id();
+    $db->execute("INSERT INTO brands(tenant_id,name) VALUES(?,'Acceptance local brand')",[$tenant]);$brand=$db->id();
+    $catalog=new Catalog($db,$config);
+    $product=$catalog->create($tenant,['name'=>'Acceptance product','sku'=>'ACCEPT-SKU','cost'=>'10','price'=>'20','category_id'=>$category,'brand_id'=>$brand]);
+    $variant=(int)$db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$product])['id'];
+    $warehouse=(int)$db->one('SELECT id FROM warehouses WHERE tenant_id=? ORDER BY id LIMIT 1',[$tenant])['id'];
+    checkSession($warehouse>0,'Test warehouse missing');
+    $warehouses=new WarehouseOperations($db);
+    $warehouses->save($tenant,$warehouse,['name'=>'Acceptance warehouse','address'=>'Test return address','city'=>'Izmir','district'=>'Konak','phone'=>'123456']);
+    $warehouses->countStock($tenant,$variant,$warehouse,10,(int)$owner['id']);
+    $details=['customer_name'=>'Acceptance customer','customer_phone'=>'123456','tax_number'=>'1234567890','billing_address'=>'Test invoice address','shipping_address'=>'Test delivery address','shipping_city'=>'Izmir','shipping_district'=>'Konak','shipping_desi'=>'3'];
+    $orders=new Orders($db);
+    $line=['variant_id'=>$variant,'warehouse_id'=>$warehouse,'quantity'=>3,'price'=>'20','vat_rate'=>'20'];
+    $order=$orders->recordMany($tenant,'connection:'.$state['modules']['accept-market'],'ACCEPT-ORDER',[$line],$details,'paid');
+    checkSession($orders->recordMany($tenant,'connection:'.$state['modules']['accept-market'],'ACCEPT-ORDER',[$line],$details,'paid')===$order,'Duplicate order changed ID');
+    $fullOrder=$orders->recordMany($tenant,'manual','ACCEPT-FULL-ORDER',[[...$line,'quantity'=>1]],$details,'paid');
+    $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$order])['id'];
+    $state+=compact('category','brand','product','variant','warehouse','order','fullOrder','item');
+    checkSession((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$variant,$warehouse])['quantity']===6,'Paid orders must deduct stock once');
+    file_put_contents($statePath,json_encode($state,JSON_THROW_ON_ERROR),LOCK_EX);chmod($statePath,0600);
+    echo json_encode($state,JSON_THROW_ON_ERROR);exit;
+}
+
+$state=json_decode(file_get_contents($statePath),true,512,JSON_THROW_ON_ERROR);
+checkSession($state['tenant']===$tenant,'Fixture tenant mismatch');
+$m=$state['modules'];$order=$state['order'];$item=$state['item'];
+if($phase==='drain'){
+    $worker=new Worker($db,$config);
+    $n=0;while($worker->runOne()){if(++$n>1000)throw new RuntimeException('Worker drain limit');}
+    // Give the CI adapter a known valid custody interval, without sleeping.
+    foreach(['shipments','partial_shipments','return_shipments'] as $table)
+        $db->execute("UPDATE $table SET created_at=DATE_SUB(NOW(),INTERVAL 2 MINUTE) WHERE tenant_id=? AND connection_id=? AND status='completed' AND created_at>DATE_SUB(NOW(),INTERVAL 2 MINUTE)",[$tenant,$m['accept-carrier']]);
+    echo json_encode(['processed'=>$n],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='snapshot'){
+    $state['invoice']=$db->one('SELECT id,status,external_id FROM documents WHERE tenant_id=? AND connection_id=? AND order_id=?',[$tenant,$m['accept-invoice'],$order]);
+    $state['incoming']=$db->all('SELECT id,document_number FROM incoming_documents WHERE tenant_id=? AND connection_id=? ORDER BY id',[$tenant,$m['accept-invoice']]);
+    $state['exchanges']=$db->all('SELECT id,operation,state,provider_reference FROM document_exchanges WHERE tenant_id=? AND connection_id IN (?,?) ORDER BY id',[$tenant,$m['accept-invoice'],$m['accept-market']]);
+    $state['partial']=$db->one('SELECT id,status FROM partial_shipments WHERE tenant_id=? AND connection_id=? AND order_id=?',[$tenant,$m['accept-carrier'],$order]);
+    $state['full']=$db->one('SELECT id,status FROM shipments WHERE tenant_id=? AND connection_id=? AND order_id=?',[$tenant,$m['accept-carrier'],$state['fullOrder']]);
+    $state['request']=$db->one('SELECT id,status,resolution_id FROM return_requests WHERE tenant_id=? AND item_id=? ORDER BY id DESC LIMIT 1',[$tenant,$item]);
+    $state['returnShipment']=$db->one('SELECT id,status FROM return_shipments WHERE tenant_id=? AND connection_id=? AND order_id=?',[$tenant,$m['accept-carrier'],$order]);
+    $state['refund']=$db->one('SELECT r.id,r.refund_amount,f.invoice_number FROM order_returns r LEFT JOIN return_invoice_refs f ON f.return_id=r.id WHERE r.tenant_id=? AND r.order_id=?',[$tenant,$order]);
+    $state['channels']=$db->all('SELECT id,kind,external_id,local_id,payload FROM channel_records WHERE tenant_id=? AND connection_id=? ORDER BY id',[$tenant,$m['accept-market']]);
+    $state['inbound']=$db->all('SELECT id,kind,external_id,status,local_id FROM inbound_records WHERE tenant_id=? AND connection_id=? ORDER BY id',[$tenant,$m['accept-market']]);
+    $state['labels']=$db->all("SELECT id FROM fulfillment_files WHERE tenant_id=? AND connection_id=? AND record_type='partial_shipment' AND kind='label_zpl'",[$tenant,$m['accept-carrier']]);
+    $state['billed']=$db->all("SELECT id,record_kind,record_id FROM shipping_provider_observations WHERE tenant_id=? AND connection_id=? AND charge_kind='billed' ORDER BY id",[$tenant,$m['accept-carrier']]);
+    $state['stock']=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$state['variant'],$state['warehouse']])['quantity'];
+    $state['badJobs']=$db->all("SELECT operation,status,error FROM jobs WHERE tenant_id=? AND connection_id IN (?,?,?) AND status<>'done'",[$tenant,$m['accept-market'],$m['accept-invoice'],$m['accept-carrier']]);
+    echo json_encode($state,JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='verify'){
+    $from=date('Y-m-d H:i:s',time()-86400);$to=date('Y-m-d H:i:s',time()+86400);
+    $normal=(new CarrierTransitTimes($db))->summary($tenant,$m['accept-carrier'],$from,$to,false);
+    $returns=(new CarrierTransitTimes($db))->summary($tenant,$m['accept-carrier'],$from,$to,true);
+    checkSession($normal['transit_timed_packages']===2&&$returns['transit_timed_packages']===1,'Normal/return carrier transit not measured separately');
+    checkSession((new CarrierDeliveryTimes($db))->summary($tenant,$m['accept-carrier'],$from,$to,false)['carrier_timed_packages']===2,'Carrier delivery timestamp report missing');
+    checkSession((int)$db->one('SELECT COUNT(*) n FROM shipping_charge_records WHERE tenant_id=? AND connection_id=?',[$tenant,$m['accept-carrier']])['n']===3,'All three carrier costs must be verified exactly once');
+    checkSession((int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$order])['n']===1,'Document processing duplicated refund');
+    checkSession((int)$db->one('SELECT COUNT(*) n FROM document_exchanges WHERE tenant_id=? AND connection_id IN (?,?) AND state="completed"',[$tenant,$m['accept-invoice'],$m['accept-market']])['n']===3,'Document exchange results incomplete');
+    checkSession((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE tenant_id=? AND connection_id IN (?,?,?) AND status<>'done'",[$tenant,$m['accept-market'],$m['accept-invoice'],$m['accept-carrier']])['n']===0,'Acceptance jobs did not all complete');
+    echo json_encode(['passed'=>true],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='remove'){
+    foreach(array_keys($m) as $id){$registry->toggle($tenant,$id,false);$manager->change($id,'deactivate');$manager->change($id,'uninstall');}
+    echo json_encode(['removed'=>true],JSON_THROW_ON_ERROR);exit;
+}
+throw new RuntimeException('Unknown acceptance phase.');

@@ -1,0 +1,66 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'||getenv('KP_BROWSER_FIXTURE')!=='1'){http_response_code(404);exit;}
+
+// CI-only adapter. It never calls a real provider or sends money or statutory documents.
+return new class implements \KodPazar\Modules\Adapter {
+    public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey): array
+    {
+        $ubl=base64_encode('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>');
+        $cursor=$payload['cursor']??'';
+        if(isset($payload['_core_root'],$payload['_core_seen']))throw new RuntimeException('Core paging metadata leaked.');
+        switch($operation){
+            case 'create_document':
+                return ['status'=>'completed','external_id'=>'ACCEPT-ORIGINAL-'.$payload['record_id'],'files'=>['ubl'=>$ubl]];
+            case 'import_documents':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-INCOMING-'.($cursor===''?'1':'2'),'document_number'=>'ACCEPT-INVOICE-'.($cursor===''?'1':'2'),'kind'=>'e_invoice','issued_on'=>date('Y-m-d'),'gross_amount'=>'20.00','currency'=>'TRY','artifacts'=>['ubl'=>$ubl]]],'next_cursor'=>$cursor===''?'incoming-next':''];
+            case 'dispute_document':
+                return ['status'=>'pending','reference'=>'ACCEPT-DISPUTE'];
+            case 'document_exchange_status':
+                return ['status'=>'completed','reference'=>$payload['provider_reference']];
+            case 'create_return_document':
+                $r=$payload['return'];
+                return ['status'=>'completed','reference'=>'ACCEPT-RETURN-REMOTE-'.$r['id'],'artifacts'=>['ubl'=>$ubl],
+                    'return_document'=>['document_number'=>'ACCEPT-RETURN-INVOICE','original_document_number'=>$r['original_document'],'original_reference'=>$r['original_document'],'issued_on'=>date('Y-m-d'),'gross_amount'=>(string)$r['refund_amount'],'currency'=>'TRY']];
+            case 'deliver_invoice':
+                if($payload['document']['order_reference']!=='ACCEPT-ORDER'||!hash_equals($payload['artifact']['checksum'],hash('sha256',base64_decode($payload['artifact']['base64'],true))))throw new RuntimeException('Incorrect document delivery payload.');
+                return ['status'=>'completed','reference'=>'ACCEPT-DELIVER-INVOICE'];
+            case 'discover_categories':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-CAT-'.($cursor===''?'1':'2'),'name'=>'Acceptance category '.($cursor===''?'1':'2')]],'next_cursor'=>$cursor===''?'category-next':''];
+            case 'discover_brands':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-BRAND','name'=>'Acceptance brand']]];
+            case 'import_questions':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-QUESTION','question'=>'Acceptance question','status'=>'open']]];
+            case 'answer_question':
+                return ['status'=>'completed','external_id'=>$payload['external_id'],'question_status'=>'answered'];
+            case 'import_campaigns':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-CAMPAIGN','name'=>'Acceptance campaign','status'=>'active','start'=>date('Y-m-d'),'end'=>date('Y-m-d',time()+86400)]]];
+            case 'import_products':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-PRODUCT','sku'=>'ACCEPT-SKU','name'=>'Acceptance product','price'=>'20.00']]];
+            case 'import_orders':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-IMPORT-ORDER','status'=>'pending','lines'=>[['sku'=>'ACCEPT-SKU','quantity'=>1,'price'=>'20.00','vat_rate'=>'20']]]]];
+            case 'create_partial_shipment':
+                if(count($payload['items'])!==1||(int)$payload['items'][0]['shipment_quantity']!==1)throw new RuntimeException('Incorrect partial quantity.');
+                return ['status'=>'completed','external_id'=>'ACCEPT-PART-'.$payload['record_id'],'tracking_number'=>'ACCEPT-PART-TRACK','files'=>['label_zpl'=>base64_encode('^XA^FDTEST^FS^XZ')]];
+            case 'create_return_shipment':
+                if((int)$payload['return_request']['quantity']!==1)throw new RuntimeException('Incorrect return quantity.');
+                return ['status'=>'completed','external_id'=>'ACCEPT-RETURN-'.$payload['record_id'],'tracking_number'=>'ACCEPT-RETURN-TRACK'];
+            case 'create_shipment':
+                return ['status'=>'completed','external_id'=>'ACCEPT-FULL-'.$payload['record_id'],'tracking_number'=>'ACCEPT-FULL-TRACK'];
+            case 'partial_shipment_status':
+            case 'return_shipment_status':
+            case 'shipment_status':
+                $at=gmdate('Y-m-d\TH:i:s\Z');
+                return ['status'=>'delivered','shipping_observation'=>['external_id'=>$payload['external_id'],'delivered_at'=>$at,
+                    'events'=>[['reference'=>'CUSTODY-'.$payload['record_id'],'occurred_at'=>gmdate('Y-m-d\TH:i:s\Z',time()-30),'status'=>'handed_over','description'=>'Acceptance custody']],
+                    'charge'=>['kind'=>'billed','gross_amount'=>'35.00','currency'=>'TRY','invoice_reference'=>'ACCEPT-CARRIER-'.$payload['external_id'],'billed_on'=>date('Y-m-d')]]];
+            case 'shipping_quote':
+                return ['status'=>'completed','quote'=>['reference'=>'ACCEPT-QUOTE','gross_amount'=>'74.50','currency'=>'TRY','valid_until'=>gmdate('Y-m-d\TH:i:s\Z',time()+3600)]];
+            case 'cancel_partial_shipment':
+            case 'cancel_shipment':
+            case 'cancel_return_shipment':
+                return ['status'=>'cancelled'];
+        }
+        throw new RuntimeException('Unsupported acceptance operation: '.$operation);
+    }
+};

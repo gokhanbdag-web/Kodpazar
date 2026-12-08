@@ -66,3 +66,4 @@ jobs:
             sleep 1
           done
           if [ "${{ matrix.mode }}" = saas-free ]; then node tests/free-saas-browser.cjs; else node tests/browser.cjs ${{ matrix.mode }}; fi
+          node tests/session-acceptance-browser.cjs ${{ matrix.mode }}
