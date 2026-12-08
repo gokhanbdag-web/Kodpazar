@@ -417,3 +417,5 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 
 ## Oturum 10 — dashboard, grafik ve PDF (geliştirme)
 - Sunucudan doğrudan çok sayfalı PDF (işletme, yetkili satış/finans, ücretli SaaS platform), Türkçe metin ve sayfalama; 2500 satır sınırında açık filtre uyarısı. Latin/Türkçe yazı karakterleri dışı Unicode kod noktası görünür biçimde belirtilir. CI bekleniyor.
+
+- Oturum 10: kullanıcı bazlı temel/modül kartı sıralama, gizleme, genişlik ve sıfırlama; etkin yetkili modüller otomatik eklenir. Gerçek günlük ciro/sipariş/iade grafikleri ve erişilebilir veri tablosu; kısıtlı personel yalnız yetkili satış ve finans kapsamı. CI bekleniyor.

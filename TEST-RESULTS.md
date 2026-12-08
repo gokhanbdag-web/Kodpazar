@@ -197,3 +197,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `61a460dcbbcc6127bc98d2d66bc4e5fc0505a71e`: [Push 48185501008](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48185501008) 18/18, [PR 48185507592](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48185507592) 18/18; **36/36 passed, 0 failed, 0 pending**. PHP 8.0–8.5 × personal, free SaaS, paid SaaS. Historical finance acceptance, actual signed local checkout/activation/upgrade/prepaid downgrade writer-to-report tests, late renewal, export semantics and mode isolation passed. Prior session acceptance remains included. Session 9 Core accepted. No live payment-provider cash/refunds or statutory accounting claims. Subsequent documentation-only closure commit is separately checked.
 
 - `5dc23c036006e27cdc6c5c3155d4539eadf10810`: [Push 48186815204](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48186815204) 18/18, [PR 48186829336](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48186829336) 18/18 = 36/36. Session 10 PDF implementation needs separate CI.
+
+- Session 10 dashboard personalization and role-scoped charts added; current matrix pending.

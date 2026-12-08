@@ -1,0 +1,7 @@
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V;
+$max=max(1,...array_map(static fn($r)=>(float)$r[$key],$chartRows));$sum=array_sum(array_column($chartRows,$key));$step=740/max(1,count($chartRows));$bar=max(.5,min(25,$step*.75));?>
+<section class="panel h-100"><h2><?=V::e($item['name'])?></h2><p class="text-secondary small">Toplam: <strong data-chart-total="<?=V::e($key)?>"><?=V::e(number_format($sum,$unit==='adet'?0:2,'.',''))?></strong> <?=V::e($unit)?></p>
+<?php if($sum==0):?><div class="empty-state">Bu dönemde kayıt yok.</div><?php else:?><svg class="sales-chart text-primary" viewBox="0 0 800 240" role="img" aria-label="<?=V::e($item['name'])?>">
+<?php foreach([40,100,160,220] as $y):?><path class="grid-line" d="M20 <?=$y?> H780"/><?php endforeach;?>
+<?php foreach($chartRows as $i=>$r):$height=180*max(0,(float)$r[$key])/$max;?><rect fill="currentColor" x="<?=V::e(20+$step*$i+($step-$bar)/2)?>" y="<?=V::e(220-$height)?>" width="<?=V::e($bar)?>" height="<?=V::e($height)?>"><title><?=V::e($r['day'].' · '.$r[$key].' '.$unit)?></title></rect><?php endforeach;?></svg><?php endif;?>
+<details><summary>Günlük değerler</summary><div class="table-responsive"><table class="table"><thead><tr><th>Tarih</th><th><?=V::e($unit)?></th></tr></thead><tbody><?php foreach($chartRows as $r):?><tr><td><?=V::e($r['day'])?></td><td><?=V::e($r[$key])?></td></tr><?php endforeach;?></tbody></table></div></details></section>

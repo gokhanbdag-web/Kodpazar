@@ -12,14 +12,20 @@ final class TenantController extends TenantContext
             $recovery=in_array($route,['billing','subscription','support','announcements'],true);
             if(!$recovery&&($access==='blocked'||($access==='grace'&&$post)))throw new HttpError(403,'Abonelik süresi doldu. Yenileme gerekli.');
         }
-        if(!\KodPazar\Core\StaffResourceScope::route($this->user,$route,$post))throw new HttpError(403,'Kaynak kapsamı dışında.');
+        if(!\KodPazar\Core\StaffResourceScope::route($this->user,$route,$post&&!($route==='dashboard'&&in_array($_POST['action']??'',['dashboard-layout','dashboard-reset'],true))))throw new HttpError(403,'Kaynak kapsamı dışında.');
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($db,$this->config,$this->user,$this->menu,$route,$post);return;}
-        \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&($_POST['action']??'')==='dashboard-layout')&&$route!=='notifications');
+        \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&in_array($_POST['action']??'',['dashboard-layout','dashboard-reset'],true))&&$route!=='notifications');
         if($post&&Mode::packages($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
-        if($route==='dashboard'&&$post&&($_POST['action']??'')==='dashboard-layout'){
+        if($route==='dashboard'&&$post&&in_array($_POST['action']??'',['dashboard-layout','dashboard-reset'],true)){
             \KodPazar\Core\Permissions::enforce($this->user,'dashboard',false);
-            $allowed=array_column($this->registry->available($t),'id');
-            (new \KodPazar\Domain\DashboardPreferences($db))->save($t,(int)$this->user['id'],$allowed,$_POST['order']??[],$_POST['hidden']??[],$_POST['widths']??[]);
+            $components=new \KodPazar\Domain\DashboardComponents($db,$this->registry);
+            $allowed=array_column($components->items($this->user,$components->modules($t,$this->user,\KodPazar\Domain\ReportPeriod::fromQuery([]))),'id');
+            $layout=new \KodPazar\Domain\DashboardPreferences($db);
+            if($_POST['action']==='dashboard-reset')$layout->save($t,(int)$this->user['id'],$allowed,[],[]);
+            else{
+                foreach(['order','hidden','widths'] as $key)if(isset($_POST[$key])&&!is_array($_POST[$key]))throw new HttpError(422,'Geçersiz dashboard düzeni.');
+                $layout->save($t,(int)$this->user['id'],$allowed,$_POST['order']??[],$_POST['hidden']??[],$_POST['widths']??[]);
+            }
             View::redirect('dashboard');
         }
         if($route==='orders'&&!$post&&($_GET['export']??'')==='xlsx'){if(isset($this->user['resource_scope']))(new \KodPazar\Domain\ScopedOrders($db))->export($t,$this->user['resource_scope'],$_GET);else (new \KodPazar\Domain\OrderOperations($db))->export($t,$_GET);return;}
