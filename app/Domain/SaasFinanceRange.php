@@ -11,6 +11,7 @@ final class SaasFinanceRange
 
     public static function read(Database $db,array $query): self
     {
+        BillingGuard::paidMode();
         $now=new \DateTimeImmutable($db->one('SELECT NOW() stamp')['stamp']);
         $today=$now->format('Y-m-d');
         $from=$query['from']??$now->modify('first day of this month')->format('Y-m-d');

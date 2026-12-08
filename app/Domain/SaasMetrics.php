@@ -32,7 +32,7 @@ final class SaasMetrics
 
     public function collections(): array
     {
-        $start=new \DateTimeImmutable('first day of this month 00:00:00');
+        $start=(new \DateTimeImmutable($this->db->one('SELECT NOW() stamp')['stamp']))->modify('first day of this month')->setTime(0,0);
         $start=$start->modify('-11 months');
         $end=$start->modify('+12 months');
         $ledger=new SaasCashLedger($this->db);

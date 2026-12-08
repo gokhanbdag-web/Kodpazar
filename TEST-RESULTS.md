@@ -189,3 +189,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 9 finance report implementation: fresh verification required. Previous 50bb917 documentation CI is checked independently.
 
 - `50bb9179da52983e9031ecfad2c295f1b1da0c24`: [Push 48183242328](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48183242328) 18/18 and [PR 48183252426](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48183252426) 18/18 = 36/36. Session 9 historical fixtures and browser tests require their own matrix.
+
+- Session 9 additional actual billing-writer acceptance, late-renewal split and spreadsheet numeric tests require separate CI verification.

@@ -63,7 +63,7 @@ money($m['mrr'],'350.00','historical MRR');money($m['arr'],'4200.00','annual nor
 money($m['opening_mrr'],'270.00','opening MRR before upgrade');money($m['churn_rate'],'33.33','cohort churn');
 ensure((int)$m['opening_customers']===3&&(int)$m['closing_customers']===3&&(int)$m['churned']===1&&(int)$m['added']===1,'cohort counts');
 ensure((int)$m['migrated_out']===1,'package migration not churn');
-ensure((int)$m['due']===2&&(int)$m['renewed']===1,'renewals denominator');money($m['renewal_rate'],'50.00','on-time renewal');
+ensure((int)$m['due']===2&&(int)$m['renewed']===1,'renewals denominator');money($m['renewal_rate'],'50.00','on-time renewal');money($m['renewal_by_close_rate'],'50.00','renewed by cutoff');
 money($m['amount'],'1217.00','cash includes unactivated, excludes failed/pending and no double count');
 money($m['unactivated_amount'],'200.00','unactivated cash');money($m['upgrade_amount'],'40.00','prorated cash');
 ensure((int)$m['payments']===5,'five verified cash records');
@@ -89,5 +89,19 @@ foreach([['from'=>'2025-02-30','to'=>'2025-02-28'],['from'=>'2024-01-01','to'=>'
 }
 $rows=SaasFinanceExport::rows($range,$report->read($range,true));
 ensure(count($rows)>25,'full report export');
+$numeric=SaasFinanceExport::rows($range,$report->read($range,true),true);
+$moneyRow=array_values(array_filter($numeric,static fn($row)=>($row[0]??'')==='MRR (TL)'))[0];
+ensure(is_float($moneyRow[1])&&$moneyRow[1]===350.0,'XLSX metrics are numeric');
+// A late return after a paid period ended is renewed by cutoff, not on time.
+$latePlan=$plan('Session9 Late','250');$lateTenant=$tenant('Session9 late renewal');
+$period($lateTenant,$latePlan,'250','250',1,'2025-01-10 00:00:00','2025-02-10 00:00:00','2025-01-10 00:00:00','s9-late-old');
+$period($lateTenant,$latePlan,'250','250',1,'2025-02-18 00:00:00','2025-03-18 00:00:00','2025-02-18 00:00:00','s9-late-new');
+$lateRange=SaasFinanceRange::read($db,['from'=>'2025-02-01','to'=>'2025-02-28','plan_id'=>$latePlan]);
+$late=$report->read($lateRange)['current'];ensure((int)$late['due']===1&&(int)$late['renewed']===0&&(int)$late['renewed_by_close']===1,'late renewal separate from on-time');
+money($late['renewal_by_close_rate'],'100.00','late renewal by cutoff');
+// Keep browser fixtures' original unfiltered report stable.
+$db->execute('UPDATE subscription_change_history SET created_at=DATE_ADD(created_at,INTERVAL 1 YEAR),effective_at=DATE_ADD(effective_at,INTERVAL 1 YEAR) WHERE tenant_id=?',[$lateTenant]);
+$db->execute('UPDATE subscription_periods SET starts_at=DATE_ADD(starts_at,INTERVAL 1 YEAR),ends_at=DATE_ADD(ends_at,INTERVAL 1 YEAR) WHERE tenant_id=?',[$lateTenant]);
+$db->execute('UPDATE subscription_payments SET created_at=DATE_ADD(created_at,INTERVAL 1 YEAR),confirmed_at=DATE_ADD(confirmed_at,INTERVAL 1 YEAR) WHERE tenant_id=?',[$lateTenant]);
 file_put_contents(Config::directory().'/session9-fixture.json',json_encode(compact('basic','higher','a','b','c','d','isolated'),JSON_THROW_ON_ERROR));
 echo "PASS session 9 historical MRR ARR, annual/discount/upgrade, cohort churn, renewal, cash dedupe, filters and exports\n";

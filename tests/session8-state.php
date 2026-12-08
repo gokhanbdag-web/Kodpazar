@@ -57,6 +57,16 @@ if($phase==='race'){
     output(['blocked'=>true]);
 }
 $owner=$db->one('SELECT id,tenant_id FROM account_identities WHERE email=?',[$email]);$tenant=(int)($owner['tenant_id']??0);
+if($phase==='finance'){
+    ensure($mode==='saas','finance fixture paid mode');
+    $plan=(int)($argv[2]??0);
+    $scope=$plan?0:$tenant;
+    $stamp=new DateTimeImmutable($db->one('SELECT NOW() stamp')['stamp']);
+    $start=$stamp->setTime(0,0)->format('Y-m-d H:i:s');$end=$stamp->modify('+1 second')->format('Y-m-d H:i:s');
+    $cash=(new \KodPazar\Domain\SaasCashLedger($db))->totals($start,$end,$plan,$scope);
+    $contract=(new \KodPazar\Domain\SaasContractMetrics($db))->movement($start,$end,$plan,$scope);
+    output($cash+$contract);
+}
 if($phase==='snapshot'){
     $intent=$db->one('SELECT id,state,tenant_id,payment_id,amount,months,plan_id,activation_hash FROM purchase_intents WHERE email=? ORDER BY created_at DESC LIMIT 1',[$email]);
     if($intent)unset($intent['activation_hash']);

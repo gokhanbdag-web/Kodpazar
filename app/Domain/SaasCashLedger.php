@@ -16,11 +16,11 @@ final class SaasCashLedger
         return "SELECT 'payment' source,CAST(b.id AS CHAR) record_id,b.tenant_id,t.name company,b.plan_id,
             COALESCE(pt.months,1) months,b.amount,
             CASE WHEN b.status='pending' AND q.expires_at<=NOW() THEN 'expired' ELSE b.status END state,
-            CASE WHEN i.id IS NOT NULL THEN 'initial_purchase' ELSE COALESCE(q.kind,'renewal') END kind,
+            CASE WHEN EXISTS(SELECT 1 FROM purchase_intents i WHERE i.payment_id=b.id) THEN 'initial_purchase' ELSE COALESCE(q.kind,h.kind,'renewal') END kind,
             b.reference,COALESCE(b.confirmed_at,b.created_at) event_at,b.confirmed_at received_at
             FROM subscription_payments b JOIN tenants t ON t.id=b.tenant_id
             LEFT JOIN payment_terms pt ON pt.payment_id=b.id LEFT JOIN subscription_payment_quotes q ON q.payment_id=b.id
-            LEFT JOIN purchase_intents i ON i.payment_id=b.id
+            LEFT JOIN subscription_change_history h ON h.payment_id=b.id
             UNION ALL
             SELECT 'purchase',i.id,NULL,i.company,i.plan_id,i.months,i.amount,
             CASE WHEN i.state='paid' THEN 'paid_unactivated' WHEN i.state='pending' AND i.expires_at<=NOW() THEN 'expired' ELSE i.state END,
@@ -32,7 +32,7 @@ final class SaasCashLedger
     {
         $column=$cash?'received_at':'event_at';
         $sql="$column>=? AND $column<?";$args=[$start,$end];
-        if($cash)$sql.=" AND state IN ('confirmed','paid_unactivated')";
+        if($cash)$sql.=" AND state IN ('confirmed','paid_unactivated') AND amount>0";
         elseif($state!=='all'){$sql.=' AND state=?';$args[]=$state;}
         if($plan){$sql.=' AND plan_id=?';$args[]=$plan;}
         if($tenant){$sql.=' AND tenant_id=?';$args[]=$tenant;}

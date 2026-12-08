@@ -77,6 +77,7 @@ const sign=(secret,body)=>crypto.createHmac('sha256',Buffer.from(secret,'hex')).
   await event({...paid,plan_id:p.higher},409);
   await event({...paid,currency:'USD'},422);
   await event(paid);s=snap();assert.equal(s.intent.state,'paid');assert.equal(s.tenant,0);assert.equal(s.firms,setup.firms);
+  let finance=phase('finance',String(p.basic));assert.equal(Number(finance.amount),100);assert.equal(Number(finance.unactivated_amount),100);assert.equal(Number(finance.mrr),0);
   const firstCode=mailCode();await event(paid);assert.equal(mailCode(),firstCode,'replay cannot rotate activation');
   await event({...paid,amount:'99.00'},409);
   assert.ok(snap().reviews>=4,'signed mismatches are recorded for reconciliation');
@@ -89,6 +90,7 @@ const sign=(secret,body)=>crypto.createHmac('sha256',Buffer.from(secret,'hex')).
   await open('purchase-activate');await post('purchase-activate',{intent_id:intent.intent_id,code,password,confirmation:password});
   s=snap();assert.equal(s.intent.state,'activated');assert.ok(s.tenant);assert.equal(s.firms,setup.firms+1);assert.equal(s.owners,setup.owners+1);
   assert.equal(s.sub.status,'active');assert.equal(Number(s.sub.plan_id),p.basic);assert.equal(s.payments.length,1);
+  finance=phase('finance',String(p.basic));assert.equal(Number(finance.amount),100,'activation cannot double count cash');assert.equal(Number(finance.unactivated_amount),0);assert.equal(Number(finance.mrr),100);
   await open('purchase-activate');await post('purchase-activate',{intent_id:intent.intent_id,code,password,confirmation:password},422);
   // Distinct purchase failures and stale callbacks never create a tenant or owner.
   for(const status of ['failed','cancelled','expired']){
@@ -111,14 +113,17 @@ const sign=(secret,body)=>crypto.createHmac('sha256',Buffer.from(secret,'hex')).
   s=snap();let quote=s.payments.at(-1);assert.equal(quote.kind,'upgrade');assert.equal(quote.amount,'40.00');
   await event({payment_id:Number(quote.id),plan_id:p.higher,months:1,amount:'40.00',currency:'TRY',status:'paid',reference:'session8-upgrade',event_id:'session8-upgrade'});
   s=snap();assert.equal(Number(s.sub.plan_id),p.higher);assert.equal(s.sub.ends_at,end);assert.equal(s.periods[0].paid_price,'140.00');
+  finance=phase('finance');assert.equal(Number(finance.amount),140);assert.equal(Number(finance.mrr),160);
   await open('billing');await post('billing',{action:'downgrade',plan_id:String(p.lower),months:'1'});
   s=snap();assert.equal(Number(s.policy.next_plan_id),p.lower);assert.equal(Number(s.sub.plan_id),p.higher);
   await open('billing');await post('billing',{action:'request',plan_id:String(p.lower),months:'1'});
   quote=snap().payments.at(-1);assert.equal(quote.kind,'downgrade');
   await event({payment_id:Number(quote.id),plan_id:p.lower,months:1,amount:'50.00',currency:'TRY',status:'paid',reference:'session8-downgrade',event_id:'session8-downgrade'});
   s=snap();assert.equal(Number(s.sub.plan_id),p.higher);assert.equal(s.sub.ends_at,end);
+  finance=phase('finance');assert.equal(Number(finance.amount),190);assert.equal(Number(finance.mrr),160,'prepaid future downgrade is cash but not yet MRR');
   phase('advance-downgrade');await open('subscription');
   s=snap();assert.equal(Number(s.sub.plan_id),p.lower);assert.equal(s.policy.next_plan_id,null);
+  finance=phase('finance');assert.equal(Number(finance.amount),190);assert.equal(Number(finance.mrr),50,'effective downgrade changes contract MRR');
   await open('billing');await post('billing',{action:'cancel-subscription'});
   assert.equal(Number(snap().policy.cancel_at_end),1);
   await open('billing');await post('billing',{action:'request',plan_id:String(p.lower),months:'1'},409);

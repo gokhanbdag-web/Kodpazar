@@ -84,9 +84,15 @@ final class SaasContractMetrics
             JOIN subscription_payments p ON p.id=n.payment_id AND p.status='confirmed'
             JOIN payment_terms t ON t.payment_id=p.id AND t.months=n.months
             WHERE n.tenant_id=due.tenant_id AND n.starts_at=due.ends_at AND n.ends_at>n.starts_at
-            AND p.confirmed_at<=due.ends_at AND p.amount>0 AND t.quoted_price>0 AND n.months IN (1,12))),0) renewed FROM due";
-        $row=$this->db->one($sql,[$start,$end,$tenant,$tenant,$plan,$plan]);
+            AND p.confirmed_at<=due.ends_at AND p.amount>0 AND t.quoted_price>0 AND n.months IN (1,12))),0) renewed,
+            COALESCE(SUM(EXISTS(SELECT 1 FROM subscription_periods n
+            JOIN subscription_payments p ON p.id=n.payment_id AND p.status='confirmed'
+            JOIN payment_terms t ON t.payment_id=p.id AND t.months=n.months
+            WHERE n.tenant_id=due.tenant_id AND n.starts_at>=due.ends_at AND n.starts_at<? AND n.ends_at>n.starts_at
+            AND p.confirmed_at<? AND p.amount>0 AND t.quoted_price>0 AND n.months IN (1,12))),0) renewed_by_close FROM due";
+        $row=$this->db->one($sql,[$start,$end,$tenant,$tenant,$plan,$plan,$end,$end]);
         $row['renewal_rate']=self::rate((int)$row['renewed'],(int)$row['due']);
+        $row['renewal_by_close_rate']=self::rate((int)$row['renewed_by_close'],(int)$row['due']);
         return $row;
     }
 
