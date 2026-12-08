@@ -501,7 +501,18 @@ check(\KodPazar\Core\Permissions::allows($pageUser,'module-page:fixture-module:l
 $foreignStaff=(int)$db->one("SELECT id FROM users WHERE email='other@example.invalid'")['id'];
 try{$pageAccess->save($pageActor,$foreignStaff,'fixture-module','read');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
 check($denied,'foreign staff grant rejected');
+$pageScope=new \KodPazar\Core\ModulePageScope($db,$registry);
+$pageScope->save($pageActor,$staff,'fixture-module',true,[(int)$targets[0]],['lookup_remote']);
+$scoped=$pages->page(1,'fixture-module','lookup',$pageScope->read(1,$staff,'fixture-module'));
+check(array_map('intval',array_column($scoped['connections'],'id'))===[(int)$targets[0]],'module page scoped connection');
+check(array_column($scoped['actions'],'operation')===['lookup_remote'],'module page scoped operation');
+$pageScope->save($pageActor,$staff,'fixture-module',true,[],[]);
+$scoped=$pages->page(1,'fixture-module','lookup',$pageScope->read(1,$staff,'fixture-module'));
+check($scoped['connections']===[]&&$scoped['actions']===[]&&$scoped['cards'][0]['value']===null,'empty scope denies connections operations and metrics');
+try{$pageScope->save($pageActor,$staff,'fixture-module',true,[2147483647],[]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'scope rejects unauthorized connection');
 $pageAccess->save($pageActor,$staff,'fixture-module','none');
+check($pageScope->read(1,$staff,'fixture-module')===null,'revocation removes scope');
 check($pageAccess->grants(1,$staff)===[],'page access revoked');
 
 $schedule=new \KodPazar\Modules\Schedules($db,$registry);

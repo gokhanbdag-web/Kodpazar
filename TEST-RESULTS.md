@@ -73,3 +73,6 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Next head expands the matrix to PHP 8.0 through 8.5 × all three modes, 18 jobs per event, 36 total. A runtime/extension assertion prevents accidental testing on a substituted PHP version. Results for the expanded matrix remain pending until the actual new-head runs are inspected.
 
 - `415e33c490177ce5c6d45d943461a46f12dd4f9a`: Push [47953973305](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953973305) 18/18 success; PR [47953981339](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953981339) last observed 17/18 success, PHP 8.1 saas running. No failed jobs; new module page access checks require separate CI verification.
+
+- `415e33c490177ce5c6d45d943461a46f12dd4f9a`: Push [47953973305](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953973305) and PR [47953981339](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953981339) all 36/36 succeeded across PHP 8.0–8.5 and personal/saas/saas-free.
+- `94ec50cef89e8c220b6b8b4e481310c4aacc8bda`: Push [47954757380](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954757380) and PR [47954765651](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954765651) last observed 11 success, 20 running, 5 queued; no failed jobs at observation. New scoped module page checks pending.

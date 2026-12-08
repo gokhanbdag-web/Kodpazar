@@ -37,13 +37,25 @@ final class TenantController extends TenantContext
         if(str_starts_with($route,'module-page:')){
             $parts=explode(':',$route);
             if(count($parts)!==3)throw new HttpError(404,'Sayfa bulunamadı.');
-            $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2]);
+            $scopeService=new \KodPazar\Core\ModulePageScope($db,$this->registry);
+            $staff=$this->user['role']==='staff';$uid=(int)$this->user['id'];
             if($post){
-                if(!in_array($_POST['operation']??'',array_column($page['actions'],'operation'),true))throw new HttpError(403,'Bu sayfada işlem tanımlı değil.');
-                (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[]);
-                Audit::record($db,$this->user,'module.page.action',$route);
+                $db->transaction(function()use($db,$t,$parts,$scopeService,$staff,$uid,$route){
+                    if($staff){
+                        if(!$db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' AND active=1 FOR UPDATE",[$t,$uid]))throw new HttpError(403,'Personel etkin değil.');
+                        $grant=$db->one('SELECT can_execute FROM staff_module_pages WHERE tenant_id=? AND user_id=? AND module_id=?',[$t,$uid,$parts[1]]);
+                        if(!$grant||!(int)$grant['can_execute'])throw new HttpError(403,'İşlem yetkisi yok.');
+                    }
+                    $scope=$staff?$scopeService->read($t,$uid,$parts[1]):null;
+                    $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope);
+                    if(!in_array($_POST['operation']??'',array_column($page['actions'],'operation'),true)||!in_array((int)($_POST['connection_id']??0),array_map('intval',array_column($page['connections'],'id')),true))throw new HttpError(403,'Bağlantı veya işlem yetkisi yok.');
+                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[]);
+                    Audit::record($db,$this->user,'module.page.action',$route);
+                });
                 View::redirect($route);
             }
+            $scope=$staff?$scopeService->read($t,$uid,$parts[1]):null;
+            $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope);
             if(!\KodPazar\Core\Permissions::allows($this->user,$route,true))$page['actions']=[];
             $this->render('module_page',['title'=>$page['page']['label']]+$page);
             return;

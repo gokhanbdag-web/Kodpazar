@@ -24,18 +24,21 @@ final class Pages
         return array_values($pages);
     }
 
-    public function page(int $tenant,string $module,string $id): array
+    public function page(int $tenant,string $module,string $id,?array $scope=null): array
     {
         $m=$this->registry->require($tenant,$module);
         $manifest=json_decode($m['manifest'],true,512,JSON_THROW_ON_ERROR);
         foreach($manifest['pages']??[] as $page){
             if($page['id']!==$id)continue;
             $actions=array_values(array_filter($manifest['actions'],fn($a)=>in_array($a['operation'],$page['actions']??[],true)));
+            $connections=array_values(array_filter($this->registry->connections($tenant),fn($c)=>$c['module_id']===$module&&($scope===null||in_array((int)$c['id'],$scope['connections'],true))));
+            $ids=$scope===null?null:array_map('intval',array_column($connections,'id'));
+            if($scope!==null)$actions=array_values(array_filter($actions,fn($a)=>in_array($a['operation'],$scope['operations'],true)));
             $metrics=new MetricRegistry($this->db);
-            $cards=array_values(array_filter($metrics->cards($tenant,$m,date('Y-m-d H:i:s',strtotime('-30 days'))),fn($card)=>in_array($card['key'],$page['reports']??[],true)));
+            $cards=array_values(array_filter($metrics->cards($tenant,$m,date('Y-m-d H:i:s',strtotime('-30 days')),'9999-12-31 23:59:59',$ids),fn($card)=>in_array($card['key'],$page['reports']??[],true)));
             $charts=[];
-            foreach($manifest['reports'] as $report)if(in_array($report['key'],$page['reports']??[],true)&&$report['aggregate']==='sum')$charts[]=['label'=>$report['label'],'points'=>$metrics->daily($tenant,$m,$report['key'])];
-            return ['page'=>$page,'module'=>$m,'actions'=>$actions,'cards'=>$cards,'charts'=>$charts,'connections'=>array_values(array_filter($this->registry->connections($tenant),fn($c)=>$c['module_id']===$module))];
+            foreach($manifest['reports'] as $report)if(in_array($report['key'],$page['reports']??[],true)&&$report['aggregate']==='sum')$charts[]=['label'=>$report['label'],'points'=>$metrics->daily($tenant,$m,$report['key'],$ids)];
+            return ['page'=>$page,'module'=>$m,'actions'=>$actions,'cards'=>$cards,'charts'=>$charts,'connections'=>$connections];
         }
         throw new HttpError(404,'Modül sayfası bulunamadı.');
     }

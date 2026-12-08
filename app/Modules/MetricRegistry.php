@@ -37,29 +37,31 @@ final class MetricRegistry
         }
     }
 
-    public function cards(int $tenant,array $module,string $since,string $until='9999-12-31 23:59:59'): array
+    public function cards(int $tenant,array $module,string $since,string $until='9999-12-31 23:59:59',?array $connections=null): array
     {
         $manifest=json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR);
         $cards=[];
+        $scope=$connections===null?'':($connections?' AND m.connection_id IN ('.implode(',',array_fill(0,count($connections),'?')).')':' AND 1=0');
         foreach($manifest['reports']??[] as $report){
             if($report['aggregate']==='latest'){
                 $sql='SELECT SUM(metric_value) value FROM (
                     SELECT m.metric_value,ROW_NUMBER() OVER(PARTITION BY m.connection_id ORDER BY m.id DESC) rn
                     FROM module_metrics m JOIN connections c ON c.id=m.connection_id AND c.tenant_id=m.tenant_id
-                    WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at<?
+                    WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at<?'.$scope.'
                 ) ranked WHERE rn=1';
                 $params=[$tenant,$module['id'],$report['key'],$until];
             }else{
                 $sql='SELECT SUM(m.metric_value) value FROM module_metrics m JOIN connections c ON c.id=m.connection_id AND c.tenant_id=m.tenant_id
-                    WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at>=? AND m.recorded_at<?';
+                    WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at>=? AND m.recorded_at<?'.$scope;
                 $params=[$tenant,$module['id'],$report['key'],$since,$until];
             }
-            $cards[]=['key'=>$report['key'],'label'=>$report['label'],'value'=>$this->db->one($sql,$params)['value'],'format'=>$report['format']];
+            $cards[]=['key'=>$report['key'],'label'=>$report['label'],'value'=>$this->db->one($sql,array_merge($params,$connections??[]))['value'],'format'=>$report['format']];
         }
         return $cards;
     }
-    public function daily(int $tenant,array $module,string $key): array
+    public function daily(int $tenant,array $module,string $key,?array $connections=null): array
     {
-        return $this->db->all("SELECT DATE(m.recorded_at) day,SUM(m.metric_value) value FROM module_metrics m JOIN connections c ON c.tenant_id=m.tenant_id AND c.id=m.connection_id WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at>=DATE_SUB(NOW(),INTERVAL 30 DAY) GROUP BY DATE(m.recorded_at) ORDER BY day",[$tenant,$module['id'],$key]);
+        $scope=$connections===null?'':($connections?' AND m.connection_id IN ('.implode(',',array_fill(0,count($connections),'?')).')':' AND 1=0');
+        return $this->db->all("SELECT DATE(m.recorded_at) day,SUM(m.metric_value) value FROM module_metrics m JOIN connections c ON c.tenant_id=m.tenant_id AND c.id=m.connection_id WHERE m.tenant_id=? AND c.module_id=? AND c.active=1 AND m.metric_key=? AND m.recorded_at>=DATE_SUB(NOW(),INTERVAL 30 DAY)".$scope." GROUP BY DATE(m.recorded_at) ORDER BY day",[$tenant,$module['id'],$key,...($connections??[])]);
     }
 }

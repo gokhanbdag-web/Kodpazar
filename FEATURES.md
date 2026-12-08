@@ -81,7 +81,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
 | Modül SDK | Kısmi | Manifest, adaptör, dinamik doğrulamalı işlem formları, ayrı menü/rota ve rapor sayfası (günlük metrik grafikleri), şifreli state migration/rollback; bağımlılıklar ve özel personel izinleri açık |
 | Modül zamanlanmış sorguları | Kodlandı | Bağlantı bazlı 5–10080 dakika, test/ürün/sipariş sorguları, aktif/yetkili bağlantı kontrolü; CLI worker çalıştırılması gerekli |
-| CI ve PHP 8.x uyumluluğu | Kodlandı / kısmi doğrulandı | Minimum PHP 8.0, hedef PHP 8.0, 8.1, 8.2, 8.3, 8.4 ve 8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 18 Push + 18 PR. PHP 8.0–8.5 üç modda Push 18/18, PR 17/18 başarılı; kalan PR sonucu ayrı izlenir |
+| CI ve PHP 8.x uyumluluğu | Kodlandı / kısmi doğrulandı | Minimum PHP 8.0, hedef PHP 8.0, 8.1, 8.2, 8.3, 8.4 ve 8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 18 Push + 18 PR. PHP 8.0–8.5 üç modda önceki 415e33c commitinde 36/36 başarılı; yeni head ayrı doğrulanır |
 | Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
@@ -117,7 +117,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, sözleşme geçmişine dayalı MRR/ARR/churn raporları; paket kullanımı ve onaylı tahsilat raporları kodlandı, görsel/işlevsel kabul açık; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
-| Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni kodlandı; diğer modül operasyonları, sağlık ve güncelleme bildirimleri, nihai kabul açık |
+| Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni ve seçili bağlantı/işlem kapsamı kodlandı; diğer modül operasyonları, sağlık ve güncelleme bildirimleri, nihai kabul açık |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri; sağlayıcı doğrulaması modül aşamasında |
 | Sistem/kalite | Core güncelleme, hata ekranı nihai görsel kabulü, denetim değişiklik karşılaştırmasının diğer alanlara genişletilmesi, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
@@ -249,3 +249,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - PHP uyumluluk kabul kapısı: minimum PHP 8.0 korunur; PHP 8.0, 8.1, 8.2, 8.3, 8.4, 8.5 sürümlerinin her biri üç kurulum modelinde sözdizimi, mimari, birim, MySQL ve HTTP/Playwright kontrollerine alınır. Her job istenen PHP major/minor sürümünü ve zorunlu uzantıları doğrular. 18 Push + 18 PR = 36 bağımsız CI job. Tüm güncel head job'ları başarılı olmadan uyumluluk tamamlandı denmez; eski PHP sürümleriyle uyumluluk, güvenlik desteği veya üretim önerisi anlamına gelmez.
 
 - Modül sayfası personel yetkisi: firma sahibi etkin ve tanımlı sayfası olan modül için personel başına erişim yok/görüntüle/işlem yap izni verebilir. Menü ve sunucu tarafında GET/POST ayrımı; API anahtarları, bağlantı ayarları ve genel entegrasyon rotası sahibine özel kalır. Modül dashboard kartları izinsiz personele gösterilmez. Firma izolasyonu ve denetim kaydı; modül pasifken sayfa erişimi Registry tarafından engellenir. Bu ilk kapsam modülün tüm tanımlı sayfalarına ortak izin verir; bağlantı/depo bazlı ve tekil işlem izinleri, ortak katalog/sipariş/rapor verilerindeki mağaza kapsamı ayrı geliştirme gerektirir. MySQL ve birim testleri eklendi; yeni CI bekleniyor.
+
+- Modül operasyon sayfalarında bağlantı ve tekil işlem kapsamı: 3.31.0-core ile personel/modül bazlı isteğe bağlı allowlist; mevcut geniş izinler korunur, kısıtlı modda boş seçim erişim vermez. Firma sahibi etkin bağlantı ve manifestte tanımlanmış sayfa işlemlerini seçer. GET metrikleri yalnız izinli etkin bağlantılardan; POST sırasında personel satırı kilitlenerek güncel izin, bağlantı ve işlem yeniden doğrulanır. Kısıtlı modülün genel dashboard kartı gizlenir; geniş kapsamlı ortak sipariş/katalog/finans raporlarının mağaza/depo izolasyonu henüz tamamlanmadı. Yetki kaldırıldığında kapsam silinir; MySQL üç mod testlerine senaryolar eklendi, yeni CI doğrulaması açık.
