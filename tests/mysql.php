@@ -128,9 +128,17 @@ check($db->one('SELECT total FROM orders WHERE id=?',[$pending])['total']==='180
 check((int)$db->one('SELECT reserved FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['reserved']===1,'pending order reserves stock');
 try{$reservations->adjust(1,$v,1,-1);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'manual release cannot steal order reservation');
-$orders->transition(1,$pending,'pay');$orders->transition(1,$pending,'pay');
+$paymentInventoryBefore=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+try{$orders->transition(1,$pending,'pay',$other);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied&&$db->one('SELECT status FROM orders WHERE id=?',[$pending])['status']==='pending'&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$paymentInventoryBefore,'foreign payment actor rejected before stock changes');
+$orders->transition(1,$pending,'pay',$userId);$orders->transition(1,$pending,'pay',$userId);
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$before-1,'payment decreases stock once');
-$orders->transition(1,$pending,'cancel');$orders->transition(1,$pending,'cancel');
+$orders->transition(1,$pending,'cancel',$userId);$orders->transition(1,$pending,'cancel',$userId);
+$paymentAudits=array_values(array_filter(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.order_payment']),static fn($row)=>(int)$row['entity_id']===$pending));
+check(count($paymentAudits)===3&&$paymentAudits[0]['email']==='owner@example.invalid'&&$paymentAudits[1]['email']==='owner@example.invalid','payment and cancellation attributed once');
+check(auditPair(json_decode($paymentAudits[0]['changes'],true)['status'],'paid','cancelled')&&auditPair(json_decode($paymentAudits[1]['changes'],true)['status'],'pending','paid'),'payment status change history');
+check(auditPair(json_decode($paymentAudits[2]['changes'],true)['total'],null,'180.00')&&!str_contains(json_encode($paymentAudits),'Test customer'),'order initial total audited without personal information');
+check(!array_filter(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_payment']),static fn($row)=>(int)$row['entity_id']===$pending),'payment audit tenant isolation');
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$before,'cancellation restores stock once');
 check($db->one('SELECT SUM(vat_total) n FROM order_line_details WHERE tenant_id=1 AND order_id=?',[$pending])['n']==='30.00','tax snapshot');
 
@@ -855,7 +863,7 @@ check((int)$db->one("SELECT COUNT(*) n FROM variants WHERE tenant_id=2 AND produ
 $operations->active(2,$attributeProduct,false);
 check(count($operations->search(2,['active'=>'0','q'=>'ATTR-1']))===1,'archive state and filter');
 $orderOps=new \KodPazar\Domain\OrderOperations($db);
-$opsUser=(int)$userId;
+$opsUser=$warehouseActor;
 $orderOps->stage(2,$allocatedOrder,$opsUser,'preparing');
 $orderOps->note(2,$allocatedOrder,$opsUser,'Packing note');
 $orderStageAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_stage']);
@@ -1071,6 +1079,8 @@ check(!$expiry->due(2,$pendingExpiry),'reservation not released before deadline'
 $db->execute('UPDATE order_reservation_deadlines SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE tenant_id=2 AND order_id=?',[$pendingExpiry]);
 check(!$expiry->due(1,$pendingExpiry),'reservation expiry tenant isolated');
 check($expiry->tick()===1&&$expiry->tick()===0,'expired order reservation cancelled once');
+$expiryAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_payment'])[0];
+check((int)$expiryAudit['entity_id']===$pendingExpiry&&$expiryAudit['email']===null&&auditPair(json_decode($expiryAudit['changes'],true)['origin'],null,'expiry'),'automatic cancellation origin audited');
 check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])===$expiryBefore,'expiry releases reserve without changing physical stock');
 $pendingPaid=$orders->recordMany(2,'manual','EXPIRY-PAID-FIXTURE',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'15']],['reservation_minutes'=>'5'],'pending');
 $orders->transition(2,$pendingPaid,'pay');

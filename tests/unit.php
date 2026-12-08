@@ -161,3 +161,5 @@ check(\KodPazar\Core\AuditChanges::diff('return_request',['status'=>'approved'],
 check(\KodPazar\Core\AuditChanges::diff('order_refund',[],['refund_amount'=>'2.00','reference'=>'private'])===['refund_amount'=>['before'=>null,'after'=>'2.00']],'refund audit excludes external reference');
 
 check(\KodPazar\Core\AuditChanges::diff('order_stage',['stage'=>'new'],['stage'=>'preparing','customer_name'=>'private'])===['stage'=>['before'=>'new','after'=>'preparing']],'order operation audit excludes personal data');
+
+check(\KodPazar\Core\AuditChanges::diff('order_payment',['status'=>'pending'],['status'=>'paid','origin'=>'panel','customer_name'=>'private'])===['status'=>['before'=>'pending','after'=>'paid'],'origin'=>['before'=>null,'after'=>'panel']],'payment audit allowlist');

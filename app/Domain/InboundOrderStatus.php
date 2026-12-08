@@ -42,8 +42,8 @@ final class InboundOrderStatus
         // Do not automatically restock a paid order on a channel status alone.
         if($local['status']==='paid'&&$status==='cancelled')throw new \RuntimeException('Paid cancellation requires refund and stock review.');
         $orders=new Orders($this->db);
-        if($local['status']==='pending'&&$status==='paid')$orders->transition($tenant,$order,'pay');
-        elseif($local['status']==='pending'&&$status==='cancelled')$orders->transition($tenant,$order,'cancel');
+        if($local['status']==='pending'&&$status==='paid')$orders->transition($tenant,$order,'pay',null,'channel');
+        elseif($local['status']==='pending'&&$status==='cancelled')$orders->transition($tenant,$order,'cancel',null,'channel');
         else throw new \RuntimeException('Unsupported order transition.');
     }
 }

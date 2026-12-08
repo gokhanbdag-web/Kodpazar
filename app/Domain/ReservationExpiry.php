@@ -34,7 +34,7 @@ final class ReservationExpiry
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $row=$this->db->one("SELECT d.order_id FROM order_reservation_deadlines d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id WHERE d.tenant_id=? AND d.order_id=? AND d.expires_at<=NOW() AND o.status='pending' AND o.source IN ('manual','api') FOR UPDATE",[$tenant,$order]);
             if(!$row)return false;
-            (new Orders($this->db))->transition($tenant,$order,'cancel');
+            (new Orders($this->db))->transition($tenant,$order,'cancel',null,'expiry');
             (new OrderOperations($this->db))->history($tenant,$order,null,'reservation.expired','Rezervasyon süresi doldu; yerel bekleyen sipariş iptal edildi.');
             return true;
         });

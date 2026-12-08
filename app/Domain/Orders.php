@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace KodPazar\Domain;
 
-use KodPazar\Core\{Database,HttpError};
+use KodPazar\Core\{AuditChanges,Database,HttpError};
 
 final class Orders
 {
@@ -13,7 +13,7 @@ final class Orders
         return $this->recordMany($tenant,$source,$external,[['variant_id'=>$variant,'warehouse_id'=>$warehouse,'quantity'=>$qty,'price'=>$price]],[],'paid');
     }
 
-    public function recordMany(int $tenant,string $source,string $external,array $lines,array $details,string $status): int
+    public function recordMany(int $tenant,string $source,string $external,array $lines,array $details,string $status,?int $user=null): int
     {
         $external=trim($external);
         if($external===''||strlen($external)>190||$source===''||strlen($source)>100||!in_array($status,['paid','pending'],true)||count($lines)<1||count($lines)>100){
@@ -25,8 +25,9 @@ final class Orders
         if($address&& !in_array($source,['manual','api'],true))throw new \InvalidArgumentException('Kayıtlı adres yalnız yerel siparişlerde kullanılabilir.');
         if($address)$details=(new CustomerBook($this->db))->snapshot($tenant,$address)+$details;
         $details=OrderData::normalize($details);
-        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes,$discount,$address){
+        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes,$discount,$address,$user){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $this->requireActor($tenant,$user);
             $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);
             if($existing)return (int)$existing['id'];
             $normalized=[];$total=0;$allocated=[];
@@ -67,20 +68,24 @@ final class Orders
                 else $inventory->change($tenant,$line['variant'],$line['warehouse'],-$line['qty'],'order:'.$id);
             }
             if($minutes!==null)(new ReservationExpiry($this->db))->schedule($tenant,$id,$minutes);
-            (new OrderOperations($this->db))->history($tenant,$id,null,'payment',$status);
+            (new OrderOperations($this->db))->history($tenant,$id,$user,'payment',$status);
+            $origin=$user!==null?'panel':($source==='api'?'api':(str_starts_with($source,'connection:')?'channel':'system'));
+            AuditChanges::record($this->db,$tenant,$user,'order_payment',$id,[],['status'=>$status,'origin'=>$origin,'total'=>Money::decimal($total-$discount)]);
             (new Events($this->db))->emit($tenant,'order.created',['order_id'=>$id,'status'=>$status]);
             if($status==='paid'){(new Events($this->db))->emit($tenant,'order.paid',['order_id'=>$id]);FulfillmentRules::paid($this->db,$tenant,$id);}
             return $id;
         });
     }
 
-    public function transition(int $tenant,int $id,string $action): void
+    public function transition(int $tenant,int $id,string $action,?int $user=null,string $origin='system'): void
     {
         if(!in_array($action,['pay','cancel'],true))throw new \InvalidArgumentException('Geçersiz sipariş işlemi.');
-        $this->db->transaction(function()use($tenant,$id,$action){
+        if(!in_array($origin,['system','channel','expiry'],true)||($user!==null&&$origin!=='system'))throw new \InvalidArgumentException('Invalid order transition origin.');
+        $this->db->transaction(function()use($tenant,$id,$action,$user,$origin){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $order=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$order)throw new HttpError(404,'Sipariş bulunamadı.');
+            $this->requireActor($tenant,$user);
             if(($action==='pay'&&$order['status']==='paid')||($action==='cancel'&&$order['status']==='cancelled'))return;
             if(($action==='pay'&&$order['status']!=='pending')||($action==='cancel'&&!in_array($order['status'],['pending','paid'],true)))throw new HttpError(409,'Sipariş durumu işleme uygun değil.');
             if($action==='cancel'&&$this->db->one("SELECT order_id FROM order_operations WHERE tenant_id=? AND order_id=? AND stage IN ('shipped','delivered')",[$tenant,$id]))throw new HttpError(409,'Gönderilmiş sipariş için iade süreci kullanılmalıdır.');
@@ -105,9 +110,15 @@ final class Orders
             (new ReservationExpiry($this->db))->clear($tenant,$id);
             $this->db->execute('UPDATE orders SET status=? WHERE tenant_id=? AND id=?',[$action==='pay'?'paid':'cancelled',$tenant,$id]);
             if($action==='pay')$this->db->execute('UPDATE order_details SET paid_at=NOW() WHERE tenant_id=? AND order_id=?',[$tenant,$id]);
-            (new OrderOperations($this->db))->history($tenant,$id,null,'payment',$action==='pay'?'paid':'cancelled');
+            $next=$action==='pay'?'paid':'cancelled';
+            (new OrderOperations($this->db))->history($tenant,$id,$user,'payment',$next);
+            AuditChanges::record($this->db,$tenant,$user,'order_payment',$id,['status'=>$order['status']],['status'=>$next,'origin'=>$user!==null?'panel':$origin]);
             (new Events($this->db))->emit($tenant,$action==='pay'?'order.paid':'order.cancelled',['order_id'=>$id]);
             if($action==='pay')FulfillmentRules::paid($this->db,$tenant,$id);
         });
+    }
+    private function requireActor(int $tenant,?int $user): void
+    {
+        if($user!==null&&!$this->db->one('SELECT id FROM users WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
     }
 }

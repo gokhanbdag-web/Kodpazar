@@ -160,6 +160,13 @@ $freeDamage->move($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],1,
 $freeDamage->move($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],1,'recover',(int)$user['id']);
 $freeDamageAudit=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.damage_recover']);
 check(count($freeDamageAudit)===1&&auditPair(json_decode($freeDamageAudit[0]['changes'],true)['damaged_quantity'],'1','0'),'free damage audit');
+$freePaymentOrders=new \KodPazar\Domain\Orders($db);
+$freePaymentOrder=$freePaymentOrders->recordMany($tenant,'manual','FREE-PAYMENT-AUDIT',[['variant_id'=>(int)$auditVariant['id'],'warehouse_id'=>(int)$auditWarehouse['id'],'quantity'=>1,'price'=>'2']],[],'pending',(int)$user['id']);
+$freePaymentOrders->transition($tenant,$freePaymentOrder,'pay',(int)$user['id']);
+$freePaymentOrders->transition($tenant,$freePaymentOrder,'cancel',(int)$user['id']);
+$freePaymentOrders->transition($tenant,$freePaymentOrder,'cancel',(int)$user['id']);
+$freePaymentHistory=array_values(array_filter(\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.order_payment']),static fn($row)=>(int)$row['entity_id']===$freePaymentOrder));
+check(count($freePaymentHistory)===3&&auditPair(json_decode($freePaymentHistory[0]['changes'],true)['status'],'paid','cancelled'),'free payment lifecycle audited once');
 $freeReturnOrder=(new \KodPazar\Domain\Orders($db))->recordMany($tenant,'manual','FREE-RETURN-AUDIT',[['variant_id'=>(int)$auditVariant['id'],'warehouse_id'=>(int)$auditWarehouse['id'],'quantity'=>1,'price'=>'2']],[],'paid');
 $freeOrderOps=new \KodPazar\Domain\OrderOperations($db);
 $freeOrderOps->stage($tenant,$freeReturnOrder,(int)$user['id'],'preparing');
