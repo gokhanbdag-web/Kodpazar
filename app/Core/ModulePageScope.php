@@ -14,22 +14,38 @@ final class ModulePageScope
         return $row?json_decode($row['scope_json'],true,512,JSON_THROW_ON_ERROR):null;
     }
 
+    public function pageRestrictions(int $tenant,int $user): array
+    {
+        $result=[];
+        foreach($this->db->all('SELECT module_id,scope_json FROM staff_module_page_scopes WHERE tenant_id=? AND user_id=?',[$tenant,$user]) as $row){
+            $scope=json_decode($row['scope_json'],true,512,JSON_THROW_ON_ERROR);
+            if(isset($scope['pages']))$result[$row['module_id']]=$scope['pages'];
+        }
+        return $result;
+    }
+
+    public static function permitsPage(?array $scope,string $page): bool
+    {
+        return !isset($scope['pages'])||in_array($page,$scope['pages'],true);
+    }
+
     public function choices(int $tenant,array $module): array
     {
         $manifest=json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR);
         $operations=[];
         foreach($manifest['pages']??[] as $page)foreach($page['actions']??[] as $operation)$operations[$operation]=true;
         return [
+            'pages'=>$manifest['pages']??[],
             'connections'=>array_values(array_filter($this->registry->connections($tenant),static fn($c)=>$c['module_id']===$module['id'])),
             'actions'=>array_values(array_filter($manifest['actions']??[],static fn($a)=>isset($operations[$a['operation']]))),
         ];
     }
 
-    public function save(array $actor,int $user,string $module,bool $restricted,array $connections,array $operations): void
+    public function save(array $actor,int $user,string $module,bool $restricted,array $connections,array $operations,?array $pages=null): void
     {
         Auth::requireRole($actor,['owner']);$tenant=Auth::tenant($actor);
-        if(count($connections)>200||count($operations)>40)throw new \InvalidArgumentException('Yetki kapsamı çok geniş.');
-        $this->db->transaction(function()use($actor,$tenant,$user,$module,$restricted,$connections,$operations){
+        if(count($connections)>200||count($operations)>40||count($pages??[])>20)throw new \InvalidArgumentException('Yetki kapsamı çok geniş.');
+        $this->db->transaction(function()use($actor,$tenant,$user,$module,$restricted,$connections,$operations,$pages){
             if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$user]))throw new HttpError(404,'Personel bulunamadı.');
             $grant=$this->db->one('SELECT can_execute FROM staff_module_pages WHERE tenant_id=? AND user_id=? AND module_id=? FOR UPDATE',[$tenant,$user,$module]);
             if(!$grant)throw new HttpError(409,'Önce modül sayfası yetkisi verin.');
@@ -48,6 +64,11 @@ final class ModulePageScope
                 foreach($operations as $op)if(!is_string($op)||!in_array($op,array_column($choices['actions'],'operation'),true))throw new HttpError(404,'İşlem bulunamadı.');
                 $ops=array_values(array_unique($operations));sort($ops,SORT_STRING);
                 $after=['connections'=>$ids,'operations'=>$ops];
+                if($pages!==null){
+                    foreach($pages as $page)if(!is_string($page)||!in_array($page,array_column($choices['pages'],'id'),true))throw new HttpError(404,'Modül sayfası bulunamadı.');
+                    $selected=array_values(array_unique($pages));sort($selected,SORT_STRING);
+                    $after['pages']=$selected;
+                }
             }
             if($before===$after)return;
             if($after===null)$this->db->execute('DELETE FROM staff_module_page_scopes WHERE tenant_id=? AND user_id=? AND module_id=?',[$tenant,$user,$module]);

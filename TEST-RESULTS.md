@@ -76,3 +76,6 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 
 - `415e33c490177ce5c6d45d943461a46f12dd4f9a`: Push [47953973305](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953973305) and PR [47953981339](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953981339) all 36/36 succeeded across PHP 8.0–8.5 and personal/saas/saas-free.
 - `94ec50cef89e8c220b6b8b4e481310c4aacc8bda`: Push [47954757380](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954757380) and PR [47954765651](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954765651) last observed 11 success, 20 running, 5 queued; no failed jobs at observation. New scoped module page checks pending.
+
+- `94ec50cef89e8c220b6b8b4e481310c4aacc8bda`: Push [47954757380](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954757380) and PR [47954765651](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954765651) verified all 36 jobs successful (18+18).
+- `b006b2247801d33729a0014aab074a14f213d8ae`: Push [47955234560](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47955234560) and PR [47955244407](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47955244407) completed 36/36 successfully. PHP 8.0–8.5 in all three installation models. New per-page restriction tests pending.

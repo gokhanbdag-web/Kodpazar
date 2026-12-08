@@ -26,6 +26,7 @@ final class Pages
 
     public function page(int $tenant,string $module,string $id,?array $scope=null): array
     {
+        if(!\KodPazar\Core\ModulePageScope::permitsPage($scope,$id))throw new HttpError(403,'Modül sayfası yetkisi yok.');
         $m=$this->registry->require($tenant,$module);
         $manifest=json_decode($m['manifest'],true,512,JSON_THROW_ON_ERROR);
         foreach($manifest['pages']??[] as $page){

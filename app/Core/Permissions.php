@@ -24,7 +24,8 @@ final class Permissions
             $parts=explode(':',$route);
             if(count($parts)!==3)return false;
             $grants=$user['module_pages']??[];
-            return array_key_exists($parts[1],$grants)&&(!$write||(int)$grants[$parts[1]]===1);
+            $restrictions=$user['module_page_restrictions']??[];
+            return array_key_exists($parts[1],$grants)&&(!array_key_exists($parts[1],$restrictions)||in_array($parts[2],$restrictions[$parts[1]],true))&&(!$write||(int)$grants[$parts[1]]===1);
         }
         $group = [
             'dashboard'=>'dashboard','reports'=>'reports',

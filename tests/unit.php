@@ -126,3 +126,9 @@ $pageStaff=['role'=>'staff','module_pages'=>['page-fixture'=>0]];
 check(isset(Navigation::build($pageStaff,false,[$pageModule])['Pazaryerleri']['module-page:page-fixture:lookup']),'granted module page navigation');
 check(!isset(Navigation::build($pageStaff,false,[$pageModule])['Pazaryerleri']['integration:page-fixture']),'staff integration settings hidden');
 check(!\KodPazar\Core\Permissions::allows($pageStaff,'module-page:page-fixture:lookup',true),'staff read-only grant');
+
+$pageScopedStaff=['role'=>'staff','module_pages'=>['page-fixture'=>1],'module_page_restrictions'=>['page-fixture'=>['lookup']]];
+check(\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixture:lookup',true),'selected page operation allowed');
+check(!\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixture:other'),'unselected page denied');
+$pageScopedStaff['module_page_restrictions']['page-fixture']=[];
+check(!\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixture:lookup'),'empty page allowlist denies');

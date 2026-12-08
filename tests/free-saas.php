@@ -62,13 +62,13 @@ $freeStaff=$db->id();
 $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='free-fixture'")['manifest'],true);
 $manifest['capabilities'][]='lookup_remote';
 $manifest['actions']=[['operation'=>'lookup_remote','label'=>'Lookup','fields'=>[]]];
-$manifest['pages']=[['id'=>'lookup','label'=>'Lookup page','actions'=>['lookup_remote'],'reports'=>[]]];
+$manifest['pages']=[['id'=>'lookup','label'=>'Lookup page','actions'=>['lookup_remote'],'reports'=>[]],['id'=>'private','label'=>'Private fixture page','actions'=>['lookup_remote'],'reports'=>[]]];
 $db->execute("UPDATE modules SET manifest=? WHERE id='free-fixture'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
 $registry->addConnection($tenant,'free-fixture','Second free account',[]);
 $pageGrant=new \KodPazar\Core\StaffModulePages($db,$registry);
 $pageGrant->save($user,$freeStaff,'free-fixture','execute');
 $scope=new \KodPazar\Core\ModulePageScope($db,$registry);
-$scope->save($user,$freeStaff,'free-fixture',true,[$connection],['lookup_remote']);
+$scope->save($user,$freeStaff,'free-fixture',true,[$connection],['lookup_remote'],['lookup']);
 $view=(new \KodPazar\Modules\Pages($db,$registry))->page($tenant,'free-fixture','lookup',$scope->read($tenant,$freeStaff,'free-fixture'));
 check(count($view['connections'])===1&&count($view['actions'])===1,'free SaaS scoped module page');
 

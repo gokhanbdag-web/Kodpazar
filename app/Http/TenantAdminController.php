@@ -70,7 +70,7 @@ final class TenantAdminController extends TenantContext
                 return [];
             }
             $roles=new \KodPazar\Core\Roles($db);
-            if($action==='module-page-scope'){(new \KodPazar\Core\ModulePageScope($db,$this->registry))->save($this->user,(int)$p['user_id'],(string)$p['module_id'],($p['restricted']??'')==='1',$p['connections']??[],$p['operations']??[]);return [];}
+            if($action==='module-page-scope'){(new \KodPazar\Core\ModulePageScope($db,$this->registry))->save($this->user,(int)$p['user_id'],(string)$p['module_id'],($p['restricted']??'')==='1',$p['connections']??[],$p['operations']??[],($p['restrict_pages']??'')==='1'?($p['pages']??[]):null);return [];}
             if($action==='module-page-access'){(new \KodPazar\Core\StaffModulePages($db,$this->registry))->save($this->user,(int)$p['user_id'],(string)$p['module_id'],(string)$p['access']);return [];}
             if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[],(int)$this->user['id']);return [];}
             if($action==='role-assign'){$roles->assign($t,(int)$p['user_id'],(int)$p['role_id'],(int)$this->user['id']);return [];}

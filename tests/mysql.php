@@ -506,6 +506,14 @@ $pageScope->save($pageActor,$staff,'fixture-module',true,[(int)$targets[0]],['lo
 $scoped=$pages->page(1,'fixture-module','lookup',$pageScope->read(1,$staff,'fixture-module'));
 check(array_map('intval',array_column($scoped['connections'],'id'))===[(int)$targets[0]],'module page scoped connection');
 check(array_column($scoped['actions'],'operation')===['lookup_remote'],'module page scoped operation');
+$pageScope->save($pageActor,$staff,'fixture-module',true,[(int)$targets[0]],['lookup_remote'],[]);
+try{$pages->page(1,'fixture-module','lookup',$pageScope->read(1,$staff,'fixture-module'));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied,'empty page allowlist denies direct domain access');
+try{$pageScope->save($pageActor,$staff,'fixture-module',true,[],[],['unknown-page']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'unknown page cannot be granted');
+$pageScope->save($pageActor,$staff,'fixture-module',true,[(int)$targets[0]],['lookup_remote'],['lookup']);
+check($pageScope->pageRestrictions(1,$staff)===['fixture-module'=>['lookup']],'explicit page restriction stored');
+check(count($pages->page(1,'fixture-module','lookup',$pageScope->read(1,$staff,'fixture-module'))['actions'])===1,'selected page remains accessible');
 $pageScope->save($pageActor,$staff,'fixture-module',true,[],[]);
 $scoped=$pages->page(1,'fixture-module','lookup',$pageScope->read(1,$staff,'fixture-module'));
 check($scoped['connections']===[]&&$scoped['actions']===[]&&$scoped['cards'][0]['value']===null,'empty scope denies connections operations and metrics');
