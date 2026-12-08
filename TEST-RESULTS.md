@@ -79,3 +79,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 
 - `94ec50cef89e8c220b6b8b4e481310c4aacc8bda`: Push [47954757380](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954757380) and PR [47954765651](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954765651) verified all 36 jobs successful (18+18).
 - `b006b2247801d33729a0014aab074a14f213d8ae`: Push [47955234560](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47955234560) and PR [47955244407](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47955244407) completed 36/36 successfully. PHP 8.0–8.5 in all three installation models. New per-page restriction tests pending.
+
+- `bd0679f47f00892af153a72f58f95335c5fe7494`: Push [47957510272](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47957510272) and PR [47957519185](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47957519185) completed 36/36 successfully across PHP 8.0–8.5 and all three installation modes. Per-page scope checks and free SaaS HTTP acceptance passed. No failed jobs. New return shipping reporting checks pending.

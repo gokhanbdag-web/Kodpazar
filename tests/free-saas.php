@@ -55,6 +55,8 @@ check($db->one('SELECT status FROM listings WHERE tenant_id=? AND product_id=?',
 $db->execute("INSERT INTO tenants(name) VALUES('Other firm')");
 $other=$db->id();
 check($registry->connections($other)===[],'firm connection isolation');
+$shipping=(new \KodPazar\Domain\ShippingReport($db,$registry))->read($tenant,'2000-01-01','2099-01-01');
+check($shipping['accounts']===[]&&$shipping['return_accounts']===[],'free SaaS without shipping module has no provider report');
 $db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Preserved plan',99,0,0)");
 $plan=$db->id();
 $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,'free-staff@example.invalid',?,'staff')",[$tenant,password_hash('FreeStaffPassword123!',PASSWORD_DEFAULT)]);

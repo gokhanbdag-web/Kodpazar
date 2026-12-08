@@ -16,7 +16,7 @@ final class ShippingReport
             COALESCE(SUM(d.shipping_cost>0),0) cost_orders,COALESCE(SUM(d.shipping_desi),0) desi
             FROM order_details d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id
             WHERE d.tenant_id=? AND o.status='paid' AND d.paid_at>=? AND d.paid_at<?",[$tenant,$start,$end]);
-        $rows=[];
+        $rows=[];$returns=[];
         // Do not reveal inactive or uninstalled provider identities.
         foreach($this->registry->connections($tenant,'shipping') as $account){
             $id=(int)$account['id'];
@@ -29,11 +29,20 @@ final class ShippingReport
                     UNION ALL
                     SELECT 'partial' kind,status FROM partial_shipments WHERE tenant_id=? AND connection_id=? AND created_at>=? AND created_at<?
                 ) records",[$tenant,$id,$start,$end,$tenant,$id,$start,$end]);
+            $returnCounts=$this->db->one("SELECT COUNT(*) packages,
+                COALESCE(SUM(s.status='delivered'),0) delivered,
+                COALESCE(SUM(s.status IN ('cancelled','rejected','returned')),0) unsuccessful,
+                COALESCE(SUM(s.status NOT IN ('delivered','cancelled','rejected','returned')),0) unresolved
+                FROM return_shipments s
+                WHERE s.tenant_id=? AND s.connection_id=? AND s.created_at>=? AND s.created_at<?",[$tenant,$id,$start,$end]);
+            if((int)$returnCounts['packages']>0)$returns[]=['name'=>$account['module_name'].' / '.$account['name']]+$returnCounts+[
+                'delivered_percent'=>round(100*(int)$returnCounts['delivered']/(int)$returnCounts['packages'],2),
+            ];
             if((int)$counts['packages']===0)continue;
             $rows[]=['name'=>$account['module_name'].' / '.$account['name']]+$counts+[
                 'delivered_percent'=>round(100*(int)$counts['delivered']/(int)$counts['packages'],2),
             ];
         }
-        return ['cost'=>$cost,'accounts'=>$rows];
+        return ['cost'=>$cost,'accounts'=>$rows,'return_accounts'=>$returns];
     }
 }

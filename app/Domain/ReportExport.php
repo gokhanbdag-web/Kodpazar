@@ -60,7 +60,11 @@ final class ReportExport
             $rows[]=['Ödenmiş sipariş','Pozitif maliyetli sipariş','Kayıtlı maliyet (TL)','Sipariş desisi'];
             $rows[]=array_map(static fn($key)=>(float)$shipping['cost'][$key],['orders','cost_orders','cost','desi']);
             if($shipping['accounts'])self::section($rows,'Etkin kargo bağlantılarının gönderi durumu',['Bağlantı','Paket','Tam','Parçalı','Teslim','İptal / ret / geri dönüş','Sonuçlanmamış','Teslim oranı (%)'],$shipping['accounts'],['name','packages','full_packages','partial_packages','delivered','unsuccessful','unresolved','delivered_percent'],['packages','full_packages','partial_packages','delivered','unsuccessful','unresolved','delivered_percent']);
-            $rows[]=['Maliyet ödeme tarihine, paketler oluşturma tarihine göre seçilir; durumlar güncel kayıttır. İade kargoları ve sağlayıcı tarifeleri dahil değildir.'];
+            $rows[]=['Maliyet ödeme tarihine, normal gönderiler oluşturma tarihine göre seçilir; durumlar güncel kayıttır. İade kargoları ayrı raporlanır. Sağlayıcı tarifeleri dahil değildir.'];
+            if(!empty($shipping['return_accounts'])){
+                self::section($rows,'Etkin kargo bağlantılarının iade gönderileri',['Bağlantı','İade paketi','Teslim','İptal / ret / geri dönüş','Sonuçlanmamış','Teslim oranı (%)'],$shipping['return_accounts'],['name','packages','delivered','unsuccessful','unresolved','delivered_percent'],['packages','delivered','unsuccessful','unresolved','delivered_percent']);
+                $rows[]=['İade gönderisi oluşturma tarihi ve güncel taşıyıcı durumu. Taşıyıcı teslimi fiziksel depo kabulü veya para iadesi değildir.'];
+            }
         }
         if(count($rows)>10001)throw new \InvalidArgumentException('Rapor en fazla 10000 veri satırı içerebilir.');
         return $rows;
