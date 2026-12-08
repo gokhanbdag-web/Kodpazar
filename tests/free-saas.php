@@ -337,4 +337,51 @@ if(getenv('KP_BROWSER_FIXTURE')==='1'){
     check($db->one('SELECT user_id FROM admin_mfa WHERE user_id=?',[$adminId])!==null&&$db->one('SELECT user_id FROM user_mfa WHERE user_id=?',[$adminId])===null,'platform MFA physically isolated');
     file_put_contents($storage.'/admin-browser-code',json_encode(array_slice($codes,0,3)),LOCK_EX);chmod($storage.'/admin-browser-code',0600);
 }
+// Independent stock fixture; do not alter the existing browser permissions fixture.
+$allocationProduct=$catalog->create($tenant,['name'=>'Exclusive stock fixture','sku'=>'EXCLUSIVE-1','price'=>'20','cost'=>'10']);
+$allocationVariant=(int)$db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$allocationProduct])['id'];
+$allocationWarehouse=(int)$auditWarehouse['id'];
+$db->execute('INSERT INTO warehouses(tenant_id,name) VALUES(?,?)',[$tenant,'Allocation destination']);$allocationDestination=$db->id();
+$registry->addConnection($tenant,'free-fixture','Allocation second store',[]);
+$secondStore=(int)$db->one("SELECT id FROM connections WHERE tenant_id=? AND name='Allocation second store'",[$tenant])['id'];
+$allocationInventory=new \KodPazar\Domain\Inventory($db);
+$allocationInventory->adjust($tenant,$allocationVariant,$allocationWarehouse,10,'fixture');
+$allocationService=new \KodPazar\Domain\StockAllocations($db);
+$allocationService->save($tenant,$allocationVariant,$allocationWarehouse,$connection,6,$user,$registry);
+$allocationService->save($tenant,$allocationVariant,$allocationWarehouse,$secondStore,3,$user,$registry);
+check($allocationService->published($tenant,$allocationVariant,$connection,10)===6&&$allocationService->published($tenant,$allocationVariant,$secondStore,10)===3&&$allocationService->available($tenant,$allocationVariant,$allocationWarehouse,null)===1,'exclusive publication and local stock partition');
+$expectConflict=static function(callable $action,string $label):void{try{$action();$denied=false;}catch(HttpError $e){$denied=$e->status===409;}check($denied,$label);};
+$expectConflict(fn()=>$allocationService->save($tenant,$allocationVariant,$allocationWarehouse,$secondStore,5,$user,$registry),'allocation cannot exceed physical stock');
+$expectConflict(fn()=>$allocationInventory->transfer($tenant,$allocationVariant,$allocationWarehouse,$allocationDestination,2),'normal transfer cannot consume allocation');
+$expectConflict(fn()=>(new \KodPazar\Domain\WarehouseOperations($db))->countStock($tenant,$allocationVariant,$allocationWarehouse,8),'stock count protects allocations');
+$expectConflict(fn()=>(new \KodPazar\Domain\Reservations($db))->adjust($tenant,$allocationVariant,$allocationWarehouse,2),'local reservation cannot consume allocation');
+$allocationOrders=new \KodPazar\Domain\Orders($db);
+$orderLine=['variant_id'=>$allocationVariant,'warehouse_id'=>0,'quantity'=>4,'price'=>'20'];
+$allocationOrder=$allocationOrders->recordMany($tenant,'connection:'.$connection,'EXCLUSIVE-PENDING',[$orderLine],[],'pending');
+check($allocationService->published($tenant,$allocationVariant,$connection,10)===2,'pending store order reserves allocation');
+$expectConflict(fn()=>$allocationOrders->record($tenant,'connection:'.$connection,'EXCLUSIVE-OVER',$allocationVariant,$allocationWarehouse,3,'20'),'store cannot oversell own allocation');
+$expectConflict(fn()=>$allocationOrders->record($tenant,'connection:'.$secondStore,'EXCLUSIVE-OTHER',$allocationVariant,$allocationWarehouse,4,'20'),'store cannot consume other store allocation');
+$expectConflict(fn()=>$allocationService->save($tenant,$allocationVariant,$allocationWarehouse,$connection,3,$user,$registry),'allocation cannot fall below reserved quantity');
+$expectConflict(fn()=>$allocationService->transfer($tenant,$allocationVariant,$allocationWarehouse,$allocationDestination,$connection,3,$user,$registry),'reserved allocated units cannot transfer');
+$allocationOrders->transition($tenant,$allocationOrder,'pay');
+check($allocationService->available($tenant,$allocationVariant,$allocationWarehouse,$connection)===2&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$allocationVariant,$allocationWarehouse])['quantity']===6,'payment consumes reservation and physical stock once');
+$allocationOrders->transition($tenant,$allocationOrder,'cancel');
+check($allocationService->available($tenant,$allocationVariant,$allocationWarehouse,$connection)===6,'paid cancellation restores original store allocation');
+$allocationService->transfer($tenant,$allocationVariant,$allocationWarehouse,$allocationDestination,$connection,2,$user,$registry);
+check($allocationService->available($tenant,$allocationVariant,$allocationDestination,$connection)===2&&$allocationService->available($tenant,$allocationVariant,$allocationWarehouse,$connection)===4,'allocated transfer preserves store ownership');
+$competingStock=new Database($config);$competingStock->pdo->exec('SET SESSION innodb_lock_wait_timeout=1');
+$db->pdo->beginTransaction();
+try{
+    $allocationService->lock($tenant);
+    try{(new \KodPazar\Domain\Orders($competingStock))->record($tenant,'connection:'.$connection,'EXCLUSIVE-RACE',$allocationVariant,$allocationWarehouse,4,'20');$blocked=false;}catch(PDOException $e){$blocked=(int)($e->errorInfo[1]??0)===1205;}
+    check($blocked,'concurrent sale cannot bypass stock transaction lock');
+}finally{$db->pdo->rollBack();}
+$paidAllocation=$allocationOrders->record($tenant,'connection:'.$connection,'EXCLUSIVE-PAID',$allocationVariant,$allocationWarehouse,4,'20');
+$expectConflict(fn()=>(new \KodPazar\Domain\Orders($competingStock))->record($tenant,'connection:'.$connection,'EXCLUSIVE-RACE',$allocationVariant,$allocationWarehouse,1,'20'),'second connection observes depleted allocation');
+$allocationItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$paidAllocation])['id'];
+(new \KodPazar\Domain\OrderReturns($db))->record($tenant,$paidAllocation,$allocationItem,1,true,'exclusive-return');
+check($allocationService->available($tenant,$allocationVariant,$allocationWarehouse,$connection)===1,'physical refund restores original store allocation');
+try{$allocationService->save($tenant,$allocationVariant,$allocationWarehouse,$connection,1,$combinedUser,$registry);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'personnel cannot assign store stock');
+file_put_contents($storage.'/allocation-browser-fixture',json_encode(['variant'=>$allocationVariant,'warehouse'=>$allocationWarehouse,'connection'=>$connection]),LOCK_EX);
 echo "Free SaaS integration suite passed\n";

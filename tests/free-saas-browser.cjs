@@ -56,6 +56,11 @@ const url=r=>base+'?r='+encodeURIComponent(r);
   await logout();
   await login('free@example.invalid','FreePassword123!');
   await open('products');assert.ok(await page.getByText('Free fixture',{exact:true}).count());
+  await open('inventory');assert.equal(await page.locator('[data-stock-allocations]').count(),1,'owner sees exclusive stock management');
+  const alloc=JSON.parse(fs.readFileSync(process.env.KODPAZAR_STORAGE+'/allocation-browser-fixture','utf8'));
+  const allocCsrf=await page.locator('[data-allocation-form] input[name=_csrf]').getAttribute('value');
+  assert.equal((await ctx.request.post(url('inventory'),{form:{_csrf:allocCsrf,action:'allocate-store',variant_id:String(alloc.variant),warehouse_id:String(alloc.warehouse),connection_id:String(alloc.connection),quantity:'1'},maxRedirects:0})).status(),303,'owner saves allocation');
+
   assert.equal((await page.goto(url('reports')+'&from=2000-01-01&to=2000-01-02')).status(),200);
   assert.equal(await page.locator('[data-report-comparison-table] tbody tr').count(),2,'free SaaS comparison report');
   assert.equal(await page.locator('[data-report-comparison-table] tbody tr').first().locator('td').nth(1).textContent(),'1999-12-30');

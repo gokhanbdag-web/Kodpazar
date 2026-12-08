@@ -74,6 +74,7 @@ final class ChannelPolicies
         $policy=$this->read($tenant,$product,$connection);
         foreach($payload['variants'] as &$variant){
             $id=(int)$variant['id'];
+            $variant['available']=(new StockAllocations($this->db))->published($tenant,$id,$connection,(int)$variant['available']);
             if(isset($policy['stock_caps'][$id]))$variant['available']=min((int)$variant['available'],(int)$policy['stock_caps'][$id]);
         }
         unset($variant);

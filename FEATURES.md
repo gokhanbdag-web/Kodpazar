@@ -319,8 +319,8 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 
 | Oturum | Kapsam | Durum |
 |---|---|---|
-| 1 | Önceki CI, kimlik ve eşzamanlı yetkilendirme | Kodlandı; yeni CI bekleniyor |
-| 2 | Münhasır mağaza stok tahsisi, rezervasyon, fazla satış | Planlandı |
+| 1 | Önceki CI, kimlik ve eşzamanlı yetkilendirme | Doğrulandı: 36/36 |
+| 2 | Münhasır mağaza stok tahsisi, rezervasyon, fazla satış | Kodlandı; yeni CI bekleniyor |
 | 3 | Katalog, varyasyon ve personel kapsamı | Planlandı |
 | 4 | Sipariş, parçalı gönderi, iptal, iade | Planlandı |
 | 5 | E-belge ortak altyapısı | Planlandı |
@@ -335,3 +335,5 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 14 | Tüm ekranlar, üç kurulum modeli, nihai kabul | Planlandı |
 
 Oturum 1: JSON nesne anahtarı sırası nedeniyle yanlış manifest değişikliği reddi düzeltildi; iç içe nesnelerde sıralama, liste sırası ve veri türleri korunur. Bilinmeyen aktörsüz özel işler artık manifestten kaldırılmış olsa bile reddedilir. Firma/modül/bağımlılık/paket erişim kayıtlarının paylaşımlı kilitleri adapter çağrısı süresince tutulur. Yetki sürümü güncel kilitli okuma, rol izin düzenlemesi üyelerinin sürümünü geçersizleştirme, parola güncelleme ve giriş işlemlerinde hesap kilidi, modül ve depo yetkisi değişikliklerinde etkin firma yöneticisini tekrar doğrulama eklendi. Gerçek sağlayıcı çağrı süre sınırı, kapsamlı operasyon ve yük kabulü 7/13. oturumlarda açık. Yeni CI sonuçlanmadan tamamlandı sayılmaz.
+
+- Oturum 2 (3.44.0-core): mağaza/depo/varyasyon fiziksel tahsis defteri (quantity, reserved), kalem bazlı tahsis kaynağı, ilk tahsisle kalıcı münhasır varyasyon modu (0 tahsis ortak moda dönmez). Mağaza yalnız kendi tahsisinden, yerel satış/rezervasyon/transfer yalnız tahsis edilmemiş stoktan karşılanır. Bekleyen sipariş tahsis rezervasyonu, ödeme tüketimi, iptal ve fiziksel iade özgün mağazaya dönüş, stok sayımı/hasar/transfer koruması; mevcut tahsissiz varyasyonlarda geriye uyumlu ortak stok davranışı. Firma yöneticisi ekranı, serbest tahsis bırakma ve aynı mağaza tahsisli depo transferi; denetim ve güncel stok senkronizasyonu. Firma kilidi ve fiziksel stok/tahsis satır kilitleri; iki bağlantılı satış/kota/transfer, iade ve tarayıcı testleri eklendi. Pasif mağazanın serbest tahsisi düşürülebilir, yeni tahsis yapılamaz. Gerçek uzak pazaryeri stok yayılımı gecikmesi ve dağıtık fazla satış garantisi bu Core testinin dışında; stok/rezervasyon dış sistemde doğrulanmalı. Yeni CI bekleniyor.

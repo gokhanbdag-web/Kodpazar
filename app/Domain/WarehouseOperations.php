@@ -63,6 +63,7 @@ final class WarehouseOperations
     {
         if($quantity<0)throw new \InvalidArgumentException('Stok negatif olamaz.');
         $this->db->transaction(function()use($tenant,$variant,$warehouse,$quantity,$actor){
+            (new StockAllocations($this->db))->lock($tenant);
             $params=[$tenant,$variant,$warehouse];
             $this->db->execute('INSERT INTO inventory(tenant_id,variant_id,warehouse_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity',$params);
             $current=$this->db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=? FOR UPDATE',$params);
@@ -78,8 +79,9 @@ final class WarehouseOperations
     public function select(int $tenant,int $variant,int $quantity): int
     {
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Allocation requires transaction.');
-        $row=$this->db->one('SELECT i.warehouse_id FROM inventory i LEFT JOIN warehouse_profiles p ON p.tenant_id=i.tenant_id AND p.warehouse_id=i.warehouse_id WHERE i.tenant_id=? AND i.variant_id=? AND i.quantity-i.reserved>=? ORDER BY COALESCE(p.priority,100),i.warehouse_id LIMIT 1 FOR UPDATE',[$tenant,$variant,$quantity]);
-        if(!$row)throw new HttpError(409,'Yeterli stoklu depo bulunamadı.');
-        return (int)$row['warehouse_id'];
+        $allocations=new StockAllocations($this->db);$allocations->lock($tenant);
+        $rows=$this->db->all('SELECT i.warehouse_id FROM inventory i LEFT JOIN warehouse_profiles p ON p.tenant_id=i.tenant_id AND p.warehouse_id=i.warehouse_id WHERE i.tenant_id=? AND i.variant_id=? ORDER BY COALESCE(p.priority,100),i.warehouse_id FOR UPDATE',[$tenant,$variant]);
+        foreach($rows as $row)if($allocations->available($tenant,$variant,(int)$row['warehouse_id'],null)>=$quantity)return (int)$row['warehouse_id'];
+        throw new HttpError(409,'Yeterli stoklu depo bulunamadı.');
     }
 }

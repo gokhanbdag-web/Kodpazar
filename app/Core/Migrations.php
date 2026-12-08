@@ -13,6 +13,7 @@ final class Migrations
         // Apply identity rename after all historical migrations referencing users(id).
         $definitions['3.42.0-core']=KP_ROOT.'/db/migrations/3.42.0-core.sql';
         $definitions['3.43.0-core']=KP_ROOT.'/db/migrations/3.43.0-core.sql';
+        $definitions['3.44.0-core']=KP_ROOT.'/db/migrations/3.44.0-core.sql';
         return $definitions;
     }
 

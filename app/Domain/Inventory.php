@@ -12,9 +12,11 @@ final class Inventory {
     public function change(int $tenant,int $variant,int $warehouse,int $delta,string $reason,?string $auditEntity=null,?int $actor=null): void {
         if(!$this->db->pdo->inTransaction()) throw new \LogicException('Transaction required.');
         if(!$delta) throw new \InvalidArgumentException('Stok değişimi sıfır olamaz.');
+        $allocations=new StockAllocations($this->db);$allocations->lock($tenant);
         $p=[$tenant,$variant,$warehouse];$this->db->execute('INSERT INTO inventory(tenant_id,variant_id,warehouse_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE quantity=quantity',$p);
         $row=$this->db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=? FOR UPDATE',$p);$next=(int)$row['quantity']+$delta;
         if($next<(int)$row['reserved']||$next>2147483647) throw new HttpError(409,'Yetersiz stok veya stok sınırı.');
+        $allocations->protect($tenant,$variant,$warehouse,$next,(int)$row['reserved']);
         $this->db->execute('UPDATE inventory SET quantity=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$p]);
         $this->db->execute('INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(?,?,?,?,?)',[$tenant,$variant,$warehouse,$delta,$reason]);
         if($auditEntity!==null){

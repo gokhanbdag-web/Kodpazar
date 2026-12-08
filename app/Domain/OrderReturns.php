@@ -42,7 +42,10 @@ final class OrderReturns
             $cost=$restock?Money::multiply(Money::minor($line['unit_cost']),$quantity):0;
             $this->db->execute('INSERT INTO order_returns(tenant_id,order_id,item_id,quantity,refund_amount,vat_adjustment,recovered_cost,restocked,reference) VALUES(?,?,?,?,?,?,?,?,?)',[$tenant,$order,$item,$quantity,Money::decimal($refund),Money::decimal($vat),Money::decimal($cost),(int)$restock,$reference]);
             $id=$this->db->id();
-            if($restock)(new Inventory($this->db))->change($tenant,(int)$line['variant_id'],(int)$line['warehouse_id'],$quantity,'return:'.$id,'return_restock',$actor);
+            if($restock){
+                (new Inventory($this->db))->change($tenant,(int)$line['variant_id'],(int)$line['warehouse_id'],$quantity,'return:'.$id,'return_restock',$actor);
+                (new StockAllocations($this->db))->restore($tenant,$item,(int)$line['variant_id'],(int)$line['warehouse_id'],$quantity);
+            }
             \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'order_refund',$id,[],['quantity'=>$quantity,'refund_amount'=>Money::decimal($refund),'vat_adjustment'=>Money::decimal($vat),'recovered_cost'=>Money::decimal($cost),'restocked'=>(int)$restock],['order_id'=>$order,'item_id'=>$item]);
             (new Events($this->db))->emit($tenant,'order.returned',['order_id'=>$order,'return_id'=>$id,'item_id'=>$item,'quantity'=>$quantity,'restocked'=>$restock]);
             return $id;

@@ -30,6 +30,7 @@ final class Orders
             $this->requireActor($tenant,$user);
             $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);
             if($existing)return (int)$existing['id'];
+            $stockAllocations=new StockAllocations($this->db);$connection=$stockAllocations->connection($tenant,$source);
             $normalized=[];$total=0;$allocated=[];
             foreach($lines as $line){
                 $variant=(int)($line['variant_id']??0);$warehouse=(int)($line['warehouse_id']??0);$qty=(int)($line['quantity']??0);
@@ -38,11 +39,12 @@ final class Orders
                 if($this->db->one('SELECT d.product_id FROM catalog_cost_drafts d JOIN variants v ON v.tenant_id=d.tenant_id AND v.product_id=d.product_id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]))throw new HttpError(409,'Alış maliyeti onaylanmamış ürün siparişe eklenemez.');
                 if($warehouse===0){
                     $candidates=$this->db->all('SELECT i.warehouse_id,i.quantity-i.reserved available FROM inventory i LEFT JOIN warehouse_profiles wp ON wp.tenant_id=i.tenant_id AND wp.warehouse_id=i.warehouse_id WHERE i.tenant_id=? AND i.variant_id=? ORDER BY COALESCE(wp.priority,100),i.warehouse_id FOR UPDATE',[$tenant,$variant]);
-                    foreach($candidates as $candidate){$key=$variant.':'.$candidate['warehouse_id'];if((int)$candidate['available']-($allocated[$key]??0)>=$qty){$warehouse=(int)$candidate['warehouse_id'];break;}}
+                    foreach($candidates as $candidate){$key=$variant.':'.$candidate['warehouse_id'];if($stockAllocations->available($tenant,$variant,(int)$candidate['warehouse_id'],$connection)-($allocated[$key]??0)>=$qty){$warehouse=(int)$candidate['warehouse_id'];break;}}
                     if($warehouse===0)throw new HttpError(409,'Yeterli stoklu depo bulunamadı.');
                 }
                 $key=$variant.':'.$warehouse;$allocated[$key]=($allocated[$key]??0)+$qty;
                 if(!$item||!$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,$warehouse]))throw new HttpError(404,'Ürün veya depo bulunamadı.');
+                if($stockAllocations->available($tenant,$variant,$warehouse,$connection)<$allocated[$key])throw new HttpError(409,'Sipariş için kullanılabilir stok yetersiz.');
                 $unit=Money::minor($line['price']??'');$gross=Money::multiply($unit,$qty);$vat=Money::minor(($line['vat_rate']??'')===''?$item['vat_rate']:$line['vat_rate']);
                 $tax=Money::includedVat($gross,$vat);
                 Money::multiply(Money::minor($item['cost']),$qty);
@@ -65,6 +67,10 @@ final class Orders
                 $itemId=$this->db->id();
                 $this->db->execute('INSERT INTO order_line_details(item_id,tenant_id,order_id,warehouse_id,unit_cost,vat_rate,vat_total,reserved) VALUES(?,?,?,?,?,?,?,?)',[$itemId,$tenant,$id,$line['warehouse'],$line['cost'],$line['vat'],$line['tax'],(int)($status==='pending')]);
                 (new OrderAdjustments($this->db))->save($tenant,$id,$itemId,$line['adjustments']);
+                if($connection!==null&&$stockAllocations->exclusive($tenant,$line['variant'])){
+                    $stockAllocations->recordItem($tenant,$itemId,$connection);
+                    $stockAllocations->change($tenant,$line['variant'],$line['warehouse'],$connection,$status==='paid'?-$line['qty']:0,$status==='pending'?$line['qty']:0);
+                }
                 if($status==='pending')$reservations->change($tenant,$line['variant'],$line['warehouse'],$line['qty']);
                 else $inventory->change($tenant,$line['variant'],$line['warehouse'],-$line['qty'],'order:'.$id);
             }
@@ -96,16 +102,20 @@ final class Orders
             $items=$this->db->all('SELECT i.id,i.variant_id,i.quantity,d.warehouse_id,d.reserved FROM order_items i LEFT JOIN order_line_details d ON d.item_id=i.id AND d.tenant_id=i.tenant_id AND d.order_id=i.order_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.variant_id,d.warehouse_id,i.id',[$tenant,$id]);
             if(!$items)throw new HttpError(409,'Sipariş kalemleri eksik.');
             $inventory=new Inventory($this->db);$reservations=new Reservations($this->db);
+            $stockAllocations=new StockAllocations($this->db);
             foreach($items as $item){
                 if(!$item['warehouse_id'])throw new HttpError(409,'Eski siparişte depo bilgisi yok; otomatik stok işlemi yapılamaz.');
                 $variant=(int)$item['variant_id'];$warehouse=(int)$item['warehouse_id'];$qty=(int)$item['quantity'];
                 if($order['status']==='pending'){
                     if(!(int)$item['reserved'])throw new HttpError(409,'Sipariş rezervasyonu eksik.');
                     $this->db->execute('UPDATE order_line_details SET reserved=0 WHERE tenant_id=? AND item_id=?',[$tenant,$item['id']]);
+                    $connection=$stockAllocations->itemConnection($tenant,(int)$item['id']);
+                    if($connection!==null)$stockAllocations->change($tenant,$variant,$warehouse,$connection,$action==='pay'?-$qty:0,-$qty);
                     $reservations->change($tenant,$variant,$warehouse,-$qty);
                     if($action==='pay')$inventory->change($tenant,$variant,$warehouse,-$qty,'order:'.$id);
                 }else{
                     $inventory->change($tenant,$variant,$warehouse,$qty,'cancel:'.$id);
+                    $stockAllocations->restore($tenant,(int)$item['id'],$variant,$warehouse,$qty);
                 }
             }
             (new ReservationExpiry($this->db))->clear($tenant,$id);

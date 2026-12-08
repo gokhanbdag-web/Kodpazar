@@ -20,6 +20,7 @@ final class Reservations
     {
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Transaction required.');
         if($delta===0)throw new \InvalidArgumentException('Rezervasyon değişimi sıfır olamaz.');
+        $allocations=new StockAllocations($this->db);$allocations->lock($tenant);
         $keys=[$tenant,$variant,$warehouse];
         $row=$this->db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=? FOR UPDATE',$keys);
         if(!$row)throw new HttpError(404,'Stok kaydı bulunamadı.');
@@ -30,6 +31,7 @@ final class Reservations
         )['n'];
         $protected+=(int)$this->db->one('SELECT COALESCE(SUM(quantity),0) n FROM manual_reservations WHERE tenant_id=? AND variant_id=? AND warehouse_id=? AND released_at IS NULL',$keys)['n'];
         if($next<$protected||$next>(int)$row['quantity'])throw new HttpError(422,'Rezervasyon miktarı stok veya sipariş rezervasyonu sınırını aşıyor.');
+        $allocations->protect($tenant,$variant,$warehouse,(int)$row['quantity'],$next);
         $this->db->execute('UPDATE inventory SET reserved=? WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$next,...$keys]);
         if($audit)\KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'stock_reservation',$variant,['reserved'=>(int)$row['reserved']],['reserved'=>$next],['warehouse_id'=>$warehouse]);
         (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');
