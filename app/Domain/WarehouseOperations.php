@@ -43,14 +43,17 @@ final class WarehouseOperations
         return (int)$value;
     }
 
-    public function policy(int $tenant,int $variant,int $warehouse,int $minimum,int $safety): void
+    public function policy(int $tenant,int $variant,int $warehouse,int $minimum,int $safety,?int $actor=null): void
     {
         if($minimum<0||$safety<0)throw new \InvalidArgumentException('Stok sınırı negatif olamaz.');
-        $this->db->transaction(function()use($tenant,$variant,$warehouse,$minimum,$safety){
-            $old=(int)($this->db->one('SELECT minimum_stock FROM inventory_policies WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$variant,$warehouse])['minimum_stock']??0);
+        $this->db->transaction(function()use($tenant,$variant,$warehouse,$minimum,$safety,$actor){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $stock=$this->db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=? FOR UPDATE',[$tenant,$variant,$warehouse]);
+            $before=$this->db->one('SELECT minimum_stock,safety_stock FROM inventory_policies WHERE tenant_id=? AND variant_id=? AND warehouse_id=? FOR UPDATE',[$tenant,$variant,$warehouse])??['minimum_stock'=>0,'safety_stock'=>0];
+            $old=(int)$before['minimum_stock'];
             $available=$stock?(int)$stock['quantity']-(int)$stock['reserved']:0;
             $this->db->execute('INSERT INTO inventory_policies(tenant_id,variant_id,warehouse_id,minimum_stock,safety_stock) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE minimum_stock=VALUES(minimum_stock),safety_stock=VALUES(safety_stock)',[$tenant,$variant,$warehouse,$minimum,$safety]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'inventory_policy',$variant,$before,['minimum_stock'=>$minimum,'safety_stock'=>$safety],['warehouse_id'=>$warehouse]);
             (new StockThresholds($this->db))->crossing($tenant,$variant,$warehouse,$available,$available,$old);
             (new SyncQueue($this->db))->forVariant($tenant,$variant,'sync_stock');
         });

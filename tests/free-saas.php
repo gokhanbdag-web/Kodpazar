@@ -129,5 +129,12 @@ check($denied,'free tenant requires assignment after reactivation');
 Config::write($config);
 check($db->one('SELECT * FROM subscriptions WHERE tenant_id=?',[$other])===$before,'old subscription preserved unchanged');
 check((int)$db->one('SELECT COUNT(*) n FROM subscription_payments')['n']===0,'mode change creates no charges');
+$auditWarehouse=$db->one('SELECT id FROM warehouses WHERE tenant_id=? ORDER BY id LIMIT 1',[$tenant]);
+if(!$auditWarehouse){$db->execute('INSERT INTO warehouses(tenant_id,name) VALUES(?,?)',[$tenant,'Audit fixture warehouse']);$auditWarehouse=['id'=>$db->id()];}
+$auditVariant=$db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? ORDER BY id LIMIT 1',[$tenant,$product]);
+(new \KodPazar\Domain\WarehouseOperations($db))->policy($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],0,1,(int)$user['id']);
+$freePolicyAudits=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.inventory_policy']);
+check(count($freePolicyAudits)===1&&json_decode($freePolicyAudits[0]['changes'],true)['safety_stock']===['before'=>'0','after'=>'1'],'free SaaS threshold audit');
+check(\KodPazar\Core\Audit::search($db,$other,['action_filter'=>'change.inventory_policy'])===[],'free threshold audit isolated');
 file_put_contents($storage.'/free-browser-token',$api,LOCK_EX);chmod($storage.'/free-browser-token',0600);
 echo "Free SaaS integration suite passed\n";

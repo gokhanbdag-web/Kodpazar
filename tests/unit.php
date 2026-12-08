@@ -145,3 +145,6 @@ check($aligned[1]['gross']==='45.00'&&$aligned[1]['orders']===3&&$aligned[1]['pr
 $returnAligned=\KodPazar\Domain\ReportSeries::comparison($comparisonPeriod,[],[],[['day'=>'2026-01-04','refund'=>'17.50','quantity'=>2]],[['day'=>'2026-01-01','refund'=>'9.25','quantity'=>1]]);
 check($returnAligned[0]['previous_refund']==='9.25'&&$returnAligned[0]['previous_returned_quantity']===1&&$returnAligned[0]['refund']==='0.00','prior return aligned without current sales');
 check($returnAligned[1]['refund']==='17.50'&&$returnAligned[1]['returned_quantity']===2&&$returnAligned[1]['previous_refund']==='0.00'&&$returnAligned[2]['returned_quantity']===0,'return comparison preserves zero and nonzero days');
+
+check(\KodPazar\Core\AuditChanges::diff('inventory_policy',['minimum_stock'=>2,'safety_stock'=>1],['minimum_stock'=>'2','safety_stock'=>4,'secret'=>'hidden'])===['safety_stock'=>['before'=>'1','after'=>'4']],'inventory policy audit only changed allowlisted values');
+check(\KodPazar\Core\AuditChanges::diff('channel_stock_cap',['maximum'=>0],[])===['maximum'=>['before'=>'0','after'=>null]],'zero cap distinct from missing rule');

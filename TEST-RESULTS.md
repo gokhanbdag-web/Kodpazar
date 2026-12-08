@@ -102,3 +102,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `56479a544af2d69fe7e8915e582e16ad7456153b`: [47966626208](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47966626208) 18/18 success, 0 failed, 0 pending; [47966632167](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47966632167) 18/18 success, 0 failed, 0 pending. Health notification regressions and ZIP permission fix verified; new version observation acceptance pending.
 
 - `68125459bd747e85acd5bff2479558cbc9f2a611`: [47967380750](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47967380750) 18/18 success, 0 failed, 0 pending; [47967388953](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47967388953) 18/18 success, 0 failed, 0 pending. New daily return comparison tests pending on next head.
+
+- `91a8de50ec349a68e7eeef60f1337c08c7c5f74a`: Push [47967997473](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47967997473) and PR [47968007413](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47968007413) 18/18 each, 36/36 successful on PHP 8.0–8.5 and all three installation models. New inventory/channel policy audit regressions pending.

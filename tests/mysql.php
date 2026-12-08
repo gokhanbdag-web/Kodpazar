@@ -627,8 +627,19 @@ check($db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settlem
 $breakdown=new \KodPazar\Domain\FinanceBreakdown($db,$registry);
 check(count($breakdown->stores(1,'2000-01-01','2099-01-01'))===1,'active store report only');
 $policy=new \KodPazar\Domain\ChannelPolicies($db,$registry);
-$policy->savePrice(1,$product,(int)$targets[0],true,['fixed'=>'0','commission'=>'10','margin'=>'20']);
-$policy->saveStock(1,$product,(int)$targets[0],[$v=>'2']);
+$policyActor=(int)$tariffActor['id'];
+$policy->savePrice(1,$product,(int)$targets[0],true,['fixed'=>'0','commission'=>'10','margin'=>'20'],$policyActor);
+$policy->saveStock(1,$product,(int)$targets[0],[$v=>'2'],$policyActor);
+$priceAudits=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_price_rule']);
+$capAudits=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_stock_cap']);
+check(count($priceAudits)===1&&json_decode($priceAudits[0]['changes'],true)['commission']===['before'=>null,'after'=>'10.00']&&str_contains($priceAudits[0]['detail'],'connection_id='.$targets[0]),'price rule audit includes old/new and connection');
+check(count($capAudits)===1&&json_decode($capAudits[0]['changes'],true)['maximum']===['before'=>null,'after'=>'2'],'stock cap audit includes old/new');
+$policy->savePrice(1,$product,(int)$targets[0],true,['fixed'=>'0.00','commission'=>'10.00','margin'=>'20.00'],$policyActor);
+$policy->saveStock(1,$product,(int)$targets[0],[$v=>'2'],$policyActor);
+check(count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_price_rule']))===1&&count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_stock_cap']))===1,'identical policies do not duplicate audit');
+try{$policy->saveStock(1,$product,(int)$targets[0],[$v=>'3'],2147483647);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&(int)$policy->read(1,$product,(int)$targets[0])['stock_caps'][$v]===2,'invalid actor rolls back cap mutation');
+check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.channel_price_rule'])===[],'policy audit tenant isolated');
 $prepared=$policy->apply(1,$product,(int)$targets[0],['variants'=>[['id'=>$v,'available'=>9]],'channel_overrides'=>[]],'publish_product');
 check($prepared['variants'][0]['available']===2&&isset($prepared['channel_overrides']['variant_prices'][$v]),'store stock cap and automatic price applied');
 $prepared=$policy->apply(1,$product,(int)$targets[0],['variants'=>[['id'=>$v,'available'=>1]],'channel_overrides'=>[]],'sync_stock');
@@ -636,6 +647,9 @@ check($prepared['variants'][0]['available']===1,'store cap cannot exceed central
 $policy->savePrice(1,$product,(int)$targets[0],false,[]);
 $policy->saveStock(1,$product,(int)$targets[0],[$v=>'']);
 check(!$policy->read(1,$product,(int)$targets[0])['price_rule'],'persistent rule disabled');
+$priceRemoval=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_price_rule'])[0];
+$capRemoval=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.channel_stock_cap'])[0];
+check(json_decode($priceRemoval['changes'],true)['margin']===['before'=>'20.00','after'=>null]&&json_decode($capRemoval['changes'],true)['maximum']===['before'=>'2','after'=>null],'policy removal retains original values');
 while($worker->runOne()){}
 $channels=new \KodPazar\Domain\ChannelRecords($db,$registry);
 $channelJob=['id'=>null,'tenant_id'=>1,'connection_id'=>$targets[0],'operation'=>'discover_categories'];
@@ -786,7 +800,11 @@ $specs->cost(2,$av,'4.50');
 $warehouses=new \KodPazar\Domain\WarehouseOperations($db);
 $warehouses->save(2,3,['name'=>'Other','city'=>'Izmir','priority'=>'1']);
 $warehouses->countStock(2,$av,3,8);
-$warehouses->policy(2,$av,3,2,1);
+$warehouses->policy(2,$av,3,2,1,(int)$userId);
+$thresholdAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inventory_policy']);
+check(count($thresholdAudits)===1&&str_contains($thresholdAudits[0]['detail'],'warehouse_id=3')&&json_decode($thresholdAudits[0]['changes'],true)['minimum_stock']===['before'=>'0','after'=>'2'],'stock threshold audit includes warehouse and values');
+$warehouses->policy(2,$av,3,2,1,(int)$userId);
+check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inventory_policy']))===1,'identical threshold not audited twice');
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===8,'physical count sets inventory');
 $allocatedOrder=$orders->recordMany(2,'manual','ATTR-ORDER',[['variant_id'=>$av,'warehouse_id'=>0,'quantity'=>1,'price'=>'12']],[],'paid');
 $line=$db->one('SELECT warehouse_id,unit_cost,vat_rate FROM order_line_details WHERE tenant_id=2 AND order_id=?',[$allocatedOrder]);

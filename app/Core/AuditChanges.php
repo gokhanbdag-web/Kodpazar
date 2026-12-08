@@ -18,6 +18,9 @@ final class AuditChanges
         'brand'=>['name'],
         'customer'=>['active'],
         'customer_address'=>['active'],
+        'inventory_policy'=>['minimum_stock','safety_stock'],
+        'channel_price_rule'=>['fixed_cost','commission','margin'],
+        'channel_stock_cap'=>['maximum'],
     ];
     private const REDACTED=[
         'product'=>['description'],
@@ -32,6 +35,9 @@ final class AuditChanges
         'brand'=>[],
         'customer'=>['customer_name','customer_email','customer_phone','tax_number','tax_office'],
         'customer_address'=>['label','billing_address','shipping_address','shipping_city','shipping_district','shipping_postcode','shipping_country'],
+        'inventory_policy'=>[],
+        'channel_price_rule'=>[],
+        'channel_stock_cap'=>[],
     ];
 
     public static function diff(string $entity,array $before,array $after): array
@@ -49,14 +55,21 @@ final class AuditChanges
         return $result;
     }
 
-    public static function record(Database $db,int $tenant,?int $user,string $entity,int $id,array $before,array $after): void
+    public static function record(Database $db,int $tenant,?int $user,string $entity,int $id,array $before,array $after,array $context=[]): void
     {
         if(!$db->pdo->inTransaction())throw new \LogicException('Audit changes require transaction.');
         $changes=self::diff($entity,$before,$after);
         if(!$changes)return;
         // Actor IDs are accepted only from trusted callers and must belong to the tenant.
         if($user!==null&&!$db->one('SELECT id FROM users WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new \LogicException('Invalid audit actor.');
-        Audit::record($db,['tenant_id'=>$tenant,'id'=>$user],'change.'.$entity,(string)$id);
+        $contextFields=['inventory_policy'=>['warehouse_id'],'channel_price_rule'=>['connection_id'],'channel_stock_cap'=>['connection_id']];
+        if(array_keys($context)!==($contextFields[$entity]??[]))throw new \LogicException('Invalid audit context.');
+        $detail=(string)$id;
+        foreach($context as $field=>$value){
+            if(!is_int($value)||$value<1)throw new \LogicException('Invalid audit context identifier.');
+            $detail.=' / '.$field.'='.$value;
+        }
+        Audit::record($db,['tenant_id'=>$tenant,'id'=>$user],'change.'.$entity,$detail);
         $audit=$db->id();
         $db->execute('INSERT INTO audit_changes(audit_id,entity,entity_id,changes) VALUES(?,?,?,?)',
             [$audit,$entity,$id,json_encode($changes,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);

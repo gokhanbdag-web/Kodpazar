@@ -41,7 +41,7 @@ final class InventoryController extends TenantContext
         if($route==='inventory'&&in_array($action,['count','policy'],true)){
             $ops=new \KodPazar\Domain\WarehouseOperations($db);
             if($action==='count')$ops->countStock($t,(int)$p['variant_id'],(int)$p['warehouse_id'],\KodPazar\Domain\WarehouseOperations::quantity($p['quantity']??''));
-            else $ops->policy($t,(int)$p['variant_id'],(int)$p['warehouse_id'],\KodPazar\Domain\WarehouseOperations::quantity($p['minimum_stock']??''),\KodPazar\Domain\WarehouseOperations::quantity($p['safety_stock']??''));
+            else $ops->policy($t,(int)$p['variant_id'],(int)$p['warehouse_id'],\KodPazar\Domain\WarehouseOperations::quantity($p['minimum_stock']??''),\KodPazar\Domain\WarehouseOperations::quantity($p['safety_stock']??''),(int)$this->user['id']);
             return [];
         }
         if($route==='inventory'){$stock=new Inventory($db);if($action==='reserve'||$action==='release'){ $quantity=(int)$p['quantity'];if($quantity<1)throw new \InvalidArgumentException('Miktar pozitif olmalıdır.');(new Reservations($db))->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],$action==='reserve'?$quantity:-$quantity);return [];}if($action==='transfer')$stock->transfer($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['to_id'],(int)$p['quantity']);else $stock->adjust($t,(int)$p['variant_id'],(int)$p['warehouse_id'],(int)$p['delta'],'manual');return [];}

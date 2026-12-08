@@ -21,10 +21,12 @@ final class ChannelPolicies
             'stock_caps'=>array_column($this->db->all('SELECT s.variant_id,s.maximum FROM channel_stock_caps s JOIN variants v ON v.tenant_id=s.tenant_id AND v.id=s.variant_id WHERE s.tenant_id=? AND v.product_id=? AND s.connection_id=?',[$tenant,$product,$connection]),'maximum','variant_id')];
     }
 
-    public function savePrice(int $tenant,int $product,int $connection,bool $enabled,array $input): void
+    public function savePrice(int $tenant,int $product,int $connection,bool $enabled,array $input,?int $actor=null): void
     {
-        $this->db->transaction(function()use($tenant,$product,$connection,$enabled,$input){
+        $this->db->transaction(function()use($tenant,$product,$connection,$enabled,$input,$actor){
             $this->check($tenant,$product,$connection);
+            $before=$this->db->one('SELECT fixed_cost,commission,margin FROM channel_price_rules WHERE tenant_id=? AND product_id=? AND connection_id=? FOR UPDATE',[$tenant,$product,$connection])??[];
+            $rule=[];
             if(!$enabled)$this->db->execute('DELETE FROM channel_price_rules WHERE tenant_id=? AND product_id=? AND connection_id=?',[$tenant,$product,$connection]);
             else{
                 $fixed=Money::decimal(Money::minor($input['fixed']??'0'));
@@ -34,6 +36,7 @@ final class ChannelPolicies
                 $this->prices($tenant,$product,$rule);
                 $this->db->execute('INSERT INTO channel_price_rules(tenant_id,product_id,connection_id,fixed_cost,commission,margin) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE fixed_cost=VALUES(fixed_cost),commission=VALUES(commission),margin=VALUES(margin)',[$tenant,$product,$connection,$fixed,$commission,$margin]);
             }
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'channel_price_rule',$product,$before,$rule,['connection_id'=>$connection]);
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_price',$connection);
         });
     }
@@ -46,14 +49,21 @@ final class ChannelPolicies
         return $prices;
     }
 
-    public function saveStock(int $tenant,int $product,int $connection,array $caps): void
+    public function saveStock(int $tenant,int $product,int $connection,array $caps,?int $actor=null): void
     {
-        $this->db->transaction(function()use($tenant,$product,$connection,$caps){
+        $this->db->transaction(function()use($tenant,$product,$connection,$caps,$actor){
             $this->check($tenant,$product,$connection);
             foreach($caps as $variant=>$value){
                 if(!$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND id=?',[$tenant,$product,$variant]))throw new HttpError(404,'Varyasyon bulunamadı.');
+                $before=$this->db->one('SELECT maximum FROM channel_stock_caps WHERE tenant_id=? AND variant_id=? AND connection_id=? FOR UPDATE',[$tenant,$variant,$connection])??[];
+                $after=[];
                 if($value==='')$this->db->execute('DELETE FROM channel_stock_caps WHERE tenant_id=? AND variant_id=? AND connection_id=?',[$tenant,$variant,$connection]);
-                else $this->db->execute('INSERT INTO channel_stock_caps(tenant_id,variant_id,connection_id,maximum) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE maximum=VALUES(maximum)',[$tenant,$variant,$connection,WarehouseOperations::quantity($value)]);
+                else{
+                    $maximum=WarehouseOperations::quantity($value);
+                    $this->db->execute('INSERT INTO channel_stock_caps(tenant_id,variant_id,connection_id,maximum) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE maximum=VALUES(maximum)',[$tenant,$variant,$connection,$maximum]);
+                    $after=['maximum'=>$maximum];
+                }
+                \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'channel_stock_cap',(int)$variant,$before,$after,['connection_id'=>$connection]);
             }
             (new SyncQueue($this->db))->forProduct($tenant,$product,'sync_stock',$connection);
         });
