@@ -112,6 +112,8 @@ $db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limi
 $plan=$db->id();
 $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,'free-staff@example.invalid',?,'staff')",[$tenant,password_hash('FreeStaffPassword123!',PASSWORD_DEFAULT)]);
 $freeStaff=$db->id();
+$staffRoles=new \KodPazar\Core\Roles($db);
+$staffRoles->assign($tenant,$freeStaff,$staffRoles->save($tenant,0,'Fixture catalog',['dashboard.read','catalog.read','catalog.write']));
 $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='free-fixture'")['manifest'],true);
 $manifest['capabilities'][]='lookup_remote';
 $manifest['actions']=[['operation'=>'lookup_remote','label'=>'Lookup','fields'=>[]]];
@@ -195,6 +197,7 @@ check(count($freePolicyAudits)===1&&auditPair(json_decode($freePolicyAudits[0]['
 check(\KodPazar\Core\Audit::search($db,$other,['action_filter'=>'change.inventory_policy'])===[],'free threshold audit isolated');
 $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,'combined-staff@example.invalid',?,'staff')",[$tenant,password_hash('CombinedPassword123!',PASSWORD_DEFAULT)]);
 $combinedStaff=$db->id();
+$staffRoles->assign($tenant,$combinedStaff,$staffRoles->save($tenant,0,'Fixture operations',['dashboard.read','catalog.read','inventory.read','inventory.write','orders.read','orders.write','reports.read']));
 $combinedService=new \KodPazar\Core\StaffResourceScope($db,$registry);
 $combinedService->save($user,$combinedStaff,'combined',[(int)$auditWarehouse['id']],['adjust'],[$connection]);
 $combinedUser=$combinedService->apply(['role'=>'staff','tenant_id'=>$tenant,'id'=>$combinedStaff]);
@@ -256,4 +259,10 @@ $db->transaction(function()use($scopedOrders,$tenant,$localScope,$auditWarehouse
 });
 file_put_contents($storage.'/combined-browser-fixture',json_encode(['allowed'=>$allowedOrder,'hidden'=>$hiddenOrder,'allowedItem'=>$allowedItem,'hiddenItem'=>$hiddenItem,'product'=>$product,'warehouse'=>$auditWarehouse['id'],'return'=>$resolvedReturn]),LOCK_EX);
 file_put_contents($storage.'/free-browser-token',$api,LOCK_EX);chmod($storage.'/free-browser-token',0600);
+if(getenv('KP_BROWSER_FIXTURE')==='1'){
+    $adminId=(int)$db->one("SELECT id FROM users WHERE role='platform_admin'")['id'];
+    $adminSecret=\KodPazar\Core\Totp::generate();
+    $codes=(new \KodPazar\Core\Mfa($db,$config['key']))->enable($adminId,'PlatformPassword123!',$adminSecret,\KodPazar\Core\Totp::code($adminSecret,intdiv(time(),30)));
+    file_put_contents($storage.'/admin-browser-code',json_encode(array_slice($codes,0,3)),LOCK_EX);chmod($storage.'/admin-browser-code',0600);
+}
 echo "Free SaaS integration suite passed\n";

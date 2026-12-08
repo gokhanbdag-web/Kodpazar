@@ -17,9 +17,11 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       return response;
     }
     async function login(email, password) {
-      await open('login');
+      const admin=mode==='saas'&&email==='owner@example.invalid';
+      if(admin)assert.equal((await page.goto(base+'/admin/login')).status(),200);else await open(email==='staff@example.invalid'?'personnel-login':'login');
       await page.locator('[name=email]').fill(email);
       await page.locator('[name=password]').fill(password);
+      if(admin)await page.locator('[name=mfa_code]').fill(fs.readFileSync(process.env.KODPAZAR_STORAGE+'/admin-browser-code','utf8').trim());
       await Promise.all([page.waitForURL(value => ['dashboard','profile'].includes(value.searchParams.get('r'))), page.getByRole('button', { name: 'Giriş yap' }).click()]);
     }
     async function logout() {

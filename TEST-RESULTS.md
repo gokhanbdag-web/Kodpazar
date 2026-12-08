@@ -131,3 +131,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `9cf26e05caacf2c5278b7c1215e07a63fe0dc3b9`: Push [48086384426](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48086384426) 18/18 success, PR [48086399643](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48086399643) 18/18 success, total 36/36 verified. New cost-safe details, multi-line order, return reference permissions and warehouse action contract tests pending.
 
 - `aad43d813fd15fdef02c36b193daa8e6f935f6db`: Push [48100193380](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48100193380) 18/18 success, PR [48100207492](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48100207492) 18/18 success, total 36/36 verified. Cost drafts, scoped catalog, central attributes and job authorization regressions pending.
+
+- `89a4cc3620cc7f2a3d397b8b21b217ab9b5e4876`: Push [48118688272](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48118688272) 18/18 success, PR [48118700995](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48118700995) 18/18 success, total 36/36 verified. New login segregation, default denial, MFA and admin path tests pending.

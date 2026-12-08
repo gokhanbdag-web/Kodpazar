@@ -1393,6 +1393,9 @@ $manualInventory->transfer(1,$transferVariant,2,1,1,$auditActor);
 $manualInventory->adjust(1,$transferVariant,1,-2,'manual',$auditActor);
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas'){
+        $adminSecret=\KodPazar\Core\Totp::generate();
+        $codes=(new \KodPazar\Core\Mfa($db,$config['key']))->enable($userId,'ChangedPassword123!',$adminSecret,\KodPazar\Core\Totp::code($adminSecret,intdiv(time(),30)));
+        file_put_contents($storage.'/admin-browser-code',$codes[0],LOCK_EX);chmod($storage.'/admin-browser-code',0600);
         $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
         // The HTTP catalog fixture needs room for creation and the duplicate-SKU conflict after limit tests.
         $db->execute('UPDATE plans SET product_limit=product_limit+2 WHERE id=(SELECT plan_id FROM subscriptions WHERE tenant_id=1)');

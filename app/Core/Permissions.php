@@ -55,7 +55,7 @@ final class Permissions
         if ($group === null) return false;
 
         $permission = $group.'.'.($write?'write':'read');
-        $grants = $user['permissions'] ?? array_keys(self::LABELS);
+        $grants = $user['permissions'] ?? [];
         return in_array($permission,$grants,true);
     }
 

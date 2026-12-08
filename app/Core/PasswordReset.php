@@ -24,7 +24,7 @@ final class PasswordReset
         $this->limit('reset-request-email|'.$email,3);
         if(strlen($email)>190||!filter_var($email,FILTER_VALIDATE_EMAIL))return null;
         return $this->db->transaction(function()use($email){
-            $row=$this->db->one('SELECT u.id,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1) FOR UPDATE',[$email]);
+            $row=$this->db->one('SELECT u.id,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role IN (\'owner\',\'staff\') AND u.active=1 AND t.active=1 FOR UPDATE',[$email]);
             if(!$row)return null;
             $token=bin2hex(random_bytes(32));
             $this->db->execute('INSERT INTO password_resets(user_id,token_hash,credential_stamp,expires_at) VALUES(?,?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE)) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),credential_stamp=VALUES(credential_stamp),expires_at=VALUES(expires_at)',[$row['id'],hash('sha256',$token),hash('sha256',$row['password_hash'])]);
@@ -39,7 +39,7 @@ final class PasswordReset
         if(strlen($password)<12||strlen($password)>72)throw new \InvalidArgumentException('Yeni parola 12–72 bayt olmalıdır.');
         if(!preg_match('/^[a-f0-9]{64}$/D',$token))throw new HttpError(422,'Kod geçersiz veya süresi dolmuş.');
         $this->db->transaction(function()use($email,$token,$password){
-            $user=$this->db->one('SELECT u.id,u.tenant_id,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1) FOR UPDATE',[$email]);
+            $user=$this->db->one('SELECT u.id,u.tenant_id,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role IN (\'owner\',\'staff\') AND u.active=1 AND t.active=1 FOR UPDATE',[$email]);
             if(!$user)throw new HttpError(422,'Kod geçersiz veya süresi dolmuş.');
             $reset=$this->db->one('SELECT token_hash,credential_stamp FROM password_resets WHERE user_id=? AND expires_at>NOW() FOR UPDATE',[$user['id']]);
             if(!$reset||!hash_equals($reset['token_hash'],hash('sha256',$token))||!hash_equals($reset['credential_stamp'],hash('sha256',$user['password_hash'])))throw new HttpError(422,'Kod geçersiz veya süresi dolmuş.');

@@ -4,7 +4,7 @@ namespace KodPazar\Http;
 use KodPazar\Core\Security;
 final class View {
     public static function e($v): string {return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
-    public static function url(string $route,array $params=[]): string {return 'index.php?'.http_build_query(['r'=>$route]+$params);}
+    public static function url(string $route,array $params=[]): string {return '/index.php?'.http_build_query(['r'=>$route]+$params);}
     public static function csrf(): string {return '<input type="hidden" name="_csrf" value="'.self::e(Security::csrf()).'">';}
     public static function render(string $template,array $data=[],array $menu=[],?array $user=null): void {
         extract($data,EXTR_SKIP);$flash=$_SESSION['flash']??null;unset($_SESSION['flash']);

@@ -13,6 +13,7 @@ final class Application {
         try {
             $maintenance=\KodPazar\Core\Maintenance::enter();
             $config=Config::read();$route=(string)($_GET['r']??'dashboard');$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
+            if($config)$route=AdminLoginPath::route($config,$route,$_SERVER);
             if(in_array($route,['webhook','billing-webhook'],true)||str_starts_with($route,'api/')){
                 if(!$config){http_response_code(503);header('Content-Type: application/json');echo '{"error":"Not installed"}';return;}
                 session_write_close();
@@ -20,15 +21,27 @@ final class Application {
                 return;
             }
             if($post)Security::verifyCsrf();
-            if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!hash_equals(trim((string)file_get_contents($secret)),(string)($_POST['setup_key']??'')))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
+            if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!hash_equals(trim((string)file_get_contents($secret)),(string)($_POST['setup_key']??'')))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);$installed=Config::read();if($installed&&Mode::saas($installed)){header('Location: '.AdminLoginPath::url($installed),true,303);exit;}View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
             $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
             if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}
             if($route==='plans-public'){if(!Mode::packages($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('public_plans',['title'=>'KodPazar işletme platformu','publicPage'=>true,'plans'=>$db->all('SELECT name,monthly_price,product_limit,connection_limit FROM plans WHERE active=1 ORDER BY monthly_price,id'),'registrationOpen'=>(new \KodPazar\Domain\Registration($db))->enabled()&&\KodPazar\Core\AccountMail::enabled()]);return;}
             if($route==='register'){if(!Mode::saas($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::publicPage($db,$post);return;}
-            if(!$user){if($post&&$route==='login'){if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??''),(string)($_POST['mfa_code']??'')))View::redirect('dashboard');throw new HttpError(401,'Giriş bilgileri hatalı.');}View::render('login',['title'=>'Giriş','saasPublic'=>Mode::packages($config),'registrationOpen'=>Mode::saas($config)&&(new \KodPazar\Domain\Registration($db))->enabled()]);return;}
+            if(!$user){
+                $role=['login'=>'owner','personnel-login'=>'staff','admin-login'=>'platform_admin'][$route]??'owner';
+                if($post&&in_array($route,['login','personnel-login','admin-login'],true)){
+                    if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??''),(string)($_POST['mfa_code']??''),$role))View::redirect('dashboard');
+                    throw new HttpError(401,'Giriş bilgileri hatalı.');
+                }
+                View::render('login',['title'=>['owner'=>'Müşteri girişi','staff'=>'Personel girişi','platform_admin'=>'Platform yönetici girişi'][$role],'loginRole'=>$role,'loginAction'=>$role==='platform_admin'?AdminLoginPath::url($config):View::url($role==='staff'?'personnel-login':'login'),'saasPublic'=>$role==='owner'&&Mode::packages($config),'registrationOpen'=>$role==='owner'&&Mode::saas($config)&&(new \KodPazar\Domain\Registration($db))->enabled()]);return;
+            }
             if($route==='logout'&&$post){Auth::logout($db);View::redirect('login');}
             $saas=Mode::saas($config);$packages=Mode::packages($config);$registry=new Registry($db,$config);
             if ($user['role'] === 'platform_admin' && !$saas) throw new HttpError(403,'Platform kapalı.');
+            if($user['role']==='platform_admin'&&!(new \KodPazar\Core\Mfa($db,$config['key']))->enabled((int)$user['id'])){
+                if($route!=='profile'){if($post)throw new HttpError(403,'Önce iki adımlı doğrulamayı etkinleştirin.');View::redirect('profile');}
+                if($post&&!in_array($_POST['action']??'',['mfa-start','mfa-enable'],true))throw new HttpError(403,'Önce iki adımlı doğrulamayı etkinleştirin.');
+            }
+            if($route==='admin-login-settings'){AdminLoginSettings::handle($db,$config,$user,$post,$maintenance);return;}
             if($route==='package-mode'){
                 if(!$saas||$user['role']!=='platform_admin')throw new HttpError(404,'Sayfa bulunamadı.');
                 if($post){
@@ -46,6 +59,7 @@ final class Application {
             if ($route === 'profile') {
                 $menu = Navigation::build($user,$saas,$user['tenant_id'] ? $registry->available((int)$user['tenant_id']) : [],$packages);
                 $mfa=new \KodPazar\Core\Mfa($db,$config['key']);
+                if($user['role']==='platform_admin'&&!$mfa->enabled((int)$user['id']))$menu=[];
                 $profile=new \KodPazar\Core\UserProfile($db);
                 $uid=(int)$user['id'];
                 $sessions=new \KodPazar\Core\SessionStore($db);
@@ -71,10 +85,11 @@ final class Application {
                     $codes=$mfa->enable($uid,(string)($_POST['current_password']??''),$setup['secret'],(string)($_POST['mfa_code']??''));
                     \KodPazar\Core\Audit::record($db,$user,'account.mfa_enable');
                     Auth::logout($db);
-                    View::render('mfa_recovery',['title'=>'Kurtarma kodları','codes'=>$codes]);
+                    View::render('mfa_recovery',['title'=>'Kurtarma kodları','codes'=>$codes,'loginUrl'=>$user['role']==='platform_admin'?AdminLoginPath::url($config):View::url($user['role']==='staff'?'personnel-login':'login')]);
                     return;
                 }
                 if($post&&($_POST['action']??'')==='mfa-disable'){
+                    if($user['role']==='platform_admin')throw new HttpError(403,'Platform yöneticisinde iki adımlı doğrulama zorunlu.');
                     // Persist the attempt outside the MFA transaction so failed checks cannot roll it back.
                     $bucket=hash('sha256','mfa-disable|'.$uid);
                     $db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);

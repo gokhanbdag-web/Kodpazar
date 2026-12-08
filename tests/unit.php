@@ -175,3 +175,8 @@ check(\KodPazar\Core\StaffResourceScope::route(['resource_scope'=>['mode'=>'comb
 check(!\KodPazar\Core\Permissions::invoice(['role'=>'staff'],true),'invoice revision explicit permission');
 check(\KodPazar\Core\Permissions::invoice(['role'=>'staff','permissions'=>['return_invoice.revise']],true),'delegated invoice revision permission');
 check(!\KodPazar\Modules\WarehouseActionScope::allows(['resource_scope'=>'warehouse'],['mode'=>'store','ids'=>[1]]),'warehouse action requires warehouse scope');
+
+check(!\KodPazar\Core\Permissions::allows(['role'=>'staff'],'orders',true),'unassigned staff has no operational grants');
+check(\KodPazar\Http\AdminLoginPath::validate('/yonetim/giris/abc/df')==='/yonetim/giris/abc/df','custom nested admin path');
+check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('/api/login')),'reserved admin path denied');
+check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('//foreign.example')),'invalid admin path denied');

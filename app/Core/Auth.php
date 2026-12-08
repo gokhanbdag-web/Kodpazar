@@ -7,7 +7,7 @@ final class Auth {
     public function user(): ?array {
         $id=(int)($_SESSION['uid']??0); if(!$id) return null;
         $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$id]);
-        if(!$user||!hash_equals(hash('sha256',$user['password_hash']),(string)($_SESSION['credential_stamp']??''))){unset($_SESSION['uid'],$_SESSION['credential_stamp'],$_SESSION['session_token']);return null;}
+        if(!$user||($_SESSION['account_role']??null)!==$user['role']||!hash_equals(hash('sha256',$user['password_hash']),(string)($_SESSION['credential_stamp']??''))){unset($_SESSION['uid'],$_SESSION['credential_stamp'],$_SESSION['session_token']);return null;}
         if(!(new SessionStore($this->db))->active($id,(string)($_SESSION['session_token']??''),(string)$_SESSION['credential_stamp'])){
             unset($_SESSION['uid'],$_SESSION['credential_stamp'],$_SESSION['session_token']);
             return null;
@@ -26,22 +26,23 @@ final class Auth {
         }
         return $user;
     }
-    public function login(string $email,string $password,string $code=''): bool {
-        $bucket=hash('sha256',strtolower($email).'|'.($_SERVER['REMOTE_ADDR']??''));
+    public function login(string $email,string $password,string $code='',string $role='owner'): bool {
+        if(!in_array($role,['owner','staff','platform_admin'],true))return false;
+        $bucket=hash('sha256',$role.'|'.strtolower($email).'|'.($_SERVER['REMOTE_ADDR']??''));
         $this->db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);
         $ipBucket=hash('sha256','ip|'.($_SERVER['REMOTE_ADDR']??''));
         $this->db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$ipBucket]);
         $ipLimit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$ipBucket]);
         if ((int)$ipLimit['attempts'] > 100) throw new HttpError(429,'Çok fazla giriş denemesi.');
         $limit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket]); if((int)$limit['attempts']>10) throw new HttpError(429,'Çok fazla giriş denemesi.');
-        $user=$this->db->one('SELECT u.* FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$email]);
+        $user=$this->db->one('SELECT u.* FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role=? AND u.active=1 AND (u.tenant_id IS NULL OR t.active=1)',[$email,$role]);
         if(!$user||!password_verify($password,$user['password_hash'])) return false;
         $config=Config::read();
         if(!$config||!(new Mfa($this->db,$config['key']))->verify((int)$user['id'],$code))return false;
         $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]); session_regenerate_id(true);
         $stamp=hash('sha256',$user['password_hash']);
         $token=(new SessionStore($this->db))->issue((int)$user['id'],$stamp,(string)($_SERVER['HTTP_USER_AGENT']??''));
-        $_SESSION=['uid'=>(int)$user['id'],'credential_stamp'=>$stamp,'session_token'=>$token]; return true;
+        $_SESSION=['uid'=>(int)$user['id'],'account_role'=>$role,'credential_stamp'=>$stamp,'session_token'=>$token]; return true;
     }
     public static function requireRole(array $user,array $roles): void { if(!in_array($user['role'],$roles,true)) throw new HttpError(403,'Bu işlem için yetkiniz yok.'); }
     public static function tenant(array $user): int { if(empty($user['tenant_id'])) throw new HttpError(403,'Firma oturumu gerekli.'); return (int)$user['tenant_id']; }
