@@ -23,7 +23,7 @@
         <details class="border rounded p-3 mb-3">
             <summary>Gönderi ve maliyet bilgileri</summary>
             <div class="row g-2 mt-2">
-                <?php foreach(['shipping_address'=>'Teslimat adresi','shipping_city'=>'İl','shipping_district'=>'İlçe','shipping_postcode'=>'Posta kodu','shipping_country'=>'Ülke kodu','shipping_desi'=>'Desi','shipping_weight'=>'Ağırlık (kg)','discount'=>'Sipariş indirimi (KDV dahil TL)','commission'=>'Komisyon (TL)','shipping_cost'=>'Kargo maliyeti (TL)','other_cost'=>'Diğer maliyet (TL)'] as $key=>$label):?>
+                <?php foreach(['shipping_address'=>'Teslimat adresi','shipping_city'=>'İl','shipping_district'=>'İlçe','shipping_postcode'=>'Posta kodu','shipping_country'=>'Ülke kodu','shipping_desi'=>'Desi','shipping_weight'=>'Ağırlık (kg)','discount'=>'Sipariş indirimi (KDV dahil TL)','commission'=>'Komisyon (TL)','shipping_cost'=>'Kargo maliyeti (TL)','other_cost'=>'Diğer maliyet (TL)'] as $key=>$label):if(in_array($key,['commission','shipping_cost','other_cost'],true)&&!Permissions::cost($user))continue;?>
                 <div class="col-md-4"><?=V::field($key,$label,'text',$key==='shipping_country'?'TR':(in_array($key,['shipping_desi','shipping_weight','discount','commission','shipping_cost','other_cost'],true)?'0':''),false)?></div>
                 <?php endforeach;?>
             </div>
@@ -47,7 +47,7 @@
                 <form method="post" class="d-flex gap-2">
                     <?=V::csrf()?><input type="hidden" name="id" value="<?=V::e($r['id'])?>">
                     <?php if($r['status']==='pending'):?><button class="btn btn-sm btn-outline-primary" name="action" value="pay">Ödeme alındı</button><?php endif;?>
-                    <button class="btn btn-sm btn-outline-danger" name="action" value="cancel">İptal et</button>
+                    <?php if($r['status']==='paid'):?><label class="form-check small"><input type="checkbox" class="form-check-input" name="confirmed" value="1"> Dış ödeme iadesi ve stok dönüşü doğrulandı</label><?php endif;?><button class="btn btn-sm btn-outline-danger" name="action" value="cancel">İptal et</button>
                 </form>
             <?php endif;?></td>
         </tr>

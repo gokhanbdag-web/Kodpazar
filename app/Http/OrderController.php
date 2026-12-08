@@ -10,7 +10,7 @@ final class OrderController extends TenantContext
         $scope=$this->user['resource_scope']??null;
         if($scope!==null){
             $service=new \KodPazar\Domain\ScopedOrders($db);
-            if($route==='orders'){$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders_scoped',['title'=>'Yetkili siparişler','rows'=>$service->search($t,$scope,$_GET),'warehouses'=>\KodPazar\Core\StaffResourceScope::filter($this->rows('warehouses'),$scope['ids'],'id'),'variants'=>$this->variants(),'bulkResult'=>$bulkResult,'returnLines'=>[],'returns'=>(new \KodPazar\Domain\OrderReturns($db))->rows($t,$scope),'invoiceHistory'=>$this->invoiceHistory($scope)]);return;}
+            if($route==='orders'){$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders_scoped',['title'=>'Yetkili siparişler','rows'=>$service->search($t,$scope,$_GET),'warehouses'=>\KodPazar\Core\StaffResourceScope::filter($this->rows('warehouses'),$scope['ids'],'id'),'variants'=>$service->localVariants($t,$scope),'bulkResult'=>$bulkResult,'returnLines'=>[],'returns'=>(new \KodPazar\Domain\OrderReturns($db))->rows($t,$scope),'invoiceHistory'=>$this->invoiceHistory($scope)]);return;}
             if($route==='order-detail'){$id=(int)($_GET['id']??0);$service->requireOrder($t,$scope,$id);$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,$id));return;}
             if($route==='returns'){$this->render('returns',['title'=>'Yetkili iade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t,$scope),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t,$scope)]);return;}
             throw new HttpError(403,'Sipariş kapsamı dışında.');
@@ -34,6 +34,9 @@ final class OrderController extends TenantContext
     public function mutate(string $route): array
     {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if($route==='orders'&&$action==='create'&&!\KodPazar\Core\Permissions::cost($this->user)){
+            foreach(['commission','shipping_cost','other_cost'] as $field)if(isset($p[$field])&&$p[$field]!==''&&\KodPazar\Domain\Money::minor($p[$field])!==0)throw new HttpError(403,'Maliyet kaydetme yetkisi yok.');
+        }
         if(isset($this->user['resource_scope'])){
             $scope=$this->user['resource_scope'];$service=new \KodPazar\Domain\ScopedOrders($db);
             if(($route==='order-detail'&&in_array($action,['stage','note'],true))||($route==='orders'&&in_array($action,['pay','cancel'],true))){$service->requireOrder($t,$scope,(int)($p['id']??0));}
@@ -56,7 +59,7 @@ final class OrderController extends TenantContext
         }
         if($route==='returns'){
             $requests=new \KodPazar\Domain\ReturnRequests($db);
-            if($action==='create')$requests->create($t,(int)$p['item_id'],(int)$p['quantity'],(string)$p['reason'],(string)($p['description']??''),(int)$this->user['id']);
+            if($action==='create')$requests->create($t,ApiInput::integer($p['item_id']??null,'item_id'),ApiInput::integer($p['quantity']??null,'quantity',1,100000),(string)$p['reason'],(string)($p['description']??''),(int)$this->user['id']);
             else $requests->advance($t,(int)$p['id'],(int)$this->user['id'],$action,($p['restock']??'')==='1',(string)($p['reference']??''),isset($p['refund_amount'])?(string)$p['refund_amount']:null);
             return [];
         }
@@ -80,12 +83,20 @@ final class OrderController extends TenantContext
                 return [];
             }
             if($action==='return'){
-                $item=(int)($p['item_id']??0);
+                $item=ApiInput::integer($p['item_id']??null,'item_id');
                 $line=$db->one('SELECT order_id FROM order_items WHERE tenant_id=? AND id=?',[$t,$item]);
                 if(!$line)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
-                (new \KodPazar\Domain\OrderReturns($db))->record($t,(int)$line['order_id'],$item,(int)($p['quantity']??0),($p['restock']??'')==='1',(string)($p['reference']??''),null,isset($p['refund_amount'])?(string)$p['refund_amount']:null,(int)$this->user['id']);
+                (new \KodPazar\Domain\OrderReturns($db))->record($t,(int)$line['order_id'],$item,ApiInput::integer($p['quantity']??null,'quantity',1,100000),($p['restock']??'')==='1',(string)($p['reference']??''),null,isset($p['refund_amount'])?(string)$p['refund_amount']:null,(int)$this->user['id']);
             }
-            elseif(in_array($action,['pay','cancel'],true))$orders->transition($t,(int)$p['id'],$action,(int)$this->user['id']);
+            elseif(in_array($action,['pay','cancel'],true)){
+                $id=ApiInput::integer($p['id']??null,'id');
+                $db->transaction(function()use($db,$t,$id,$p,$action,$orders){
+                    (new \KodPazar\Domain\ShipmentCoverage($db))->lock($t,$id);
+                    $order=$db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$t,$id]);
+                    if($action==='cancel'&&$order['status']==='paid'&&($p['confirmed']??'')!=='1')throw new HttpError(422,'Ödenmiş sipariş için dış iade ve fiziksel stok dönüşü doğrulanmalı.');
+                    $orders->transition($t,$id,$action,(int)$this->user['id']);
+                });
+            }
             elseif($action==='create')$orders->recordMany($t,'manual',(string)$p['external_id'],$p['lines']??[],$p,(string)($p['status']??'pending'),(int)$this->user['id']);
             else throw new HttpError(405,'İşlem desteklenmiyor.');
             return [];

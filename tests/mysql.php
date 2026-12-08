@@ -1099,6 +1099,8 @@ $pendingExpiry=$orders->recordMany(2,'manual','EXPIRY-FIXTURE',[['variant_id'=>$
 check(!$expiry->due(2,$pendingExpiry),'reservation not released before deadline');
 $db->execute('UPDATE order_reservation_deadlines SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE tenant_id=2 AND order_id=?',[$pendingExpiry]);
 check(!$expiry->due(1,$pendingExpiry),'reservation expiry tenant isolated');
+try{$orders->transition(2,$pendingExpiry,'pay');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'expired reservation cannot become paid before worker cleanup');
 check($expiry->tick()===1&&$expiry->tick()===0,'expired order reservation cancelled once');
 $expiryAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_payment'])[0];
 check((int)$expiryAudit['entity_id']===$pendingExpiry&&$expiryAudit['email']===null&&auditPair(json_decode($expiryAudit['changes'],true)['origin'],null,'expiry'),'automatic cancellation origin audited');
@@ -1415,4 +1417,43 @@ if(getenv('KP_BROWSER_FIXTURE')==='1'){
     file_put_contents($storage.'/browser-full-token',$fullToken,LOCK_EX);chmod($storage.'/browser-full-token',0600);
     chmod($storage.'/browser-token',0600);
 }
+// Session 4 regression tests run after prior financial/shipment count assertions.
+$coverageService=new \KodPazar\Domain\ShipmentCoverage($db);
+$beforePartReturn=$coverageService->rows(1,$partOrder)[0];
+check((int)$beforePartReturn['delivered']===2&&(int)$beforePartReturn['remaining']===0,'confirmed delivered package consumes quantity');
+$partRefund=$returnService->record(1,$partOrder,$partItem,1,true,'session4-delivered-refund');
+check((int)$db->one('SELECT delivered_quantity FROM return_shipment_coverage WHERE return_id=?',[$partRefund])['delivered_quantity']===1,'delivered refund attributed to package coverage');
+$afterPartReturn=$coverageService->rows(1,$partOrder)[0];
+check((int)$afterPartReturn['delivered_returns']===1&&(int)$afterPartReturn['unshipped_returns']===0&&(int)$afterPartReturn['remaining']===0,'delivered refund not double counted as unshipped');
+check($returnService->record(1,$partOrder,$partItem,1,true,'session4-delivered-refund')===$partRefund,'covered refund idempotent');
+$inv->adjust(1,$v,1,5,'fixture');
+$session4Details=['customer_name'=>'Session four','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District','discount'=>'1.01'];
+$session4Lines=[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>4,'price'=>'10','vat_rate'=>'20']];
+$session4Order=$orders->recordMany(1,'manual','SESSION4-PARTIAL',$session4Lines,$session4Details,'paid');
+check($orders->recordMany(1,'manual','SESSION4-PARTIAL',$session4Lines,$session4Details,'paid')===$session4Order,'same creation fingerprint idempotent');
+$conflictLines=$session4Lines;$conflictLines[0]['quantity']=3;
+try{$orders->recordMany(1,'manual','SESSION4-PARTIAL',$conflictLines,$session4Details,'paid');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'same reference different order rejected');
+$session4Item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$session4Order])['id'];
+$session4Request=$returnWorkflow->create(1,$session4Item,1,'other','Fixture');
+check((int)$parts->candidates(1,$session4Order)[0]['remaining']===0,'open return holds shipment candidate');
+$returnWorkflow->advance(1,$session4Request,(int)$tariffActor['id'],'reject',false);
+check((int)$parts->candidates(1,$session4Order)[0]['remaining']===4,'rejected request releases shipment hold');
+$session4Part=$parts->create(1,'shipping-fixture',$shipAccount,$session4Order,[$session4Item=>2],'1','0');
+try{$returnService->record(1,$session4Order,$session4Item,3,true,'session4-overlap');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'refund cannot consume unresolved package units');
+$session4Return=$returnService->record(1,$session4Order,$session4Item,1,true,'session4-unshipped');
+check((int)$parts->candidates(1,$session4Order)[0]['remaining']===1,'unshipped refund excludes units from new packages');
+$session4Connection=new Database($config);$session4Connection->pdo->exec('SET SESSION innodb_lock_wait_timeout=1');
+$db->pdo->beginTransaction();
+try{
+    $coverageService->lock(1,$session4Order);
+    try{(new \KodPazar\Domain\PartialShipments($session4Connection,new Registry($session4Connection,$config)))->create(1,'shipping-fixture',$shipAccount,$session4Order,[$session4Item=>1],'1','0');$blocked=false;}
+    catch(PDOException $e){$blocked=(int)($e->errorInfo[1]??0)===1205;}
+    check($blocked,'concurrent package creation shares order stock lock');
+}finally{$db->pdo->rollBack();}
+check((int)$parts->candidates(1,$session4Order)[0]['remaining']===1,'failed competing shipment preserves capacity');
+$orders->recordMany(1,'manual','SESSION4-BAD-ID-TEST',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'1']],[],'pending');
+try{$orders->recordMany(1,'manual','SESSION4-BAD-QTY',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>'1x','price'=>'1']],[],'pending');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+check($denied,'malformed order quantity rejected before stock change');
 echo "MySQL integration suite passed: $mode\n";

@@ -22,9 +22,7 @@ final class PartialShipments
     {
         if(!$this->db->one("SELECT id FROM orders WHERE tenant_id=? AND id=? AND status='paid'",[$tenant,$order]))throw new HttpError(404,'Ödenmiş sipariş bulunamadı.');
         if($this->db->one('SELECT id FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$order]))return [];
-        return $this->db->all("SELECT i.id,v.sku,i.quantity,
-            GREATEST(0,CAST(i.quantity AS SIGNED)-COALESCE((SELECT SUM(x.quantity) FROM partial_shipment_items x JOIN partial_shipments s ON s.tenant_id=x.tenant_id AND s.id=x.shipment_id WHERE x.tenant_id=i.tenant_id AND x.item_id=i.id AND s.status NOT IN ('cancelled','rejected')),0)-COALESCE((SELECT SUM(r.quantity) FROM order_returns r WHERE r.tenant_id=i.tenant_id AND r.item_id=i.id),0)) remaining
-            FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.id",[$tenant,$order]);
+        return (new ShipmentCoverage($this->db))->rows($tenant,$order);
     }
 
     public function create(int $tenant,string $module,int $connection,int $order,array $quantities,string $desi,string $weight): int
@@ -33,6 +31,7 @@ final class PartialShipments
         $desi=Catalog::money($desi);
         if(!preg_match('/^\d{1,7}(\.\d{1,3})?$/D',$weight)||((float)$weight<=0&&Money::minor($desi)===0)||Money::minor($desi)>9999999999)throw new \InvalidArgumentException('Geçerli desi veya ağırlık gerekli.');
         return $this->db->transaction(function()use($tenant,$connection,$order,$quantities,$desi,$weight){
+            (new ShipmentCoverage($this->db))->lock($tenant,$order);
             if(!$this->db->one("SELECT id FROM orders WHERE tenant_id=? AND id=? AND status='paid' FOR UPDATE",[$tenant,$order]))throw new HttpError(404,'Ödenmiş sipariş bulunamadı.');
             $d=$this->db->one('SELECT * FROM order_details WHERE tenant_id=? AND order_id=?',[$tenant,$order]);
             if(!$d||$d['customer_name']===''||$d['shipping_address']===''||$d['shipping_city']===''||$d['shipping_district']===''||$d['customer_phone']==='')throw new HttpError(422,'Alıcı ve teslimat bilgileri eksik.');
@@ -68,7 +67,7 @@ final class PartialShipments
             $row=$this->db->one('SELECT * FROM partial_shipments WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$row||!$row['external_id'])throw new HttpError(404,'Doğrulanmış gönderi kimliği yok.');
             $this->account($tenant,$module,(int)$row['connection_id'],$operation);
-            if($operation==='cancel_partial_shipment'&&in_array($row['status'],['delivered','returned','cancelled','rejected'],true))throw new HttpError(409,'Gönderi iptal edilemez.');
+            if($operation==='cancel_partial_shipment'&&in_array($row['status'],['in_transit','delivered','returned','cancelled','rejected'],true))throw new HttpError(409,'Gönderi iptal edilemez.');
             $busy=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation IN ('create_partial_shipment','partial_shipment_status','cancel_partial_shipment') AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? LIMIT 1",[$tenant,$row['connection_id'],(string)$id]);
             if($busy)throw new HttpError(409,'Mevcut gönderi işlemi tamamlanmadı.');
             return $this->insert($tenant,(int)$row['connection_id'],$operation,['record_id'=>$id,'order_id'=>(int)$row['order_id'],'external_id'=>$row['external_id']]);
@@ -95,10 +94,12 @@ final class PartialShipments
     public function apply(array $job,array $payload,array $result): void
     {
         if(!in_array($job['operation'],self::OPERATIONS,true))return;
+        (new ShipmentCoverage($this->db))->lock((int)$job['tenant_id'],(int)$payload['order_id']);
         $row=$this->db->one('SELECT * FROM partial_shipments WHERE tenant_id=? AND connection_id=? AND id=? FOR UPDATE',[$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
         $state=$result['status']??null;
-        if(!$row||!in_array($state,['submitted','pending','completed','in_transit','delivered','returned','rejected','cancelled'],true))throw new \RuntimeException('Invalid shipment outcome.');
+        if(!$row||(int)$row['order_id']!==(int)$payload['order_id']||!in_array($state,['submitted','pending','completed','in_transit','delivered','returned','rejected','cancelled'],true))throw new \RuntimeException('Invalid shipment outcome.');
         if(in_array($row['status'],['cancelled','returned','rejected'],true)&&$state!==$row['status'])throw new \RuntimeException('Terminal shipment cannot change.');
+        if($row['status']==='in_transit'&&!in_array($state,['in_transit','delivered','returned'],true))throw new \RuntimeException('Dispatched shipment cannot regress.');
         if($row['status']==='delivered'&&!in_array($state,['delivered','returned'],true))throw new \RuntimeException('Delivered shipment cannot regress.');
         if($job['operation']==='cancel_partial_shipment'&&!in_array($state,['cancelled','pending','submitted'],true))throw new \RuntimeException('Cancellation unconfirmed.');
         $external=$result['external_id']??$row['external_id'];$tracking=$result['tracking_number']??$row['tracking_number'];

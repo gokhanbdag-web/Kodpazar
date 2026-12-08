@@ -19,24 +19,30 @@ final class Orders
         if($external===''||strlen($external)>190||$source===''||strlen($source)>100||!in_array($status,['paid','pending'],true)||count($lines)<1||count($lines)>100){
             throw new \InvalidArgumentException('Geçersiz sipariş.');
         }
+        $requestHash=OrderCreation::fingerprint($lines,$details,$status);
         $minutes=ReservationExpiry::minutes($details,$source,$status);
         $discount=Money::minor(($details['discount']??'')===''?'0':$details['discount']);
         $address=(int)($details['customer_address_id']??0);
         if($address&& !in_array($source,['manual','api'],true))throw new \InvalidArgumentException('Kayıtlı adres yalnız yerel siparişlerde kullanılabilir.');
         if($address)$details=(new CustomerBook($this->db))->snapshot($tenant,$address)+$details;
         $details=OrderData::normalize($details);
-        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes,$discount,$address,$user){
+        return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes,$discount,$address,$user,$requestHash){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $this->requireActor($tenant,$user);
             $existing=$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,$source,$external]);
-            if($existing)return (int)$existing['id'];
+            if($existing){
+                $prior=$this->db->one('SELECT request_hash FROM order_creation_requests WHERE order_id=?',[$existing['id']]);
+                if($prior&&!hash_equals($prior['request_hash'],$requestHash))throw new HttpError(409,'Sipariş referansı farklı içerikle kullanılmış.');
+                return (int)$existing['id'];
+            }
             $stockAllocations=new StockAllocations($this->db);$connection=$stockAllocations->connection($tenant,$source);
             $normalized=[];$total=0;$allocated=[];
             foreach($lines as $line){
-                $variant=(int)($line['variant_id']??0);$warehouse=(int)($line['warehouse_id']??0);$qty=(int)($line['quantity']??0);
+                $variant=OrderCreation::integer($line['variant_id']??null,1,PHP_INT_MAX);$warehouse=OrderCreation::integer($line['warehouse_id']??0,0,PHP_INT_MAX);$qty=OrderCreation::integer($line['quantity']??null,1,100000);
                 if($qty<1||$qty>100000)throw new \InvalidArgumentException('Geçersiz sipariş adedi.');
-                $item=$this->db->one('SELECT COALESCE(vc.cost,p.cost) cost,COALESCE(s.vat_rate,0) vat_rate FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id LEFT JOIN product_specs s ON s.tenant_id=p.tenant_id AND s.product_id=p.id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]);
+                $item=$this->db->one('SELECT p.active,COALESCE(vc.cost,p.cost) cost,COALESCE(s.vat_rate,0) vat_rate FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id LEFT JOIN product_specs s ON s.tenant_id=p.tenant_id AND s.product_id=p.id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]);
                 if($this->db->one('SELECT d.product_id FROM catalog_cost_drafts d JOIN variants v ON v.tenant_id=d.tenant_id AND v.product_id=d.product_id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]))throw new HttpError(409,'Alış maliyeti onaylanmamış ürün siparişe eklenemez.');
+                if($item&&!$item['active']&&in_array($source,['manual','api'],true))throw new HttpError(409,'Arşivlenmiş ürün yerel siparişe eklenemez.');
                 if($warehouse===0){
                     $candidates=$this->db->all('SELECT i.warehouse_id,i.quantity-i.reserved available FROM inventory i LEFT JOIN warehouse_profiles wp ON wp.tenant_id=i.tenant_id AND wp.warehouse_id=i.warehouse_id WHERE i.tenant_id=? AND i.variant_id=? ORDER BY COALESCE(wp.priority,100),i.warehouse_id FOR UPDATE',[$tenant,$variant]);
                     foreach($candidates as $candidate){$key=$variant.':'.$candidate['warehouse_id'];if($stockAllocations->available($tenant,$variant,(int)$candidate['warehouse_id'],$connection)-($allocated[$key]??0)>=$qty){$warehouse=(int)$candidate['warehouse_id'];break;}}
@@ -55,6 +61,7 @@ final class Orders
             $normalized=OrderAdjustments::allocate($normalized,$discount,$details);
             $this->db->execute('INSERT INTO orders(tenant_id,source,external_id,status,total) VALUES(?,?,?,?,?)',[$tenant,$source,$external,$status,Money::decimal($total-$discount)]);
             $id=$this->db->id();
+            $this->db->execute('INSERT INTO order_creation_requests(order_id,request_hash) VALUES(?,?)',[$id,$requestHash]);
             $columns=array_keys($details);
             $this->db->execute(
                 'INSERT INTO order_details(tenant_id,order_id,'.implode(',',$columns).',paid_at) VALUES(?,?,'.implode(',',array_fill(0,count($columns),'?')).',?)',
@@ -95,6 +102,7 @@ final class Orders
             $this->requireActor($tenant,$user);
             if(($action==='pay'&&$order['status']==='paid')||($action==='cancel'&&$order['status']==='cancelled'))return;
             if(($action==='pay'&&$order['status']!=='pending')||($action==='cancel'&&!in_array($order['status'],['pending','paid'],true)))throw new HttpError(409,'Sipariş durumu işleme uygun değil.');
+            if($action==='pay'&&$this->db->one('SELECT order_id FROM order_reservation_deadlines WHERE tenant_id=? AND order_id=? AND expires_at<=NOW() FOR UPDATE',[$tenant,$id]))throw new HttpError(409,'Rezervasyon süresi doldu. Yeni sipariş oluşturun.');
             if($action==='cancel'&&$this->db->one("SELECT order_id FROM order_operations WHERE tenant_id=? AND order_id=? AND stage IN ('shipped','delivered')",[$tenant,$id]))throw new HttpError(409,'Gönderilmiş sipariş için iade süreci kullanılmalıdır.');
             if($action==='cancel'&&$this->db->one("SELECT id FROM return_requests WHERE tenant_id=? AND order_id=? AND status IN ('requested','approved','received')",[$tenant,$id]))throw new HttpError(409,'Açık iade talebini sonuçlandırın.');
             if($action==='cancel'&&$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$id]))throw new HttpError(409,'İade kaydı bulunan sipariş bütünüyle iptal edilemez.');
@@ -130,6 +138,6 @@ final class Orders
     }
     private function requireActor(int $tenant,?int $user): void
     {
-        if($user!==null&&!$this->db->one('SELECT id FROM account_identities WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
+        if($user!==null&&!$this->db->one('SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND active=1 FOR UPDATE',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
     }
 }

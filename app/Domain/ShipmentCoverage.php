@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\{Database,HttpError};
+
+/** Quantities reserved by a package are disjoint from unshipped refunds.
+ * Historical refunds without coverage are conservatively treated as unshipped. */
+final class ShipmentCoverage
+{
+    public function __construct(private Database $db) {}
+
+    public function lock(int $tenant,int $order): void
+    {
+        if(!$this->db->pdo->inTransaction())throw new \LogicException('Order transaction required.');
+        if(!$this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]))throw new HttpError(404,'Firma bulunamadı.');
+        if(!$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]))throw new HttpError(404,'Sipariş bulunamadı.');
+    }
+
+    public function rows(int $tenant,int $order,?int $excludeRequest=null): array
+    {
+        $sql="SELECT i.id,v.sku,i.quantity,
+            COALESCE((SELECT SUM(x.quantity) FROM partial_shipment_items x JOIN partial_shipments s ON s.tenant_id=x.tenant_id AND s.id=x.shipment_id WHERE x.tenant_id=i.tenant_id AND x.item_id=i.id AND s.order_id=i.order_id AND s.status NOT IN ('cancelled','rejected')),0) packaged,
+            COALESCE((SELECT SUM(x.quantity) FROM partial_shipment_items x JOIN partial_shipments s ON s.tenant_id=x.tenant_id AND s.id=x.shipment_id WHERE x.tenant_id=i.tenant_id AND x.item_id=i.id AND s.order_id=i.order_id AND s.status IN ('delivered','returned')),0) delivered,
+            COALESCE((SELECT SUM(r.quantity-COALESCE(c.delivered_quantity,0)) FROM order_returns r LEFT JOIN return_shipment_coverage c ON c.return_id=r.id WHERE r.tenant_id=i.tenant_id AND r.item_id=i.id AND r.order_id=i.order_id),0) unshipped_returns,
+            COALESCE((SELECT SUM(c.delivered_quantity) FROM order_returns r JOIN return_shipment_coverage c ON c.return_id=r.id WHERE r.tenant_id=i.tenant_id AND r.item_id=i.id AND r.order_id=i.order_id),0) delivered_returns,
+            COALESCE((SELECT SUM(r.quantity) FROM return_requests r WHERE r.tenant_id=i.tenant_id AND r.item_id=i.id AND r.status IN ('requested','approved','received') AND r.id<>?),0) pending_returns
+            FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.id";
+        $rows=$this->db->all($sql,[$excludeRequest??0,$tenant,$order]);
+        foreach($rows as &$r){
+            $r['remaining']=(int)$r['pending_returns']>0?0:max(0,(int)$r['quantity']-(int)$r['packaged']-(int)$r['unshipped_returns']);
+        }
+        unset($r);
+        return $rows;
+    }
+
+    public function returnUnits(int $tenant,int $order,int $item,int $quantity,?int $request): int
+    {
+        $row=array_column($this->rows($tenant,$order,$request),null,'id')[$item]??null;
+        if(!$row)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
+        $full=$this->db->one('SELECT status FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$order]);
+        if($full&&!in_array($full['status'],['cancelled','rejected','delivered','returned'],true))throw new HttpError(409,'Gönderi teslimi veya iptali doğrulanmadan iade kaydedilemez.');
+        if($full&&in_array($full['status'],['delivered','returned'],true))return $quantity;
+        $delivered=max(0,(int)$row['delivered']-(int)$row['delivered_returns']);
+        $unshipped=max(0,(int)$row['quantity']-(int)$row['packaged']-(int)$row['unshipped_returns']);
+        // Open requests reserve the total return entitlement. Do not overlap an unresolved package.
+        if($quantity+(int)$row['pending_returns']>$delivered+$unshipped)throw new HttpError(409,'İade, teslimi veya iptali doğrulanmamış gönderiyle çakışıyor.');
+        return min($quantity,$delivered);
+    }
+
+    public function record(int $return,int $delivered): void
+    {
+        $this->db->execute('INSERT INTO return_shipment_coverage(return_id,delivered_quantity) VALUES(?,?)',[$return,$delivered]);
+    }
+
+    public function stageAllowed(int $tenant,int $order,string $stage): void
+    {
+        if(!in_array($stage,['shipped','delivered'],true))return;
+        if(!$this->db->one('SELECT id FROM partial_shipments WHERE tenant_id=? AND order_id=? LIMIT 1',[$tenant,$order]))return;
+        foreach($this->rows($tenant,$order) as $r){
+            $needed=(int)$r['quantity']-(int)$r['unshipped_returns'];
+            if((int)$r['pending_returns']>0)throw new HttpError(409,'Açık iade talebini sonuçlandırın.');
+            if($stage==='delivered'&&(int)$r['delivered']<$needed)throw new HttpError(409,'Tüm gönderiler teslim edilmedi.');
+            if($stage==='shipped'){
+                $confirmed=(int)$this->db->one("SELECT COALESCE(SUM(x.quantity),0) n FROM partial_shipment_items x JOIN partial_shipments s ON s.tenant_id=x.tenant_id AND s.id=x.shipment_id WHERE x.tenant_id=? AND x.item_id=? AND s.order_id=? AND s.status IN ('in_transit','delivered','returned')",[$tenant,$r['id'],$order])['n'];
+                if($confirmed<$needed)throw new HttpError(409,'Tüm kalemlerin kargoya verildiği doğrulanmadı.');
+            }
+        }
+    }
+}

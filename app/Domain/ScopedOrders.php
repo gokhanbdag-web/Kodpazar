@@ -36,15 +36,25 @@ final class ScopedOrders
         $this->requireOrder($tenant,$scope,(int)$row['order_id']);
     }
 
+    public function localVariants(int $tenant,array $scope): array
+    {
+        if($scope['mode']!=='combined'||empty($scope['local_orders'])||!$scope['ids'])return [];
+        $marks=implode(',',array_fill(0,count($scope['ids']),'?'));
+        return $this->db->all('SELECT DISTINCT v.id,v.sku name FROM variants v JOIN inventory i ON i.tenant_id=v.tenant_id AND i.variant_id=v.id JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id WHERE v.tenant_id=? AND i.warehouse_id IN ('.$marks.') AND p.active=1 ORDER BY v.sku',[$tenant,...$scope['ids']]);
+    }
+
     public function validateLocalCreation(int $tenant,array $scope,array $input): void
     {
         if($scope['mode']!=='combined'||empty($scope['local_orders'])||!empty($input['customer_address_id']))throw new HttpError(403,'Yerel sipariş yetkisi yok.');
         $lines=$input['lines']??[];
         if(!is_array($lines)||!$lines||count($lines)>100)throw new HttpError(422,'Sipariş kalemleri gerekli.');
-        foreach($lines as $line){
-            if(!is_array($line)||!in_array((int)($line['warehouse_id']??0),$scope['ids'],true))throw new HttpError(403,'Depo yetkisi yok.');
-        }
         $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+        foreach($lines as $line){
+            if(!is_array($line))throw new HttpError(422,'Geçersiz kalem.');
+            $warehouse=OrderCreation::integer($line['warehouse_id']??null,1,PHP_INT_MAX);
+            $variant=OrderCreation::integer($line['variant_id']??null,1,PHP_INT_MAX);
+            if(!in_array($warehouse,$scope['ids'],true)||!$this->db->one('SELECT i.variant_id FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id AND p.active=1 WHERE i.tenant_id=? AND i.warehouse_id=? AND i.variant_id=? FOR UPDATE',[$tenant,$warehouse,$variant]))throw new HttpError(403,'Depo veya ürün yetkisi yok.');
+        }
         $existing=$this->db->one("SELECT id FROM orders WHERE tenant_id=? AND source='manual' AND external_id=?",[$tenant,trim((string)($input['external_id']??''))]);
         if($existing)$this->requireOrder($tenant,$scope,(int)$existing['id']);
     }

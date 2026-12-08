@@ -426,4 +426,8 @@ try{
     check($import['created']===0&&count($import['errors'])===1,'duplicate managed combination rejected');
 }finally{unlink($catalogFile);}
 file_put_contents($storage.'/scoped-catalog-browser-fixture',json_encode(['visible'=>$product,'hidden'=>$draft]),LOCK_EX);
+$scopeVariants=$scopedOrders->localVariants($tenant,$localScope);
+check($scopeVariants&&!(new \KodPazar\Domain\ScopedOrders($db))->localVariants($tenant,$combinedScope),'local variant selector requires explicit local order scope');
+try{$db->transaction(fn()=>$scopedOrders->validateLocalCreation($tenant,$localScope,['external_id'=>'FORGED-WAREHOUSE','lines'=>[['warehouse_id'=>(string)$auditWarehouse['id'].'x','variant_id'=>$auditVariant['id']]]]));$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+check($denied,'noncanonical warehouse ID rejected');
 echo "Free SaaS integration suite passed\n";

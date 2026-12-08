@@ -18,6 +18,9 @@ final class OrderReturns
         if($quantity<1||$reference===''||strlen($reference)>190)throw new \InvalidArgumentException('İade miktarı ve doğrulama referansı gerekli.');
         return $this->db->transaction(function()use($tenant,$order,$item,$quantity,$restock,$reference,$request,$amount,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            (new ShipmentCoverage($this->db))->lock($tenant,$order);
+            if($actor!==null&&!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND active=1 AND role IN ('owner','staff') FOR UPDATE",[$tenant,$actor]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
+            if($request!==null&&!$this->db->one("SELECT id FROM return_requests WHERE tenant_id=? AND id=? AND order_id=? AND item_id=? AND quantity=? AND restock=? AND status='received' FOR UPDATE",[$tenant,$request,$order,$item,$quantity,(int)$restock]))throw new HttpError(409,'İade talebi ve gerçekleşen işlem eşleşmiyor.');
             $previous=$this->db->one('SELECT * FROM order_returns WHERE tenant_id=? AND reference=?',[$tenant,$reference]);
             if($previous){
                 if($request!==null)throw new HttpError(409,'İade referansı önceden kullanıldı.');
@@ -32,6 +35,7 @@ final class OrderReturns
             $returned=(int)$this->db->one('SELECT COALESCE(SUM(quantity),0) n FROM order_returns WHERE tenant_id=? AND order_id=? AND item_id=?',[$tenant,$order,$item])['n'];
             $pending=(int)$this->db->one("SELECT COALESCE(SUM(quantity),0) n FROM return_requests WHERE tenant_id=? AND item_id=? AND status IN ('requested','approved','received') AND id<>?",[$tenant,$item,$request??0])['n'];
             if($quantity>(int)$line['quantity']-$returned-$pending)throw new HttpError(422,'İade miktarı kalan sipariş adedinden fazla.');
+            $coverage=new ShipmentCoverage($this->db);$delivered=$coverage->returnUnits($tenant,$order,$item,$quantity,$request);
             $unit=Money::minor($line['unit_price']);$net=Money::multiply($unit,(int)$line['quantity'])-Money::minor($line['discount']);
             $maximum=AmountAllocation::share($net,$returned+$quantity,(int)$line['quantity'])-AmountAllocation::share($net,$returned,(int)$line['quantity']);
             $refund=$amount===null||$amount===''?$maximum:Money::minor($amount);
@@ -42,6 +46,7 @@ final class OrderReturns
             $cost=$restock?Money::multiply(Money::minor($line['unit_cost']),$quantity):0;
             $this->db->execute('INSERT INTO order_returns(tenant_id,order_id,item_id,quantity,refund_amount,vat_adjustment,recovered_cost,restocked,reference) VALUES(?,?,?,?,?,?,?,?,?)',[$tenant,$order,$item,$quantity,Money::decimal($refund),Money::decimal($vat),Money::decimal($cost),(int)$restock,$reference]);
             $id=$this->db->id();
+            $coverage->record($id,$delivered);
             if($restock){
                 (new Inventory($this->db))->change($tenant,(int)$line['variant_id'],(int)$line['warehouse_id'],$quantity,'return:'.$id,'return_restock',$actor);
                 (new StockAllocations($this->db))->restore($tenant,$item,(int)$line['variant_id'],(int)$line['warehouse_id'],$quantity);
