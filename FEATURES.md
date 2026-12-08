@@ -82,7 +82,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
 | Modül SDK | Kısmi | Manifest, adaptör, dinamik doğrulamalı işlem formları, ayrı menü/rota ve rapor sayfası (günlük metrik grafikleri), şifreli state migration/rollback; bağımlılıklar ve özel personel izinleri açık |
 | Modül zamanlanmış sorguları | Kodlandı | Bağlantı bazlı 5–10080 dakika, test/ürün/sipariş sorguları, aktif/yetkili bağlantı kontrolü; CLI worker çalıştırılması gerekli |
-| CI ve PHP 8.x uyumluluğu | CI doğrulandı | PHP 8.0–8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 1db2458 kod commit'inde 18 Push + 18 PR, 36/36 başarılı; yeni kod head'i ayrıca doğrulanır |
+| CI ve PHP 8.x uyumluluğu | CI doğrulandı | PHP 8.0–8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 61a460d kod commit'inde 18 Push + 18 PR, 36/36 başarılı; yeni kod head'i ayrıca doğrulanır |
 | Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
@@ -117,7 +117,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Dashboard | Günlük ciro/sipariş/iade tutarı/iade adedi için önceki eşit dönem karşılaştırma grafikleri ve CSV/XLSX kodlandı; doğrudan PDF, diğer gelişmiş grafikler ve nihai kabul açık; günlük sipariş/iade grafikleri mevcut |
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
-| SaaS | Oturum 8 satın alma, aktivasyon, aylık/yıllık fiyat, yükseltme/düşürme, yenileme, iptal ve ek süre Core kabulü tamamlandı. Dönem ve ödeme geçmişine dayalı MRR/ARR/churn, finans analizi ve tahsilat raporları oturum 9; premium ön yüz oturum 14; genel görsel kabul oturum 15; canlı tahsilat ve otomatik yasal belge için sağlayıcı seçimi ayrı |
+| SaaS | Oturum 8 satın alma, aktivasyon, aylık/yıllık fiyat, yükseltme/düşürme, yenileme, iptal ve ek süre Core kabulü tamamlandı. Oturum 9 dönem/ödeme geçmişine dayalı MRR/ARR/churn, zamanında/gecikmeli yenileme, paket/firma gelirleri, tarihsel karşılaştırma, ödeme ve sözleşme geçmişi ile CSV/XLSX finans raporu Core kabulü tamamlandı; premium ön yüz oturum 14; genel görsel kabul oturum 15; canlı tahsilat ve otomatik yasal belge için sağlayıcı seçimi ayrı |
 | Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni ve seçili bağlantı/işlem/sayfa kapsamı kodlandı; etkin bağlantı işlem sağlığı ve durum değişiminde panel/e-posta uyarıları kodlandı; etkin modül sürüm değişikliği bildirimleri kodlandı; diğer modül operasyonları ve nihai kabul açık |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri; sağlayıcı doğrulaması modül aşamasında |
 | Sistem/kalite | Core güncelleme, hata ekranı nihai görsel kabulü, denetim değişiklik karşılaştırmasının diğer alanlara genişletilmesi, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
@@ -205,7 +205,7 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - REST API nitelik/nitelik değeri PATCH ve DELETE: mevcut merkezi nitelik yeniden adlandırma sözleşmesi, firma kapsamı, bağlı değer/kategori kuralı/ürün/varyasyon/eşleştirme silme koruması, bulunamayan üst kayıt 404. Marka ve nitelik mutasyonları için HTTP kabul testleri eklendi. Diğer mutasyonlar ve tam OpenAPI şeması açık.
 - Hata ekranları: HTTP durumuna göre Türkçe başlık, oturum ve mevcut yetkili navigasyonun korunması, güvenli dönüş bağlantısı, 503 Retry-After ve beklenmeyen hatalarda rastgele sunucu log referansı. API başlangıç hataları JSON biçimini korur. 403 tarayıcı regresyonu eklendi. Nihai görsel kabul ve son CI doğrulaması açık.
 
-- SaaS kullanım ve finans görünümü: platformda 50 firma/sayfa, ürün/etkin bağlantı/personel/depo/varyasyon/etkin API anahtarı kullanım ve limitleri; firma sahibi yalnız kendi kullanımını görür. Süresi dolmuş, askıda, iptal ve deneme abonelik sayıları ayrı; etkin firma/paket ve süre kontrolüyle aktif abonelik sayısı. Son 12 takvim ayında onaylanan ödemeler, sıfır aylar dahil. Aktif paketlerin aylık liste fiyatı toplamı açıkça MRR/ARR değildir; gerçek sözleşme dönem ve değişiklik geçmişi, MRR/ARR/churn ve oransal paket değişimi açık. Kişisel modda servis ve rotalar kapalı, yeni tablo yok. MySQL ve tarayıcı kabul testleri eklendi; güncel CI sonucu ayrıca doğrulanır.
+- SaaS kullanım ve finans görünümü: platformda 50 firma/sayfa, ürün/etkin bağlantı/personel/depo/varyasyon/etkin API anahtarı kullanım ve limitleri; firma sahibi yalnız kendi kullanımını görür. Süresi dolmuş, askıda, iptal ve deneme abonelik sayıları ayrı; etkin firma/paket ve süre kontrolüyle aktif abonelik sayısı. Son 12 takvim ayında onaylanan ödemeler, sıfır aylar dahil. Aktif paketlerin aylık liste fiyatı toplamı açıkça MRR/ARR değildir; ayrı SaaS finans raporunda gerçek ödenmiş sözleşme dönemleri ve fiyat geçmişinden MRR/ARR/churn hesaplanır (oturum 9 kabul edildi). Kişisel modda servis ve rotalar kapalı, yeni tablo yok. MySQL ve tarayıcı kabul testleri eklendi; güncel CI sonucu ayrıca doğrulanır.
 
 - SaaS platform erişim regresyonu: firma yöneticisi için platform rotasının mevcut 404 sözleşmesi korunur; platform raporları firma paneline eklenmez.
 
@@ -328,7 +328,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 6 | Kargo, maliyet, teslimat ve mutabakat | Core kabul edildi: 36/36 (caeb1ef) |
 | 7 | Pazaryeri ortak altyapısı ve SDK | Core kabul edildi: 36/36 (caeb1ef) |
 | 8 | SaaS satın alma sonrası hesap aktivasyonu, paket değişikliği, oransal ücret, abonelik | Core kabul edildi: 36/36 (1db2458) |
-| 9 | SaaS gelir ve finans analizleri | Planlandı |
+| 9 | SaaS gelir ve finans analizleri | Core kabul edildi: 36/36 (61a460d) |
 | 10 | Dashboard, PDF, grafik, bildirim | Planlandı |
 | 11 | REST API, OpenAPI ve Webhook | Planlandı |
 | 12 | Core güncelleme, yedek, KVKK | Planlandı |
@@ -410,3 +410,7 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Oturum 9 bağımsız tarihsel kabul fixture'ları: aylık/yıllık ve indirimli sözleşmeler, yükseltme öncesi/sonrası tarihsel MRR, paket değişimi vs kayıp, dönem sonu yenileme, aktivasyon öncesi tahsilat, aktivasyon sonrası tek kayıt, başarısız/iptal/bekleyen/mutabakat hariç, eşit dönem ve filtreler, sıfır payda, CSV/XLSX. HTTP platform paneli, mobil genişlik ve kişisel/ücretsiz/ücretli müşteri erişim engeli. Yeni CI bekleniyor.
 
 - Oturum 9 tamamlayıcı doğrulama: gerçek satın alma/aktivasyon/yükseltme/düşürme HTTP yazıcıları üzerinden MRR/tahsilat tutarlılığı, zamanında ve kapanışa kadar gerçekleşen gecikmeli yenileme oranları ayrı, dışa aktarılan Excel tutar/oranları güvenli hassasiyet içinde sayısal, rapor servisleri ve filtre çözümleme ücretsiz/kişisel modda kapalı. SAAS-FINANCE.md hesap tanımları, kapsam ve veri sınırlamalarını açıklar. Yeni CI bekleniyor.
+
+## Oturum 9 — Core kapsamı kabul kaydı
+
+**9. oturumun tanımlı Core kapsamı tamamlandı ve doğrulandı.** Son kod commit'i `61a460dcbbcc6127bc98d2d66bc4e5fc0505a71e`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48185501008), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48185507592), toplam 36/36 başarılı, başarısız/bekleyen 0. PHP 8.0–8.5 × kişisel/ücretsiz SaaS/ücretli SaaS. Önceki oturumların testleri ve yeni tarihsel finans fixture, HTTP tarayıcı, CSV/XLSX, mod/rol erişim engelleri ile gerçek Core ödeme yazıcılarının finans tutarlılığı testleri birlikte geçti. MRR/ARR, yıllık normalizasyon, dönem indirimi, efektif yükseltme/düşürme, churn, zamanında ve kapanışa kadar yenileme, paket bazlı gelir, tahsilat tekilleştirme (aktivasyon öncesi/sonrası), dönem karşılaştırması, tarih/paket/firma/durum filtreleri, geçmiş ve dışa aktarma kabul edildi. Hesaplama ve veri sınırlamaları SAAS-FINANCE.md içinde belgelenmiştir. Tarihçesiz eski sözleşmeler tahmini MRR üretmez; tahsilat muhasebeleştirilmiş gelir/net kâr değildir. Canlı sağlayıcı iade/ücret/vergi muhasebesi ve üretim verisiyle doğrulama yapılmadı. Önceki oturum 9 geliştirme notlarının CI bekleme ifadelerinin yerine bu kayıt geçer. 1–9 Core kapsamı kabul edildi, 10–15 planlandı. Main birleştirilmedi ve gerçek sağlayıcı modüllerine başlanmadı.
