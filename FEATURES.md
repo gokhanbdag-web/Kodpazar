@@ -5,9 +5,9 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Modül / alt özellik | Durum | Not |
 |---|---|---|
 | Standalone PHP, kök index.php, query routing | Kodlandı | Rewrite gerekmez |
-| MySQL PDO, hazırlanmış sorgular, InnoDB | Kodlandı | PHP 8.0/8.3 ve iki modda MySQL CI doğrulaması mevcut; son commit ayrı kontrol edilir |
+| MySQL PDO, hazırlanmış sorgular, InnoDB | Kodlandı | PHP 8.0/8.3 ve üç kurulum modelinde MySQL CI doğrulandı; PHP 8.0–8.5 genişletilmiş matrisinin yeni commit sonuçları ayrıca doğrulanacak |
 | Tek kullanımlık kurulum anahtarı | Kodlandı | CLI üretimi, web formu |
-| Kişisel ve SaaS mod seçimi | Yerel test / Kodlandı | Mod doğrulama, menü ve MySQL kurulum testleri mevcut |
+| Kişisel, paketli SaaS ve ücretsiz SaaS mod seçimi | Kodlandı / CI doğrulandı | PHP 8.0/8.3 üzerinde üç kurulum modeli ve paket modu geçişleri doğrulandı; genişletilmiş matris açık |
 | Kişisel tek firma ve yönetici | Kodlandı | Installer |
 | SaaS tablolarının kişiselde oluşturulmaması | Kodlandı | MySQL CI testi iki modda çalıştırıldı |
 | SaaS rotalarının kişisel modda kapatılması | Kodlandı | Menü ve HTTP rota testleri eklendi; d5e215b commit'inde dört tarayıcı matrisi başarılı |
@@ -81,7 +81,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
 | Modül SDK | Kısmi | Manifest, adaptör, dinamik doğrulamalı işlem formları, ayrı menü/rota ve rapor sayfası (günlük metrik grafikleri), şifreli state migration/rollback; bağımlılıklar ve özel personel izinleri açık |
 | Modül zamanlanmış sorguları | Kodlandı | Bağlantı bazlı 5–10080 dakika, test/ürün/sipariş sorguları, aktif/yetkili bağlantı kontrolü; CLI worker çalıştırılması gerekli |
-| CI | Kodlandı | Güncel doğrulanmış matrisler ve başarısız test düzeltmeleri TEST-RESULTS.md'de; son head ayrı doğrulanır |
+| CI ve PHP 8.x uyumluluğu | Kodlandı / kısmi doğrulandı | Minimum PHP 8.0, hedef PHP 8.0, 8.1, 8.2, 8.3, 8.4 ve 8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 18 Push + 18 PR. PHP 8.0/8.3 üç modda doğrulandı, yeni matris sonuçları TEST-RESULTS.md'de ayrı izlenir |
 | Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
@@ -245,3 +245,5 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 - Kargo raporu: ödeme tarihine göre ödenmiş siparişlerin kayıtlı kargo maliyeti, pozitif maliyetli sipariş sayısı ve desi toplamı; aynı sipariş maliyeti paket sayısıyla çoğaltılmaz. Oluşturma tarihine göre yalnız etkin kargo bağlantılarının tam/parçalı paket adetleri ve güncel teslim, iptal/ret/geri dönüş, sonuçlanmamış durumları, teslim oranı. Rapor ve gelişmiş CSV/XLSX çıktısı; kurulmamış/pasif bağlantı isimleri ve boş bağlantı bölümü gösterilmez. İade gönderileri, tarihsel durum anlık görüntüsü, teslim süresi ve sağlayıcı ücretleri dahil değil; tarife karşılaştırması ve kapıda ödeme açık. MySQL ve tarayıcı testleri eklendi; CI ve nihai kabul bekleniyor.
 
 - Üç kurulum modeli: kişisel/tek firma, paketli SaaS, ücretsiz SaaS. SaaS kurulumunda paket yönetimi seçimi; mevcut kurulumlar varsayılan paketli davranışı korur. Platform yöneticisi onay ve bakım kilidiyle geçiş yapabilir. Ücretsiz modda paket/abonelik/ödeme menüleri, rotaları, ödeme webhook'u, abonelik uyarıları ve paket bazlı limitler kapalı; kayıt doğrulaması ve firma onayı korunur, yeni üyeler için abonelik yaratılmaz. Kurulu ve sistemde etkin modüller paket izni olmadan firma tarafından etkinleştirilebilir, bağımlılık ve firma izolasyonu korunur. Geçmiş ödeme/abonelik kayıtları değiştirilmez; yeniden açılışta eski haklar tekrar geçerli, aboneliği olmayan firmalara yönetici ataması gerekir. Üç kurulum için CI matrisi eklendi; eşzamanlı geçiş, erişim ve geçmiş koruma testlerinin sonucu henüz doğrulanmadı. Sağlayıcı modülleri başlanmadı.
+
+- PHP uyumluluk kabul kapısı: minimum PHP 8.0 korunur; PHP 8.0, 8.1, 8.2, 8.3, 8.4, 8.5 sürümlerinin her biri üç kurulum modelinde sözdizimi, mimari, birim, MySQL ve HTTP/Playwright kontrollerine alınır. Her job istenen PHP major/minor sürümünü ve zorunlu uzantıları doğrular. 18 Push + 18 PR = 36 bağımsız CI job. Tüm güncel head job'ları başarılı olmadan uyumluluk tamamlandı denmez; eski PHP sürümleriyle uyumluluk, güvenlik desteği veya üretim önerisi anlamına gelmez.
