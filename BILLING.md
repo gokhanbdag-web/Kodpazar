@@ -4,7 +4,7 @@
 
 Personal: no SaaS billing routes or tables. Free SaaS: independent e-mail verification and platform approval, without packages or subscriptions. Paid SaaS: no public free/trial registration, no direct customer/company creation by platform and no arbitrary subscription assignment. Existing customers may log in and renew; a verified initial purchase creates only a paid intent until the recipient activates.
 
-Configure the deployment with three independent settings:
+Configure the deployment with the following settings:
 - KODPAZAR_CHECKOUT_URL: fixed HTTPS checkout bridge URL, with no existing query, fragment or credentials.
 - KODPAZAR_CHECKOUT_KEY: independently generated 32-byte key encoded as 64 hexadecimal characters.
 - KODPAZAR_BILLING_WEBHOOK_KEY: a different independently generated 32-byte key encoded as 64 hexadecimal characters.
