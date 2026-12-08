@@ -9,6 +9,7 @@
 
 <?php if(in_array($module['type'],['invoice','shipping'],true))require __DIR__.'/fulfillment_records.php';?>
 
+<?php if(in_array($module['type'],['invoice','marketplace'],true)&&array_intersect($manifest['capabilities'],array_keys(\KodPazar\Domain\DocumentExchange::TYPES))):?><section class="panel mt-4"><h2>E-belge işlemleri</h2><a class="btn btn-outline-primary" href="<?=V::e(V::url('integration:'.$module['id'],['document_exchange'=>1]))?>">Belge arşivi ve işlemler</a></section><?php endif;?>
 <?php require __DIR__.'/module_schedules.php';?>
 
 <?php if($module['type']==='shipping')require __DIR__.'/return_shipments.php';?>

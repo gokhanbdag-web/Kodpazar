@@ -6,6 +6,7 @@ final class IntegrationController extends TenantContext
 {
     public function dispatch(string $id,bool $post): void {
         $m=$this->registry->require($this->tenant,$id);$manifest=json_decode($m['manifest'],true);
+        if((new DocumentExchangeController($this->db,$this->config,$this->user,$this->menu,$this->registry))->handle($id,$post))return;
         $mappings = new Mappings($this->db, $this->registry);
         $settings=new \KodPazar\Modules\ConnectionSettings($this->db,$this->config,$this->registry);
         $actions=new \KodPazar\Modules\Actions($this->db,$this->registry);

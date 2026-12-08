@@ -54,6 +54,7 @@ final class Worker {
             $m=$this->registry->require($tenant,$c['module_id']);$manifest=json_decode($m['manifest'],true);if(!in_array($job['operation'],$manifest['capabilities'],true))throw new \RuntimeException('Unsupported operation');
             $credentials=json_decode(Security::decrypt($c['credentials'],$this->config['key']),true,512,JSON_THROW_ON_ERROR);
             $payload=json_decode($job['payload'],true,512,JSON_THROW_ON_ERROR);
+            $payload=(new \KodPazar\Domain\DocumentExchange($this->db,$this->registry))->payload($job,$payload);
             if(in_array($job['operation'],['publish_product','sync_stock','sync_price','update_product','republish_product'],true)) {
                 if(in_array($job['operation'],['sync_stock','sync_price'],true)) {
                     $listing=$this->db->one("SELECT external_id,price_override FROM listings WHERE tenant_id=? AND connection_id=? AND product_id=? AND status='published'",[$tenant,$c['id'],$payload['product_id']]);
@@ -113,6 +114,8 @@ final class Worker {
                 $channelRecords=new \KodPazar\Domain\ChannelRecords($this->db,$this->registry);
                 $channelRecords->stage($job,$result);$channelRecords->applyAnswer($job,$payload,$result);
                 (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->apply($job,$payload,$result);
+                (new \KodPazar\Domain\IncomingDocuments($this->db,$this->registry))->stage($job,$result);
+                (new \KodPazar\Domain\DocumentExchange($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\FulfillmentLifecycle($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\ListingOperations($this->db,$this->registry))->apply($job,$payload,$result);
                 (new \KodPazar\Domain\ReturnShipments($this->db,$this->registry))->apply($job,$payload,$result);

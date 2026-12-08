@@ -511,7 +511,7 @@ check($charges->summary(1,'2000-01-01','2099-01-01')===[]&&$charges->rows(1,'shi
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
 $taxZip=$storage.'/tax-fixture.zip';$z=new ZipArchive();$z->open($taxZip,ZipArchive::CREATE);
-$z->addFromString('manifest.json',json_encode(['id'=>'tax-fixture','name'=>'Tax lookup fixture','type'=>'invoice','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['taxpayer_lookup','create_document'],'fields'=>[]]));
+$z->addFromString('manifest.json',json_encode(['id'=>'tax-fixture','name'=>'Tax lookup fixture','type'=>'invoice','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['taxpayer_lookup','create_document','import_documents','dispute_document','document_exchange_status','create_return_document'],'fields'=>[]]));
 $z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="taxpayer_lookup")return ["status"=>"completed","taxpayer_status"=>"registered","reference"=>"verified-fixture"]; return ["status"=>"completed","external_id"=>"document-fixture"]; }};');
 $z->close();$manager->install($taxZip,base64_encode(sodium_crypto_sign_detached(file_get_contents($taxZip),sodium_crypto_sign_secretkey($pair))));
 $manager->change('tax-fixture','activate');
@@ -525,6 +525,30 @@ check(!$db->one('SELECT id FROM documents WHERE tenant_id=1 AND order_id=?',[$ta
 while($worker->runOne()){}
 check($db->one('SELECT kind,status FROM documents WHERE tenant_id=1 AND order_id=?',[$taxOrder])===['kind'=>'e_invoice','status'=>'completed'],'verified taxpayer result queues selected invoice type');
 $rules->save(1,'manual',$taxAccount,'invoice_auto',false);
+$incomingService=new \KodPazar\Domain\IncomingDocuments($db,$registry);
+$incomingJob=['tenant_id'=>1,'connection_id'=>$taxAccount,'operation'=>'import_documents'];
+$incomingResult=['status'=>'completed','records'=>[['external_id'=>'INCOMING-1','document_number'=>'INCOMING-2026-1','kind'=>'e_invoice','issued_on'=>'2026-01-02','gross_amount'=>'20.00','currency'=>'TRY','artifacts'=>['ubl'=>base64_encode('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>')]]]];
+$db->transaction(fn()=>$incomingService->stage($incomingJob,$incomingResult));
+$db->transaction(fn()=>$incomingService->stage($incomingJob,$incomingResult));
+$incomingRows=$incomingService->rows(1,'tax-fixture');
+check(count($incomingRows)===1,'incoming document archive idempotent');
+$badIncoming=$incomingResult;$badIncoming['records'][0]['gross_amount']='21';
+try{$db->transaction(fn()=>$incomingService->stage($incomingJob,$badIncoming));$denied=false;}catch(RuntimeException $e){$denied=true;}
+check($denied,'changed incoming document requires review');
+$documentExchange=new \KodPazar\Domain\DocumentExchange($db,$registry);
+$documentActor=['id'=>(int)$tariffActor['id'],'tenant_id'=>1,'role'=>'owner'];
+$exchangeJob=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'dispute_document',(int)$incomingRows[0]['id'],'Fixture objection');
+$exchangeJobRow=$db->one('SELECT * FROM jobs WHERE id=?',[$exchangeJob]);
+$exchangePayload=$documentExchange->payload($exchangeJobRow,json_decode($exchangeJobRow['payload'],true));
+$db->transaction(fn()=>$documentExchange->apply($exchangeJobRow,$exchangePayload,['status'=>'pending','reference'=>'DISPUTE-1']));
+$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$exchangeJob]);
+$exchangeRows=$documentExchange->rows(1,'tax-fixture');
+check($exchangeRows[0]['state']==='pending','provider pending objection remains pending');
+$poll=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'document_exchange_status',(int)$exchangeRows[0]['id']);
+$pollJob=$db->one('SELECT * FROM jobs WHERE id=?',[$poll]);$pollPayload=$documentExchange->payload($pollJob,json_decode($pollJob['payload'],true));
+$db->transaction(fn()=>$documentExchange->apply($pollJob,$pollPayload,['status'=>'completed','reference'=>'DISPUTE-1']));
+$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$poll]);
+check($documentExchange->rows(1,'tax-fixture')[0]['state']==='completed','provider confirms objection outcome');
 $manager->change('tax-fixture','deactivate');$manager->change('tax-fixture','uninstall');
 
 if($mode==='saas'){
@@ -1094,6 +1118,9 @@ $staffReset->reset($resetActor,$mfaUser,$resetOwnerPassword,'','NewStaffPassword
 check(password_verify('NewStaffPassword123!',$accountCredentials->hash($mfaUser)),'owner reset changes staff credential');
 check(!$sessionStore->active($mfaUser,$resetSession,$resetStamp)&&$mfa->enabled($mfaUser),'staff reset revokes sessions but preserves MFA');
 $expiry=new \KodPazar\Domain\ReservationExpiry($db);
+try{$orders->recordMany(2,'manual','ARCHIVED-ORDER-REJECT',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'15']],[],'pending');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'archived product rejected for local order');
+$operations->active(2,$attributeProduct,true);
 $expiryBefore=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av]);
 $pendingExpiry=$orders->recordMany(2,'manual','EXPIRY-FIXTURE',[['variant_id'=>$av,'warehouse_id'=>3,'quantity'=>1,'price'=>'15']],['reservation_minutes'=>'5'],'pending');
 check(!$expiry->due(2,$pendingExpiry),'reservation not released before deadline');

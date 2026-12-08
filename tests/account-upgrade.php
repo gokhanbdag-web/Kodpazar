@@ -25,7 +25,7 @@ try{
     $method=new ReflectionMethod(Migrations::class,'definitions');$method->setAccessible(true);
     $definitions=$method->invoke($migrations);
     foreach($definitions as $version=>$file){
-        if(in_array($version,['3.40.0-core','3.41.0-core','3.42.0-core','3.43.0-core','3.44.0-core','3.45.0-core'],true))continue;
+        if(in_array($version,['3.40.0-core','3.41.0-core','3.42.0-core','3.43.0-core','3.44.0-core','3.45.0-core','3.46.0-core'],true))continue;
         foreach(explode(';',(string)file_get_contents($file)) as $sql)if(trim($sql)!=='')$db->pdo->exec($sql);
         $db->execute('INSERT INTO schema_versions(version) VALUES(?)',[$version]);
     }

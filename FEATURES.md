@@ -323,10 +323,10 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 2 | Münhasır mağaza stok tahsisi, rezervasyon, fazla satış | Doğrulandı: 36/36 |
 | 3 | Katalog, varyasyon ve personel kapsamı | Doğrulandı: 36/36 |
 | 4 | Sipariş, parçalı gönderi, iptal, iade | Kodlandı; yeni CI bekleniyor |
-| 5 | E-belge ortak altyapısı | Planlandı |
+| 5 | E-belge ortak altyapısı | Kısmi kodlandı; CI bekleniyor |
 | 6 | Kargo, maliyet, teslimat ve mutabakat | Planlandı |
 | 7 | Pazaryeri ortak altyapısı ve SDK | Planlandı |
-| 8 | SaaS paket değişikliği, oransal ücret, abonelik | Planlandı |
+| 8 | SaaS satın alma sonrası hesap aktivasyonu, paket değişikliği, oransal ücret, abonelik | Planlandı |
 | 9 | SaaS gelir ve finans analizleri | Planlandı |
 | 10 | Dashboard, PDF, grafik, bildirim | Planlandı |
 | 11 | REST API, OpenAPI ve Webhook | Planlandı |
@@ -354,3 +354,8 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Menü yönetimi: birden çok adlandırılmış menü oluşturma, düzenleme, silme, çoğaltma; header/footer veya uygun menü konumuna atama; kurulum türünün varsayılan menü ve öğelerinin otomatik oluşturulması; iç içe alt menüler, sürükle-bırak sıra ve hiyerarşi, başlık, sayfa referansı veya güvenli özel bağlantı, yeni sekme, görünürlük/yayın durumu. Sayfa öğesi kalıcı sayfa ID'sine bağlanır; slug değişince menü URL'si otomatik güncellenir. Sistem giriş ve kayıt bağlantıları güvenli rota referanslarıyla çözülür; silinen/taslak sayfalar menüde yayımlanmaz. Menünün yerleşim, içerik ve görünürlüğü panelden yönetilir; ücretsiz SaaS'ta paket bağlantısı özel URL ile de açılamaz.
 - Yol yönetimi: çakışma ve ayrılmış API/panel/auth/admin yollarının doğrulaması, güvenli iç ve HTTP(S) dış bağlantılar, açık yönlendirme ve XSS koruması; eski sayfa yolu için isteğe bağlı güvenli 301. Özel admin giriş adresi hiçbir menü, sitemap veya ön yüzde görünmez; menüden ya da sayfa slug'ından admin yoluna erişim kestirmesi oluşturulamaz. Temiz URL sunucu desteği ve index.php uyumlu güvenli alternatif test edilir.
 - Kabul: üç kurulum modeli, mod geçişi, oturumlu/oturumsuz kök adres, CRUD, slug değişiminden sonra menü çözümü, yeni menü/alt menü, sıralama ve header/footer ataması, yayınlama, silme, XSS/CSRF ve yetki testleri; kişisel/ücretsiz mod negatif rota testleri, responsive görsel kabul. Nihai doğrulama oturum 15.
+
+## Ücretli SaaS satın alma zorunluluğu (onaylı; oturum 8 ve 14)
+- Ücretli modda doğrudan kayıt, deneme/ücretsiz başvuru ve bağımsız kayıt menüsü kaldırılır. Yalnız etkin ücretli paketin aylık/yıllık satın alma akışı hesap açmaya yetki verir. Ödeme öncesi sadece süreli satın alma niyeti ve gereken minimum müşteri/fatura verisi saklanır; müşteri hesabı, tenant ve abonelik oluşturulmaz. Sunucu tarafında doğrulanmış imzalı ödeme sonucu, tutar/para birimi/paket/dönem/fiyat snapshot doğrulaması ve tekil ödeme referansı zorunludur. Başarı sonrası tek kullanımlık e-posta aktivasyonu, parola oluşturma, atomik tenant+owner+abonelik kurulumu; yeniden oynatma/eşzamanlılık ve başarısız/iptal/süresi dolmuş ödeme testleri. Mevcut müşteri giriş ve yenileme akışı korunur. Ücretsiz SaaS ayrı ücretsiz kayıt akışı kullanır, kişisel kurulumda halka açık kayıt yoktur. Ücretli menüde Kayıt Ol yok; Paketler ve Paket Satın Al CTA, ücretsiz menüde kayıt. Sunucu tarafında tüm doğrudan rota/API ve mod geçişi kontrolleri zorunlu. Gerçek ödeme sağlayıcısı seçimi ve erişimi olmadan canlı ödeme doğrulanmış sayılmaz.
+
+- Oturum 5 (3.46.0-core): gelen e-belge UBL/PDF arşivi, kaynak hesap ve dış kimlik tekilliği, içerik değişikliği incelemeye alınması, belge itirazı/iade belgesi/pazaryerine fatura iletimi ve bekleyen işlem durum sorgusu için ortak sözleşme, sahip yetkisi ve iş sürüm kontrolü, ayrı panel ve yetkili indirme kodlandı. Yeni işlemlerde sağlayıcı sonucu ve referansı zorunlu; iade belgesi tamamlandığında UBL gerekli; gerçek mali/yasal doğrulama, sağlayıcı özel itiraz ve iade kuralları, otomatik iade fatura referansı mutabakatı, gelen belge sayfalama otomasyonu ve teslimat/uçtan uca gerçek entegrasyon kabulü açık. Oturum 4'te 24 CI hatası (arşivlenmiş ürün fixture'ı) tespit edildi, negatif test ve yeniden etkinleştirme eklendi. Yeni CI bekleniyor.
