@@ -141,6 +141,15 @@ $auditVariant=$db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id
 (new \KodPazar\Domain\WarehouseOperations($db))->countStock($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],3,(int)$user['id']);
 $freeCountAudit=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.stock_count']);
 check(count($freeCountAudit)===1&&auditPair(json_decode($freeCountAudit[0]['changes'],true)['quantity'],'0','3'),'free physical count audited');
+$freeInventory=new \KodPazar\Domain\Inventory($db);
+$freeInventory->adjust($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],1,'manual',(int)$user['id']);
+$freeAdjust=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.stock_adjustment']);
+check(count($freeAdjust)===1&&auditPair(json_decode($freeAdjust[0]['changes'],true)['quantity'],'3','4'),'free adjustment audited');
+$freeReserve=new \KodPazar\Domain\Reservations($db);
+$freeReserve->adjust($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],1,(int)$user['id']);
+$freeReserve->adjust($tenant,(int)$auditVariant['id'],(int)$auditWarehouse['id'],-1,(int)$user['id']);
+$freeReserveAudit=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.stock_reservation']);
+check(count($freeReserveAudit)===2&&auditPair(json_decode($freeReserveAudit[0]['changes'],true)['reserved'],'1','0'),'free reservation and release audited');
 check(\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.stock%'])===[],'free audit search treats percent literally');
 $freePolicyAudits=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.inventory_policy']);
 check(count($freePolicyAudits)===1&&auditPair(json_decode($freePolicyAudits[0]['changes'],true)['safety_stock'],'0','1'),'free SaaS threshold audit');

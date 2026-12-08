@@ -829,6 +829,21 @@ check(count($thresholdAudits)===1&&str_contains($thresholdAudits[0]['detail'],'w
 $warehouses->policy(2,$av,3,2,1,$warehouseActor);
 check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inventory_policy']))===1,'identical threshold not audited twice');
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===8,'physical count sets inventory');
+$manualInventory=new Inventory($db);
+$manualInventory->adjust(2,$av,3,2,'manual',$warehouseActor);
+$adjustAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_adjustment'])[0];
+check(auditPair(json_decode($adjustAudit['changes'],true)['quantity'],'8','10')&&$adjustAudit['email']==='other@example.invalid','manual adjustment audit actor and quantities');
+$manualInventory->adjust(2,$av,3,-2,'manual',$warehouseActor);
+$manualReservations=new \KodPazar\Domain\Reservations($db);
+$reservedBefore=(int)$db->one('SELECT reserved FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['reserved'];
+$manualReservations->adjust(2,$av,3,1,$warehouseActor);
+$reservationAudit=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_reservation'])[0];
+check(auditPair(json_decode($reservationAudit['changes'],true)['reserved'],(string)$reservedBefore,(string)($reservedBefore+1))&&$reservationAudit['email']==='other@example.invalid','manual reserve audit captures actor and quantities');
+$manualReservations->adjust(2,$av,3,-1,$warehouseActor);
+check(auditPair(json_decode(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_reservation'])[0]['changes'],true)['reserved'],(string)($reservedBefore+1),(string)$reservedBefore),'manual release audit');
+try{$manualInventory->adjust(2,$av,3,1,(string)'manual',(int)$userId);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===8,'foreign adjustment actor rollback');
+check(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.stock_reservation'])===[]||!in_array((int)$reservationAudit['id'],array_map('intval',array_column(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.stock_reservation']),'id')),true),'reservation audit tenant isolated');
 $allocatedOrder=$orders->recordMany(2,'manual','ATTR-ORDER',[['variant_id'=>$av,'warehouse_id'=>0,'quantity'=>1,'price'=>'12']],[],'paid');
 $line=$db->one('SELECT warehouse_id,unit_cost,vat_rate FROM order_line_details WHERE tenant_id=2 AND order_id=?',[$allocatedOrder]);
 check((int)$line['warehouse_id']===3&&$line['unit_cost']==='4.50'&&$line['vat_rate']==='20.00','automatic warehouse allocation and variant cost snapshot');
@@ -1297,6 +1312,20 @@ $apiCatalog->mutate(1,'products','PATCH',['id'=>$specProduct,'specs'=>['desi'=>'
 $updatedSpecs=$specService->read(1,$specProduct);
 check((float)$updatedSpecs['vat_rate']===20.0&&(float)$updatedSpecs['weight']===2.5&&(float)$updatedSpecs['desi']===6.0,'API partial specs preserve omitted values');
 $specService->save(1,$specProduct,$priorSpecs);
+$transferVariant=(int)$auditVariant['id'];
+$transferBefore=[];
+foreach([1,2] as $warehouse)$transferBefore[$warehouse]=(int)($db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=?',[$transferVariant,$warehouse])['quantity']??0);
+$manualInventory->adjust(1,$transferVariant,1,2,'manual',$auditActor);
+$transferAuditBefore=count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.stock_transfer']));
+$manualInventory->transfer(1,$transferVariant,1,2,1,$auditActor);
+$transferAudits=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.stock_transfer']);
+check(count($transferAudits)===$transferAuditBefore+2,'transfer records both warehouse changes');
+check(str_contains($transferAudits[0]['detail'],'warehouse_id=2')&&auditPair(json_decode($transferAudits[0]['changes'],true)['quantity'],(string)$transferBefore[2],(string)($transferBefore[2]+1)),'transfer destination audit');
+check(str_contains($transferAudits[1]['detail'],'warehouse_id=1')&&auditPair(json_decode($transferAudits[1]['changes'],true)['quantity'],(string)($transferBefore[1]+2),(string)($transferBefore[1]+1)),'transfer source audit');
+try{$manualInventory->transfer(1,$transferVariant,2,1,1,$warehouseActor);$denied=false;}catch(LogicException $e){$denied=true;}
+check($denied&&count(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.stock_transfer']))===count($transferAudits)&& (int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=2',[$transferVariant])['quantity']===$transferBefore[2]+1,'foreign transfer actor leaves both stock and audit unchanged');
+$manualInventory->transfer(1,$transferVariant,2,1,1,$auditActor);
+$manualInventory->adjust(1,$transferVariant,1,-2,'manual',$auditActor);
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
     if($mode==='saas'){
         $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);

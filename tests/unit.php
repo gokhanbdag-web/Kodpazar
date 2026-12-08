@@ -150,3 +150,6 @@ check(\KodPazar\Core\AuditChanges::diff('inventory_policy',['minimum_stock'=>2,'
 check(\KodPazar\Core\AuditChanges::diff('channel_stock_cap',['maximum'=>0],[])===['maximum'=>['before'=>'0','after'=>null]],'zero cap distinct from missing rule');
 
 check(\KodPazar\Core\AuditChanges::diff('inbound_order_policy',['policy'=>'auto','warehouse_id'=>3],['policy'=>'review','warehouse_id'=>null,'token'=>'secret'])===['policy'=>['before'=>'auto','after'=>'review'],'warehouse_id'=>['before'=>'3','after'=>null]],'inbound order policy audit redacts unrelated fields');
+
+check(\KodPazar\Core\AuditChanges::diff('stock_transfer',['quantity'=>5],['quantity'=>2])===['quantity'=>['before'=>'5','after'=>'2']],'stock transfer audit quantity');
+check(\KodPazar\Core\AuditChanges::diff('stock_reservation',['reserved'=>1],['reserved'=>0,'quantity'=>9])===['reserved'=>['before'=>'1','after'=>'0']],'manual reservation audit allowlist');
