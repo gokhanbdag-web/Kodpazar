@@ -90,3 +90,6 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `6d4132085a2a19db165ec82e5678442b9952c6ae`: Push [47964146736](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964146736) 18/18 success, PR [47964154620](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964154620) 18/18 success, all complete. No failures observed. Documented shipment cost regression tests pending on new head.
 
 - `b8d3c73ab611a65cd47110e604564e323a3774d1`: [47964720631](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964720631) 18/18 success, 0 not yet successful; [47964727096](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964727096) 17/18 success, 1 not yet successful. No failures observed. New charge revision regression tests pending.
+
+- `b8d3c73ab611a65cd47110e604564e323a3774d1`: Push [47964720631](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964720631) and PR [47964727096](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964727096) verified 36/36 successful.
+- `541db982845c8a3f732235e8a2526f2e76d9b470`: [47965245103](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47965245103) 18/18 success, 0 pending; [47965254452](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47965254452) 18/18 success, 0 pending. No failures observed. New connection health checks pending.

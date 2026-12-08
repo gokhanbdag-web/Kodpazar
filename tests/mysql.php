@@ -698,7 +698,22 @@ check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-i
 $policies->save(1,'fixture-module',(int)$targets[0],'order','review',0);
 $stageInbound('import_orders',['external_id'=>'auto-off','status'=>'pending','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']]]);
 check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-off'"),'disabled order policy stays in review');
+$connectionHealth=new \KodPazar\Modules\ConnectionHealth($db,$registry);
+$healthConnection=(int)$targets[0];
+$baseline=array_column($connectionHealth->rows(1,'fixture-module'),null,'connection_id')[$healthConnection];
+$healthJobIds=[];
+foreach(['ready'=>['queued','DATE_SUB(NOW(),INTERVAL 1 HOUR)','NULL'],'deferred'=>['queued','DATE_ADD(NOW(),INTERVAL 1 HOUR)','NULL'],'stale'=>['running','NOW()','DATE_SUB(NOW(),INTERVAL 30 MINUTE)'],'review'=>['review','NOW()','NULL']] as $key=>$fixture){
+    [$state,$available,$claimed]=$fixture;
+    $db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status,available_at,claimed_at) VALUES(1,?,'test_connection','{}',?,?,$available,$claimed)",[$healthConnection,hash('sha256','connection-health-'.$key),$state]);
+    $healthJobIds[]=$db->id();
+}
+$observed=array_column($connectionHealth->rows(1,'fixture-module'),null,'connection_id')[$healthConnection];
+check($observed['ready']===$baseline['ready']+1&&$observed['deferred']===$baseline['deferred']+1,'health distinguishes ready and deferred');
+check($observed['running']===$baseline['running']+1&&$observed['stale']===$baseline['stale']+1&&$observed['review_count']===$baseline['review_count']+1&&$observed['attention'],'health identifies stale and review jobs');
+check($connectionHealth->rows(2,'fixture-module')===[],'connection health tenant isolation');
+foreach($healthJobIds as $jobId)$db->execute('DELETE FROM jobs WHERE tenant_id=1 AND id=?',[$jobId]);
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
+check($connectionHealth->rows(1,'fixture-module')===[],'inactive connection health hidden');
 check($breakdown->stores(1,'2000-01-01','2099-01-01')===[]&&$receipts->rows(1)===[],'inactive provider financial details hidden');
 $db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');
 check($schedule->tick()===0,'inactive module schedule cannot enqueue');

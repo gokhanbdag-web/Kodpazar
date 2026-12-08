@@ -23,3 +23,5 @@
 <?php if($module['type']==='shipping'&&$connections)require __DIR__.'/shipping_tariffs.php';?>
 
 <?php if($module['type']==='shipping'&&$connections)require __DIR__.'/shipping_charges.php';?>
+
+<?php if($connectionHealth)require __DIR__.'/connection_health.php';?>

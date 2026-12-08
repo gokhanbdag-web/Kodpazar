@@ -51,6 +51,8 @@ $registry->addConnection($tenant,'free-fixture','Free account',[]);
 $connection=(int)$registry->connections($tenant)[0]['id'];
 check((new Publishing($db,$registry))->queue($tenant,$product,[$connection])===1,'free member can queue integration');
 check((new Worker($db,$config))->runOne(),'worker processes free member job');
+$healthRows=(new \KodPazar\Modules\ConnectionHealth($db,$registry))->rows($tenant,'free-fixture');
+check(count($healthRows)===1&&$healthRows[0]['completed']>=1&&$healthRows[0]['connection_id']===$connection,'free SaaS connection health available');
 check($db->one('SELECT status FROM listings WHERE tenant_id=? AND product_id=?',[$tenant,$product])['status']==='published','free listing confirmed by test adapter');
 $db->execute("INSERT INTO tenants(name) VALUES('Other firm')");
 $other=$db->id();

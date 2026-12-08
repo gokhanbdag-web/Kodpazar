@@ -39,6 +39,8 @@ const url=r=>base+'?r='+encodeURIComponent(r);
   await login('free@example.invalid','FreePassword123!');
   await open('products');assert.ok(await page.getByText('Free fixture',{exact:true}).count());
   await open('modules');await open('integration:free-fixture');
+  assert.equal(await page.locator('[data-connection-health]').count(),1,'owner sees connection health');
+  await open('system-health');assert.equal(await page.locator('[data-connection-health]').count(),1,'system health shows active connections');
   await open('support');await open('announcements');await open('subscription',404);await open('billing',404);await open('package-mode',404);
   await open('dashboard');assert.equal(await page.locator('nav a[href*="subscription"],nav a[href*="billing"]').count(),0);
   const token=fs.readFileSync(process.env.KODPAZAR_STORAGE+'/free-browser-token','utf8').trim();
