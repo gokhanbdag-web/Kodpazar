@@ -56,6 +56,10 @@ final class ApiController
                 header('Retry-After: 60');
                 throw new HttpError(429,'API istek sınırı doldu.');
             }
+            if(Mode::packages($this->config)){
+                $access=(new \KodPazar\Domain\SubscriptionLifecycle($this->db))->access($tenant);
+                if($access==='blocked'||($access==='grace'&&$method!=='GET'))throw new HttpError(403,'Abonelik yenilemesi gerekli.');
+            }
             $service=new ApiResources($this->db,$this->config);
             if($method!=='GET'){
                 if(Mode::packages($this->config)&&!$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]))throw new HttpError(403,'Aktif abonelik gerekli.');

@@ -31,7 +31,7 @@ final class BillingWebhook
             }
             return;
         }
-        if(!is_int($data['payment_id']??null)||$data['payment_id']<1||($data['status']??null)!=='paid')throw new HttpError(422,'Geçersiz abonelik ödeme verisi.');
+        if(!is_int($data['payment_id']??null)||$data['payment_id']<1)throw new HttpError(422,'Geçersiz abonelik ödeme verisi.');
         $this->db->transaction(function()use($data,$amount,$hash,$bodyHash){
             BillingGuard::lock($this->db);
             if($this->db->one('SELECT event_hash FROM purchase_events WHERE event_hash=?',[$hash]))throw new HttpError(409,'Olay kimliği çakışması.');
@@ -46,7 +46,13 @@ final class BillingWebhook
             $payment=$this->db->one('SELECT b.*,COALESCE(t.months,1) months FROM subscription_payments b LEFT JOIN payment_terms t ON t.payment_id=b.id WHERE b.id=? FOR UPDATE',[$data['payment_id']]);
             if(!$payment||Money::minor($payment['amount'])!==$amount)throw new HttpError(409,'Ödeme tutarı veya kaydı uyuşmuyor.');
             if(($data['plan_id']??null)!==(int)$payment['plan_id']||($data['months']??null)!==(int)$payment['months'])throw new HttpError(409,'Ödeme paketi veya dönemi uyuşmuyor.');
-            (new SubscriptionBilling($this->db))->confirm($data['payment_id'],'gateway:'.$data['reference']);
+            if($data['status']==='paid'){
+                (new SubscriptionBilling($this->db))->confirm($data['payment_id'],'gateway:'.$data['reference']);
+            }else{
+                if($payment['status']!=='pending')throw new HttpError(409,'Ödeme artık beklemede değil.');
+                BillingGuard::reference($this->db,'gateway:'.$data['reference'],null,$data['payment_id']);
+                $this->db->execute("UPDATE subscription_payments SET status=?,reference=? WHERE id=?",[$data['status'],'gateway:'.$data['reference'],$data['payment_id']]);
+            }
             $this->db->execute('INSERT INTO billing_webhook_events(event_hash,body_hash,payment_id) VALUES(?,?,?)',[$hash,$bodyHash,$data['payment_id']]);
             $this->db->execute("INSERT INTO audit_log(tenant_id,user_id,action,detail) VALUES(?,NULL,'billing.webhook_confirm',?)",[$payment['tenant_id'],'Payment '.$data['payment_id']]);
         });

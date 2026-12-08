@@ -7,6 +7,11 @@ final class TenantController extends TenantContext
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
         if(in_array($route,['subscription','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if(Mode::packages($this->config)){
+            $access=(new \KodPazar\Domain\SubscriptionLifecycle($db))->access($t);
+            $recovery=in_array($route,['billing','subscription','support','announcements'],true);
+            if(!$recovery&&($access==='blocked'||($access==='grace'&&$post)))throw new HttpError(403,'Abonelik süresi doldu. Yenileme gerekli.');
+        }
         if(!\KodPazar\Core\StaffResourceScope::route($this->user,$route,$post))throw new HttpError(403,'Kaynak kapsamı dışında.');
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($db,$this->config,$this->user,$this->menu,$route,$post);return;}
         \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&($_POST['action']??'')==='dashboard-layout')&&$route!=='notifications');

@@ -118,7 +118,13 @@ final class Application {
                 $controller=new PlatformController($db,$config,$user,Navigation::build($user,true,[],$packages));$controller->dispatch($route==='dashboard'?'platform':$route,$post);return;
             }
             if($route==='dashboard'&&!$post&&!\KodPazar\Core\Permissions::allows($user,'dashboard')) View::redirect('profile');
-            $tenant=Auth::tenant($user);$menu=Navigation::build($user,$saas,$registry->available($tenant),$packages);
+            $tenant=Auth::tenant($user);
+            if($packages){
+                $access=(new \KodPazar\Domain\SubscriptionLifecycle($db))->access($tenant);
+                if($access==='blocked'&&$route==='dashboard'&&!$post)View::redirect($user['role']==='owner'?'subscription':'profile');
+            }
+            $menu=Navigation::build($user,$saas,$registry->available($tenant),$packages);
+            if($packages&&$access==='blocked')foreach($menu as $group=>$links){$menu[$group]=array_intersect_key($links,array_flip(['profile','subscription','billing','support','announcements']));if(!$menu[$group])unset($menu[$group]);}
             (new TenantController($db,$config,$user,$menu,$registry))->dispatch($route,$post);
         }catch(HttpError $e){
             ErrorResponse::send($e->status,$e->getMessage(),$menu,$user);

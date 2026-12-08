@@ -26,7 +26,14 @@ final class SaasController
                 }
                 elseif($platform&&$action==='coupon-create')(new \KodPazar\Domain\Coupons($db))->create((string)$_POST['code'],(int)$_POST['percent'],trim((string)($_POST['max_uses']??''))===''?null:(int)$_POST['max_uses'],trim((string)($_POST['expiry']??''))?:null);
                 elseif($platform&&$action==='coupon-toggle')(new \KodPazar\Domain\Coupons($db))->toggle($id);
-                elseif($platform&&$action==='confirm')$billing->confirm($id,(string)($_POST['reference']??''));
+                elseif($platform&&$action==='confirm'){
+                    $row=$db->one('SELECT amount FROM subscription_payments WHERE id=?',[$id]);
+                    if(!$row||($_POST['confirmed']??'')!=='1'||\KodPazar\Domain\Money::minor((string)($_POST['verified_amount']??''))!==\KodPazar\Domain\Money::minor($row['amount']))throw new HttpError(422,'Bağımsız ödeme tutarı ve alındı doğrulaması gerekli.');
+                    $billing->confirm($id,(string)($_POST['reference']??''));
+                }
+                elseif(!$platform&&$action==='downgrade')(new \KodPazar\Domain\SubscriptionLifecycle($db))->scheduleDowngrade($tenant,(int)($_POST['plan_id']??0),(int)($_POST['months']??0));
+                elseif(!$platform&&$action==='clear-downgrade')(new \KodPazar\Domain\SubscriptionLifecycle($db))->clearDowngrade($tenant);
+                elseif(!$platform&&in_array($action,['cancel-subscription','resume-subscription'],true))(new \KodPazar\Domain\SubscriptionLifecycle($db))->cancellation($tenant,$action==='cancel-subscription');
                 elseif(!$platform&&$action==='request')$billing->request($tenant,(int)($_POST['plan_id']??0),(string)($_POST['coupon']??''),(int)($_POST['months']??1));
                 elseif(!$platform&&$action==='cancel')$billing->cancel($tenant,$id);
                 else throw new HttpError(405,'İşlem desteklenmiyor.');
@@ -34,7 +41,7 @@ final class SaasController
                 $_SESSION['flash']='Ödeme kaydı güncellendi.';
                 View::redirect('billing');
             }
-            View::render('billing',['title'=>'Abonelik ödemeleri','platform'=>$platform,'coupons'=>$platform?(new \KodPazar\Domain\Coupons($db))->rows():[],'rows'=>$billing->rows($tenant),'plans'=>$platform?[]:(new \KodPazar\Domain\PlanTerms($db))->options()],$menu,$user);
+            View::render('billing',['title'=>'Abonelik ödemeleri','platform'=>$platform,'coupons'=>$platform?(new \KodPazar\Domain\Coupons($db))->rows():[],'rows'=>$billing->rows($tenant),'plans'=>$platform?[]:(new \KodPazar\Domain\PlanTerms($db))->options(),'policy'=>$platform?null:(new \KodPazar\Domain\SubscriptionLifecycle($db))->policy($tenant),'checkoutReady'=>\KodPazar\Domain\HostedCheckout::enabled()],$menu,$user);
             return;
         }
         if($route==='announcements'){

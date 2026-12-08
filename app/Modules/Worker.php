@@ -32,6 +32,7 @@ final class Worker {
         });
     }
     public function runOne(): bool {
+        if(\KodPazar\Core\Mode::packages($this->config))(new \KodPazar\Domain\SubscriptionLifecycle($this->db))->tick();
         $this->recoverStale();
         $job=$this->db->transaction(function(){
             $sql="SELECT j.* FROM jobs j JOIN tenants t ON t.id=j.tenant_id AND t.active=1

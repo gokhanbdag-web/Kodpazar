@@ -3,7 +3,7 @@
     <?php if($subscription['plan_id']===null):?><p>Henüz abonelik tanımlanmamış.</p><?php else:?>
         <h2><?=V::e($subscription['plan'])?></h2>
         <p>Durum: <?=V::e($subscription['status'])?><?php if(!(int)$subscription['plan_active']):?> · Paket pasif<?php endif;?></p>
-        <p>Bitiş: <?=V::e($subscription['ends_at']??'Belirsiz')?></p>
+        <p>Bitiş: <?=V::e($subscription['ends_at']??'Belirsiz')?></p><p>İşlem erişimi: <?=V::e($policy['access'])?> · Ek süre: <?=V::e($policy['grace_days'])?> gün</p><?php if($policy['cancel_at_end']):?><p>Dönem sonunda iptal planlandı.</p><?php endif;?><?php if($policy['next_plan_id']!==null):?><p>Dönem sonunda paket değişikliği planlandı.</p><?php endif;?><a class="btn btn-primary" href="<?=V::e(V::url('billing'))?>">Aboneliği yönet</a>
     <?php endif;?>
 </section>
 <section class="panel" data-subscription-usage>
