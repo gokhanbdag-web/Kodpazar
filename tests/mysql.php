@@ -1027,12 +1027,13 @@ check(count($expenses->rows(2))===1&&$expenses->rows(1)===[],'operating expenses
 $analytics=new \KodPazar\Domain\Analytics($db);
 check(count($analytics->stock(2))===1&&count($analytics->sales(2,date('Y-m-d H:i:s',strtotime('-1 day')),'product'))>=1,'stock and product analytics use actual records');
 $notify=new \KodPazar\Domain\Notifications($db);
-$noticeUser=['id'=>(int)$db->one("SELECT id FROM account_identities WHERE tenant_id=2 AND role='owner' AND active=1 ORDER BY id LIMIT 1")['id'],'tenant_id'=>2,'role'=>'owner'];
-$notices=$notify->rows(2,$noticeUser);
+$noticeUser=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE tenant_id=1 AND role='owner' AND active=1 ORDER BY id LIMIT 1");
+check($noticeUser!==null,'actual authorized owner fixture');
+$notices=$notify->rows(1,$noticeUser);
 check(count($notices)>0,'domain notifications available');
-$notify->read(2,$noticeUser,(int)$notices[0]['id']);
-check($notify->rows(2,$noticeUser)[0]['read_at']!==null,'notification read state saved');
-try{$notify->read(1,$noticeUser,(int)$notices[0]['id']);$denied=false;}catch(Throwable $e){$denied=true;}
+$notify->read(1,$noticeUser,(int)$notices[0]['id']);
+check($notify->rows(1,$noticeUser)[0]['read_at']!==null,'notification read state saved');
+try{$notify->read(2,$noticeUser,(int)$notices[0]['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
 check($denied,'notification tenant scope');
 $resources=new \KodPazar\Http\ApiResources($db,$config);
 check(count($resources->rows(2,'attributes',0))===3,'API central attribute reads');

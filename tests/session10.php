@@ -36,7 +36,7 @@ try{
     try{$notify->read($tenant+99999,$actors['a'],$id);$denied=false;}catch(HttpError $e){$denied=$e->status===404;}
     ensure10($denied,'foreign tenant rejected');
     // Keep a single test delivery queued and use the rest to verify interrupted handoff semantics.
-    $db->execute("UPDATE notification_deliveries SET status='skipped' WHERE user_id=? AND event_id<>?",[$ids['a'],$id]);
+    $db->execute("UPDATE notification_deliveries SET status='skipped' WHERE status='queued' AND (user_id<>? OR event_id<>?)",[$ids['a'],$id]);
     $delivery=(int)$db->one('SELECT id FROM notification_deliveries WHERE user_id=? AND event_id=?',[$ids['a'],$id])['id'];
     $calls=0;
     $transport=function($recipient,$subject,$body)use(&$calls){
