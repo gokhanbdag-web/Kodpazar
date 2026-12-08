@@ -185,3 +185,6 @@ check(\KodPazar\Modules\AuthorizedDispatch::sameManifest(['b'=>['y'=>2,'x'=>1],'
 check(!\KodPazar\Modules\AuthorizedDispatch::sameManifest(['a'=>[1,2]],['a'=>[2,1]]),'manifest list order preserved');
 check(!\KodPazar\Modules\AuthorizedDispatch::sameManifest(['a'=>1],['a'=>'1']),'manifest scalar types preserved');
 check(!\KodPazar\Modules\Actions::systemOperation('removed_custom_action'),'unknown legacy actions fail closed');
+
+check(rejects(fn()=>\KodPazar\Modules\ImportPagination::cursor("bad\n")),'cursor control characters rejected');
+check(\KodPazar\Modules\ImportPagination::cursor('opaque-cursor')==='opaque-cursor','opaque cursor preserved');

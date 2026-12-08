@@ -337,8 +337,8 @@ check($denied,'password changes invalidate issued recovery codes');
 
 $shippingArchive=$storage.'/shipping-fixture.zip';
 $z=new ZipArchive();$z->open($shippingArchive,ZipArchive::CREATE);
-$z->addFromString('manifest.json',json_encode(['id'=>'shipping-fixture','name'=>'Shipping fixture','type'=>'shipping','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['create_shipment','shipment_status','cancel_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment','create_partial_shipment','partial_shipment_status','cancel_partial_shipment'],'fields'=>[]]));
-$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="create_partial_shipment")return ["status"=>"completed","external_id"=>"partial-".$payload["record_id"],"tracking_number"=>"PARTTRACK","files"=>["label_zpl"=>base64_encode("^XA^FO20,20^FDLabel^FS^XZ")]]; if($operation==="partial_shipment_status")return ["status"=>"delivered"]; if($operation==="cancel_partial_shipment")return ["status"=>"cancelled"]; if($operation==="create_return_shipment")return ["status"=>"completed","external_id"=>"return-remote","tracking_number"=>"RETURNTRACK"]; if($operation==="return_shipment_status")return ["status"=>"delivered"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
+$z->addFromString('manifest.json',json_encode(['id'=>'shipping-fixture','name'=>'Shipping fixture','type'=>'shipping','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['create_shipment','shipment_status','cancel_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment','create_partial_shipment','partial_shipment_status','cancel_partial_shipment','shipping_quote'],'fields'=>[]]));
+$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="shipping_quote")return ["status"=>"completed","quote"=>["reference"=>"QUOTE-1","gross_amount"=>"74.50","currency"=>"TRY","valid_until"=>gmdate("Y-m-d\\TH:i:s\\Z",time()+3600)]]; if($operation==="create_shipment")return ["status"=>"completed","external_id"=>"shipping-remote","tracking_number"=>"TRACK"]; if($operation==="create_partial_shipment")return ["status"=>"completed","external_id"=>"partial-".$payload["record_id"],"tracking_number"=>"PARTTRACK","files"=>["label_zpl"=>base64_encode("^XA^FO20,20^FDLabel^FS^XZ")]]; if($operation==="partial_shipment_status")return ["status"=>"delivered"]; if($operation==="cancel_partial_shipment")return ["status"=>"cancelled"]; if($operation==="create_return_shipment")return ["status"=>"completed","external_id"=>"return-remote","tracking_number"=>"RETURNTRACK"]; if($operation==="return_shipment_status")return ["status"=>"delivered"]; if($operation==="shipment_status")return ["status"=>"in_transit"]; return ["status"=>"cancelled"]; }};');
 $z->close();
 $manager->install($shippingArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($shippingArchive),sodium_crypto_sign_secretkey($pair))));
 $manager->change('shipping-fixture','activate');
@@ -363,6 +363,12 @@ check($denied,'tariff staff write denied');
 $tariffs->change($tariffActor,'shipping-fixture',$shipAccount,'3',null);
 check($tariffs->compare(1,'1')[0]['gross_price']==='85.50','removed band selects remaining tier');
 
+$quoteService=new \KodPazar\Domain\ShippingQuotes($db,$registry);
+$quoteInput=['origin_city'=>'Izmir','origin_district'=>'Konak','destination_city'=>'Ankara','destination_district'=>'Cankaya','desi'=>'1.50','weight'=>'0.5'];
+$quoteJob=$quoteService->queue($tariffActor,'shipping-fixture',$shipAccount,$quoteInput);
+while($worker->runOne()){}
+$quoteResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$quoteJob])['result_json']??'{}',true);
+check(($quoteResult['KDV dahil tahmin (TL)']??null)==='74.50','authorized carrier quote stored without creating shipment');
 $shipOrder=$orders->recordMany(1,'manual','SHIP1',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20']],['customer_name'=>'Test','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District','shipping_desi'=>'1'],'paid');
 (new \KodPazar\Domain\Fulfillment($db,$registry))->enqueue(1,'shipping-fixture',$shipAccount,$shipOrder,'shipment');
 while($worker->runOne()){}
@@ -384,9 +390,8 @@ $job=$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'shipment_statu
 check($job===$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'shipment_status'),'duplicate pending status request prevented');
 while($worker->runOne()){}
 check($lifecycle->rows(1,'shipping-fixture')[0]['status']==='in_transit','shipment status updated from adapter');
-$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'cancel_shipment');
-while($worker->runOne()){}
-check($lifecycle->rows(1,'shipping-fixture')[0]['status']==='cancelled','confirmed shipment cancellation recorded');
+try{$lifecycle->queue(1,'shipping-fixture',(int)$shipment['id'],'cancel_shipment');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied&&$lifecycle->rows(1,'shipping-fixture')[0]['status']==='in_transit','dispatched shipment cancellation denied');
 $shipItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$shipOrder])['id'];
 $returnWorkflow=new \KodPazar\Domain\ReturnRequests($db);
 $returnRequest=$returnWorkflow->create(1,$shipItem,1,'wrong_item','Return shipping fixture');
@@ -455,7 +460,7 @@ check(count($shipSummary['accounts'])===1,'only active shipping account reported
 $shipStats=$shipSummary['accounts'][0];
 check(count($shipSummary['charges'])===3&&(float)array_sum(array_column($shipSummary['charges'],'gross_amount'))===90.0,'documented costs separate by package kind');
 check((int)$shipStats['packages']===4&&(int)$shipStats['full_packages']===2&&(int)$shipStats['partial_packages']===2,'shipping report counts full and partial packages separately');
-check((int)$shipStats['delivered']===1&&(int)$shipStats['unsuccessful']===2&&(int)$shipStats['unresolved']===1&&$shipStats['delivered_percent']===25.0,'shipping report status breakdown');
+check((int)$shipStats['delivered']===1&&(int)$shipStats['unsuccessful']===1&&(int)$shipStats['unresolved']===2&&$shipStats['delivered_percent']===25.0,'shipping report status breakdown');
 check(count($shipSummary['return_accounts'])===1,'return shipping account reported separately');
 $returnStats=$shipSummary['return_accounts'][0];
 check((int)$returnStats['packages']===1&&(int)$returnStats['delivered']===1&&(int)$returnStats['unsuccessful']===0&&(int)$returnStats['unresolved']===0&&$returnStats['delivered_percent']===100.0,'return shipping delivery ratio independent of outbound packages');
@@ -466,7 +471,7 @@ $unknown=$db->transaction(function()use($db,$shipAccount,$shipment){
     $db->execute("UPDATE shipments SET status='delivered' WHERE tenant_id=1 AND id=?",[$shipment['id']]);
     (new \KodPazar\Domain\DeliveryObservations($db))->record('full',1,$shipAccount,(int)$shipment['id'],'delivered','delivered');
     $n=$db->one("SELECT COUNT(*) n FROM shipment_delivery_observations WHERE tenant_id=1 AND connection_id=? AND record_kind='full' AND record_id=?",[$shipAccount,$shipment['id']]);
-    $db->execute("UPDATE shipments SET status='cancelled' WHERE tenant_id=1 AND id=?",[$shipment['id']]);
+    $db->execute("UPDATE shipments SET status='in_transit' WHERE tenant_id=1 AND id=?",[$shipment['id']]);
     return (int)$n['n'];
 });
 check($unknown===0,'historical delivered status not fabricated');
@@ -549,6 +554,21 @@ $pollJob=$db->one('SELECT * FROM jobs WHERE id=?',[$poll]);$pollPayload=$documen
 $db->transaction(fn()=>$documentExchange->apply($pollJob,$pollPayload,['status'=>'completed','reference'=>'DISPUTE-1']));
 $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$poll]);
 check($documentExchange->rows(1,'tax-fixture')[0]['state']==='completed','provider confirms objection outcome');
+// Continuation uses the original authorization snapshot and is bounded.
+$pageRoot=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents');
+$pageJob=$db->one('SELECT * FROM jobs WHERE id=?',[$pageRoot]);
+$pageManifest=['auto_pagination'=>['import_documents']];
+$pager=new \KodPazar\Modules\ImportPagination($db);
+$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));
+$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));
+$pages=$db->all("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='page-2'",[$taxAccount]);
+check(count($pages)===1,'continuation deduplicated');
+$pageChild=$pages[0];
+check($db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$pageChild['id']])===$db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$pageRoot]),'continuation inherits exact authorization revision');
+try{$db->transaction(fn()=>$pager->advance($pageChild,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));$denied=false;}catch(RuntimeException $e){$denied=true;}
+check($denied,'cursor loop rejected');
+$db->execute("UPDATE jobs SET status='done' WHERE id IN (?,?)",[$pageRoot,$pageChild['id']]);
+$settings->toggle(1,'tax-fixture',$taxAccount,false);
 $manager->change('tax-fixture','deactivate');$manager->change('tax-fixture','uninstall');
 
 if($mode==='saas'){
@@ -1520,6 +1540,14 @@ check($denied,'stale billed observation cannot be accepted');
 $latestObservation=$observationService->rows(1,'shipping-fixture')[0];
 try{$observationService->accept($tariffActor,'shipping-fixture',(int)$latestObservation['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
 check($denied,'changed billed charge requires explicit accounting revision');
+$trackingEvent=['reference'=>'EVENT-1','occurred_at'=>gmdate('Y-m-d\\TH:i:s\\Z'),'status'=>'delivered','description'=>'Fixture delivery'];
+$trackingResult=['shipping_observation'=>['external_id'=>$remote,'events'=>[$trackingEvent]]];
+$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$trackingResult));
+$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$trackingResult));
+check(count((new \KodPazar\Domain\ShippingTrackingEvents($db))->rows(1,'shipping-fixture',$registry))===1,'tracking events deduplicated');
+$trackingResult['shipping_observation']['events'][0]['description']='Changed';
+try{$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$trackingResult));$denied=false;}catch(RuntimeException $e){$denied=true;}
+check($denied,'changed tracking event requires review');
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);
 $manager->change('shipping-fixture','deactivate');$manager->change('shipping-fixture','uninstall');
 echo "MySQL integration suite passed: $mode\n";

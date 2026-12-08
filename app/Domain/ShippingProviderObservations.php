@@ -18,7 +18,7 @@ final class ShippingProviderObservations
         $kind=self::OPERATIONS[$job['operation']]??null;
         if(!$kind||!$this->db->pdo->inTransaction())throw new \RuntimeException('Unexpected shipping observation.');
         $data=$result['shipping_observation'];
-        if(!is_array($data)||array_diff(array_keys($data),['external_id','charge','delivered_at']))throw new \RuntimeException('Invalid shipping observation.');
+        if(!is_array($data)||array_diff(array_keys($data),['external_id','charge','delivered_at','events']))throw new \RuntimeException('Invalid shipping observation.');
         $table=self::TABLES[$kind];$tenant=(int)$job['tenant_id'];$connection=(int)$job['connection_id'];$id=(int)$payload['record_id'];
         $shipment=$this->db->one("SELECT external_id,status,created_at FROM $table WHERE tenant_id=? AND connection_id=? AND id=? FOR UPDATE",[$tenant,$connection,$id]);
         $external=IncomingDocuments::reference($data['external_id']??null);
@@ -44,7 +44,11 @@ final class ShippingProviderObservations
             $bounds=$this->db->one("SELECT UNIX_TIMESTAMP(created_at) created_epoch,UNIX_TIMESTAMP() now_epoch FROM $table WHERE tenant_id=? AND connection_id=? AND id=?",[$tenant,$connection,$id]);
             if(!in_array($shipment['status'],['delivered','returned'],true)||$time->getTimestamp()<(int)$bounds['created_epoch']||$time->getTimestamp()>(int)$bounds['now_epoch'])throw new \RuntimeException('Delivery timestamp contradicts shipment.');
         }
-        if($chargeKind===null&&$delivered===null)throw new \RuntimeException('Empty carrier observation.');
+        if(array_key_exists('events',$data)){
+            if(!is_array($data['events']))throw new \RuntimeException('Invalid tracking events.');
+            (new ShippingTrackingEvents($this->db))->record($tenant,$connection,$kind,$id,$data['events']);
+        }
+        if($chargeKind===null&&$delivered===null){if(!empty($data['events']))return;throw new \RuntimeException('Empty carrier observation.');}
         $hash=hash('sha256',json_encode([$external,$chargeKind,$amount,$reference,$date,$delivered],JSON_THROW_ON_ERROR));
         $old=$this->db->one('SELECT id FROM shipping_provider_observations WHERE tenant_id=? AND connection_id=? AND record_kind=? AND record_id=? AND fingerprint=?',[$tenant,$connection,$kind,$id,$hash]);
         if($old)return;

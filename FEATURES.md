@@ -325,7 +325,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 4 | Sipariş, parçalı gönderi, iptal, iade | Kodlandı; yeni CI bekleniyor |
 | 5 | E-belge ortak altyapısı | Kısmi kodlandı; CI bekleniyor |
 | 6 | Kargo, maliyet, teslimat ve mutabakat | Kısmi kodlandı; CI bekleniyor |
-| 7 | Pazaryeri ortak altyapısı ve SDK | Planlandı |
+| 7 | Pazaryeri ortak altyapısı ve SDK | Kısmi kodlandı; CI bekleniyor |
 | 8 | SaaS satın alma sonrası hesap aktivasyonu, paket değişikliği, oransal ücret, abonelik | Planlandı |
 | 9 | SaaS gelir ve finans analizleri | Planlandı |
 | 10 | Dashboard, PDF, grafik, bildirim | Planlandı |
@@ -363,3 +363,7 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Oturum 6 (3.47.0-core): taşıyıcı sonuçlarında tam/parçalı/iade gönderi kimliğine bağlı tahmini ve belgelenmiş kargo maliyeti, sağlayıcı teslim zamanı (UTC), immutable gözlem kayıtları ve idempotent içerik hash'i. Tahmini maliyet finans defterine alınmaz; son belgelenmiş bildirim firma sahibi açık onayıyla mevcut maliyet defterine alınır, farklı veya geçersiz geçmiş kayıtlar revizyon gerektirir. Kargo panelinde sağlayıcı gözlem ve mutabakat tablosu; in-transit iptal/geriye durum geçişi ve boş uzak kimlik koruması. Sağlayıcı teslim zamanı ilk gözlem SLA raporundan ayrı tutulur. Önceki 24 CI hatası kaldırılmış kargo fixture'ına bağlı; önce reddi test edip imzalı fixture'ı yeniden kurma ve sonrasında kaldırma eklendi. Gerçek taşıyıcı ücret sorgusu, ayrıntılı takip olayları, sağlayıcı teslim zamanı SLA toplulaştırması, e-belge otomatik sayfalama/iade referansı mutabakatı ve gerçek sağlayıcı kabulü açık. Yeni CI bekleniyor.
 
 - Oturum 6 ek: tam/parçalı gönderi açılırken geçerli desi kademesi ve tahmini fiyat anlık görüntüsü kaydedilir; kademesiz/ağırlık-only gönderi için hayali tarife hesaplanmaz. Panelde geçmiş tahminler ayrı gösterilir. Manuel iade belge referansı, sağlayıcı iade belgesi kuyruğu ile ortak iade satırı kilidinde çakışamaz. Sağlayıcı tamamlanan iade belgesinin finansal referansla otomatik eşleştirilmesi henüz açık.
+
+- Oturum 7 (3.48.0-core): ortak SDK opt-in otomatik sayfalama, atomik kayıt+sonraki iş, 50 sayfa sınırı, tekrar cursor engeli, özgün kullanıcı yetkisi ve modül sürümü aktarımı; kargo takip olayları için kaynak kimliği, UTC tarih, tekrar ve değişiklik kontrolü, geçmiş olaylar durum/stoğu kendiliğinden değiştirmez. Kargoya verilmiş gönderinin iptalini bekleyen eski test negatif teste dönüştürüldü, rapor beklenen değerleri güncellendi. Yeni CI bekleniyor.
+
+- Oturum 7 ek: etkin kargo hesabı için sahibi yetkilendirilmiş salt okunur canlı fiyat sorgusu sözleşmesi, çıkış/varış il-ilçe, desi/ağırlık, sağlayıcı referansı ve geçerlilik süresi, TRY tutarı, sonuç ekranı; takip geçmişi paneli. Başarısız durum sorguları doğrulanmış sevk/teslim durumunu incelemeye geriletmez. Ortak SDK dokümanı ve sayfalama/tekrar/takip/fiyat testleri eklendi. Otomatik iade belgesi finans referansı eşleştirmesi, sağlayıcı teslim zamanının SLA raporlaması ve kapsamlı modül yaşam döngüsü/ eşleştirme kabulü açık. Gerçek sağlayıcı testleri Core dışı. Yeni CI bekleniyor.

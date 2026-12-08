@@ -13,7 +13,7 @@ final class JobAuthorization
         $auth=$this->db->one('SELECT * FROM module_job_authorizations WHERE job_id=?',[$job['id']]);
         if(!$auth){
             if(!Actions::systemOperation($job['operation']))throw new HttpError(403,'Eski etkileşimli işlem için yeni onay gerekli.');
-            if(isset(\KodPazar\Domain\DocumentExchange::TYPES[$job['operation']]))throw new HttpError(403,'Belge işlemi için güncel kullanıcı yetkisi gerekli.');
+            if(isset(\KodPazar\Domain\DocumentExchange::TYPES[$job['operation']])||$job['operation']==='shipping_quote')throw new HttpError(403,'Belge işlemi için güncel kullanıcı yetkisi gerekli.');
             return; // Reserved system operations are not delegated custom actions.
         }
         $grant=$this->db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$job['id']]);
@@ -36,7 +36,7 @@ final class JobAuthorization
         if($auth['page_id']==='@integration'){
             if($user['role']!=='owner')throw new HttpError(403,'Firma yönetici yetkisi gerekli.');
             $definition=null;
-            if($job['operation']==='test_connection'||isset(\KodPazar\Domain\DocumentExchange::TYPES[$job['operation']]))$definition=['fields'=>[]];
+            if(in_array($job['operation'],['test_connection','shipping_quote'],true)||isset(\KodPazar\Domain\DocumentExchange::TYPES[$job['operation']]))$definition=['fields'=>[]];
             else foreach($manifest['actions']??[] as $action)if($action['operation']===$job['operation'])$definition=$action;
             $connections=array_filter($this->registry->connections($tenant),static fn($c)=>$c['module_id']===$module&&in_array($job['operation'],$c['capabilities'],true));
             if($definition===null||!in_array((int)$job['connection_id'],array_map('intval',array_column($connections,'id')),true))throw new HttpError(403,'İşlem veya bağlantı yetkisi iptal edildi.');

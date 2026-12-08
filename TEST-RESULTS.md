@@ -153,3 +153,7 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `e6dbe0ead7aaa5e371c41c26701055bca6f38dec`: Push [48152162003](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48152162003) 6/18; PR [48152174521](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48152174521) 6/18. 24 failures, personal/paid SaaS: mysql.php:1469 attempted partial shipment using uninstalled carrier (logs 147781849678, 147781850299). Regression explicitly denies uninstalled carrier, reinstalls signed fixture for remaining tests, then uninstalls. Added immutable carrier observation, estimate rejection, duplicate accounting protection and stale observation tests. New CI pending; sessions 4/5 not yet verified.
 
 - Creation-time tariff snapshot and immutable estimate regression added; mutual exclusion of manual return invoice reference and queued provider return document implemented. New CI pending.
+
+- `4c39b9e40a49154265343b0e3c687122854f636c`: Push [48161914808](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48161914808) 6/18; PR [48161928249](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48161928249) 6/18. 24 failures: mysql.php:387 expected cancellation after in_transit (logs 147816417971, 147816418375). Negative regression preserves dispatch safety. Shipping report expectations adjusted. New CI pending.
+
+- Added authorized quote fixture, continuation grant/loop tests and immutable tracking event tests. Disabled invoice test account before uninstall to avoid stale paid-plan connection quota. New CI pending.

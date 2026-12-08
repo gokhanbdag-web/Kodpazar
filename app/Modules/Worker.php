@@ -17,9 +17,9 @@ final class Worker {
                 if (in_array($job['operation'],['publish_product','update_product','unpublish_product','republish_product'],true)) {
                     $this->db->execute("UPDATE listings SET status='review' WHERE tenant_id=? AND product_id=? AND connection_id=?", [$job['tenant_id'],$payload['product_id'],$job['connection_id']]);
                 } elseif (in_array($job['operation'],\KodPazar\Domain\PartialShipments::OPERATIONS,true)) {
-                    $this->db->execute("UPDATE partial_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
+                    $this->db->execute("UPDATE partial_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=? AND status IN ('queued','submitted','pending','review')",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
                 } elseif (in_array($job['operation'],\KodPazar\Domain\ReturnShipments::OPERATIONS,true)) {
-                    $this->db->execute("UPDATE return_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
+                    $this->db->execute("UPDATE return_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=? AND status IN ('queued','submitted','pending','review')",[$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
                 } elseif (in_array($job['operation'], ['create_document','create_shipment'], true)) {
                     $table = $job['operation'] === 'create_document' ? 'documents' : 'shipments';
                     $this->db->execute("UPDATE $table SET status='review' WHERE tenant_id=? AND id=? AND connection_id=?", [$job['tenant_id'],$payload['record_id'],$job['connection_id']]);
@@ -54,6 +54,7 @@ final class Worker {
             $m=$this->registry->require($tenant,$c['module_id']);$manifest=json_decode($m['manifest'],true);if(!in_array($job['operation'],$manifest['capabilities'],true))throw new \RuntimeException('Unsupported operation');
             $credentials=json_decode(Security::decrypt($c['credentials'],$this->config['key']),true,512,JSON_THROW_ON_ERROR);
             $payload=json_decode($job['payload'],true,512,JSON_THROW_ON_ERROR);
+            unset($payload['_core_root'],$payload['_core_seen']);
             $payload=(new \KodPazar\Domain\DocumentExchange($this->db,$this->registry))->payload($job,$payload);
             if(in_array($job['operation'],['publish_product','sync_stock','sync_price','update_product','republish_product'],true)) {
                 if(in_array($job['operation'],['sync_stock','sync_price'],true)) {
@@ -134,6 +135,8 @@ final class Worker {
                 }
                 (new \KodPazar\Domain\FulfillmentFiles($this->db,$this->registry))->record($job,$payload,$result);
                 (new \KodPazar\Domain\ShippingProviderObservations($this->db,$this->registry))->record($job,$payload,$result);
+                (new \KodPazar\Domain\ShippingQuotes($this->db,$this->registry))->apply($job,$result);
+                (new ImportPagination($this->db))->advance($job,$result,$manifest);
                 $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL WHERE id=?',[$job['id']]);
             });
         }catch(\Throwable $e){
@@ -148,8 +151,8 @@ final class Worker {
             (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
                 (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->fail($job);
             if(in_array($job['operation'],['publish_product','update_product','unpublish_product','republish_product'],true)){$p=json_decode($job['payload'],true);$this->db->execute('UPDATE listings SET status=\'review\' WHERE tenant_id=? AND product_id=? AND connection_id=?',[$job['tenant_id'],$p['product_id'],$job['connection_id']]);}
-            if(in_array($job['operation'],\KodPazar\Domain\PartialShipments::OPERATIONS,true)){$p=json_decode($job['payload'],true);$this->db->execute("UPDATE partial_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$p['record_id']]);}
-            if(in_array($job['operation'],\KodPazar\Domain\ReturnShipments::OPERATIONS,true)){$p=json_decode($job['payload'],true);$this->db->execute("UPDATE return_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=?",[$job['tenant_id'],$job['connection_id'],$p['record_id']]);}
+            if(in_array($job['operation'],\KodPazar\Domain\PartialShipments::OPERATIONS,true)){$p=json_decode($job['payload'],true);$this->db->execute("UPDATE partial_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=? AND status IN ('queued','submitted','pending','review')",[$job['tenant_id'],$job['connection_id'],$p['record_id']]);}
+            if(in_array($job['operation'],\KodPazar\Domain\ReturnShipments::OPERATIONS,true)){$p=json_decode($job['payload'],true);$this->db->execute("UPDATE return_shipments SET status='review' WHERE tenant_id=? AND connection_id=? AND id=? AND status IN ('queued','submitted','pending','review')",[$job['tenant_id'],$job['connection_id'],$p['record_id']]);}
             if(in_array($job['operation'],['create_document','create_shipment'],true)){$p=json_decode($job['payload'],true);$table=$job['operation']==='create_document'?'documents':'shipments';$this->db->execute("UPDATE $table SET status='review' WHERE tenant_id=? AND id=?",[$job['tenant_id'],$p['record_id']]);}
             });
         }
