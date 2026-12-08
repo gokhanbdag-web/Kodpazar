@@ -344,6 +344,7 @@ $returnShipments=new \KodPazar\Domain\ReturnShipments($db,$registry);
 $returnShipment=$returnShipments->create(1,'shipping-fixture',$shipAccount,$returnRequest,1);
 while($worker->runOne()){}
 check($returnShipments->rows(1,'shipping-fixture')[0]['tracking_number']==='RETURNTRACK','return shipment tracks provider confirmation');
+$db->execute('UPDATE return_shipments SET created_at=DATE_SUB(NOW(),INTERVAL 6 HOUR) WHERE tenant_id=1 AND id=?',[$returnShipment]);
 $returnShipments->queue(1,'shipping-fixture',$returnShipment,'return_shipment_status');
 while($worker->runOne()){}
 check($returnShipments->rows(1,'shipping-fixture')[0]['status']==='delivered','return shipment status independently recorded');
@@ -374,7 +375,12 @@ $z=new ZipArchive();check($z->open($labelArchive)===true&&$z->numFiles===1,'bulk
 $parts->queue(1,'shipping-fixture',$part,'cancel_partial_shipment');while($worker->runOne()){}
 check((int)$parts->candidates(1,$partOrder)[0]['remaining']===2,'confirmed partial cancellation releases allocation');
 $part2=$parts->create(1,'shipping-fixture',$shipAccount,$partOrder,[$partItem=>2],'2','0');while($worker->runOne()){}
+$db->execute('UPDATE partial_shipments SET created_at=DATE_SUB(NOW(),INTERVAL 12 HOUR) WHERE tenant_id=1 AND id=?',[$part2]);
 $parts->queue(1,'shipping-fixture',$part2,'partial_shipment_status');while($worker->runOne()){}
+$firstObservation=$db->one("SELECT observed_at FROM shipment_delivery_observations WHERE tenant_id=1 AND connection_id=? AND record_kind='partial' AND record_id=?",[$shipAccount,$part2]);
+check($firstObservation!==null,'first partial delivery observation recorded');
+$parts->queue(1,'shipping-fixture',$part2,'partial_shipment_status');while($worker->runOne()){}
+check($db->one("SELECT observed_at FROM shipment_delivery_observations WHERE tenant_id=1 AND connection_id=? AND record_kind='partial' AND record_id=?",[$shipAccount,$part2])===$firstObservation,'repeat delivery does not change first observation');
 check($parts->rows(1,'shipping-fixture')[0]['status']==='delivered','partial shipment lifecycle tracked');
 $shippingReport=new \KodPazar\Domain\ShippingReport($db,$registry);
 $shippingStart=date('Y-m-d H:i:s',strtotime('-1 day'));$shippingEnd=date('Y-m-d H:i:s',strtotime('+1 day'));
@@ -386,12 +392,24 @@ check((int)$shipStats['delivered']===1&&(int)$shipStats['unsuccessful']===2&&(in
 check(count($shipSummary['return_accounts'])===1,'return shipping account reported separately');
 $returnStats=$shipSummary['return_accounts'][0];
 check((int)$returnStats['packages']===1&&(int)$returnStats['delivered']===1&&(int)$returnStats['unsuccessful']===0&&(int)$returnStats['unresolved']===0&&$returnStats['delivered_percent']===100.0,'return shipping delivery ratio independent of outbound packages');
+check($shipStats['timed_packages']===1&&abs($shipStats['average_hours']-12)<0.1,'partial delivery observed time');
+check($returnStats['timed_packages']===1&&abs($returnStats['average_hours']-6)<0.1,'return delivery observed time');
+$unknown=$db->transaction(function()use($db,$shipAccount,$shipment){
+    // Existing delivered rows without an observation are not fabricated by a repeated delivered status.
+    $db->execute("UPDATE shipments SET status='delivered' WHERE tenant_id=1 AND id=?",[$shipment['id']]);
+    (new \KodPazar\Domain\DeliveryObservations($db))->record('full',1,$shipAccount,(int)$shipment['id'],'delivered','delivered');
+    $n=$db->one("SELECT COUNT(*) n FROM shipment_delivery_observations WHERE tenant_id=1 AND connection_id=? AND record_kind='full' AND record_id=?",[$shipAccount,$shipment['id']]);
+    $db->execute("UPDATE shipments SET status='cancelled' WHERE tenant_id=1 AND id=?",[$shipment['id']]);
+    return (int)$n['n'];
+});
+check($unknown===0,'historical delivered status not fabricated');
 check($shippingReport->read(2,$shippingStart,$shippingEnd)['return_accounts']===[],'return shipping report tenant isolated');
 check($shippingReport->read(1,'2000-01-01','2000-01-02')['return_accounts']===[],'return shipping creation date boundary');
 $shippingPeriod=new \KodPazar\Domain\ReportPeriod($shippingStart,$shippingEnd,2);
 $shippingDetails=(new \KodPazar\Domain\ReportDetails($db,$registry))->read(1,$shippingPeriod);
 $shippingExport=\KodPazar\Domain\ReportExport::rows($shippingPeriod,$shippingDetails);
 check(in_array(['Etkin kargo bağlantılarının iade gönderileri'],$shippingExport,true),'return shipping section exported');
+check(in_array(['Normal gönderilerde gözlenen teslim süresi'],$shippingExport,true)&&in_array(['İade gönderilerinde gözlenen teslim süresi'],$shippingExport,true),'delivery timing exported separately');
 check($shippingReport->read(2,$shippingStart,$shippingEnd)['accounts']===[],'shipping report tenant isolated');
 check($shippingReport->read(1,'2000-01-01','2000-01-02')['accounts']===[],'shipping report creation date boundary');
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);

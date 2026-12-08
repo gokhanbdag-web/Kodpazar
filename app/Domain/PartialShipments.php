@@ -106,6 +106,7 @@ final class PartialShipments
         if($row['external_id']&&$external!==$row['external_id'])throw new \RuntimeException('Shipment identity changed.');
         if(in_array($state,['completed','in_transit','delivered','returned'],true)&&!$external)throw new \RuntimeException('Confirmed shipment identity missing.');
         $this->db->execute('UPDATE partial_shipments SET status=?,external_id=?,tracking_number=? WHERE tenant_id=? AND connection_id=? AND id=?',[$state,$external,$tracking,$job['tenant_id'],$job['connection_id'],$row['id']]);
+        (new DeliveryObservations($this->db))->record('partial',(int)$job['tenant_id'],(int)$job['connection_id'],(int)$row['id'],$row['status'],$state);
     }
 
     public function rows(int $tenant,string $module): array

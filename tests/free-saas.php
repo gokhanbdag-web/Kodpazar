@@ -57,6 +57,8 @@ $other=$db->id();
 check($registry->connections($other)===[],'firm connection isolation');
 $shipping=(new \KodPazar\Domain\ShippingReport($db,$registry))->read($tenant,'2000-01-01','2099-01-01');
 check($shipping['accounts']===[]&&$shipping['return_accounts']===[],'free SaaS without shipping module has no provider report');
+$emptyTiming=(new \KodPazar\Domain\DeliveryObservations($db))->summary($tenant,$connection,'2000-01-01','2099-01-01',false);
+check($emptyTiming['timed_packages']===0&&$emptyTiming['average_hours']===null,'free SaaS empty delivery timing is unknown, not zero');
 $db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Preserved plan',99,0,0)");
 $plan=$db->id();
 $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,'free-staff@example.invalid',?,'staff')",[$tenant,password_hash('FreeStaffPassword123!',PASSWORD_DEFAULT)]);

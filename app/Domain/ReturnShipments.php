@@ -82,6 +82,7 @@ final class ReturnShipments
         if(($external!==null&&(!is_string($external)||strlen($external)>190))||($tracking!==null&&(!is_string($tracking)||strlen($tracking)>190)))throw new \RuntimeException('Invalid return shipment identity.');
         if($r['external_id']&&$external!==$r['external_id'])throw new \RuntimeException('Return shipment identity changed.');
         $this->db->execute('UPDATE return_shipments SET status=?,external_id=?,tracking_number=? WHERE tenant_id=? AND connection_id=? AND id=?',[$state,$external,$tracking,$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
+        (new DeliveryObservations($this->db))->record('return',(int)$job['tenant_id'],(int)$job['connection_id'],(int)$payload['record_id'],$r['status'],$state);
     }
 
     public function rows(int $tenant,string $module): array

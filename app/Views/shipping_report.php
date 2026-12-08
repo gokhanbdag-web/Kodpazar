@@ -10,7 +10,7 @@
 </section>
 <?php if($shippingReport['accounts']):?><section class="panel mb-4" data-shipping-performance>
     <h2>Etkin kargo bağlantılarının gönderi performansı</h2>
-    <p class="small text-secondary">Dönemde oluşturulan tam ve parçalı gönderilerin güncel durumu. Teslim oranı, teslim edilen paket / tüm kayıtlı paket sayısıdır. İade gönderileri ayrı raporlanır. Teslim süresi ve sağlayıcı ücretleri dahil değildir.</p>
+    <p class="small text-secondary">Dönemde oluşturulan tam ve parçalı gönderilerin güncel durumu. Teslim oranı, teslim edilen paket / tüm kayıtlı paket sayısıdır. İade gönderileri ayrı raporlanır. Sağlayıcı ücretleri dahil değildir. Gözlenen teslim süresi aşağıda ayrı gösterilir.</p>
     <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Bağlantı</th><th>Toplam</th><th>Tam</th><th>Parçalı</th><th>Teslim</th><th>İptal / ret / geri dönüş</th><th>Sonuçlanmamış</th><th>Teslim oranı</th></tr></thead><tbody>
         <?php foreach($shippingReport['accounts'] as $row):?><tr><?php foreach(['name','packages','full_packages','partial_packages','delivered','unsuccessful','unresolved'] as $key):?><td><?=V::e($row[$key])?></td><?php endforeach;?><td><?=number_format($row['delivered_percent'],2,',','.')?>%</td></tr><?php endforeach;?>
     </tbody></table></div>
@@ -24,3 +24,12 @@
     <?php foreach($shippingReport['return_accounts'] as $row):?><tr><?php foreach(['name','packages','delivered','unsuccessful','unresolved'] as $key):?><td><?=V::e($row[$key])?></td><?php endforeach;?><td><?=number_format($row['delivered_percent'],2,',','.')?>%</td></tr><?php endforeach;?>
     </tbody></table></div>
 </section><?php endif;?>
+
+<?php foreach(['accounts'=>'Normal gönderiler','return_accounts'=>'İade gönderileri'] as $key=>$label):if(empty($shippingReport[$key]))continue;?>
+<section class="panel mb-4" data-shipping-timing="<?=V::e($key)?>">
+    <h2><?=V::e($label)?> – gözlenen teslim süresi</h2>
+    <p class="small text-secondary">Gönderi kaydının oluşturulmasından ilk doğrulanmış teslim gözlemine kadar geçen süre. Gerçek taşıma süresi değildir; sorgulama gecikmesi dahil olabilir. Eski ölçümsüz kayıtlar hariç tutulur.</p>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Bağlantı</th><th>Ölçülen / teslim</th><th>Ortalama (saat)</th><th>En kısa (saat)</th><th>En uzun (saat)</th></tr></thead><tbody>
+    <?php foreach($shippingReport[$key] as $row):?><tr><td><?=V::e($row['name'])?></td><td><?=V::e($row['timed_packages'].' / '.$row['delivered'])?></td><?php foreach(['average_hours','minimum_hours','maximum_hours'] as $metric):?><td><?=$row[$metric]===null?'Veri yok':number_format($row[$metric],2,',','.')?></td><?php endforeach;?></tr><?php endforeach;?>
+    </tbody></table></div>
+</section><?php endforeach;?>

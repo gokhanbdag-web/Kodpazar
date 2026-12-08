@@ -63,6 +63,7 @@ final class FulfillmentLifecycle
             $tracking=$result['tracking_number']??null;
             if($tracking!==null&&(!is_string($tracking)||strlen($tracking)>190))throw new \RuntimeException('Invalid tracking number.');
             $this->db->execute('UPDATE shipments SET status=?,tracking_number=COALESCE(?,tracking_number) WHERE tenant_id=? AND connection_id=? AND id=?',[$state,$tracking,$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
+            (new DeliveryObservations($this->db))->record('full',(int)$job['tenant_id'],(int)$job['connection_id'],(int)$payload['record_id'],$row['status'],$state);
         }else{
             $this->db->execute('UPDATE documents SET status=? WHERE tenant_id=? AND connection_id=? AND id=?',[$state,$job['tenant_id'],$job['connection_id'],$payload['record_id']]);
         }
