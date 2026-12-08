@@ -209,3 +209,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - ca5fcbd free SaaS: session 10 DB acceptance and PDF text/page parsing passed; shared browser assertion after business operations failed because prior free-SaaS fixture intentionally selected only connection.health. Scenario explicitly opts into panel event types before marking all read. Production visibility remains preference-driven. Latest matrix required.
 
 - Added platform-admin layout and mode-isolated collections chart, local captured MTA handoff test. New head requires 36/36.
+
+- c825f27: SaaS legacy-upgrade acceptance detected that the historical fixture pre-applied 3.50.0-saas before the account-identity split. Recreate only the pre-3.40.0 schema and exercise every later migration through the real migration runner. Latest matrix pending.
