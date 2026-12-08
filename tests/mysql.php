@@ -387,6 +387,7 @@ check($parts->rows(1,'shipping-fixture')[0]['tracking_number']==='PARTTRACK','pa
 $labels=array_values(array_filter($files->rows(1,'shipping-fixture'),fn($x)=>$x['record_type']==='partial_shipment'));
 check(count($labels)===1&&$labels[0]['kind']==='label_zpl','ZPL label stored');
 $labelArchive=(new \KodPazar\Domain\LabelArchive($files))->create(1,'shipping-fixture',[(int)$labels[0]['id']]);
+check((fileperms($labelArchive)&0777)===0600,'label archive has private file permissions');
 $z=new ZipArchive();check($z->open($labelArchive)===true&&$z->numFiles===1,'bulk label ZIP created');$z->close();unlink($labelArchive);
 $parts->queue(1,'shipping-fixture',$part,'cancel_partial_shipment');while($worker->runOne()){}
 check((int)$parts->candidates(1,$partOrder)[0]['remaining']===2,'confirmed partial cancellation releases allocation');
@@ -711,9 +712,17 @@ $observed=array_column($connectionHealth->rows(1,'fixture-module'),null,'connect
 check($observed['ready']===$baseline['ready']+1&&$observed['deferred']===$baseline['deferred']+1,'health distinguishes ready and deferred');
 check($observed['running']===$baseline['running']+1&&$observed['stale']===$baseline['stale']+1&&$observed['review_count']===$baseline['review_count']+1&&$observed['attention'],'health identifies stale and review jobs');
 check($connectionHealth->rows(2,'fixture-module')===[],'connection health tenant isolation');
+$healthAlerts=new \KodPazar\Modules\ConnectionHealthAlerts($db,$registry);
+check($healthAlerts->inspect(1)>=1,'connection health episode notification emitted');
+$healthEvent=$db->one("SELECT id,payload FROM domain_events WHERE tenant_id=1 AND event_type='connection.health' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.connection_id'))=? ORDER BY id DESC LIMIT 1",[(string)$healthConnection]);
+check($healthEvent!==null&&json_decode($healthEvent['payload'],true)['review_count']>=1,'connection health payload contains local counters');
+check($healthAlerts->inspect(1)===0,'same health episode deduplicated');
+check($healthAlerts->inspect(2)===0,'health alerts tenant isolated');
 foreach($healthJobIds as $jobId)$db->execute('DELETE FROM jobs WHERE tenant_id=1 AND id=?',[$jobId]);
 $manager->change('fixture-module','deactivate');check($registry->available(1)===[],'deactivated module hidden');
 check($connectionHealth->rows(1,'fixture-module')===[],'inactive connection health hidden');
+check(!(new \KodPazar\Domain\NotificationEvents($db))->visible(1,'connection.health',json_decode($healthEvent['payload'],true)),'inactive health notice hidden');
+check($healthAlerts->inspect(1)===0,'inactive modules generate no health alerts');
 check($breakdown->stores(1,'2000-01-01','2099-01-01')===[]&&$receipts->rows(1)===[],'inactive provider financial details hidden');
 $db->execute('UPDATE module_schedules SET next_run=DATE_SUB(NOW(),INTERVAL 1 MINUTE)');
 check($schedule->tick()===0,'inactive module schedule cannot enqueue');

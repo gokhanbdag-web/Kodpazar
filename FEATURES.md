@@ -117,7 +117,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Plan değişikliği ve oransal ücret, gecikme politikası, sözleşme geçmişine dayalı MRR/ARR/churn raporları; paket kullanımı ve onaylı tahsilat raporları kodlandı, görsel/işlevsel kabul açık; aylık/yıllık fiyat, duyuru ve destek önceliği kodlandı, son CI doğrulaması bekleniyor; gerçek ödeme başlatma ve otomatik belge için yetkili sağlayıcı seçimi |
-| Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni ve seçili bağlantı/işlem/sayfa kapsamı kodlandı; etkin bağlantı işlem sağlığı kodlandı; diğer modül operasyonları, sağlık ve güncelleme bildirimleri, nihai kabul açık |
+| Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni ve seçili bağlantı/işlem/sayfa kapsamı kodlandı; etkin bağlantı işlem sağlığı ve durum değişiminde panel/e-posta uyarıları kodlandı; diğer modül operasyonları, güncelleme bildirimleri ve nihai kabul açık |
 | API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri; sağlayıcı doğrulaması modül aşamasında |
 | Sistem/kalite | Core güncelleme, hata ekranı nihai görsel kabulü, denetim değişiklik karşılaştırmasının diğer alanlara genişletilmesi, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
@@ -268,3 +268,6 @@ TenantController merkezi rota ve yetki kontrolünü korur. Katalog, stok, sipari
 
 - Günlük dönem karşılaştırması: ödeme tarihi bazında seçilen ve hemen önceki eşit uzunluktaki dönem, takvim günü sırası ile eşleştirilir; sıfır hareketli günler korunur, kısmi günler açıklanır. Ciro ve ödenmiş sipariş için ortak ölçekli karşılaştırma grafikleri, erişilebilir tablo ve gelişmiş CSV/XLSX dökümü. Firma ve rapor yetkisi mevcut rapor katmanından korunur. Üç kurulum modelinin HTTP ve birim senaryoları eklendi, yeni CI ve nihai görsel kabul açık.
 - Bağlantı sağlığı MySQL testindeki durum değişkeni çakışması giderildi; modül state nesnesi korunur. Yeni CI doğrulaması açık.
+
+- Bağlantı sağlık uyarısı (3.36.0-core): mevcut worker etkin firmaların ve Registry kapsamındaki etkin bağlantıların yerel kuyruk durumunu değerlendirir. İnceleme/uzun süren iş durumuna ilk girişte bildirim, sağlıklı gözlem sonrası yeni sorun tekrar bildirim üretir; aynı durum tekrarında mükerrer bildirim yok. Firma sahibinin panel/e-posta tercihleri, pasif/kurulmamış modül görünmezliği ve yerel ID/sayılarla sınırlı bildirim içeriği korunur. Canlı sağlayıcı sağlık testi ve gerçek MTA teslimi değildir. MySQL, ücretsiz SaaS mail fixture ve HTTP testleri eklendi; CI açık.
+- ZIP etiket arşivinin 0600 izinleri dosya oluşturulup kapatıldıktan sonra doğrulanır. Yeni CI doğrulaması açık.

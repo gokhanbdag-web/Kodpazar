@@ -14,8 +14,7 @@ final class LabelArchive
         $path=Config::directory().'/labels-'.bin2hex(random_bytes(16)).'.zip';
         $zip=new \ZipArchive();
         if($zip->open($path,\ZipArchive::CREATE|\ZipArchive::EXCL)!==true)throw new \RuntimeException('Etiket arşivi oluşturulamadı.');
-        chmod($path,0600);
-        $ok=false;
+        $ok=false;$closed=false;
         try{
             foreach($ids as $id){
                 $file=$this->files->read($tenant,$module,$id);
@@ -24,8 +23,10 @@ final class LabelArchive
                 if(!$zip->addFromString('label-'.$id.'.'.$extensions[$file['kind']],$file['content']))throw new \RuntimeException('Etiket arşivlenemedi.');
             }
             if(!$zip->close())throw new \RuntimeException('Arşiv tamamlanamadı.');
+            $closed=true;
+            if(!chmod($path,0600))throw new \RuntimeException('Arşiv izinleri ayarlanamadı.');
             $ok=true;return $path;
-        }finally{if(!$ok){@$zip->close();if(is_file($path))unlink($path);}}
+        }finally{if(!$ok){if(!$closed){try{$zip->close();}catch(\Throwable $ignored){}}if(is_file($path))unlink($path);}}
     }
 
     public function download(int $tenant,string $module,array $ids): void

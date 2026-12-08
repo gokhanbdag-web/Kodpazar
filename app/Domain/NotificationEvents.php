@@ -25,7 +25,7 @@ final class NotificationEvents
 
     public function visible(int $tenant,string $type,array $data): bool
     {
-        if($type!=='job.review')return true;
+        if(!in_array($type,['job.review','connection.health'],true))return true;
         $config=Config::read();
         if(!$config)return false;
         $ids=array_map('intval',array_column((new Registry($this->db,$config))->connections($tenant),'id'));
