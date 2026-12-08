@@ -88,7 +88,7 @@ final class StaffResourceScope
         if($scope['mode']==='warehouse')return $route==='inventory'||($route==='warehouses'&&!$write);
         if($scope['mode']==='combined'&&in_array($route,['inventory','orders','order-detail','returns','dashboard','reports','warehouses'],true))return !($write&&in_array($route,['warehouses','dashboard','reports'],true));
         if(in_array($scope['mode'],['store','combined'],true)&&str_starts_with($route,'module-page:')){
-            if($scope['mode']==='combined'&&$write&&empty($scope['store_operations']))return false;
+
             $parts=explode(':',$route);
             return count($parts)===3&&in_array($parts[1],$user['resource_modules']??[],true);
         }

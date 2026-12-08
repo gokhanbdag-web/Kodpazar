@@ -55,7 +55,7 @@ final class TenantController extends TenantContext
                     if(($current['resource_scope']['mode']??'')==='combined'&&$scope===null)throw new HttpError(403,'Açık modül işlem kapsamı gerekli.');
                     $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope,isset($current['resource_scope'])?\KodPazar\Core\StaffResourceScope::stores($current['resource_scope']):null);
                     if(!in_array($_POST['operation']??'',array_column($page['actions'],'operation'),true)||!in_array((int)($_POST['connection_id']??0),array_map('intval',array_column($page['connections'],'id')),true))throw new HttpError(403,'Bağlantı veya işlem yetkisi yok.');
-                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[]);
+                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[],$current['resource_scope']??null);
                     Audit::record($db,$this->user,'module.page.action',$route);
                 });
                 View::redirect($route);
@@ -63,7 +63,10 @@ final class TenantController extends TenantContext
             $scope=$staff?$scopeService->read($t,$uid,$parts[1]):null;
             $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope,isset($this->user['resource_scope'])?\KodPazar\Core\StaffResourceScope::stores($this->user['resource_scope']):null);
             if(!\KodPazar\Core\Permissions::financial($this->user)||($this->user['resource_scope']['mode']??'')==='combined'){$page['cards']=[];$page['charts']=[];}
-            if(($this->user['resource_scope']['mode']??'')==='combined'&&$scope===null)$page['actions']=[];
+            $resource=$this->user['resource_scope']??null;
+            if(($resource['mode']??'')==='combined'&&$scope===null)$page['actions']=[];
+            $page['actions']=array_values(array_filter($page['actions'],static fn($a)=>\KodPazar\Modules\WarehouseActionScope::allows($a,$resource)));
+            $page['actionWarehouses']=(new \KodPazar\Modules\WarehouseActionScope($db))->choices($t,$resource);
             if(!\KodPazar\Core\Permissions::allows($this->user,$route,true))$page['actions']=[];
             $this->render('module_page',['title'=>$page['page']['label']]+$page);
             return;

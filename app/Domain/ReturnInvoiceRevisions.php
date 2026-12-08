@@ -16,7 +16,12 @@ final class ReturnInvoiceRevisions
         $this->db->transaction(function()use($tenant,$return,$actor,$expected,$action,$reason,$input){
             $row=$this->db->one('SELECT id,order_id FROM order_returns WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$return]);
             if(!$row)throw new HttpError(404,'Doğrulanmış iade bulunamadı.');
-            if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND active=1 AND role='owner'",[$tenant,$actor]))throw new HttpError(403,'Yalnız firma sahibi referansı düzeltebilir.');
+            $user=$this->db->one("SELECT id,role FROM users WHERE tenant_id=? AND id=? AND active=1 AND role IN ('owner','staff')",[$tenant,$actor]);
+            if(!$user)throw new HttpError(403,'Referans düzeltme yetkisi yok.');
+            if($user['role']==='staff'){
+                $user['permissions']=(new \KodPazar\Core\Roles($this->db))->grants($tenant,$actor)??[];
+                if(!\KodPazar\Core\Permissions::invoice($user,true))throw new HttpError(403,'Referans düzeltme yetkisi yok.');
+            }
             $initial=$this->db->one('SELECT * FROM return_invoice_refs WHERE return_id=?',[$return]);
             if(!$initial)throw new HttpError(404,'İade fatura referansı bulunamadı.');
             $latest=$this->db->one('SELECT * FROM return_invoice_ref_revisions WHERE return_id=? ORDER BY id DESC LIMIT 1',[$return]);

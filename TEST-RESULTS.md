@@ -127,3 +127,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `1f7a5fc9fd14df99102662a5329239cbe85db091`: Push [48042366079](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48042366079) 18/18 success; PR [48042375591](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48042375591) last observed {"success":18}. New combined scope and browser regressions pending.
 
 - `8ecc1a197e654750e00f115c5b35754d22cfad5a`: Push [48043434305](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48043434305) 18/18 success, PR [48043442817](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48043442817) 18/18 success, total 36/36 verified. New scoped returns, bulk, local order, stock import, financial report and HTTP negative regressions pending.
+
+- `9cf26e05caacf2c5278b7c1215e07a63fe0dc3b9`: Push [48086384426](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48086384426) 18/18 success, PR [48086399643](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48086399643) 18/18 success, total 36/36 verified. New cost-safe details, multi-line order, return reference permissions and warehouse action contract tests pending.

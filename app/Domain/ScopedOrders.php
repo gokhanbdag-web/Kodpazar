@@ -30,7 +30,7 @@ final class ScopedOrders
 
     public function requireRelated(int $tenant,array $scope,string $table,int $id): void
     {
-        if(!in_array($table,['order_items','return_requests'],true))throw new \LogicException('Invalid order relation.');
+        if(!in_array($table,['order_items','return_requests','order_returns'],true))throw new \LogicException('Invalid order relation.');
         $row=$this->db->one('SELECT order_id FROM '.$table.' WHERE tenant_id=? AND id=?',[$tenant,$id]);
         if(!$row)throw new HttpError(403,'Sipariş kapsamı dışında.');
         $this->requireOrder($tenant,$scope,(int)$row['order_id']);

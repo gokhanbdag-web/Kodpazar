@@ -171,3 +171,7 @@ check(!\KodPazar\Core\Permissions::financial(['role'=>'staff','permissions'=>['c
 check(\KodPazar\Core\Permissions::financial(['role'=>'staff','permissions'=>['cost.read','profit.read']]),'explicit financial read permissions');
 
 check(\KodPazar\Core\StaffResourceScope::route(['resource_scope'=>['mode'=>'combined','ids'=>[1],'store_ids'=>[2]]],'returns',true),'combined return route eligible');
+
+check(!\KodPazar\Core\Permissions::invoice(['role'=>'staff'],true),'invoice revision explicit permission');
+check(\KodPazar\Core\Permissions::invoice(['role'=>'staff','permissions'=>['return_invoice.revise']],true),'delegated invoice revision permission');
+check(!\KodPazar\Modules\WarehouseActionScope::allows(['resource_scope'=>'warehouse'],['mode'=>'store','ids'=>[1]]),'warehouse action requires warehouse scope');

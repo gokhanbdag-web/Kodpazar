@@ -18,6 +18,7 @@ final class Actions
             $operation=$action['operation']??null;
             if(!is_array($action)||!is_string($operation)||isset($keys[$operation])||!in_array($operation,$capabilities,true)||in_array($operation,self::RESERVED,true)||!is_string($action['label']??null)||trim($action['label'])===''||strlen($action['label'])>120)throw new \InvalidArgumentException('Geçersiz modül işlem tanımı.');
             $fields=$action['fields']??[];
+            WarehouseActionScope::validate($action);
             if(!is_array($fields)||count($fields)>20)throw new \InvalidArgumentException('Geçersiz işlem alanı.');
             foreach($fields as $key=>$field){
                 if(!is_string($key)||!preg_match('/^[a-z][a-z0-9_]{1,39}$/D',$key)||!is_array($field)||!is_string($field['label']??null)||strlen($field['label'])>120||!in_array($field['type']??'text',['text','number','date'],true))throw new \InvalidArgumentException('Geçersiz işlem alanı.');
@@ -27,7 +28,7 @@ final class Actions
         return array_values($actions);
     }
 
-    public function queue(int $tenant,string $module,int $connection,string $operation,array $values): int
+    public function queue(int $tenant,string $module,int $connection,string $operation,array $values,?array $scope=null): int
     {
         $manifest=json_decode($this->registry->require($tenant,$module)['manifest'],true,512,JSON_THROW_ON_ERROR);
         $allowed=false;
@@ -37,6 +38,7 @@ final class Actions
         if($operation==='test_connection')$definition=['fields'=>[]];
         else foreach($manifest['actions']??[] as $action)if($action['operation']===$operation)$definition=$action;
         if($definition===null)throw new HttpError(404,'Modül işlemi bulunamadı.');
+        WarehouseActionScope::enforce($this->db,$tenant,$definition,$values,$scope);
         $payload=[];
         foreach($definition['fields']??[] as $key=>$field){
             $value=trim((string)($values[$key]??''));

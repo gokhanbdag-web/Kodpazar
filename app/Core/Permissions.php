@@ -15,7 +15,14 @@ final class Permissions
         'reports.read'=>'Rapor görüntüleme',
         'cost.read'=>'Alış fiyatı ve maliyet görüntüleme',
         'profit.read'=>'Kârlılık görüntüleme',
+        'return_invoice.link'=>'İade fatura referansı kaydetme',
+        'return_invoice.revise'=>'İade fatura referansı düzeltme',
     ];
+
+    public static function invoice(array $user,bool $revise=false): bool
+    {
+        return ($user['role']??'')==='owner'||in_array($revise?'return_invoice.revise':'return_invoice.link',$user['permissions']??[],true);
+    }
 
     public static function cost(array $user): bool
     {
@@ -46,7 +53,7 @@ final class Permissions
             'warehouses'=>'inventory','inventory'=>'inventory','orders'=>'orders','customers'=>'orders','order-detail'=>'orders','returns'=>'orders',
         ][$route] ?? null;
         if ($group === null) return false;
-        if($route==='product'&&!self::cost($user))return false;
+
         $permission = $group.'.'.($write?'write':'read');
         $grants = $user['permissions'] ?? array_keys(self::LABELS);
         return in_array($permission,$grants,true);

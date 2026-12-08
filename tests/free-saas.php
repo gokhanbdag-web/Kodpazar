@@ -220,6 +220,27 @@ $importFile=$storage.'/scoped-import.xlsx';
 try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'forbidden Excel row rolls back entire import');
 unlink($importFile);
-file_put_contents($storage.'/combined-browser-fixture',json_encode(['allowed'=>$allowedOrder,'hidden'=>$hiddenOrder,'allowedItem'=>$allowedItem,'hiddenItem'=>$hiddenItem]),LOCK_EX);
+// Exercise the no-cost mutation without changing inherited or explicit costs.
+$catalog->update($tenant,$product,['name'=>'Free fixture','description'=>'','price'=>'20'],(int)$user['id'],true);
+check((float)$db->one('SELECT cost FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])['cost']===10.0,'cost-preserving product update');
+$manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='free-fixture'")['manifest'],true);
+$manifest['capabilities'][]='warehouse_lookup';
+$manifest['actions'][]=['operation'=>'warehouse_lookup','label'=>'Warehouse lookup','resource_scope'=>'warehouse','fields'=>['warehouse_id'=>['label'=>'Depo','type'=>'number','required'=>true]]];
+$manifest['pages'][0]['actions'][]='warehouse_lookup';
+$db->execute("UPDATE modules SET manifest=? WHERE id='free-fixture'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
+$pageGrant->save($user,$combinedStaff,'free-fixture','execute');
+$scope->save($user,$combinedStaff,'free-fixture',true,[$connection],['warehouse_lookup'],['lookup']);
+$def=$manifest['actions'][count($manifest['actions'])-1];
+\KodPazar\Modules\WarehouseActionScope::enforce($db,$tenant,$def,['warehouse_id'=>(string)$auditWarehouse['id']],$combinedScope);
+try{\KodPazar\Modules\WarehouseActionScope::enforce($db,$tenant,$def,['warehouse_id'=>'2147483647'],$combinedScope);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'warehouse module action denies forged warehouse');
+$resolvedReturn=(int)$db->one('SELECT resolution_id FROM return_requests WHERE tenant_id=? AND id=?',[$tenant,$freeReturnId])['resolution_id'];
+try{$scopedOrders->requireRelated($tenant,$combinedScope,'order_returns',$resolvedReturn);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'hidden refund reference denied');
+$localScope=$combinedScope;$localScope['local_orders']=true;
+$db->transaction(function()use($scopedOrders,$tenant,$localScope,$auditWarehouse,$auditVariant){
+    $scopedOrders->validateLocalCreation($tenant,$localScope,['external_id'=>'MULTI-CHECK','lines'=>[['warehouse_id'=>$auditWarehouse['id'],'variant_id'=>$auditVariant['id']],['warehouse_id'=>$auditWarehouse['id'],'variant_id'=>$auditVariant['id']]]]);
+});
+file_put_contents($storage.'/combined-browser-fixture',json_encode(['allowed'=>$allowedOrder,'hidden'=>$hiddenOrder,'allowedItem'=>$allowedItem,'hiddenItem'=>$hiddenItem,'product'=>$product,'warehouse'=>$auditWarehouse['id'],'return'=>$resolvedReturn]),LOCK_EX);
 file_put_contents($storage.'/free-browser-token',$api,LOCK_EX);chmod($storage.'/free-browser-token',0600);
 echo "Free SaaS integration suite passed\n";

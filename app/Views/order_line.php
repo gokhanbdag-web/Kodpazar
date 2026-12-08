@@ -9,7 +9,7 @@
     <div class="col-md-3">
         <label class="w-100"><span class="form-label">Depo</span>
         <select class="form-select" name="lines[<?=V::e($lineIndex)?>][warehouse_id]" required>
-            <option value="0">Otomatik depo seçimi</option><?php foreach($warehouses as $w):?><option value="<?=V::e($w['id'])?>"><?=V::e($w['name'])?></option><?php endforeach;?>
+            <?php if(empty($explicitWarehouse)):?><option value="0">Otomatik depo seçimi</option><?php endif;?><?php foreach($warehouses as $w):?><option value="<?=V::e($w['id'])?>"><?=V::e($w['name'])?></option><?php endforeach;?>
         </select></label>
     </div>
     <?php foreach(['quantity'=>['Adet','1','1'],'price'=>['Birim fiyat (KDV dahil)','','0.01'],'vat_rate'=>['KDV % (boş: ürün)','', '0.01']] as $key=>[$label,$value,$step]):?>

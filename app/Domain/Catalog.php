@@ -77,12 +77,12 @@ final class Catalog {
             \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'variant',$variant,$previous,$after);
         });
     }
-    public function update(int $tenant,int $id,array $input,?int $actor=null): void {
+    public function update(int $tenant,int $id,array $input,?int $actor=null,bool $preserveCost=false): void {
         $name=trim((string)$input['name']);if($name===''||strlen($name)>240) throw new \InvalidArgumentException('Ürün adı zorunlu.');
-        $this->db->transaction(function()use($name,$input,$tenant,$id,$actor){
+        $this->db->transaction(function()use($name,$input,$tenant,$id,$actor,$preserveCost){
             $before=$this->db->one('SELECT name,description,category_id,brand_id,cost,price FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$before)throw new HttpError(404,'Ürün bulunamadı.');
-            $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,DescriptionMarkup::sanitize((string)$input['description']),(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,self::money($input['cost']),self::money($input['price']),$tenant,$id]);
+            $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,DescriptionMarkup::sanitize((string)$input['description']),(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$preserveCost?$before['cost']:self::money($input['cost']),self::money($input['price']),$tenant,$id]);
             if(isset($input['specs']))(new ProductSpecs($this->db))->save($tenant,$id,$input['specs']);
             (new SyncQueue($this->db))->forProduct($tenant,$id,'sync_price');
             (new Events($this->db))->emit($tenant,'catalog.updated',['product_id'=>$id]);

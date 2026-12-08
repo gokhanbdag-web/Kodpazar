@@ -10,7 +10,7 @@ final class OrderController extends TenantContext
         $scope=$this->user['resource_scope']??null;
         if($scope!==null){
             $service=new \KodPazar\Domain\ScopedOrders($db);
-            if($route==='orders'){$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders_scoped',['title'=>'Yetkili siparişler','rows'=>$service->search($t,$scope,$_GET),'warehouses'=>\KodPazar\Core\StaffResourceScope::filter($this->rows('warehouses'),$scope['ids'],'id'),'variants'=>$this->variants(),'bulkResult'=>$bulkResult]);return;}
+            if($route==='orders'){$bulkResult=$_SESSION['order_bulk']??null;unset($_SESSION['order_bulk']);$this->render('orders_scoped',['title'=>'Yetkili siparişler','rows'=>$service->search($t,$scope,$_GET),'warehouses'=>\KodPazar\Core\StaffResourceScope::filter($this->rows('warehouses'),$scope['ids'],'id'),'variants'=>$this->variants(),'bulkResult'=>$bulkResult,'returnLines'=>[],'returns'=>(new \KodPazar\Domain\OrderReturns($db))->rows($t,$scope),'invoiceHistory'=>$this->invoiceHistory($scope)]);return;}
             if($route==='order-detail'){$id=(int)($_GET['id']??0);$service->requireOrder($t,$scope,$id);$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,$id));return;}
             if($route==='returns'){$this->render('returns',['title'=>'Yetkili iade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t,$scope),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t,$scope)]);return;}
             throw new HttpError(403,'Sipariş kapsamı dışında.');
@@ -23,6 +23,14 @@ final class OrderController extends TenantContext
         }
     }
 
+    private function invoiceHistory(?array $scope): array
+    {
+        if(!isset($_GET['invoice_history']))return [];
+        $id=ApiInput::integer($_GET['invoice_history'],'invoice_history');
+        if($scope!==null)(new \KodPazar\Domain\ScopedOrders($this->db))->requireRelated($this->tenant,$scope,'order_returns',$id);
+        return (new \KodPazar\Domain\ReturnInvoiceRevisions($this->db))->history($this->tenant,$id);
+    }
+
     public function mutate(string $route): array
     {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
@@ -33,6 +41,8 @@ final class OrderController extends TenantContext
                 foreach(\KodPazar\Domain\BulkCatalog::ids($p['ids']??[]) as $id)$service->requireOrder($t,$scope,$id);
             }elseif($route==='orders'&&$action==='create'){
                 $service->validateLocalCreation($t,$scope,$p);
+            }elseif($route==='orders'&&in_array($action,['return-invoice-reference','return-invoice-revision'],true)){
+                $service->requireRelated($t,$scope,'order_returns',(int)($p['return_id']??0));
             }elseif($route==='returns'){
                 $service->requireRelated($t,$scope,$action==='create'?'order_items':'return_requests',(int)($p[$action==='create'?'item_id':'id']??0));
             }else throw new HttpError(403,'Kapsamlı sipariş işlemi desteklenmiyor.');
@@ -57,13 +67,14 @@ final class OrderController extends TenantContext
                 return [];
             }
             if($action==='return-invoice-revision'){
-                Auth::requireRole($this->user,['owner']);
+                if(!\KodPazar\Core\Permissions::invoice($this->user,true))throw new HttpError(403,'Referans düzeltme yetkisi yok.');
                 if(($p['confirmed']??'')!=='1')throw new HttpError(422,'Referans işlemini doğrulayın.');
                 $expected=ApiInput::integer($p['revision_id']??null,'revision_id',0);
                 (new \KodPazar\Domain\ReturnInvoiceRevisions($db))->record($t,(int)($p['return_id']??0),(int)$this->user['id'],$expected,(string)($p['revision_action']??''),(string)($p['reason']??''),$p);
                 return [];
             }
             if($action==='return-invoice-reference'){
+                if(!\KodPazar\Core\Permissions::invoice($this->user))throw new HttpError(403,'Referans kayıt yetkisi yok.');
                 if(($p['confirmed']??'')!=='1')throw new HttpError(422,'Belgenin dışarıda düzenlendiğini doğrulayın.');
                 (new \KodPazar\Domain\ReturnInvoiceReferences($db))->link($t,(int)($p['return_id']??0),(int)$this->user['id'],(string)($p['invoice_number']??''),(string)($p['original_invoice_number']??''),(string)($p['issued_on']??''));
                 return [];

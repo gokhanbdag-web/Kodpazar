@@ -11,6 +11,12 @@ final class CatalogController extends TenantContext
             $rows=(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET);
             $this->render('products_no_cost',['title'=>'Ürünler','rows'=>array_map(static fn($r)=>array_intersect_key($r,array_flip(['id','sku','name','price','active','category','brand'])),$rows)]);return;
         }
+        if($route==='product'&&!\KodPazar\Core\Permissions::cost($this->user)){
+            $id=(int)($_GET['id']??0);
+            $product=$db->one('SELECT id,sku,name,description,category_id,brand_id,price FROM products WHERE tenant_id=? AND id=?',[$t,$id]);
+            if(!$product)throw new HttpError(404,'Ürün bulunamadı.');
+            $this->render('product_no_cost',['title'=>$product['name'],'product'=>$product,'variants'=>$db->all('SELECT id,sku,barcode,attributes,price FROM variants WHERE tenant_id=? AND product_id=? ORDER BY id',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands')]);return;
+        }
         switch($route){
             case 'attributes':$attributes=new \KodPazar\Domain\Attributes($db);$this->render('attributes',['title'=>'Ürün nitelikleri','attributes'=>$attributes->rows($t),'rules'=>$attributes->rules($t),'categories'=>$this->rows('categories')]);return;
             case 'categories':$this->render('categories',['title'=>'Kategoriler','rows'=>$this->rows('categories')]);return;
@@ -27,6 +33,19 @@ final class CatalogController extends TenantContext
         if($route==='products'&&!\KodPazar\Core\Permissions::cost($this->user)){
             if($action!=='sale-price'||array_diff(array_keys($p),['_csrf','action','id','price']))throw new HttpError(403,'Maliyet veya katalog işlem yetkisi yok.');
             (new \KodPazar\Domain\CatalogOperations($db))->price($t,[(int)$p['id']],(string)$p['price'],(int)$this->user['id']);return [];
+        }
+        if($route==='product'&&!\KodPazar\Core\Permissions::cost($this->user)){
+            $id=(int)($p['id']??0);$catalog=new Catalog($db,$this->config);
+            $fields=['_csrf','action','id'];
+            if($action==='update'&&!array_diff(array_keys($p),array_merge($fields,['name','description','category_id','brand_id','price'])))$catalog->update($t,$id,$p,(int)$this->user['id'],true);
+            elseif(in_array($action,['variant-update','variant'],true)&&!array_diff(array_keys($p),array_merge($fields,['variant_id','sku','barcode','price','attributes']))){
+                if($action==='variant-update'){
+                    $previous=$db->one('SELECT attributes FROM variants WHERE tenant_id=? AND product_id=? AND id=? FOR UPDATE',[$t,$id,(int)($p['variant_id']??0)]);
+                    if(!$previous)throw new HttpError(404,'Varyasyon bulunamadı.');
+                    $p['attributes']=$previous['attributes'];$catalog->updateVariant($t,$id,(int)$p['variant_id'],$p,(int)$this->user['id']);
+                }else $catalog->addVariant($t,$id,$p);
+            }else throw new HttpError(403,'Maliyet veya katalog işlem yetkisi yok.');
+            return ['id'=>$id];
         }
         if(in_array($route,['categories','brands'],true)&&$action==='delete'){(new \KodPazar\Domain\CatalogRemoval($db))->named($t,$route,(int)$p['id']);return [];}
         if($route==='attributes'){
