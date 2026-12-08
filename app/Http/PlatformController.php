@@ -20,7 +20,7 @@ final class PlatformController {
                     'collections'=>$metrics->collections(),'firms'=>$metrics->firms(max(0,(int)($_GET['after']??0))),
                     'installedModules'=>$this->db->one('SELECT COUNT(*) n FROM modules WHERE installed=1')['n']];
                 $view='platform';break;
-            case 'firms':$data=['title'=>'Firmalar','rows'=>$this->db->all('SELECT id,name,active FROM tenants ORDER BY id DESC')];$view='firms';break;
+            case 'firms':$data=['title'=>'Firmalar','rows'=>$this->db->all('SELECT t.id,t.name,t.active,COALESCE(l.maximum,50) staff_maximum FROM tenants t LEFT JOIN tenant_staff_limits l ON l.tenant_id=t.id ORDER BY t.id DESC')];$view='firms';break;
             case 'plans':$data=['title'=>'Abonelik paketleri','rows'=>$this->db->all('SELECT p.*,y.annual_price FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id ORDER BY p.id'),'modules'=>$this->db->all('SELECT id,name FROM modules WHERE installed=1'),'grants'=>$this->db->all('SELECT * FROM plan_modules'),'limits'=>$this->db->all('SELECT * FROM plan_resource_limits')];$view='plans';break;
             case 'subscriptions':$data=['title'=>'Abonelikler','rows'=>$this->db->all('SELECT s.*,t.name,p.name plan FROM subscriptions s JOIN tenants t ON t.id=s.tenant_id JOIN plans p ON p.id=s.plan_id'),'tenants'=>$this->db->all('SELECT id,name FROM tenants'),'plans'=>$this->db->all('SELECT id,name FROM plans WHERE active=1')];$view='subscriptions';break;
             case 'audit':$data=['title'=>'Platform işlem kayıtları','rows'=>$this->db->all('SELECT created_at,action,detail FROM audit_log WHERE tenant_id IS NULL ORDER BY id DESC LIMIT 200')];$view='audit';break;
@@ -31,6 +31,7 @@ final class PlatformController {
     private function mutate(string $route): void {
         $p=$_POST;
         if($route==='firms'){
+            if(($p['action']??'')==='staff-limit'){(new \KodPazar\Core\PersonnelLimits($this->db))->save($this->user,(int)$p['id'],(string)$p['maximum']);return;}
             if(($p['action']??'')==='toggle'){$this->db->execute('UPDATE tenants SET active=1-active WHERE id=?',[(int)$p['id']]);return;}
             $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$password=(string)($p['password']??'');$name=trim((string)($p['name']??''));if(!$email||strlen($password)<12||strlen($password)>72||$name==='')throw new \InvalidArgumentException('Firma, e-posta ve 12–72 bayt parola gerekli.');
             $this->db->transaction(function()use($name,$email,$password){$this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$name]);$id=$this->db->id();$this->db->execute('INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,\'owner\')',[$id,$email,password_hash($password,PASSWORD_DEFAULT)]);});return;

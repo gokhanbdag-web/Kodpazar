@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS tenant_staff_limits (
+ tenant_id BIGINT UNSIGNED PRIMARY KEY,
+ maximum INT UNSIGNED NOT NULL,
+ FOREIGN KEY(tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS staff_invitations (
+ user_id BIGINT UNSIGNED PRIMARY KEY,
+ token_hash CHAR(64) NOT NULL UNIQUE,
+ expires_at DATETIME NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES personnel_users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;

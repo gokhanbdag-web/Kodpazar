@@ -19,7 +19,7 @@ final class StaffPasswordReset
             if(!$owner||!password_verify($current,$owner['password_hash'])||!(new Mfa($this->db,$this->key))->verify((int)$actor['id'],$code))throw new HttpError(403,'Yönetici doğrulaması başarısız.');
             $target=$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$staff]);
             if(!$target)throw new HttpError(404,'Personel bulunamadı.');
-            $this->db->execute('UPDATE users SET password_hash=? WHERE id=?',[password_hash($next,PASSWORD_DEFAULT),$staff]);
+            (new AccountCredentials($this->db))->set($staff,password_hash($next,PASSWORD_DEFAULT));
             (new SessionStore($this->db))->revokeAll($staff);
             Audit::record($this->db,$actor,'staff.password_reset','Staff ID: '.$staff);
             $this->db->execute('DELETE FROM login_attempts WHERE bucket=?',[$bucket]);

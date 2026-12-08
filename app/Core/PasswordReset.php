@@ -27,7 +27,7 @@ final class PasswordReset
             $row=$this->db->one('SELECT u.id,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role IN (\'owner\',\'staff\') AND u.active=1 AND t.active=1 FOR UPDATE',[$email]);
             if(!$row)return null;
             $token=bin2hex(random_bytes(32));
-            $this->db->execute('INSERT INTO password_resets(user_id,token_hash,credential_stamp,expires_at) VALUES(?,?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE)) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),credential_stamp=VALUES(credential_stamp),expires_at=VALUES(expires_at)',[$row['id'],hash('sha256',$token),hash('sha256',$row['password_hash'])]);
+            $this->db->execute('INSERT INTO password_resets(user_id,token_hash,credential_stamp,expires_at) VALUES(?,?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE)) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),credential_stamp=VALUES(credential_stamp),expires_at=VALUES(expires_at)',[$row['id'],hash('sha256',$token),hash('sha256',(new AccountCredentials($this->db))->hash((int)$row['id']))]);
             return $token;
         });
     }
@@ -42,8 +42,8 @@ final class PasswordReset
             $user=$this->db->one('SELECT u.id,u.tenant_id,u.password_hash FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role IN (\'owner\',\'staff\') AND u.active=1 AND t.active=1 FOR UPDATE',[$email]);
             if(!$user)throw new HttpError(422,'Kod geçersiz veya süresi dolmuş.');
             $reset=$this->db->one('SELECT token_hash,credential_stamp FROM password_resets WHERE user_id=? AND expires_at>NOW() FOR UPDATE',[$user['id']]);
-            if(!$reset||!hash_equals($reset['token_hash'],hash('sha256',$token))||!hash_equals($reset['credential_stamp'],hash('sha256',$user['password_hash'])))throw new HttpError(422,'Kod geçersiz veya süresi dolmuş.');
-            $this->db->execute('UPDATE users SET password_hash=? WHERE id=?',[password_hash($password,PASSWORD_DEFAULT),$user['id']]);
+            if(!$reset||!hash_equals($reset['token_hash'],hash('sha256',$token))||!hash_equals($reset['credential_stamp'],hash('sha256',(new AccountCredentials($this->db))->hash((int)$user['id']))))throw new HttpError(422,'Kod geçersiz veya süresi dolmuş.');
+            (new AccountCredentials($this->db))->set((int)$user['id'],password_hash($password,PASSWORD_DEFAULT));
             $this->db->execute('DELETE FROM password_resets WHERE user_id=?',[$user['id']]);
             $this->db->execute("INSERT INTO audit_log(tenant_id,user_id,action,detail) VALUES(?,?,'account.email_recovery','')",[$user['tenant_id'],$user['id']]);
         });
