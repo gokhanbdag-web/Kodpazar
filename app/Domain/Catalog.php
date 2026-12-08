@@ -6,15 +6,19 @@ final class Catalog {
     private Database $db;private array $config;
     public function __construct(Database $db,array $config){$this->db=$db;$this->config=$config;}
     public static function money($v): string { $s=trim((string)$v);if(!preg_match('/^\d{1,12}(\.\d{1,2})?$/D',$s)) throw new \InvalidArgumentException('Geçersiz fiyat.');return $s; }
-    public function create(int $tenant,array $input): int {
+    public function create(int $tenant,array $input,bool $costDraft=false): int {
         $name=trim((string)$input['name']);$sku=trim((string)$input['sku']);if($name===''||$sku===''||strlen($name)>240||strlen($sku)>100) throw new \InvalidArgumentException('Ürün adı ve SKU zorunlu.');
-        $cost=self::money($input['cost']);$price=self::money($input['price']);
-        return $this->db->transaction(function()use($tenant,$input,$name,$sku,$cost,$price){
+        $cost=$costDraft?'0':self::money($input['cost']);$price=self::money($input['price']);
+        return $this->db->transaction(function()use($tenant,$input,$name,$sku,$cost,$price,$costDraft){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             if(Mode::packages($this->config)) {$limit=$this->db->one('SELECT p.product_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=? AND p.active=1 AND s.status IN (\'active\',\'trial\') AND (s.ends_at IS NULL OR s.ends_at>NOW())',[$tenant]);$count=$this->db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$tenant]);if(!$limit||($limit['product_limit']!==null&&(int)$count['n']>=(int)$limit['product_limit'])) throw new HttpError(403,'Ürün limiti veya abonelik durumu uygun değil.');}
             (new \KodPazar\Core\PlanLimits($this->db))->enforce($tenant,'variants');
             $this->db->execute('INSERT INTO products(tenant_id,category_id,brand_id,sku,name,description,cost,price) VALUES(?,?,?,?,?,?,?,?)',[$tenant,(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$sku,$name,DescriptionMarkup::sanitize((string)($input['description']??'')),$cost,$price]);$id=$this->db->id();
             $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$id,$sku,trim((string)($input['barcode']??''))?:null,'{}',$price]);
+            if($costDraft){
+                $this->db->execute('UPDATE products SET active=0 WHERE tenant_id=? AND id=?',[$tenant,$id]);
+                $this->db->execute('INSERT INTO catalog_cost_drafts(product_id,tenant_id) VALUES(?,?)',[$id,$tenant]);
+            }
             if(isset($input['specs']))(new ProductSpecs($this->db))->save($tenant,$id,$input['specs']);
             (new Events($this->db))->emit($tenant,'catalog.created',['product_id'=>$id]);return $id;
         });
@@ -83,6 +87,7 @@ final class Catalog {
             $before=$this->db->one('SELECT name,description,category_id,brand_id,cost,price FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$before)throw new HttpError(404,'Ürün bulunamadı.');
             $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,DescriptionMarkup::sanitize((string)$input['description']),(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$preserveCost?$before['cost']:self::money($input['cost']),self::money($input['price']),$tenant,$id]);
+            if(!$preserveCost)$this->db->execute('DELETE FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$id]);
             if(isset($input['specs']))(new ProductSpecs($this->db))->save($tenant,$id,$input['specs']);
             (new SyncQueue($this->db))->forProduct($tenant,$id,'sync_price');
             (new Events($this->db))->emit($tenant,'catalog.updated',['product_id'=>$id]);

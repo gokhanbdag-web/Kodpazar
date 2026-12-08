@@ -12,6 +12,7 @@ final class Publishing {
         return $this->db->transaction(function()use($tenant,$product,$targets,$prices){
             $current=$this->db->one('SELECT active FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]);
             if(!$current||!$current['active'])throw new HttpError(409,'Pasif ürün yayınlanamaz.');
+            if($this->db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$product]))throw new HttpError(409,'Alış maliyeti onaylanmamış ürün yayınlanamaz.');
             (new Attributes($this->db))->validatePublication($tenant,$product);
             foreach($targets as $id){
             $listing=$this->db->one('SELECT status,external_id FROM listings WHERE tenant_id=? AND product_id=? AND connection_id=? FOR UPDATE',[$tenant,$product,$id]);

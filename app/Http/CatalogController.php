@@ -7,21 +7,27 @@ final class CatalogController extends TenantContext
     public function read(string $route): void
     {
         $t=$this->tenant;$db=$this->db;
-        if($route==='products'&&!\KodPazar\Core\Permissions::cost($this->user)){
-            $rows=(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET);
-            $this->render('products_no_cost',['title'=>'Ürünler','rows'=>array_map(static fn($r)=>array_intersect_key($r,array_flip(['id','sku','name','price','active','category','brand'])),$rows)]);return;
+        if($route==='products'&&(isset($this->user['resource_scope'])||!\KodPazar\Core\Permissions::cost($this->user))){
+            $scope=$this->user['resource_scope']??null;
+            $rows=(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET,$scope);
+            $warehouses=$this->rows('warehouses');$stores=$this->registry->connections($t,'marketplace');
+            if($scope!==null){
+                $warehouses=\KodPazar\Core\StaffResourceScope::filter($warehouses,$scope['mode']==='store'?[]:$scope['ids'],'id');
+                $stores=\KodPazar\Core\StaffResourceScope::filter($stores,\KodPazar\Core\StaffResourceScope::stores($scope),'id');
+            }
+            $this->render('products_no_cost',['title'=>'Ürünler','rows'=>array_map(static fn($r)=>array_intersect_key($r,array_flip(['id','sku','name','price','active','category','brand'])),$rows),'filterWarehouses'=>$warehouses,'filterStores'=>$stores]);return;
         }
         if($route==='product'&&!\KodPazar\Core\Permissions::cost($this->user)){
             $id=(int)($_GET['id']??0);
             $product=$db->one('SELECT id,sku,name,description,category_id,brand_id,price FROM products WHERE tenant_id=? AND id=?',[$t,$id]);
             if(!$product)throw new HttpError(404,'Ürün bulunamadı.');
-            $this->render('product_no_cost',['title'=>$product['name'],'product'=>$product,'variants'=>$db->all('SELECT id,sku,barcode,attributes,price FROM variants WHERE tenant_id=? AND product_id=? ORDER BY id',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands')]);return;
+            $this->render('product_no_cost',['title'=>$product['name'],'product'=>$product,'variants'=>$db->all('SELECT id,sku,barcode,attributes,price FROM variants WHERE tenant_id=? AND product_id=? ORDER BY id',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'attributeDefinitions'=>(new \KodPazar\Domain\Attributes($db))->eligible($t,$product['category_id']===null?null:(int)$product['category_id']),'productSelection'=>(new \KodPazar\Domain\Attributes($db))->selected($t,$id),'variantSelections'=>$db->all('SELECT a.* FROM variant_attribute_values a JOIN variants v ON v.tenant_id=a.tenant_id AND v.id=a.variant_id WHERE a.tenant_id=? AND v.product_id=?',[$t,$id])]);return;
         }
         switch($route){
             case 'attributes':$attributes=new \KodPazar\Domain\Attributes($db);$this->render('attributes',['title'=>'Ürün nitelikleri','attributes'=>$attributes->rows($t),'rules'=>$attributes->rules($t),'categories'=>$this->rows('categories')]);return;
             case 'categories':$this->render('categories',['title'=>'Kategoriler','rows'=>$this->rows('categories')]);return;
             case 'brands':$labels=['categories'=>'Kategoriler','brands'=>'Markalar','warehouses'=>'Depolar'];$this->render('named',['title'=>$labels[$route],'rows'=>$this->rows($route),'route'=>$route]);return;
-            case 'products':$import=$_SESSION['catalog_import']??null;$publication=$_SESSION['bulk_publication']??null;unset($_SESSION['catalog_import'],$_SESSION['bulk_publication']);$this->render('products',['publication'=>$publication,'import'=>$import,'title'=>'Ürünler','rows'=>(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets()]);return;
+            case 'products':$import=$_SESSION['catalog_import']??null;$publication=$_SESSION['bulk_publication']??null;unset($_SESSION['catalog_import'],$_SESSION['bulk_publication']);$this->render('products',['publication'=>$publication,'import'=>$import,'title'=>'Ürünler','rows'=>(new \KodPazar\Domain\CatalogOperations($db))->search($t,$_GET),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'filterWarehouses'=>$this->rows('warehouses'),'filterStores'=>$this->registry->connections($t,'marketplace')]);return;
             case 'product':$id=(int)($_GET['id']??0);$product=$db->one('SELECT * FROM products WHERE tenant_id=? AND id=?',[$t,$id]);if(!$product)throw new HttpError(404,'Ürün bulunamadı.');$this->render('product',['title'=>$product['name'],'product'=>$product,'channelOverrides'=>array_map(fn($c)=>['connection'=>$c,'data'=>(new \KodPazar\Domain\ListingOperations($db,$this->registry))->overrides($t,$id,(int)$c['id'])+(new \KodPazar\Domain\ChannelPolicies($db,$this->registry))->read($t,$id,(int)$c['id'])],$this->publishTargets()),'specs'=>(new \KodPazar\Domain\ProductSpecs($db))->read($t,$id),'attributeDefinitions'=>(new \KodPazar\Domain\Attributes($db))->eligible($t,$product['category_id']===null?null:(int)$product['category_id']),'productSelection'=>(new \KodPazar\Domain\Attributes($db))->selected($t,$id),'variantSelections'=>$db->all('SELECT a.* FROM variant_attribute_values a JOIN variants v ON v.tenant_id=a.tenant_id AND v.id=a.variant_id WHERE a.tenant_id=? AND v.product_id=?',[$t,$id]),'imageResult'=>$_SESSION['image_upload_result']??null,'images'=>(new \KodPazar\Domain\ProductImages($db))->rows($t,$id),'variants'=>$db->all('SELECT v.*,vc.cost variant_cost FROM variants v LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=?',[$t,$id]),'categories'=>$this->rows('categories'),'brands'=>$this->rows('brands'),'targets'=>$this->publishTargets(),'listings'=>$this->visibleListings($id)]);unset($_SESSION['image_upload_result']);return;
             default:throw new HttpError(404,'Sayfa bulunamadı.');
         }
@@ -31,6 +37,10 @@ final class CatalogController extends TenantContext
     {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
         if($route==='products'&&!\KodPazar\Core\Permissions::cost($this->user)){
+            if($action==='create'&&!array_diff(array_keys($p),['_csrf','action','name','sku','barcode','price','description'])){
+                $id=(new Catalog($db,$this->config))->create($t,$p,true);
+                return [];
+            }
             if($action!=='sale-price'||array_diff(array_keys($p),['_csrf','action','id','price']))throw new HttpError(403,'Maliyet veya katalog işlem yetkisi yok.');
             (new \KodPazar\Domain\CatalogOperations($db))->price($t,[(int)$p['id']],(string)$p['price'],(int)$this->user['id']);return [];
         }
@@ -38,7 +48,8 @@ final class CatalogController extends TenantContext
             $id=(int)($p['id']??0);$catalog=new Catalog($db,$this->config);
             $fields=['_csrf','action','id'];
             if($action==='update'&&!array_diff(array_keys($p),array_merge($fields,['name','description','category_id','brand_id','price'])))$catalog->update($t,$id,$p,(int)$this->user['id'],true);
-            elseif(in_array($action,['variant-update','variant'],true)&&!array_diff(array_keys($p),array_merge($fields,['variant_id','sku','barcode','price','attributes']))){
+            elseif($action==='attribute-save'&&!array_diff(array_keys($p),array_merge($fields,['attribute_values']))) (new \KodPazar\Domain\Attributes($db))->saveProduct($t,$id,$p['attribute_values']??[]);
+            elseif(in_array($action,['variant-update','variant'],true)&&!array_diff(array_keys($p),array_merge($fields,['variant_id','sku','barcode','price','attributes','attribute_values']))){
                 if($action==='variant-update'){
                     $previous=$db->one('SELECT attributes FROM variants WHERE tenant_id=? AND product_id=? AND id=? FOR UPDATE',[$t,$id,(int)($p['variant_id']??0)]);
                     if(!$previous)throw new HttpError(404,'Varyasyon bulunamadı.');

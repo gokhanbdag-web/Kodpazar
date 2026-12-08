@@ -81,6 +81,11 @@ final class Worker {
             if(($manifest['state_version']??0)>0){
                 $payload['module_state']=(new ModuleState($this->db,$this->config['key']))->read($tenant,(int)$c['id'],$manifest['state_version']);
             }
+            try{(new JobAuthorization($this->db,$this->registry))->enforce($job,$c['module_id'],$manifest,$payload);}
+            catch(\KodPazar\Core\HttpError $e){
+                $this->db->execute("UPDATE jobs SET status='review',error='Yetki değişti; uzak işlem başlatılmadı.' WHERE id=?",[$job['id']]);
+                return true;
+            }
             $adapter=require PackageManager::location($m['id'],$m['version']).'/adapter.php';if(!$adapter instanceof Adapter)throw new \RuntimeException('Adapter contract invalid');
             $result=$adapter->execute($job['operation'],$credentials,$payload,$job['dedupe_key']);
             if(in_array($job['operation'],['webhook_event','domain_event'],true)&&($result['status']??null)!=='completed')throw new \RuntimeException('Webhook processing not confirmed');

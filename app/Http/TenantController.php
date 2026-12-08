@@ -20,7 +20,7 @@ final class TenantController extends TenantContext
         if($route==='orders'&&!$post&&($_GET['export']??'')==='xlsx'){if(isset($this->user['resource_scope']))(new \KodPazar\Domain\ScopedOrders($db))->export($t,$this->user['resource_scope'],$_GET);else (new \KodPazar\Domain\OrderOperations($db))->export($t,$_GET);return;}
         if($route==='product-image'&&!$post){(new \KodPazar\Domain\ProductImages($db))->send($t,(int)($_GET['id']??0));return;}
         if($route==='inventory'&&!$post&&($_GET['export']??'')==='xlsx'){(new \KodPazar\Domain\StockTransfer($db))->export($t,$this->user['resource_scope']['ids']??null);return;}
-        if($route==='products'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){if(!\KodPazar\Core\Permissions::cost($this->user))throw new HttpError(403,'Maliyet içeren katalog aktarımı yetkisi yok.');(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t,(string)$_GET['export'],($_GET['kind']??'')==='variants');return;}
+        if($route==='products'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){if(isset($this->user['resource_scope'])||!\KodPazar\Core\Permissions::cost($this->user))throw new HttpError(403,'Maliyet içeren katalog aktarımı yetkisi yok.');(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t,(string)$_GET['export'],($_GET['kind']??'')==='variants');return;}
         if($route==='reports'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){
             $period=\KodPazar\Domain\ReportPeriod::fromQuery($_GET);
             if(isset($this->user['resource_scope'])&&\KodPazar\Core\Permissions::financial($this->user)){(new \KodPazar\Domain\ScopedFinancialReport($db))->export($t,$this->user['resource_scope'],$period,(string)$_GET['export']);return;}
@@ -55,7 +55,7 @@ final class TenantController extends TenantContext
                     if(($current['resource_scope']['mode']??'')==='combined'&&$scope===null)throw new HttpError(403,'Açık modül işlem kapsamı gerekli.');
                     $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope,isset($current['resource_scope'])?\KodPazar\Core\StaffResourceScope::stores($current['resource_scope']):null);
                     if(!in_array($_POST['operation']??'',array_column($page['actions'],'operation'),true)||!in_array((int)($_POST['connection_id']??0),array_map('intval',array_column($page['connections'],'id')),true))throw new HttpError(403,'Bağlantı veya işlem yetkisi yok.');
-                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[],$current['resource_scope']??null);
+                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[],$current['resource_scope']??null,$current,$parts[2]);
                     Audit::record($db,$this->user,'module.page.action',$route);
                 });
                 View::redirect($route);

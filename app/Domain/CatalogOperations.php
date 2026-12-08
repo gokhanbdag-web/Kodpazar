@@ -8,10 +8,11 @@ final class CatalogOperations
 {
     public function __construct(private Database $db) {}
 
-    public function search(int $tenant,array $filters): array
+    public function search(int $tenant,array $filters,?array $scope=null): array
     {
         $sql='SELECT p.*,c.name category,b.name brand,(SELECT COUNT(*) FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id) variant_count FROM products p LEFT JOIN categories c ON c.tenant_id=p.tenant_id AND c.id=p.category_id LEFT JOIN brands b ON b.tenant_id=p.tenant_id AND b.id=p.brand_id WHERE p.tenant_id=?';
         $args=[$tenant];
+        [$resourceWhere,$resourceArgs]=CatalogResourceFilter::condition($filters,$scope);$sql.=$resourceWhere;$args=array_merge($args,$resourceArgs);
         $q=trim((string)($filters['q']??''));
         if($q!==''){
             $q='%'.substr($q,0,150).'%';
@@ -29,6 +30,7 @@ final class CatalogOperations
         $this->db->transaction(function()use($tenant,$id,$active,$actor){
             $product=$this->db->one('SELECT id,active FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$product)throw new HttpError(404,'Ürün bulunamadı.');
+            if($active&&$this->db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$id]))throw new HttpError(409,'Önce yetkili kullanıcı alış maliyetini doğrulamalı.');
             if((bool)$product['active']===$active)return;
             // Until a remote unpublish confirmation exists, never imply that archiving stops external sales.
             if(!$active&&$this->db->one("SELECT id FROM listings WHERE tenant_id=? AND product_id=? AND status NOT IN ('rejected','unpublished')",[$tenant,$id]))throw new HttpError(409,'Önce dış kanal satışını doğrulanmış şekilde kapatın.');

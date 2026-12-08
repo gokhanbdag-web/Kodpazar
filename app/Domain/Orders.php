@@ -35,6 +35,7 @@ final class Orders
                 $variant=(int)($line['variant_id']??0);$warehouse=(int)($line['warehouse_id']??0);$qty=(int)($line['quantity']??0);
                 if($qty<1||$qty>100000)throw new \InvalidArgumentException('Geçersiz sipariş adedi.');
                 $item=$this->db->one('SELECT COALESCE(vc.cost,p.cost) cost,COALESCE(s.vat_rate,0) vat_rate FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id LEFT JOIN variant_costs vc ON vc.tenant_id=v.tenant_id AND vc.variant_id=v.id LEFT JOIN product_specs s ON s.tenant_id=p.tenant_id AND s.product_id=p.id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]);
+                if($this->db->one('SELECT d.product_id FROM catalog_cost_drafts d JOIN variants v ON v.tenant_id=d.tenant_id AND v.product_id=d.product_id WHERE v.tenant_id=? AND v.id=?',[$tenant,$variant]))throw new HttpError(409,'Alış maliyeti onaylanmamış ürün siparişe eklenemez.');
                 if($warehouse===0){
                     $candidates=$this->db->all('SELECT i.warehouse_id,i.quantity-i.reserved available FROM inventory i LEFT JOIN warehouse_profiles wp ON wp.tenant_id=i.tenant_id AND wp.warehouse_id=i.warehouse_id WHERE i.tenant_id=? AND i.variant_id=? ORDER BY COALESCE(wp.priority,100),i.warehouse_id FOR UPDATE',[$tenant,$variant]);
                     foreach($candidates as $candidate){$key=$variant.':'.$candidate['warehouse_id'];if((int)$candidate['available']-($allocated[$key]??0)>=$qty){$warehouse=(int)$candidate['warehouse_id'];break;}}

@@ -111,7 +111,11 @@ const url=r=>base+'?r='+encodeURIComponent(r);
   const warehousePost={_csrf:warehouseCsrf,operation:'warehouse_lookup',connection_id:allowedConnection,'values[warehouse_id]':String(fixture.warehouse)};
   assert.equal((await ctx.request.post(url('module-page:free-fixture:lookup'),{form:{...warehousePost,'values[warehouse_id]':'2147483647'},maxRedirects:0})).status(),403);
   assert.equal((await ctx.request.post(url('module-page:free-fixture:lookup'),{form:warehousePost,maxRedirects:0})).status(),303);
-  await open('products',403);
+  await open('products');
+  assert.equal(await page.locator('[data-no-cost-catalog]').count(),1);
+  assert.equal(await page.getByText('Cost draft fixture',{exact:true}).count(),0);
+  assert.equal((await ctx.request.get(url('products')+'&warehouse_id=2147483647')).status(),403);
+  assert.equal((await ctx.request.get(url('products')+'&export=xlsx')).status(),403);
   assert.deepEqual(errors,[]);
   console.log('PASS free SaaS browser acceptance');
  }finally{await browser.close();}

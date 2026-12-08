@@ -234,6 +234,19 @@ $def=$manifest['actions'][count($manifest['actions'])-1];
 \KodPazar\Modules\WarehouseActionScope::enforce($db,$tenant,$def,['warehouse_id'=>(string)$auditWarehouse['id']],$combinedScope);
 try{\KodPazar\Modules\WarehouseActionScope::enforce($db,$tenant,$def,['warehouse_id'=>'2147483647'],$combinedScope);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied,'warehouse module action denies forged warehouse');
+$actionService=new \KodPazar\Modules\Actions($db,$registry);
+$jobId=$actionService->queue($tenant,'free-fixture',$connection,'warehouse_lookup',['warehouse_id'=>(string)$auditWarehouse['id']],$combinedScope,$combinedUser,'lookup');
+$pageGrant->save($user,$combinedStaff,'free-fixture','read');
+$queuedJob=$db->one('SELECT * FROM jobs WHERE id=?',[$jobId]);
+try{(new \KodPazar\Modules\JobAuthorization($db,$registry))->enforce($queuedJob,'free-fixture',$manifest,json_decode($queuedJob['payload'],true));$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'queued job loses authority after grant revoked');
+$pageGrant->save($user,$combinedStaff,'free-fixture','execute');
+$db->execute("UPDATE jobs SET status='review' WHERE id=?",[$jobId]);
+$draft=$catalog->create($tenant,['name'=>'Cost draft fixture','sku'=>'FREE-DRAFT','price'=>'25'],true);
+check(!(bool)$db->one('SELECT active FROM products WHERE tenant_id=? AND id=?',[$tenant,$draft])['active'],'no-cost creation is inactive');
+try{(new \KodPazar\Domain\CatalogOperations($db))->active($tenant,$draft,true,(int)$user['id']);$denied=false;}catch(HttpError $e){$denied=$e->status===409;}
+check($denied,'unverified cost draft cannot activate');
+check(!in_array($draft,array_map('intval',array_column((new \KodPazar\Domain\CatalogOperations($db))->search($tenant,[],$combinedScope),'id')),true),'unassigned draft not in scoped catalog');
 $resolvedReturn=(int)$db->one('SELECT resolution_id FROM return_requests WHERE tenant_id=? AND id=?',[$tenant,$freeReturnId])['resolution_id'];
 try{$scopedOrders->requireRelated($tenant,$combinedScope,'order_returns',$resolvedReturn);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied,'hidden refund reference denied');

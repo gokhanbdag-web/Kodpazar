@@ -85,6 +85,7 @@ final class StaffResourceScope
     {
         $scope=$user['resource_scope']??null;
         if($scope===null||$route==='profile')return true;
+        if($route==='products')return !$write;
         if($scope['mode']==='warehouse')return $route==='inventory'||($route==='warehouses'&&!$write);
         if($scope['mode']==='combined'&&in_array($route,['inventory','orders','order-detail','returns','dashboard','reports','warehouses'],true))return !($write&&in_array($route,['warehouses','dashboard','reports'],true));
         if(in_array($scope['mode'],['store','combined'],true)&&str_starts_with($route,'module-page:')){

@@ -7,7 +7,7 @@
     <form method="get" class="row g-2 align-items-end mb-3"><input type="hidden" name="r" value="products">
         <div class="col-lg-4"><?=V::field('q','Ürün, SKU veya barkod ara','text',$_GET['q']??'',false)?></div>
         <div class="col-lg-3"><?=V::options('category_id','Kategori',$categories,$_GET['category_id']??null,true)?></div>
-        <div class="col-lg-3"><?=V::options('brand_id','Marka',$brands,$_GET['brand_id']??null,true)?></div>
+        <div class="col-lg-3"><?=V::options('brand_id','Marka',$brands,$_GET['brand_id']??null,true)?></div><div class="col-lg-6"><?php require __DIR__.'/catalog_resource_filters.php';?></div>
         <div class="col-lg-2"><?=V::options('active','Durum',[['id'=>'1','name'=>'Aktif'],['id'=>'0','name'=>'Arşivde']],$_GET['active']??null,true)?></div>
         <div class="col-12"><button class="btn btn-outline-primary">Filtrele</button> <a class="btn btn-link" href="<?=V::e(V::url('products'))?>">Temizle</a></div>
     </form>
