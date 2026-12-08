@@ -13,6 +13,7 @@ final class PurchaseIntents
         BillingGuard::paidMode();
         BillingGuard::rate($this->db,'purchase',$ip,10);
         $email=strtolower(trim($email));$company=trim($company);
+        BillingGuard::rate($this->db,'purchase-email',$email,10);
         if(!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>190||$company===''||strlen($company)>180)throw new HttpError(422,'Firma adı ve geçerli e-posta gerekli.');
         return $this->db->transaction(function()use($company,$email,$plan,$months){
             BillingGuard::lock($this->db);

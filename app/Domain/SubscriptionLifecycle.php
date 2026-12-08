@@ -47,7 +47,7 @@ final class SubscriptionLifecycle
             return;
         }
         if($policy['next_plan_id']===null)return;
-        $next=$this->db->one('SELECT * FROM subscription_periods WHERE tenant_id=? AND plan_id=? AND starts_at=? AND ends_at>? FOR UPDATE',[$tenant,$policy['next_plan_id'],$sub['ends_at'],$sub['stamp']]);
+        $next=$this->db->one('SELECT * FROM subscription_periods WHERE tenant_id=? AND plan_id=? AND starts_at=? FOR UPDATE',[$tenant,$policy['next_plan_id'],$sub['ends_at']]);
         if(!$next)return;
         if(!$this->db->one('SELECT id FROM plans WHERE id=? AND active=1 FOR SHARE',[$next['plan_id']]))return;
         $this->db->execute("UPDATE subscriptions SET plan_id=?,status='active',ends_at=? WHERE tenant_id=?",[$next['plan_id'],$next['ends_at'],$tenant]);
@@ -66,7 +66,7 @@ final class SubscriptionLifecycle
     public function tick(): void
     {
         BillingGuard::paidMode();
-        foreach($this->db->all("SELECT s.tenant_id FROM subscriptions s JOIN subscription_policies p ON p.tenant_id=s.tenant_id JOIN tenants t ON t.id=s.tenant_id AND t.active=1 WHERE s.status IN ('active','trial') AND s.ends_at<=NOW() AND (p.cancel_at_end=1 OR EXISTS(SELECT 1 FROM subscription_periods n WHERE n.tenant_id=s.tenant_id AND n.plan_id=p.next_plan_id AND n.starts_at=s.ends_at AND n.ends_at>NOW())) ORDER BY s.tenant_id LIMIT 200") as $row)$this->sync((int)$row['tenant_id']);
+        foreach($this->db->all("SELECT s.tenant_id FROM subscriptions s JOIN subscription_policies p ON p.tenant_id=s.tenant_id JOIN tenants t ON t.id=s.tenant_id AND t.active=1 WHERE s.status IN ('active','trial') AND s.ends_at<=NOW() AND (p.cancel_at_end=1 OR EXISTS(SELECT 1 FROM subscription_periods n WHERE n.tenant_id=s.tenant_id AND n.plan_id=p.next_plan_id AND n.starts_at=s.ends_at)) ORDER BY s.tenant_id LIMIT 200") as $row)$this->sync((int)$row['tenant_id']);
     }
 
     public function access(int $tenant): string
@@ -145,11 +145,15 @@ final class SubscriptionLifecycle
             BillingGuard::lock($this->db);$this->locked($tenant);$sub=$this->current($tenant);
             if(!$sub)throw new HttpError(404,'Abonelik bulunamadı.');
             $this->db->execute('UPDATE subscription_policies SET grace_days=? WHERE tenant_id=?',[$days,$tenant]);
-            if($action==='suspend'){
-                $this->db->execute("UPDATE subscriptions SET status='suspended' WHERE tenant_id=? AND status IN ('active','trial')",[$tenant]);
+            if($action==='suspend'&&in_array($sub['status'],['active','trial'],true)){
+                $this->db->execute('UPDATE subscription_policies SET suspended_status=? WHERE tenant_id=?',[$sub['status'],$tenant]);
+                $this->db->execute("UPDATE subscriptions SET status='suspended' WHERE tenant_id=?",[$tenant]);
             }elseif($action==='restore'){
-                if($sub['status']!=='suspended'||$sub['ends_at']===null||$sub['ends_at']<=$sub['stamp'])throw new HttpError(409,'Geçerli ödenmiş süre bulunamadı; yeni ödeme gerekir.');
-                $this->db->execute("UPDATE subscriptions SET status='active' WHERE tenant_id=?",[$tenant]);
+                if($sub['status']!=='suspended')throw new HttpError(409,'Askıda abonelik bulunamadı.');
+                $prior=$this->db->one('SELECT suspended_status FROM subscription_policies WHERE tenant_id=?',[$tenant])['suspended_status'];
+                if(!in_array($prior,['active','trial'],true))throw new HttpError(409,'Önceki abonelik durumu için destek mutabakatı gerekli.');
+                $this->db->execute("UPDATE subscriptions SET status=? WHERE tenant_id=?",[$prior,$tenant]);
+                $this->db->execute('UPDATE subscription_policies SET suspended_status=NULL WHERE tenant_id=?',[$tenant]);
                 (new SyncQueue($this->db))->resyncTenant($tenant);
             }
             $this->history($tenant,null,(int)$sub['plan_id'],(int)$sub['plan_id'],'platform_'.$action,null,$sub['stamp']);

@@ -37,6 +37,7 @@ final class SubscriptionBilling
             }
             if($kind==='upgrade'&&trim($code)!=='')throw new HttpError(422,'Oransal yükseltmeye kupon uygulanamaz.');
             $coupon=trim($code)!==''?(new Coupons($this->db))->reserve($code,$tenant,$amount):null;
+            if($coupon&&Money::minor($coupon['amount'])<1)throw new HttpError(422,'Ücretli abonelikte sıfır tutarlı ödeme oluşturulamaz.');
             $this->db->execute('INSERT INTO subscription_payments(tenant_id,plan_id,amount) VALUES(?,?,?)',[$tenant,$plan,$coupon['amount']??$amount]);
             $id=$this->db->id();
             $this->db->execute('INSERT INTO payment_terms(payment_id,months,quoted_price) VALUES(?,?,?)',[$id,$months,$price]);

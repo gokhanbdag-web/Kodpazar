@@ -25,7 +25,7 @@ final class RegistrationController
             $_SESSION['flash']='Başvuru uygunsa doğrulama kodu gönderilecektir. Başvuruda belirlediğiniz parola ile kodu doğrulayın.';
             View::redirect('register');
         }
-        View::render('register',['title'=>'KodPazar başvurusu','settings'=>$registration->settings(),'packagesEnabled'=>\KodPazar\Core\Mode::packages(\KodPazar\Core\Config::read()??[]),'mailReady'=>\KodPazar\Core\AccountMail::enabled()]);
+        View::render('register',['title'=>'KodPazar başvurusu','settings'=>$registration->settings(),'mailReady'=>\KodPazar\Core\AccountMail::enabled()]);
     }
 
     public static function platformPage(Database $db,array $user,array $menu,bool $post): void
@@ -40,6 +40,6 @@ final class RegistrationController
             Audit::record($db,$user,'registration.'.$action);
             View::redirect('registrations');
         }
-        View::render('registrations',['title'=>'Firma başvuruları','settings'=>$registration->settings(),'rows'=>$registration->rows(),'packagesEnabled'=>\KodPazar\Core\Mode::packages(\KodPazar\Core\Config::read()??[]),'plans'=>\KodPazar\Core\Mode::packages(\KodPazar\Core\Config::read()??[])?$db->all('SELECT id,name FROM plans WHERE active=1 ORDER BY id'):[]],$menu,$user);
+        View::render('registrations',['title'=>'Firma başvuruları','settings'=>$registration->settings(),'rows'=>$registration->rows()],$menu,$user);
     }
 }

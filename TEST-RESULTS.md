@@ -178,3 +178,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - 126bbb21 documentation head: PR [48178712743](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48178712743) 18/18, Push [48178703895](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48178703895) last observed 17 successful/1 running; same implementation as verified caeb1ef. Session 8 new purchase and activation tests require separate CI.
 
 - 126bbb21: [Push 48178703895](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48178703895) 18/18, [PR 48178712743](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48178712743) 18/18, 36/36 passed. Session 8 purchase code c9c6951 and subsequent lifecycle implementation require their own CI.
+
+- c9c6951: [Push 48180180930](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48180180930) 18/18 and [PR 48180190368](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48180190368) 18/18; 36/36 success. Lifecycle code 4dafb8e and new HTTP acceptance must pass separately.

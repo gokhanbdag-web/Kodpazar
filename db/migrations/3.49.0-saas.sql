@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS subscription_periods (
 CREATE TABLE IF NOT EXISTS subscription_policies (
  tenant_id BIGINT UNSIGNED PRIMARY KEY, grace_days TINYINT UNSIGNED NOT NULL DEFAULT 7,
  cancel_at_end TINYINT NOT NULL DEFAULT 0, next_plan_id BIGINT UNSIGNED NULL,
- next_months TINYINT UNSIGNED NULL,
+ next_months TINYINT UNSIGNED NULL, suspended_status VARCHAR(20) NULL,
  FOREIGN KEY(tenant_id) REFERENCES tenants(id), FOREIGN KEY(next_plan_id) REFERENCES plans(id)
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS subscription_payment_quotes (

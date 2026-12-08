@@ -67,3 +67,19 @@ jobs:
           done
           if [ "${{ matrix.mode }}" = saas-free ]; then node tests/free-saas-browser.cjs; else node tests/browser.cjs ${{ matrix.mode }}; fi
           node tests/session-acceptance-browser.cjs ${{ matrix.mode }}
+
+      - name: Session 8 purchase and subscription HTTP acceptance
+        env:
+          KODPAZAR_BILLING_WEBHOOK_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          KODPAZAR_CHECKOUT_KEY: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+          KODPAZAR_CHECKOUT_URL: 'https://checkout.example.invalid/hosted'
+          KODPAZAR_MAIL_FROM: 'test@example.invalid'
+        run: |
+          php -d "sendmail_path=php $PWD/tests/fixtures/capture-mail.php" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &
+          server=$!
+          trap 'kill "$server"; cat /tmp/kodpazar-session8.log' EXIT
+          for i in $(seq 1 20); do
+            if curl --silent --fail 'http://127.0.0.1:8091/index.php?r=login' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/session8-browser.cjs ${{ matrix.mode }}

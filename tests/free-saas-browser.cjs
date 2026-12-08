@@ -48,7 +48,7 @@ const url=r=>base+'?r='+encodeURIComponent(r);
   const modeCsrf=await page.locator('[data-package-mode] [name=_csrf]').getAttribute('value');
   const switchMode=async(expected,enabled)=>ctx.request.post(url('package-mode'),{form:{_csrf:modeCsrf,expected,enabled,confirmed:'1'},maxRedirects:0});
   assert.equal((await switchMode('0','1')).status(),303);
-  await open('plans');await open('subscriptions');await open('billing');
+  await open('plans');await open('subscriptions');await open('billing');await open('registrations',404);await open('purchases');
   assert.equal((await switchMode('0','1')).status(),409,'stale switch denied');
   assert.equal((await switchMode('1','0')).status(),303);
   await open('platform');assert.equal(await page.locator('[data-free-platform]').count(),1);

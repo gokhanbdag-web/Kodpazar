@@ -36,6 +36,11 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     await login('owner@example.invalid', 'ChangedPassword123!');
     if (mode === 'saas') {
       await open('firms');
+      assert.equal(await page.locator('input[name=email]').count(),0,'paid platform cannot directly create a firm');
+      const firmCsrf=await page.locator('input[name=_csrf]').first().getAttribute('value');
+      assert.equal((await ctx.request.post(url('firms'),{form:{_csrf:firmCsrf,name:'Forbidden firm',email:'no-payment@example.invalid',password:'ForbiddenPassword123!'},maxRedirects:0})).status(),403);
+      await open('subscriptions');
+      assert.equal(await page.locator('select[name=plan_id]').count(),0,'platform cannot grant unpaid subscription');
       await open('plans');
       await open('registrations',404); await open('purchases');
       await open('billing');

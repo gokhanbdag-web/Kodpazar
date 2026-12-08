@@ -27,6 +27,6 @@ final class PlanTerms
 
     public function options(): array
     {
-        return $this->db->all("SELECT p.id,CONCAT(p.name,' - Aylık ',p.monthly_price,' TL',IF(y.annual_price IS NULL,'',CONCAT(' / Yıllık ',y.annual_price,' TL'))) name FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id WHERE p.active=1 ORDER BY p.id");
+        return $this->db->all("SELECT p.id,CONCAT(p.name,' - Aylık ',p.monthly_price,' TL',IF(y.annual_price IS NULL,'',CONCAT(' / Yıllık ',y.annual_price,' TL'))) name FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id WHERE p.active=1 AND (p.monthly_price>0 OR y.annual_price>0) ORDER BY p.id");
     }
 }
