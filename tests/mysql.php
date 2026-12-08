@@ -398,11 +398,25 @@ check($firstObservation!==null,'first partial delivery observation recorded');
 $parts->queue(1,'shipping-fixture',$part2,'partial_shipment_status');while($worker->runOne()){}
 check($db->one("SELECT observed_at FROM shipment_delivery_observations WHERE tenant_id=1 AND connection_id=? AND record_kind='partial' AND record_id=?",[$shipAccount,$part2])===$firstObservation,'repeat delivery does not change first observation');
 check($parts->rows(1,'shipping-fixture')[0]['status']==='delivered','partial shipment lifecycle tracked');
+$charges=new \KodPazar\Domain\ShippingCharges($db,$registry);
+$chargeDate=date('Y-m-d');
+$charges->record($tariffActor,'shipping-fixture','full',(int)$shipment['id'],'40','INV-COST-1',$chargeDate);
+$charges->record($tariffActor,'shipping-fixture','partial',$part2,'30','INV-COST-1',$chargeDate);
+$charges->record($tariffActor,'shipping-fixture','return',$returnShipment,'20','INV-COST-1',$chargeDate);
+$charges->record($tariffActor,'shipping-fixture','return',$returnShipment,'20.00','INV-COST-1',$chargeDate);
+check(count($charges->rows(1,'shipping-fixture'))===3,'one cost per confirmed package; repeat idempotent');
+try{$charges->record($tariffActor,'shipping-fixture','return',$returnShipment,'21','INV-COST-1',$chargeDate);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'conflicting cost overwrite rejected');
+try{$charges->record(['role'=>'staff','tenant_id'=>1,'id'=>$staff],'shipping-fixture','full',(int)$shipment['id'],'1','INV-X',$chargeDate);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied,'staff cost record denied');
+check($charges->summary(2,'2000-01-01','2099-01-01')===[],'charge report tenant isolated');
+check($charges->summary(1,'2000-01-01','2000-01-02')===[],'charge report billed date isolated');
 $shippingReport=new \KodPazar\Domain\ShippingReport($db,$registry);
 $shippingStart=date('Y-m-d H:i:s',strtotime('-1 day'));$shippingEnd=date('Y-m-d H:i:s',strtotime('+1 day'));
 $shipSummary=$shippingReport->read(1,$shippingStart,$shippingEnd);
 check(count($shipSummary['accounts'])===1,'only active shipping account reported');
 $shipStats=$shipSummary['accounts'][0];
+check(count($shipSummary['charges'])===3&&(float)array_sum(array_column($shipSummary['charges'],'gross_amount'))===90.0,'documented costs separate by package kind');
 check((int)$shipStats['packages']===4&&(int)$shipStats['full_packages']===2&&(int)$shipStats['partial_packages']===2,'shipping report counts full and partial packages separately');
 check((int)$shipStats['delivered']===1&&(int)$shipStats['unsuccessful']===2&&(int)$shipStats['unresolved']===1&&$shipStats['delivered_percent']===25.0,'shipping report status breakdown');
 check(count($shipSummary['return_accounts'])===1,'return shipping account reported separately');
@@ -425,6 +439,7 @@ $shippingPeriod=new \KodPazar\Domain\ReportPeriod($shippingStart,$shippingEnd,2)
 $shippingDetails=(new \KodPazar\Domain\ReportDetails($db,$registry))->read(1,$shippingPeriod);
 $shippingExport=\KodPazar\Domain\ReportExport::rows($shippingPeriod,$shippingDetails);
 check(in_array(['Etkin kargo bağlantılarının iade gönderileri'],$shippingExport,true),'return shipping section exported');
+check(in_array(['Belgelenmiş paket maliyetleri'],$shippingExport,true),'documented charges exported separately');
 check(in_array(['Normal gönderilerde gözlenen teslim süresi'],$shippingExport,true)&&in_array(['İade gönderilerinde gözlenen teslim süresi'],$shippingExport,true),'delivery timing exported separately');
 check($shippingReport->read(2,$shippingStart,$shippingEnd)['accounts']===[],'shipping report tenant isolated');
 check($shippingReport->read(1,'2000-01-01','2000-01-02')['accounts']===[],'shipping report creation date boundary');
@@ -432,6 +447,7 @@ $settings->toggle(1,'shipping-fixture',$shipAccount,false);
 check($shippingReport->read(1,$shippingStart,$shippingEnd)['accounts']===[],'disabled shipping account hidden from report');
 check($shippingReport->read(1,$shippingStart,$shippingEnd)['return_accounts']===[],'disabled return shipping account hidden');
 check($tariffs->compare(1,'1')===[]&&$tariffs->bands(1,'shipping-fixture')===[],'disabled account tariffs hidden');
+check($charges->summary(1,'2000-01-01','2099-01-01')===[]&&$charges->rows(1,'shipping-fixture')===[],'disabled account documented costs hidden');
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
 $taxZip=$storage.'/tax-fixture.zip';$z=new ZipArchive();$z->open($taxZip,ZipArchive::CREATE);

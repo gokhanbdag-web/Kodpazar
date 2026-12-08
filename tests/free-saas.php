@@ -58,6 +58,7 @@ check($registry->connections($other)===[],'firm connection isolation');
 $shipping=(new \KodPazar\Domain\ShippingReport($db,$registry))->read($tenant,'2000-01-01','2099-01-01');
 check($shipping['accounts']===[]&&$shipping['return_accounts']===[],'free SaaS without shipping module has no provider report');
 check((new \KodPazar\Domain\ShippingTariffs($db,$registry))->compare($tenant,'1')===[],'free SaaS uninstalled shipping tariffs hidden');
+check((new \KodPazar\Domain\ShippingCharges($db,$registry))->summary($tenant,'2000-01-01','2099-01-01')===[],'free SaaS uninstalled shipping charges hidden');
 $emptyTiming=(new \KodPazar\Domain\DeliveryObservations($db))->summary($tenant,$connection,'2000-01-01','2099-01-01',false);
 check($emptyTiming['timed_packages']===0&&$emptyTiming['average_hours']===null,'free SaaS empty delivery timing is unknown, not zero');
 $db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Preserved plan',99,0,0)");

@@ -43,6 +43,6 @@ final class ShippingReport
                 'delivered_percent'=>round(100*(int)$counts['delivered']/(int)$counts['packages'],2),
             ]+$timing->summary($tenant,$id,$start,$end,false);
         }
-        return ['cost'=>$cost,'accounts'=>$rows,'return_accounts'=>$returns];
+        return ['cost'=>$cost,'accounts'=>$rows,'return_accounts'=>$returns,'charges'=>(new ShippingCharges($this->db,$this->registry))->summary($tenant,$start,$end)];
     }
 }

@@ -86,3 +86,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 
 - `28ad955964bff160ddab64d3da88008472036938`: Push [47959162389](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959162389) and PR [47959172689](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959172689) verified 36/36 successful.
 - `8e69a265b40c3efcf4cf6ca28a84bd65e77d5acb`: Push [47959535911](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959535911) and PR [47959543248](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959543248) completed 36/36 successfully, all six PHP versions and three installation modes. New manual tariff regression checks pending.
+
+- `6d4132085a2a19db165ec82e5678442b9952c6ae`: Push [47964146736](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964146736) 18/18 success, PR [47964154620](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964154620) 18/18 success, all complete. No failures observed. Documented shipment cost regression tests pending on new head.
