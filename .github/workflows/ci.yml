@@ -43,6 +43,8 @@ jobs:
           MYSQL_USER: root
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: kodpazar_test
+      - name: Legacy account migration and integrity
+        run: php tests/account-upgrade.php
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

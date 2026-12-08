@@ -22,8 +22,8 @@ final class StaffInvitations
         $this->limit('staff-invite-tenant|'.$tenant,10);
         return $this->db->transaction(function()use($actor,$tenant,$email){
             if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(403,'Firma etkin değil.');
-            if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='owner' AND active=1",[$tenant,$actor['id']]))throw new HttpError(403,'Firma yönetici yetkisi yok.');
-            $row=$this->db->one('SELECT id,tenant_id,role,active FROM users WHERE email=? FOR UPDATE',[$email]);
+            if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='owner' AND active=1",[$tenant,$actor['id']]))throw new HttpError(403,'Firma yönetici yetkisi yok.');
+            $row=$this->db->one('SELECT id,tenant_id,role,active FROM account_identities WHERE email=? FOR UPDATE',[$email]);
             if($row){
                 if((int)$row['tenant_id']!==$tenant||$row['role']!=='staff'||$row['active']||!$this->db->one('SELECT user_id FROM staff_invitations WHERE user_id=?',[$row['id']]))throw new HttpError(409,'Bu adres için davet oluşturulamadı.');
                 $id=(int)$row['id'];
@@ -42,7 +42,7 @@ final class StaffInvitations
     {
         Auth::requireRole($actor,['owner']);$tenant=Auth::tenant($actor);
         $this->db->transaction(function()use($actor,$tenant,$id){
-            if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' AND active=0 FOR UPDATE",[$tenant,$id]))throw new HttpError(404,'Davet bulunamadı.');
+            if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' AND active=0 FOR UPDATE",[$tenant,$id]))throw new HttpError(404,'Davet bulunamadı.');
             if(!$this->db->one('SELECT user_id FROM staff_invitations WHERE user_id=? FOR UPDATE',[$id]))throw new HttpError(404,'Davet bulunamadı.');
             $this->db->execute('UPDATE staff_invitations SET expires_at=NOW() WHERE user_id=?',[$id]);
             Audit::record($this->db,$actor,'staff.invite_revoked','Staff ID: '.$id);
@@ -54,12 +54,12 @@ final class StaffInvitations
         $this->limit('staff-activation-ip|'.$ip,20);
         if(strlen($password)<12||strlen($password)>72||!preg_match('/^[a-f0-9]{64}$/D',$token))throw new HttpError(422,'Geçersiz davet veya parola.');
         $this->db->transaction(function()use($email,$token,$password){
-            $user=$this->db->one("SELECT u.id,u.tenant_id FROM users u JOIN tenants t ON t.id=u.tenant_id AND t.active=1 WHERE u.email=? AND u.role='staff' AND u.active=0 FOR UPDATE",[strtolower(trim($email))]);
+            $user=$this->db->one("SELECT u.id,u.tenant_id FROM account_identities u JOIN tenants t ON t.id=u.tenant_id AND t.active=1 WHERE u.email=? AND u.role='staff' AND u.active=0 FOR UPDATE",[strtolower(trim($email))]);
             if(!$user)throw new HttpError(422,'Davet geçersiz veya süresi dolmuş.');
             $invitation=$this->db->one('SELECT token_hash FROM staff_invitations WHERE user_id=? AND expires_at>NOW() FOR UPDATE',[$user['id']]);
             if(!$invitation||!hash_equals($invitation['token_hash'],hash('sha256',$token)))throw new HttpError(422,'Davet geçersiz veya süresi dolmuş.');
             (new AccountCredentials($this->db))->set((int)$user['id'],password_hash($password,PASSWORD_DEFAULT));
-            $this->db->execute("UPDATE users SET active=1 WHERE id=? AND role='staff'",[$user['id']]);
+            $this->db->execute("UPDATE account_identities SET active=1 WHERE id=? AND role='staff'",[$user['id']]);
             $this->db->execute('DELETE FROM staff_invitations WHERE user_id=?',[$user['id']]);
             Audit::record($this->db,['id'=>$user['id'],'tenant_id'=>$user['tenant_id'],'role'=>'staff'],'staff.activated');
         });

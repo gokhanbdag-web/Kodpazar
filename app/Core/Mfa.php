@@ -13,7 +13,7 @@ final class Mfa
 
     private function verifyPassword(int $user,string $password): array
     {
-        $row=$this->db->one('SELECT * FROM users WHERE id=? AND active=1 FOR UPDATE',[$user]);
+        $row=$this->db->one('SELECT id FROM account_identities WHERE id=? AND active=1 FOR UPDATE',[$user]);
         if(!$row||!password_verify($password,(new AccountCredentials($this->db))->hash($user)))throw new HttpError(403,'Mevcut parola hatalı.');
         return $row;
     }

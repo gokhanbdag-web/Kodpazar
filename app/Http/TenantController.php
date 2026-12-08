@@ -45,7 +45,7 @@ final class TenantController extends TenantContext
             if($post){
                 $db->transaction(function()use($db,$t,$parts,$scopeService,$staff,$uid,$route){
                     if($staff){
-                        if(!$db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' AND active=1 FOR UPDATE",[$t,$uid]))throw new HttpError(403,'Personel etkin değil.');
+                        if(!$db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' AND active=1 FOR UPDATE",[$t,$uid]))throw new HttpError(403,'Personel etkin değil.');
                         $grant=$db->one('SELECT can_execute FROM staff_module_pages WHERE tenant_id=? AND user_id=? AND module_id=?',[$t,$uid,$parts[1]]);
                         if(!$grant||!(int)$grant['can_execute'])throw new HttpError(403,'İşlem yetkisi yok.');
                     }
@@ -85,7 +85,7 @@ final class TenantController extends TenantContext
         if($post){
             if($this->user['role']==='staff'){
                 $params=$db->transaction(function()use($db,$t,$route,$class){
-                    if(!$db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' AND active=1 FOR UPDATE",[$t,(int)$this->user['id']]))throw new HttpError(403,'Personel etkin değil.');
+                    if(!$db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' AND active=1 FOR UPDATE",[$t,(int)$this->user['id']]))throw new HttpError(403,'Personel etkin değil.');
                     $current=(new \KodPazar\Core\StaffResourceScope($db,$this->registry))->apply($this->user);
                     unset($current['permissions']);$grants=(new \KodPazar\Core\Roles($db))->grants($t,(int)$current['id']);if($grants!==null)$current['permissions']=$grants;
                     \KodPazar\Core\Permissions::enforce($current,$route,true);

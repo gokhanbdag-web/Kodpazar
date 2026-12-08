@@ -15,9 +15,9 @@ final class StaffPasswordReset
         $this->db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);
         if((int)$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket])['attempts']>5)throw new HttpError(429,'Çok fazla doğrulama denemesi.');
         $this->db->transaction(function()use($actor,$staff,$tenant,$current,$code,$next,$bucket){
-            $owner=$this->db->one("SELECT password_hash FROM users WHERE tenant_id=? AND id=? AND role='owner' AND active=1 FOR UPDATE",[$tenant,$actor['id']]);
-            if(!$owner||!password_verify($current,$owner['password_hash'])||!(new Mfa($this->db,$this->key))->verify((int)$actor['id'],$code))throw new HttpError(403,'Yönetici doğrulaması başarısız.');
-            $target=$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$staff]);
+            $owner=$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='owner' AND active=1 FOR UPDATE",[$tenant,$actor['id']]);
+            if(!$owner||!password_verify($current,(new AccountCredentials($this->db))->hash((int)$actor['id']))||!(new Mfa($this->db,$this->key))->verify((int)$actor['id'],$code))throw new HttpError(403,'Yönetici doğrulaması başarısız.');
+            $target=$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$staff]);
             if(!$target)throw new HttpError(404,'Personel bulunamadı.');
             (new AccountCredentials($this->db))->set($staff,password_hash($next,PASSWORD_DEFAULT));
             (new SessionStore($this->db))->revokeAll($staff);

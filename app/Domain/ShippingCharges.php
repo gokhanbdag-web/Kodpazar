@@ -43,7 +43,7 @@ final class ShippingCharges
         if(!isset(self::TABLES[$kind],self::REASONS[$reason])||!in_array($action,['correct','void'],true)||$id<1||$expected<0)throw new \InvalidArgumentException('Geçersiz maliyet revizyonu.');
         $this->db->transaction(function()use($actor,$tenant,$module,$connection,$kind,$id,$expected,$action,$reason,$input){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
-            if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND active=1 AND role='owner'",[$tenant,$actor['id']]))throw new HttpError(403,'Yalnız etkin firma sahibi düzeltme yapabilir.');
+            if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND active=1 AND role='owner'",[$tenant,$actor['id']]))throw new HttpError(403,'Yalnız etkin firma sahibi düzeltme yapabilir.');
             if(!in_array($connection,array_map('intval',array_column($this->accounts($tenant,$module),'id')),true))throw new HttpError(404,'Etkin kargo bağlantısı bulunamadı.');
             $key=[$tenant,$connection,$kind,$id];
             $initial=$this->db->one('SELECT * FROM shipping_charge_records WHERE tenant_id=? AND connection_id=? AND record_kind=? AND record_id=? FOR UPDATE',$key);

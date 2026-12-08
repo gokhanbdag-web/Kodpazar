@@ -16,7 +16,7 @@ final class ReturnInvoiceRevisions
         $this->db->transaction(function()use($tenant,$return,$actor,$expected,$action,$reason,$input){
             $row=$this->db->one('SELECT id,order_id FROM order_returns WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$return]);
             if(!$row)throw new HttpError(404,'Doğrulanmış iade bulunamadı.');
-            $user=$this->db->one("SELECT id,role FROM users WHERE tenant_id=? AND id=? AND active=1 AND role IN ('owner','staff')",[$tenant,$actor]);
+            $user=$this->db->one("SELECT id,role FROM account_identities WHERE tenant_id=? AND id=? AND active=1 AND role IN ('owner','staff')",[$tenant,$actor]);
             if(!$user)throw new HttpError(403,'Referans düzeltme yetkisi yok.');
             if($user['role']==='staff'){
                 $user['permissions']=(new \KodPazar\Core\Roles($this->db))->grants($tenant,$actor)??[];

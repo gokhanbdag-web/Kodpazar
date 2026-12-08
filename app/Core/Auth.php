@@ -6,7 +6,7 @@ final class Auth {
     public function __construct(Database $db) {$this->db=$db;}
     public function user(): ?array {
         $id=(int)($_SESSION['uid']??0); if(!$id) return null;
-        $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND ((u.role=\'platform_admin\' AND u.tenant_id IS NULL) OR (u.role IN (\'owner\',\'staff\') AND t.active=1))',[$id]);
+        $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM account_identities u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.id=? AND u.active=1 AND ((u.role=\'platform_admin\' AND u.tenant_id IS NULL) OR (u.role IN (\'owner\',\'staff\') AND t.active=1))',[$id]);
         if(!$user||($_SESSION['account_role']??null)!==$user['role']||!hash_equals(hash('sha256',(new AccountCredentials($this->db))->hash($id)),(string)($_SESSION['credential_stamp']??''))){unset($_SESSION['uid'],$_SESSION['credential_stamp'],$_SESSION['session_token']);return null;}
         if(!(new SessionStore($this->db))->active($id,(string)($_SESSION['session_token']??''),(string)$_SESSION['credential_stamp'])){
             unset($_SESSION['uid'],$_SESSION['credential_stamp'],$_SESSION['session_token']);
@@ -35,7 +35,7 @@ final class Auth {
         $ipLimit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$ipBucket]);
         if ((int)$ipLimit['attempts'] > 100) throw new HttpError(429,'Çok fazla giriş denemesi.');
         $limit=$this->db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket]); if((int)$limit['attempts']>10) throw new HttpError(429,'Çok fazla giriş denemesi.');
-        $user=$this->db->one('SELECT u.* FROM users u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role=? AND u.active=1 AND ((u.role=\'platform_admin\' AND u.tenant_id IS NULL) OR (u.role IN (\'owner\',\'staff\') AND t.active=1))',[$email,$role]);
+        $user=$this->db->one('SELECT u.id,u.tenant_id,u.email,u.role FROM account_identities u LEFT JOIN tenants t ON t.id=u.tenant_id WHERE u.email=? AND u.role=? AND u.active=1 AND ((u.role=\'platform_admin\' AND u.tenant_id IS NULL) OR (u.role IN (\'owner\',\'staff\') AND t.active=1))',[$email,$role]);
         if(!$user)return false;
         $hash=(new AccountCredentials($this->db))->hash((int)$user['id']);
         if(!password_verify($password,$hash))return false;

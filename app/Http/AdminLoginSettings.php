@@ -19,7 +19,7 @@ final class AdminLoginSettings
             $bucket=hash('sha256','admin-login-change|'.$user['id']);
             $db->execute('INSERT INTO login_attempts(bucket,attempts,expires_at) VALUES(?,1,DATE_ADD(NOW(),INTERVAL 15 MINUTE)) ON DUPLICATE KEY UPDATE attempts=IF(expires_at<NOW(),1,attempts+1),expires_at=IF(expires_at<NOW(),DATE_ADD(NOW(),INTERVAL 15 MINUTE),expires_at)',[$bucket]);
             if((int)$db->one('SELECT attempts FROM login_attempts WHERE bucket=?',[$bucket])['attempts']>5)throw new HttpError(429,'Çok fazla doğrulama denemesi.');
-            $row=$db->one("SELECT password_hash FROM users WHERE id=? AND role='platform_admin' AND active=1",[$user['id']]);
+            $row=$db->one("SELECT id FROM account_identities WHERE id=? AND role='platform_admin' AND active=1",[$user['id']]);
             if(!$row||!password_verify((string)($_POST['password']??''),(new \KodPazar\Core\AccountCredentials($db))->hash((int)$user['id']))||!$mfa->verify((int)$user['id'],(string)($_POST['mfa_code']??'')))throw new HttpError(403,'Yönetici doğrulaması başarısız.');
             $current['admin_login_path']=$path;Config::write($current);
             Audit::record($db,$user,'platform.admin_login_path_changed');

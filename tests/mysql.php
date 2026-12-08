@@ -32,7 +32,7 @@ if($mode==='saas'){
     check($registration->rows()[0]['verified_at']!==null,'registration email verified');
     $registration->approve($request);
     $registration->approve($request);
-    $signup=$db->one("SELECT tenant_id,password_hash FROM users WHERE email='signup@example.invalid'");
+    $signup=$db->one("SELECT i.tenant_id,u.password_hash FROM account_identities i JOIN users u ON u.user_id=i.id WHERE i.email='signup@example.invalid'");
     check(password_verify('SignupPassword123!',$signup['password_hash']),'approved registration retains original credential');
     check($db->one('SELECT status FROM subscriptions WHERE tenant_id=?',[$signup['tenant_id']])['status']==='trial','approved registration creates trial');
     $billing=new \KodPazar\Domain\SubscriptionBilling($db);
@@ -85,7 +85,7 @@ check((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE operation IN ('sync_price
 $db->execute("UPDATE jobs SET status='running',claimed_at=DATE_SUB(NOW(),INTERVAL 2 HOUR) WHERE id=(SELECT MIN(id) FROM (SELECT id FROM jobs) AS j)");
 check($worker->recoverStale()===1,'stale job requires reconciliation');
 check((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE status='review'")['n']===1,'stale mutation not blindly retried');
-$userId=(int)$db->one('SELECT id FROM users WHERE email=?',['owner@example.invalid'])['id'];
+$userId=(int)$db->one('SELECT id FROM account_identities WHERE email=?',['owner@example.invalid'])['id'];
 (new \KodPazar\Core\Password($db))->change($userId,'TestPassword123!','ChangedPassword123!');
 check(password_verify('ChangedPassword123!',(new \KodPazar\Core\AccountCredentials($db))->hash($userId)),'password changed');
 
@@ -94,8 +94,8 @@ check($migrations->pending()===[]&&$migrations->apply()===[],'migration recorded
 $accountCredentials=new \KodPazar\Core\AccountCredentials($db);
 $accountCredentials->createStaff(1,'staff@example.invalid','ExamplePassword123!');
 $accountCredentials->createStaff(2,'other@example.invalid','ExamplePassword123!');
-$staff=(int)$db->one("SELECT id FROM users WHERE email='staff@example.invalid'")['id'];
-$other=(int)$db->one("SELECT id FROM users WHERE email='other@example.invalid'")['id'];
+$staff=(int)$db->one("SELECT id FROM account_identities WHERE email='staff@example.invalid'")['id'];
+$other=(int)$db->one("SELECT id FROM account_identities WHERE email='other@example.invalid'")['id'];
 $roles=new \KodPazar\Core\Roles($db);
 $role=$roles->save(1,0,'Order viewer',['orders.read']);
 $roles->assign(1,$staff,$role);
@@ -124,8 +124,8 @@ $foreignRole=$roles->save(2,0,'Other role',['catalog.read']);
 try{$roles->assign(1,$staff,$foreignRole);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'cross-tenant role assignment rejected');
 $resourceScope=new \KodPazar\Core\StaffResourceScope($db,$registry);
-$resourceOwner=$db->one("SELECT id,tenant_id,role FROM users WHERE tenant_id=1 AND role='owner' AND active=1 LIMIT 1");
-if(!$resourceOwner){$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'resource-owner@example.invalid',?,'owner')",[password_hash('FixtureResourcePassword123!',PASSWORD_DEFAULT)]);$resourceOwner=['id'=>$db->id(),'tenant_id'=>1,'role'=>'owner'];}
+$resourceOwner=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE tenant_id=1 AND role='owner' AND active=1 LIMIT 1");
+if(!$resourceOwner){$resourceOwnerId=$accountCredentials->createOwner(1,'resource-owner@example.invalid','FixtureResourcePassword123!');$resourceOwner=['id'=>$resourceOwnerId,'tenant_id'=>1,'role'=>'owner'];}
 $resourceScope->save($resourceOwner,$staff,'warehouse',[1],['adjust','transfer']);
 $scopedStaff=$resourceScope->apply(['id'=>$staff,'tenant_id'=>1,'role'=>'staff','permissions'=>['inventory.read','inventory.write','orders.read','reports.read']]);
 check(\KodPazar\Core\Permissions::allows($scopedStaff,'inventory',true)&&!\KodPazar\Core\Permissions::allows($scopedStaff,'orders')&&!\KodPazar\Core\Permissions::allows($scopedStaff,'warehouses',true),'resource scope restricts routes and warehouse administration');
@@ -316,7 +316,7 @@ $oldSession=(new \KodPazar\Core\SessionStore($db))->issue($staff,$oldStamp,'Cred
 $_SESSION=['uid'=>$staff,'account_role'=>'staff','credential_stamp'=>$oldStamp,'session_token'=>$oldSession];
 check((new \KodPazar\Core\Auth($db))->user()!==null,'credential-bound session accepted');
 check($db->one('SELECT id FROM personnel_sessions WHERE user_id=?',[$staff])!==null&&$db->one('SELECT id FROM user_sessions WHERE user_id=?',[$staff])===null,'staff sessions physically isolated');
-check($db->one('SELECT password_hash FROM users WHERE id=?',[$staff])['password_hash']===''&&$accountCredentials->hash($staff)!=='','staff password removed from common identity row');
+check($db->one("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='account_identities' AND COLUMN_NAME='password_hash'")===null&&$db->one('SELECT user_id FROM users WHERE user_id=?',[$staff])===null&&$accountCredentials->hash($staff)!=='','staff credential exists only in personnel account table');
 $_SESSION['account_role']='owner';
 check((new \KodPazar\Core\Auth($db))->user()===null,'wrong account role cannot use staff token');
 $_SESSION=['uid'=>$staff,'account_role'=>'staff','credential_stamp'=>$oldStamp,'session_token'=>$oldSession];
@@ -326,7 +326,7 @@ check((new \KodPazar\Core\Auth($db))->user()===null,'password recovery invalidat
 $reset=new \KodPazar\Core\PasswordReset($db);
 $code=$reset->issue('staff@example.invalid','reset-fixture');
 check(is_string($code)&&strlen($code)===64,'email recovery issues random code');
-check($db->one('SELECT token_hash FROM password_resets WHERE user_id=?',[$staff])['token_hash']===hash('sha256',$code),'recovery token stored as hash');
+check($db->one('SELECT token_hash FROM personnel_password_resets WHERE user_id=?',[$staff])['token_hash']===hash('sha256',$code),'recovery token stored as hash');
 $reset->consume('staff@example.invalid',$code,'EmailResetPassword123!','reset-fixture');
 try{$reset->consume('staff@example.invalid',$code,'ReusedPassword123!','reset-fixture');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'recovery token cannot be reused');
@@ -347,8 +347,8 @@ $registry->toggle(1,'shipping-fixture',true);
 $settings->toggle(1,'fixture-module',(int)$targets[1],false);
 $registry->addConnection(1,'shipping-fixture','Shipping',[]);
 $shipAccount=(int)$registry->connections(1,'shipping')[0]['id'];
-$tariffActor=$db->one("SELECT id,tenant_id,role FROM users WHERE tenant_id=1 AND role='owner' LIMIT 1");
-if(!$tariffActor){$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tariff-owner@example.invalid',?,'owner')",[password_hash('TariffOwnerPassword123!',PASSWORD_DEFAULT)]);$tariffActor=$db->one("SELECT id,tenant_id,role FROM users WHERE email='tariff-owner@example.invalid'");}
+$tariffActor=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE tenant_id=1 AND role='owner' LIMIT 1");
+if(!$tariffActor){$accountCredentials->createOwner(1,'tariff-owner@example.invalid','TariffOwnerPassword123!');$tariffActor=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE email='tariff-owner@example.invalid'");}
 $tariffs=new \KodPazar\Domain\ShippingTariffs($db,$registry);
 $tariffs->change($tariffActor,'shipping-fixture',$shipAccount,'3','60');
 $tariffs->change($tariffActor,'shipping-fixture',$shipAccount,'5','85.50');
@@ -613,15 +613,15 @@ check(count($pages->page(1,'fixture-module','lookup')['actions'])===1,'manifest 
 try{$pages->page(2,'fixture-module','lookup');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'module page tenant authorization');
 $pageAccess=new \KodPazar\Core\StaffModulePages($db,$registry);
-$pageActor=$db->one("SELECT id,tenant_id,role FROM users WHERE tenant_id=1 AND role='owner' LIMIT 1");
-if(!$pageActor){$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'page-owner@example.invalid',?,'owner')",[password_hash('PageOwnerPassword123!',PASSWORD_DEFAULT)]);$pageActor=$db->one("SELECT id,tenant_id,role FROM users WHERE email='page-owner@example.invalid'");}
+$pageActor=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE tenant_id=1 AND role='owner' LIMIT 1");
+if(!$pageActor){$accountCredentials->createOwner(1,'page-owner@example.invalid','PageOwnerPassword123!');$pageActor=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE email='page-owner@example.invalid'");}
 $pageAccess->save($pageActor,$staff,'fixture-module','read');
 $pageUser=['role'=>'staff','module_pages'=>$pageAccess->grants(1,$staff)];
 check(\KodPazar\Core\Permissions::allows($pageUser,'module-page:fixture-module:lookup')&&!\KodPazar\Core\Permissions::allows($pageUser,'module-page:fixture-module:lookup',true),'staff read-only page access');
 $pageAccess->save($pageActor,$staff,'fixture-module','execute');
 $pageUser['module_pages']=$pageAccess->grants(1,$staff);
 check(\KodPazar\Core\Permissions::allows($pageUser,'module-page:fixture-module:lookup',true)&&!\KodPazar\Core\Permissions::allows($pageUser,'integration:fixture-module',true),'page execution does not grant credentials access');
-$foreignStaff=(int)$db->one("SELECT id FROM users WHERE email='other@example.invalid'")['id'];
+$foreignStaff=(int)$db->one("SELECT id FROM account_identities WHERE email='other@example.invalid'")['id'];
 try{$pageAccess->save($pageActor,$foreignStaff,'fixture-module','read');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
 check($denied,'foreign staff grant rejected');
 $pageScope=new \KodPazar\Core\ModulePageScope($db,$registry);
@@ -844,7 +844,7 @@ $av=(int)$db->one('SELECT id FROM variants WHERE tenant_id=2 AND product_id=? OR
 $specs->cost(2,$av,'4.50');
 $warehouses=new \KodPazar\Domain\WarehouseOperations($db);
 $warehouses->save(2,3,['name'=>'Other','city'=>'Izmir','priority'=>'1']);
-$warehouseActor=(int)$db->one("SELECT id FROM users WHERE tenant_id=2 AND email='other@example.invalid'")['id'];
+$warehouseActor=(int)$db->one("SELECT id FROM account_identities WHERE tenant_id=2 AND email='other@example.invalid'")['id'];
 $countBefore=(string)($db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']??0);
 $countAuditBefore=count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']));
 $warehouses->countStock(2,$av,3,8,$warehouseActor);
@@ -891,7 +891,7 @@ $orderOps->note(2,$allocatedOrder,$opsUser,'Packing note');
 $orderStageAudits=\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_stage']);
 check(count($orderStageAudits)===1&&(int)$orderStageAudits[0]['entity_id']===$allocatedOrder&&auditPair(json_decode($orderStageAudits[0]['changes'],true)['stage'],'new','preparing'),'order stage field audit');
 $orderOps->stage(2,$allocatedOrder,$opsUser,'preparing');
-$outsideActor=(int)$db->one('SELECT id FROM users WHERE tenant_id=1 ORDER BY id LIMIT 1')['id'];
+$outsideActor=(int)$db->one('SELECT id FROM account_identities WHERE tenant_id=1 ORDER BY id LIMIT 1')['id'];
 try{$orderOps->stage(2,$allocatedOrder,$outsideActor,'packed');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=true;}
 check($denied&&$orderOps->detail(2,$allocatedOrder)['order']['stage']==='preparing','foreign actor cannot change order stage');
 check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_stage']))===1,'repeat and rejected stage do not create audit');
@@ -1081,8 +1081,8 @@ check($sessionStore->active($mfaUser,$sessionToken,$stamp),'foreign user cannot 
 $sessionStore->revoke($mfaUser,(int)$sessionRows[0]['id']);
 check(!$sessionStore->active($mfaUser,$sessionToken,$stamp),'revoked session rejected');
 $resetOwnerPassword='OwnerResetFixture123!';
-$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(2,'reset-owner@example.invalid',?,'owner')",[password_hash($resetOwnerPassword,PASSWORD_DEFAULT)]);
-$resetActor=['id'=>$db->id(),'tenant_id'=>2,'role'=>'owner'];
+$resetOwnerId=$accountCredentials->createOwner(2,'reset-owner@example.invalid',$resetOwnerPassword);
+$resetActor=['id'=>$resetOwnerId,'tenant_id'=>2,'role'=>'owner'];
 $resetSecret=\KodPazar\Core\Totp::generate();
 $mfa->enable($mfaUser,$mfaPassword,$resetSecret,\KodPazar\Core\Totp::code($resetSecret,intdiv(time(),30)));
 $resetStamp=hash('sha256',$accountCredentials->hash($mfaUser));
@@ -1146,7 +1146,9 @@ $discLine=$db->one('SELECT discount FROM order_line_adjustments WHERE item_id=?'
 check(\KodPazar\Domain\Money::minor($db->one('SELECT refund_amount FROM order_returns WHERE id=?',[$discRefund])['refund_amount'])===1000-\KodPazar\Domain\Money::minor($discLine['discount']),'refund ceiling includes allocated discount');
 $vatReport=(new \KodPazar\Domain\FinanceBreakdown($db,$registry))->vat(2,'2000-01-01','2099-01-01');
 check(count($vatReport)>0&&isset($vatReport[0]['net_vat']),'VAT report groups historical rates');
-$noticeActor=['id'=>$mfaUser,'tenant_id'=>2,'role'=>'staff'];
+$noticeRole=$roles->save(2,0,'Stock notifications',['inventory.read']);
+$roles->assign(2,$mfaUser,$noticeRole);
+$noticeActor=['id'=>$mfaUser,'tenant_id'=>2,'role'=>'staff','permissions'=>['inventory.read']];
 $prefs=new \KodPazar\Domain\NotificationPreferences($db);
 $prefs->save(2,$noticeActor,['stock.low'],['stock.low']);
 $db->transaction(fn()=>(new \KodPazar\Domain\Events($db))->emit(2,'stock.low',['variant_id'=>$av,'available'=>1,'minimum'=>2]));
@@ -1160,7 +1162,7 @@ if($mode==='saas'){
     $reminders=new \KodPazar\Domain\SubscriptionReminders($db);
     check($reminders->tick()>=1&&$reminders->tick()===0,'subscription expiry reminder idempotent');
 }
-$customerAuditActor=(int)$db->one("SELECT id FROM users WHERE tenant_id=2 AND email='other@example.invalid'")['id'];
+$customerAuditActor=(int)$db->one("SELECT id FROM account_identities WHERE tenant_id=2 AND email='other@example.invalid'")['id'];
 $customerBook=new \KodPazar\Domain\CustomerBook($db);
 $customer=$customerBook->save(2,0,['customer_name'=>'Fixture customer','customer_email'=>'customer@example.invalid']);
 $address=$customerBook->address(2,$customer,0,['label'=>'Office','billing_address'=>'Old billing','shipping_address'=>'Old delivery']);
@@ -1331,7 +1333,7 @@ if($mode==='saas'){
 
 $auditCategories=new \KodPazar\Domain\Categories($db);
 $auditCategory=$auditCategories->save(1,null,'Audit old category',null);
-$auditActor=(int)$db->one('SELECT id FROM users WHERE tenant_id=1 ORDER BY id LIMIT 1')['id'];
+$auditActor=(int)$db->one('SELECT id FROM account_identities WHERE tenant_id=1 ORDER BY id LIMIT 1')['id'];
 $auditCategories->save(1,$auditCategory,'Audit new category',null,$auditActor);
 $auditRows=\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.category']);
 $categoryDiff=json_decode($auditRows[0]['changes'],true)['name'];
@@ -1402,7 +1404,7 @@ if(getenv('KP_BROWSER_FIXTURE')==='1'){
         $adminSecret=\KodPazar\Core\Totp::generate();
         $codes=(new \KodPazar\Core\Mfa($db,$config['key']))->enable($userId,'ChangedPassword123!',$adminSecret,\KodPazar\Core\Totp::code($adminSecret,intdiv(time(),30)));
         file_put_contents($storage.'/admin-browser-code',$codes[0],LOCK_EX);chmod($storage.'/admin-browser-code',0600);
-        $db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'tenant@example.invalid',?,'owner')",[password_hash('BrowserPassword123!',PASSWORD_DEFAULT)]);
+        $accountCredentials->createOwner(1,'tenant@example.invalid','BrowserPassword123!');
         // The HTTP catalog fixture needs room for creation and the duplicate-SKU conflict after limit tests.
         $db->execute('UPDATE plans SET product_limit=product_limit+2 WHERE id=(SELECT plan_id FROM subscriptions WHERE tenant_id=1)');
     }

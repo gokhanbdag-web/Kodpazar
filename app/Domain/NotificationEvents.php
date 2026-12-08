@@ -14,7 +14,7 @@ final class NotificationEvents
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Notification requires transaction.');
         $this->db->execute('INSERT INTO domain_events(tenant_id,event_type,payload) VALUES(?,?,?)',[$tenant,$type,$payload]);
         $id=$this->db->id();
-        $this->db->execute('INSERT IGNORE INTO notification_deliveries(event_id,user_id) SELECT ?,u.id FROM users u JOIN notification_preferences p ON p.user_id=u.id AND p.event_type=? AND p.email=1 WHERE u.tenant_id=? AND u.active=1',[$id,$type,$tenant]);
+        $this->db->execute('INSERT IGNORE INTO notification_deliveries(event_id,user_id) SELECT ?,u.id FROM account_identities u JOIN notification_preferences p ON p.user_id=u.id AND p.event_type=? AND p.email=1 WHERE u.tenant_id=? AND u.active=1',[$id,$type,$tenant]);
         return $id;
     }
 

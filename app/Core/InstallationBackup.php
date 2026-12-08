@@ -26,7 +26,7 @@ final class InstallationBackup
             if(file_exists($target))throw new \RuntimeException('Backup already exists.');
             $stage=self::stage();$plain=$stage.'/archive.zip';$zip=new \ZipArchive();
             if($zip->open($plain,\ZipArchive::CREATE|\ZipArchive::EXCL)!==true)throw new \RuntimeException('Cannot create backup ZIP.');
-            $zip->addFromString('installation.json',json_encode(['format'=>1,'mode'=>$config['mode'],'key'=>$config['key']],JSON_THROW_ON_ERROR));
+            $zip->addFromString('installation.json',json_encode(['format'=>1,'mode'=>$config['mode'],'key'=>$config['key'],'packages_enabled'=>$config['packages_enabled']??true,'admin_login_path'=>$config['admin_login_path']??'/admin/login'],JSON_THROW_ON_ERROR));
             (new BackupDatabase($db))->dump($zip,$stage);
             BackupFiles::add($zip,$root);
             if(!$zip->close())throw new \RuntimeException('Cannot finalize backup ZIP.');
@@ -65,6 +65,7 @@ final class InstallationBackup
             (new BackupDatabase($db))->restore($zip);
             BackupFiles::restore($zip,$root);
             $target['mode']=$meta['mode'];$target['key']=$meta['key'];
+            if(Mode::saas($target)){$target['packages_enabled']=(bool)($meta['packages_enabled']??true);$target['admin_login_path']=\KodPazar\Http\AdminLoginPath::validate($meta['admin_login_path']??'/admin/login');}
             if((new Migrations($db,$target['mode']))->pending())throw new \RuntimeException('Restore with the matching Core version before migration.');
             Config::write($target);
         }finally{

@@ -27,7 +27,7 @@ final class OrderOperations
         if(!$record)throw new HttpError(404,'Sipariş bulunamadı.');
         return ['order'=>$record,'details'=>$this->db->one('SELECT * FROM order_details WHERE tenant_id=? AND order_id=?',[$tenant,$order])??[],
             'items'=>$this->db->all('SELECT i.*,v.sku,w.name warehouse,d.vat_rate,d.vat_total,COALESCE(a.discount,0) discount,COALESCE(a.commission,0) allocated_commission,COALESCE(a.shipping_cost,0) allocated_shipping,COALESCE(a.other_cost,0) allocated_other FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id LEFT JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id LEFT JOIN order_line_adjustments a ON a.item_id=i.id AND a.tenant_id=i.tenant_id AND a.order_id=i.order_id LEFT JOIN warehouses w ON w.tenant_id=d.tenant_id AND w.id=d.warehouse_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.id',[$tenant,$order]),
-            'history'=>$this->db->all('SELECT h.*,u.email FROM order_history h LEFT JOIN users u ON u.tenant_id=h.tenant_id AND u.id=h.user_id WHERE h.tenant_id=? AND h.order_id=? ORDER BY h.id DESC LIMIT 200',[$tenant,$order])];
+            'history'=>$this->db->all('SELECT h.*,u.email FROM order_history h LEFT JOIN account_identities u ON u.tenant_id=h.tenant_id AND u.id=h.user_id WHERE h.tenant_id=? AND h.order_id=? ORDER BY h.id DESC LIMIT 200',[$tenant,$order])];
     }
 
     public function history(int $tenant,int $order,?int $user,string $event,string $body): void
@@ -52,7 +52,7 @@ final class OrderOperations
             $record=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]);
             if(!$record||$record['status']!=='paid')throw new HttpError(409,'Yalnız ödenmiş sipariş işlenebilir.');
             $current=$this->db->one('SELECT stage FROM order_operations WHERE tenant_id=? AND order_id=? FOR UPDATE',[$tenant,$order])['stage']??'new';
-            if(!$this->db->one('SELECT id FROM users WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
+            if(!$this->db->one('SELECT id FROM account_identities WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
             if($current===$next)return;
             $sequence=array_keys(self::STAGES);
             $position=array_search($current,$sequence,true);

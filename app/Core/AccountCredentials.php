@@ -9,7 +9,7 @@ final class AccountCredentials
 
     public function role(int $user): string
     {
-        $role=$this->db->one('SELECT role FROM users WHERE id=?',[$user])['role']??null;
+        $role=$this->db->one('SELECT role FROM account_identities WHERE id=?',[$user])['role']??null;
         if(!in_array($role,['owner','staff','platform_admin'],true))throw new HttpError(403,'Hesap bulunamadı.');
         return $role;
     }
@@ -17,7 +17,7 @@ final class AccountCredentials
     private function table(int $user): array
     {
         return match($this->role($user)){
-            'owner'=>['users','id'],
+            'owner'=>['users','user_id'],
             'staff'=>['personnel_users','user_id'],
             'platform_admin'=>['platform_admins','user_id'],
         };
@@ -39,10 +39,27 @@ final class AccountCredentials
 
     public function createStaff(int $tenant,string $email,string $password,bool $active=true): int
     {
-        return $this->db->transaction(function()use($tenant,$email,$password,$active){
-            $this->db->execute("INSERT INTO users(tenant_id,email,password_hash,role,active) VALUES(?,?,'','staff',?)",[$tenant,$email,(int)$active]);
+        return $this->create($tenant,$email,password_hash($password,PASSWORD_DEFAULT),'staff',$active);
+    }
+
+    public function createOwner(int $tenant,string $email,string $password): int
+    {
+        return $this->createOwnerHash($tenant,$email,password_hash($password,PASSWORD_DEFAULT));
+    }
+
+    public function createOwnerHash(int $tenant,string $email,string $hash): int
+    {
+        return $this->create($tenant,$email,$hash,'owner',true);
+    }
+
+    private function create(int $tenant,string $email,string $hash,string $role,bool $active): int
+    {
+        if(!in_array($role,['owner','staff'],true)||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($email)>190||$hash==='')throw new \InvalidArgumentException('Invalid account.');
+        return $this->db->transaction(function()use($tenant,$email,$hash,$role,$active){
+            $this->db->execute('INSERT INTO account_identities(tenant_id,email,role,active) VALUES(?,?,?,?)',[$tenant,$email,$role,(int)$active]);
             $id=$this->db->id();
-            $this->db->execute('INSERT INTO personnel_users(user_id,password_hash) VALUES(?,?)',[$id,password_hash($password,PASSWORD_DEFAULT)]);
+            $table=$role==='owner'?'users':'personnel_users';
+            $this->db->execute("INSERT INTO $table(user_id,password_hash) VALUES(?,?)",[$id,$hash]);
             return $id;
         });
     }
@@ -55,6 +72,7 @@ final class AccountCredentials
             'sessions'=>$prefix===''?'user_sessions':$prefix.'sessions',
             'mfa'=>$prefix===''?'user_mfa':$prefix.'mfa',
             'recovery'=>$prefix===''?'mfa_recovery_codes':$prefix.'recovery_codes',
+            'reset'=>$role==='staff'?'personnel_password_resets':'password_resets',
             default=>throw new \LogicException('Unknown security store.'),
         };
     }

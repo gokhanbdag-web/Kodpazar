@@ -44,7 +44,7 @@ final class Roles
     public function assign(int $tenant, int $user, int $role, ?int $actor=null): void
     {
         $this->db->transaction(function()use($tenant,$user,$role,$actor){
-            if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$user])) throw new HttpError(404,'Personel bulunamadı.');
+            if(!$this->db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$user])) throw new HttpError(404,'Personel bulunamadı.');
             $previous=$this->db->one('SELECT role_id FROM staff_roles WHERE tenant_id=? AND user_id=? FOR UPDATE',[$tenant,$user]);
             $before=['role_id'=>(int)($previous['role_id']??0)];
             if($role===0){
@@ -60,7 +60,7 @@ final class Roles
 
     public function grants(int $tenant, int $user): ?array
     {
-        $role=$this->db->one('SELECT sr.role_id FROM staff_roles sr JOIN users u ON u.id=sr.user_id AND u.tenant_id=sr.tenant_id WHERE sr.tenant_id=? AND sr.user_id=?',[$tenant,$user]);
+        $role=$this->db->one('SELECT sr.role_id FROM staff_roles sr JOIN account_identities u ON u.id=sr.user_id AND u.tenant_id=sr.tenant_id WHERE sr.tenant_id=? AND sr.user_id=?',[$tenant,$user]);
         if(!$role) return null;
         return array_column($this->db->all('SELECT permission FROM role_permissions WHERE tenant_id=? AND role_id=?',[$tenant,$role['role_id']]),'permission');
     }

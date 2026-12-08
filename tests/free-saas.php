@@ -25,7 +25,7 @@ check($registration->enabled(),'free registration without plan');
 $token=$registration->request('Free firm','free@example.invalid','FreePassword123!','127.0.0.1');
 $registration->verify('free@example.invalid',$token,'FreePassword123!','127.0.0.1');
 $registration->approve((int)$registration->rows()[0]['id']);
-$user=$db->one("SELECT * FROM users WHERE email='free@example.invalid'");
+$user=$db->one("SELECT * FROM account_identities WHERE email='free@example.invalid'");
 $tenant=(int)$user['tenant_id'];
 check($tenant>0&&!$db->one('SELECT * FROM subscriptions WHERE tenant_id=?',[$tenant]),'approved free membership has no subscription');
 $registration->configure(false,null,0);check(!$registration->enabled(),'registration may still be closed');
@@ -258,26 +258,45 @@ $db->transaction(function()use($scopedOrders,$tenant,$localScope,$auditWarehouse
 file_put_contents($storage.'/combined-browser-fixture',json_encode(['allowed'=>$allowedOrder,'hidden'=>$hiddenOrder,'allowedItem'=>$allowedItem,'hiddenItem'=>$hiddenItem,'product'=>$product,'warehouse'=>$auditWarehouse['id'],'return'=>$resolvedReturn]),LOCK_EX);
 file_put_contents($storage.'/free-browser-token',$api,LOCK_EX);chmod($storage.'/free-browser-token',0600);
 $invites=new \KodPazar\Core\StaffInvitations($db);
-$adminActor=$db->one("SELECT id,tenant_id,role FROM users WHERE role='platform_admin'");
+$adminActor=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE role='platform_admin'");
 $limits=new \KodPazar\Core\PersonnelLimits($db);
 $limits->save($adminActor,$tenant, '2');
 try{$invites->invite($user,'quota-blocked@example.invalid');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied,'free SaaS personnel quota enforced');
 $limits->save($adminActor,$tenant,'4');
 $inviteCode=$invites->invite($user,'invite-fixture@example.invalid');
-$inviteUser=$db->one("SELECT id,active,password_hash FROM users WHERE email='invite-fixture@example.invalid'");
-check(!(bool)$inviteUser['active']&&$inviteUser['password_hash']===''&&!str_contains(json_encode($db->one('SELECT * FROM staff_invitations WHERE user_id=?',[$inviteUser['id']])),$inviteCode),'pending invitation is inactive and hashed');
+$inviteUser=$db->one("SELECT id,active FROM account_identities WHERE email='invite-fixture@example.invalid'");
+check(!(bool)$inviteUser['active']&&$db->one('SELECT user_id FROM users WHERE user_id=?',[$inviteUser['id']])===null&&!str_contains(json_encode($db->one('SELECT * FROM staff_invitations WHERE user_id=?',[$inviteUser['id']])),$inviteCode),'pending invitation is inactive and hashed');
 $rotated=$invites->invite($user,'invite-fixture@example.invalid');
 try{$invites->activate('invite-fixture@example.invalid',$inviteCode,'InvitePassword123!','fixture');$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
 check($denied,'reissued invitation invalidates earlier token');
 $invites->activate('invite-fixture@example.invalid',$rotated,'InvitePassword123!','fixture');
-check(password_verify('InvitePassword123!',(new \KodPazar\Core\AccountCredentials($db))->hash((int)$inviteUser['id']))&&(bool)$db->one('SELECT active FROM users WHERE id=?',[$inviteUser['id']])['active'],'invitation activates isolated credential');
+check(password_verify('InvitePassword123!',(new \KodPazar\Core\AccountCredentials($db))->hash((int)$inviteUser['id']))&&(bool)$db->one('SELECT active FROM account_identities WHERE id=?',[$inviteUser['id']])['active'],'invitation activates isolated credential');
 try{$invites->activate('invite-fixture@example.invalid',$rotated,'InvitePassword123!','fixture');$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
 check($denied,'activation token cannot be reused');
 check(!\KodPazar\Core\Permissions::allows(['role'=>'staff'],'orders',true),'new staff denied by default');
 check((new \KodPazar\Core\PasswordReset($db))->issue('platform@example.invalid','fixture')===null,'public recovery excludes platform admin');
+// A second connection must wait for the tenant's quota lock; it cannot reserve a parallel slot.
+$competingDb=new Database($config);
+$competingDb->pdo->exec('SET SESSION innodb_lock_wait_timeout=1');
+$db->pdo->beginTransaction();
+try{
+    $db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+    try{(new \KodPazar\Core\StaffInvitations($competingDb))->invite($user,'browser-invite@example.invalid');$blocked=false;}
+    catch(PDOException $e){$blocked=(int)($e->errorInfo[1]??0)===1205;}
+    check($blocked,'parallel invite respects tenant quota lock');
+}finally{$db->pdo->rollBack();}
+$browserInvite=$invites->invite($user,'browser-invite@example.invalid');
+$browserInviteId=(int)$db->one("SELECT id FROM account_identities WHERE email='browser-invite@example.invalid'")['id'];
+$invites->revoke($user,$browserInviteId);
+try{$invites->activate('browser-invite@example.invalid',$browserInvite,'InvitePassword123!','fixture');$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+check($denied,'revoked invite cannot activate');
+$browserInvite=$invites->invite($user,'browser-invite@example.invalid');
+try{$invites->invite($user,'over-quota@example.invalid');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'pending accounts count against personnel quota');
 if(getenv('KP_BROWSER_FIXTURE')==='1'){
-    $adminId=(int)$db->one("SELECT id FROM users WHERE role='platform_admin'")['id'];
+    file_put_contents($storage.'/pending-browser-invite',$browserInvite,LOCK_EX);chmod($storage.'/pending-browser-invite',0600);
+    $adminId=(int)$db->one("SELECT id FROM account_identities WHERE role='platform_admin'")['id'];
     $adminSecret=\KodPazar\Core\Totp::generate();
     $codes=(new \KodPazar\Core\Mfa($db,$config['key']))->enable($adminId,'PlatformPassword123!',$adminSecret,\KodPazar\Core\Totp::code($adminSecret,intdiv(time(),30)));
     check($db->one('SELECT user_id FROM admin_mfa WHERE user_id=?',[$adminId])!==null&&$db->one('SELECT user_id FROM user_mfa WHERE user_id=?',[$adminId])===null,'platform MFA physically isolated');

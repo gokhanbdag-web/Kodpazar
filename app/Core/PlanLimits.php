@@ -6,7 +6,7 @@ final class PlanLimits
 {
     public const LABELS=['staff'=>'Personel','warehouses'=>'Depo','variants'=>'Varyasyon','api_tokens'=>'Etkin API anahtarı'];
     private const COUNTS=[
-        'staff'=>"SELECT COUNT(*) n FROM users WHERE tenant_id=? AND role='staff'",
+        'staff'=>"SELECT COUNT(*) n FROM account_identities WHERE tenant_id=? AND role='staff'",
         'warehouses'=>'SELECT COUNT(*) n FROM warehouses WHERE tenant_id=?',
         'variants'=>'SELECT COUNT(*) n FROM variants WHERE tenant_id=?',
         'api_tokens'=>'SELECT COUNT(*) n FROM api_tokens WHERE tenant_id=? AND revoked_at IS NULL',

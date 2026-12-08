@@ -14,7 +14,7 @@ final class JobAuthorization
         if(!$auth)return; // System jobs have no interactive principal.
         $tenant=(int)$job['tenant_id'];
         if((int)$auth['tenant_id']!==$tenant||$auth['module_id']!==$module||$auth['module_version']!==$manifest['version'])throw new HttpError(403,'Modül işlem yetkisi değişti.');
-        $user=$this->db->one("SELECT id,tenant_id,role FROM users WHERE tenant_id=? AND id=? AND active=1 AND role IN ('owner','staff')",[$tenant,$auth['actor_id']]);
+        $user=$this->db->one("SELECT id,tenant_id,role FROM account_identities WHERE tenant_id=? AND id=? AND active=1 AND role IN ('owner','staff')",[$tenant,$auth['actor_id']]);
         if(!$user)throw new HttpError(403,'İşlem kullanıcısı etkin değil.');
         $scope=null;
         if($user['role']==='staff'){

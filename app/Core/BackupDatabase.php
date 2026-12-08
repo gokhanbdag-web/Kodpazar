@@ -48,7 +48,7 @@ final class BackupDatabase
         if($this->db->all('SHOW FULL TABLES'))throw new \RuntimeException('Restore target database must be empty.');
         $raw=$zip->getFromName('schema.json');
         $tables=json_decode($raw===false?'':$raw,true,512,JSON_THROW_ON_ERROR);
-        if(!is_array($tables)||!isset($tables['schema_versions'],$tables['users'],$tables['tenants']))throw new \RuntimeException('Not a KodPazar database archive.');
+        if(!is_array($tables)||!isset($tables['schema_versions'],$tables['account_identities'],$tables['users'],$tables['tenants']))throw new \RuntimeException('Not a KodPazar database archive.');
         foreach($tables as $name=>$ddl){
             $quoted=self::name($name);
             if(!is_string($ddl)||!str_starts_with($ddl,'CREATE TABLE '.$quoted.' (')||!str_contains($ddl,'ENGINE=InnoDB')||$zip->locateName('rows/'.$name.'.jsonl')===false)throw new \RuntimeException('Invalid table archive.');

@@ -17,7 +17,7 @@ final class PersonnelLimits
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Personnel quota requires transaction.');
         if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(403,'Firma etkin değil.');
         if(Mode::saas(Config::read()??[])){
-            $count=(int)$this->db->one("SELECT COUNT(*) n FROM users WHERE tenant_id=? AND role='staff'",[$tenant])['n'];
+            $count=(int)$this->db->one("SELECT COUNT(*) n FROM account_identities WHERE tenant_id=? AND role='staff'",[$tenant])['n'];
             if($count >= $this->maximum($tenant))throw new HttpError(403,'Firma personel limiti doldu.');
         }
         (new PlanLimits($this->db))->enforce($tenant,'staff');

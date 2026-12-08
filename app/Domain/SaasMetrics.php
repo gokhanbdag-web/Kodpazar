@@ -54,7 +54,7 @@ final class SaasMetrics
             p.product_limit,p.connection_limit,
             (SELECT COUNT(*) FROM products x WHERE x.tenant_id=t.id) products,
             (SELECT COUNT(*) FROM connections x WHERE x.tenant_id=t.id AND x.active=1) connections,
-            (SELECT COUNT(*) FROM users x WHERE x.tenant_id=t.id AND x.role='staff') staff,
+            (SELECT COUNT(*) FROM account_identities x WHERE x.tenant_id=t.id AND x.role='staff') staff,
             (SELECT COUNT(*) FROM warehouses x WHERE x.tenant_id=t.id) warehouses,
             (SELECT COUNT(*) FROM variants x WHERE x.tenant_id=t.id) variants,
             (SELECT COUNT(*) FROM api_tokens x WHERE x.tenant_id=t.id AND x.revoked_at IS NULL) api_tokens,

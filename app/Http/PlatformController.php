@@ -34,7 +34,7 @@ final class PlatformController {
             if(($p['action']??'')==='staff-limit'){(new \KodPazar\Core\PersonnelLimits($this->db))->save($this->user,(int)$p['id'],(string)$p['maximum']);return;}
             if(($p['action']??'')==='toggle'){$this->db->execute('UPDATE tenants SET active=1-active WHERE id=?',[(int)$p['id']]);return;}
             $email=filter_var($p['email']??'',FILTER_VALIDATE_EMAIL);$password=(string)($p['password']??'');$name=trim((string)($p['name']??''));if(!$email||strlen($password)<12||strlen($password)>72||$name==='')throw new \InvalidArgumentException('Firma, e-posta ve 12–72 bayt parola gerekli.');
-            $this->db->transaction(function()use($name,$email,$password){$this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$name]);$id=$this->db->id();$this->db->execute('INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,?,?,\'owner\')',[$id,$email,password_hash($password,PASSWORD_DEFAULT)]);});return;
+            $this->db->transaction(function()use($name,$email,$password){$this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$name]);$id=$this->db->id();(new \KodPazar\Core\AccountCredentials($this->db))->createOwner($id,$email,$password);});return;
         }
         if($route==='plans'){
             if(($p['action']??'')==='annual-price'){(new \KodPazar\Domain\PlanTerms($this->db))->save((int)$p['plan_id'],(string)($p['annual_price']??''));return;}

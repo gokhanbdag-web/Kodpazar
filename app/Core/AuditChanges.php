@@ -97,7 +97,7 @@ final class AuditChanges
         $changes=self::diff($entity,$before,$after);
         if(!$changes)return;
         // Actor IDs are accepted only from trusted callers and must belong to the tenant.
-        if($user!==null&&!$db->one('SELECT id FROM users WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new \LogicException('Invalid audit actor.');
+        if($user!==null&&!$db->one('SELECT id FROM account_identities WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new \LogicException('Invalid audit actor.');
         $contextFields=['inventory_policy'=>['warehouse_id'],'stock_count'=>['warehouse_id'],'stock_adjustment'=>['warehouse_id'],'stock_transfer'=>['warehouse_id'],'stock_reservation'=>['warehouse_id'],'timed_reservation'=>['variant_id','warehouse_id'],'timed_reservation_expiry'=>['variant_id','warehouse_id'],'damage_quarantine'=>['warehouse_id'],'damage_recover'=>['warehouse_id'],'damage_writeoff'=>['warehouse_id'],'damage_sellable'=>['warehouse_id'],'return_request'=>['order_id','item_id'],'order_refund'=>['order_id','item_id'],'damage_return'=>['warehouse_id'],'return_restock'=>['warehouse_id'],'channel_price_rule'=>['connection_id'],'channel_stock_cap'=>['connection_id']];
         if(array_keys($context)!==($contextFields[$entity]??[]))throw new \LogicException('Invalid audit context.');
         $detail=(string)$id;

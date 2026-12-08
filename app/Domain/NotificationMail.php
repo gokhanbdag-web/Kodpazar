@@ -15,7 +15,7 @@ final class NotificationMail
         $count=0;
         foreach($this->db->all("SELECT id FROM notification_deliveries WHERE status='queued' AND available_at<=NOW() ORDER BY id LIMIT 100") as $candidate){
             $row=$this->db->transaction(function()use($candidate){
-                $row=$this->db->one("SELECT n.*,e.tenant_id,e.event_type,e.payload,u.email,u.role,u.active FROM notification_deliveries n JOIN domain_events e ON e.id=n.event_id JOIN users u ON u.id=n.user_id AND u.tenant_id=e.tenant_id JOIN tenants t ON t.id=e.tenant_id AND t.active=1 WHERE n.id=? AND n.status='queued' FOR UPDATE",[$candidate['id']]);
+                $row=$this->db->one("SELECT n.*,e.tenant_id,e.event_type,e.payload,u.email,u.role,u.active FROM notification_deliveries n JOIN domain_events e ON e.id=n.event_id JOIN account_identities u ON u.id=n.user_id AND u.tenant_id=e.tenant_id JOIN tenants t ON t.id=e.tenant_id AND t.active=1 WHERE n.id=? AND n.status='queued' FOR UPDATE",[$candidate['id']]);
                 if(!$row)return null;
                 $user=['id'=>$row['user_id'],'tenant_id'=>$row['tenant_id'],'role'=>$row['role']];
                 if($user['role']==='staff'){

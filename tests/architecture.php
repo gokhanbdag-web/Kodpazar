@@ -9,7 +9,9 @@ foreach($files as $file){
     $path=$file->getPathname();
     $lines=count(file($path));
     if($lines>300)throw new RuntimeException('PHP file exceeds 300 lines: '.$path);
-    $tokens=token_get_all(file_get_contents($path));
+    $source=file_get_contents($path);
+    if(!in_array($file->getBasename(),['Installer.php','AccountIdentityMigration.php','AccountCredentials.php','BackupDatabase.php'],true)&&preg_match('/\\b(?:FROM|JOIN|INTO|UPDATE)\\s+users\\b/i',$source))throw new RuntimeException('Legacy shared account query: '.$path);
+    $tokens=token_get_all($source);
     $names=[];
     foreach($tokens as $index=>$token){
         if(!is_array($token)||!in_array($token[0],[T_CLASS,T_INTERFACE,T_TRAIT],true))continue;

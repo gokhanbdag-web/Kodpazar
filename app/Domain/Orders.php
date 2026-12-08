@@ -120,6 +120,6 @@ final class Orders
     }
     private function requireActor(int $tenant,?int $user): void
     {
-        if($user!==null&&!$this->db->one('SELECT id FROM users WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
+        if($user!==null&&!$this->db->one('SELECT id FROM account_identities WHERE tenant_id=? AND id=?',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
     }
 }
