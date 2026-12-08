@@ -9,7 +9,7 @@ final class InventoryController extends TenantContext
         $t=$this->tenant;$db=$this->db;
         $scope=$this->user['resource_scope']??null;
         if($scope!==null){
-            if($scope['mode']!=='warehouse')throw new HttpError(403,'Depo yetkisi yok.');
+            if(!in_array($scope['mode'],['warehouse','combined'],true))throw new HttpError(403,'Depo yetkisi yok.');
             $ids=$scope['ids'];$filter=static fn(array $rows,string $field='warehouse_id')=>\KodPazar\Core\StaffResourceScope::filter($rows,$ids,$field);
             if($route==='warehouses'){$this->render('warehouses',['title'=>'Yetkili depolar','rows'=>$filter((new \KodPazar\Domain\WarehouseOperations($db))->rows($t),'id')]);return;}
             if($route==='inventory'){

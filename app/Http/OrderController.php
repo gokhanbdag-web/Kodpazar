@@ -7,6 +7,13 @@ final class OrderController extends TenantContext
     public function read(string $route): void
     {
         $t=$this->tenant;$db=$this->db;
+        $scope=$this->user['resource_scope']??null;
+        if($scope!==null){
+            $service=new \KodPazar\Domain\ScopedOrders($db);
+            if($route==='orders'){$this->render('orders_scoped',['title'=>'Yetkili siparişler','rows'=>$service->search($t,$scope,$_GET)]);return;}
+            if($route==='order-detail'){$id=(int)($_GET['id']??0);$service->requireOrder($t,$scope,$id);$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,$id));return;}
+            throw new HttpError(403,'Sipariş kapsamı dışında.');
+        }
         switch($route){
             case 'order-detail':$this->render('order_detail',['title'=>'Sipariş detayı']+(new \KodPazar\Domain\OrderOperations($db))->detail($t,(int)($_GET['id']??0)));return;
             case 'returns':$this->render('returns',['title'=>'İade talepleri','rows'=>(new \KodPazar\Domain\ReturnRequests($db))->rows($t),'lines'=>(new \KodPazar\Domain\OrderReturns($db))->lines($t)]);return;
@@ -18,6 +25,11 @@ final class OrderController extends TenantContext
     public function mutate(string $route): array
     {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if(isset($this->user['resource_scope'])){
+            $scope=$this->user['resource_scope'];$service=new \KodPazar\Domain\ScopedOrders($db);
+            if(($route==='order-detail'&&in_array($action,['stage','note'],true))||($route==='orders'&&in_array($action,['pay','cancel'],true))){$service->requireOrder($t,$scope,(int)($p['id']??0));}
+            else throw new HttpError(403,'Kapsamlı sipariş işlemi desteklenmiyor.');
+        }
         if($route==='order-detail'){
             $id=(int)$p['id'];$ops=new \KodPazar\Domain\OrderOperations($db);
             if($action==='note')$ops->note($t,$id,(int)$this->user['id'],(string)$p['body']);

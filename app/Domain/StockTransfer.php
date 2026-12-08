@@ -31,10 +31,12 @@ final class StockTransfer
         });
     }
 
-    public function export(int $tenant): void
+    public function export(int $tenant,?array $warehouses=null): void
     {
         $rows=[['sku','warehouse_id','quantity']];
-        foreach($this->db->all('SELECT v.sku,i.warehouse_id,i.quantity FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? ORDER BY v.sku,i.warehouse_id LIMIT 10001',[$tenant]) as $r)$rows[]=[$r['sku'],(int)$r['warehouse_id'],(int)$r['quantity']];
+        $sql='SELECT v.sku,i.warehouse_id,i.quantity FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=?';$args=[$tenant];
+        if($warehouses!==null){$sql.=$warehouses?' AND i.warehouse_id IN ('.implode(',',array_fill(0,count($warehouses),'?')).')':' AND 1=0';$args=array_merge($args,$warehouses);}
+        foreach($this->db->all($sql.' ORDER BY v.sku,i.warehouse_id LIMIT 10001',$args) as $r)$rows[]=[$r['sku'],(int)$r['warehouse_id'],(int)$r['quantity']];
         Xlsx::download('kodpazar-stok-sayimi',$rows);
     }
 

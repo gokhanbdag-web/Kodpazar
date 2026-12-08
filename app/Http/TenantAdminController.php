@@ -64,7 +64,7 @@ final class TenantAdminController extends TenantContext
         }
         if($route==='company'){(new \KodPazar\Domain\CompanyProfile($db))->save($t,$p,(int)$this->user['id']);return [];}
         if($route==='staff'){
-            if($action==='resource-scope'){(new \KodPazar\Core\StaffResourceScope($db,$this->registry))->save($this->user,(int)$p['user_id'],(string)$p['scope_mode'],($p['scope_mode']??'')==='warehouse'?($p['warehouse_ids']??[]):($p['store_ids']??[]),$p['stock_operations']??[]);return [];}
+            if($action==='resource-scope'){(new \KodPazar\Core\StaffResourceScope($db,$this->registry))->save($this->user,(int)$p['user_id'],(string)$p['scope_mode'],in_array($p['scope_mode']??'',['warehouse','combined'],true)?($p['warehouse_ids']??[]):($p['store_ids']??[]),$p['stock_operations']??[],$p['store_ids']??[]);return [];}
             if($action==='password-reset'){
                 if(($_POST['new_password']??'')!==($_POST['confirmation']??''))throw new \InvalidArgumentException('Parolalar eşleşmiyor.');
                 (new \KodPazar\Core\StaffPasswordReset($db,$this->config['key']))->reset($this->user,(int)$p['id'],(string)$p['current_password'],(string)($p['mfa_code']??''),(string)$p['new_password']);

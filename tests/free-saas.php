@@ -193,5 +193,19 @@ check(\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.stock%'
 $freePolicyAudits=\KodPazar\Core\Audit::search($db,$tenant,['action_filter'=>'change.inventory_policy']);
 check(count($freePolicyAudits)===1&&auditPair(json_decode($freePolicyAudits[0]['changes'],true)['safety_stock'],'0','1'),'free SaaS threshold audit');
 check(\KodPazar\Core\Audit::search($db,$other,['action_filter'=>'change.inventory_policy'])===[],'free threshold audit isolated');
+$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(?,'combined-staff@example.invalid',?,'staff')",[$tenant,password_hash('CombinedPassword123!',PASSWORD_DEFAULT)]);
+$combinedStaff=$db->id();
+$combinedService=new \KodPazar\Core\StaffResourceScope($db,$registry);
+$combinedService->save($user,$combinedStaff,'combined',[(int)$auditWarehouse['id']],['adjust'],[$connection]);
+$combinedUser=$combinedService->apply(['role'=>'staff','tenant_id'=>$tenant,'id'=>$combinedStaff]);
+$combinedScope=$combinedUser['resource_scope'];
+$allowedOrder=$freePaymentOrders->recordMany($tenant,'connection:'.$connection,'SCOPE-ALLOWED',[['variant_id'=>(int)$auditVariant['id'],'warehouse_id'=>(int)$auditWarehouse['id'],'quantity'=>1,'price'=>'2']],[],'paid');
+$hiddenOrder=$freePaymentOrders->recordMany($tenant,'manual','SCOPE-HIDDEN',[['variant_id'=>(int)$auditVariant['id'],'warehouse_id'=>(int)$auditWarehouse['id'],'quantity'=>1,'price'=>'2']],[],'paid');
+$scopedOrders=new \KodPazar\Domain\ScopedOrders($db);
+check(array_map('intval',array_column($scopedOrders->search($tenant,$combinedScope,[]),'id'))===[$allowedOrder],'combined order scope intersects store and warehouse');
+try{$scopedOrders->requireOrder($tenant,$combinedScope,$hiddenOrder);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'combined order detail denies unassigned order');
+check(count($scopedOrders->daily($tenant,$combinedScope,\KodPazar\Domain\ReportPeriod::fromQuery([])))===1,'combined scoped sales report');
+file_put_contents($storage.'/combined-browser-fixture',json_encode(['allowed'=>$allowedOrder,'hidden'=>$hiddenOrder]),LOCK_EX);
 file_put_contents($storage.'/free-browser-token',$api,LOCK_EX);chmod($storage.'/free-browser-token',0600);
 echo "Free SaaS integration suite passed\n";

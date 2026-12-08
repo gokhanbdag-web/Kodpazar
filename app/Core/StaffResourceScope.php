@@ -20,26 +20,24 @@ final class StaffResourceScope
         return ['warehouses'=>$this->db->all('SELECT id,name FROM warehouses WHERE tenant_id=? ORDER BY name',[$tenant]),'stores'=>$this->registry->connections($tenant,'marketplace')];
     }
 
-    public function save(array $actor,int $user,string $mode,array $ids,array $operations): void
+    public function save(array $actor,int $user,string $mode,array $ids,array $operations,array $storeIds=[]): void
     {
         Auth::requireRole($actor,['owner']);$tenant=Auth::tenant($actor);
-        if(!in_array($mode,['all','warehouse','store'],true)||count($ids)>200||count($operations)>count(self::OPERATIONS))throw new \InvalidArgumentException('Geçersiz kaynak kapsamı.');
-        $this->db->transaction(function()use($actor,$tenant,$user,$mode,$ids,$operations){
+        if(!in_array($mode,['all','warehouse','store','combined'],true)||count($ids)>200||count($storeIds)>200||count($operations)>count(self::OPERATIONS))throw new \InvalidArgumentException('Geçersiz kaynak kapsamı.');
+        $this->db->transaction(function()use($actor,$tenant,$user,$mode,$ids,$operations,$storeIds){
             if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='owner' AND active=1",[$tenant,$actor['id']]))throw new HttpError(403,'Yönetici yetkisi gerekli.');
             if(!$this->db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$tenant,$user]))throw new HttpError(404,'Personel bulunamadı.');
             $after=null;
             if($mode!=='all'){
-                $selected=[];
-                foreach($ids as $id){
-                    if((!is_int($id)&&!is_string($id))||!preg_match('/^[1-9][0-9]*$/D',(string)$id)||filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])===false)throw new \InvalidArgumentException('Geçersiz kaynak.');
-                    $selected[]=(int)$id;
-                }
-                $selected=array_values(array_unique($selected));sort($selected,SORT_NUMERIC);
+                $selected=$this->normalizeIds($ids);
+                $stores=$mode==='combined'?$this->normalizeIds($storeIds):[];
                 $choices=$this->choices($tenant);
-                if(array_diff($selected,array_map('intval',array_column($choices[$mode==='warehouse'?'warehouses':'stores'],'id'))))throw new HttpError(404,'Kaynak bulunamadı.');
+                if(array_diff($selected,array_map('intval',array_column($choices[$mode==='store'?'stores':'warehouses'],'id'))))throw new HttpError(404,'Kaynak bulunamadı.');
+                if(array_diff($stores,array_map('intval',array_column($choices['stores'],'id'))))throw new HttpError(404,'Mağaza bulunamadı.');
                 foreach($operations as $op)if(!is_string($op)||!isset(self::OPERATIONS[$op]))throw new \InvalidArgumentException('Geçersiz stok işlemi.');
-                $ops=$mode==='warehouse'?array_values(array_unique($operations)):[];sort($ops,SORT_STRING);
+                $ops=$mode!=='store'?array_values(array_unique($operations)):[];sort($ops,SORT_STRING);
                 $after=['mode'=>$mode,'ids'=>$selected,'operations'=>$ops];
+                if($mode==='combined')$after['store_ids']=$stores;
             }
             $before=$this->read($tenant,$user);
             if($before!==null&&$after!==null&&$before==$after)return;
@@ -50,6 +48,22 @@ final class StaffResourceScope
         });
     }
 
+    private function normalizeIds(array $ids): array
+    {
+        $selected=[];
+        foreach($ids as $id){
+            if((!is_int($id)&&!is_string($id))||!preg_match('/^[1-9][0-9]*$/D',(string)$id)||filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])===false)throw new \InvalidArgumentException('Geçersiz kaynak.');
+            $selected[]=(int)$id;
+        }
+        $selected=array_values(array_unique($selected));sort($selected,SORT_NUMERIC);
+        return $selected;
+    }
+
+    public static function stores(array $scope): array
+    {
+        return $scope['mode']==='combined'?($scope['store_ids']??[]):($scope['mode']==='store'?$scope['ids']:[]);
+    }
+
     public function apply(array $user): array
     {
         if($user['role']!=='staff')return $user;
@@ -57,8 +71,12 @@ final class StaffResourceScope
         $tenant=Auth::tenant($user);$scope=$this->read($tenant,(int)$user['id']);
         if($scope===null)return $user;
         $user['resource_scope']=$scope;
-        if($scope['mode']==='store'){
-            $user['resource_modules']=array_values(array_unique(array_column(self::filter($this->registry->connections($tenant,'marketplace'),$scope['ids'],'id'),'module_id')));
+        if(in_array($scope['mode'],['store','combined'],true)){
+            $stores=self::filter($this->registry->connections($tenant,'marketplace'),self::stores($scope),'id');
+            $active=array_map('intval',array_column($stores,'id'));
+            if($scope['mode']==='combined')$user['resource_scope']['store_ids']=$active;
+            else $user['resource_scope']['ids']=$active;
+            $user['resource_modules']=array_values(array_unique(array_column($stores,'module_id')));
         }
         return $user;
     }
@@ -68,7 +86,9 @@ final class StaffResourceScope
         $scope=$user['resource_scope']??null;
         if($scope===null||$route==='profile')return true;
         if($scope['mode']==='warehouse')return $route==='inventory'||($route==='warehouses'&&!$write);
-        if($scope['mode']==='store'&&str_starts_with($route,'module-page:')){
+        if($scope['mode']==='combined'&&in_array($route,['inventory','orders','order-detail','dashboard','reports','warehouses'],true))return !($write&&in_array($route,['warehouses','dashboard','reports'],true));
+        if(in_array($scope['mode'],['store','combined'],true)&&str_starts_with($route,'module-page:')){
+            if($scope['mode']==='combined'&&$write)return false;
             $parts=explode(':',$route);
             return count($parts)===3&&in_array($parts[1],$user['resource_modules']??[],true);
         }
@@ -85,7 +105,7 @@ final class StaffResourceScope
         $scope=$user['resource_scope']??null;
         if($scope===null)return;
         $action=(string)($input['action']??'');$action=$action===''?'adjust':$action;
-        if($scope['mode']!=='warehouse'||!in_array($action,$scope['operations'],true))throw new HttpError(403,'Stok işlemi yetkisi yok.');
+        if(!in_array($scope['mode'],['warehouse','combined'],true)||!in_array($action,$scope['operations'],true))throw new HttpError(403,'Stok işlemi yetkisi yok.');
         $warehouse=(int)($input['warehouse_id']??0);
         if($action==='release-timed'){
             $row=$this->db->one('SELECT warehouse_id FROM manual_reservations WHERE tenant_id=? AND id=?',[Auth::tenant($user),(int)($input['id']??0)]);

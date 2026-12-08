@@ -13,7 +13,19 @@ final class Permissions
         'orders.read'=>'Sipariş görüntüleme',
         'orders.write'=>'Sipariş işlemleri',
         'reports.read'=>'Rapor görüntüleme',
+        'cost.read'=>'Alış fiyatı ve maliyet görüntüleme',
+        'profit.read'=>'Kârlılık görüntüleme',
     ];
+
+    public static function cost(array $user): bool
+    {
+        return ($user['role']??'')==='owner'||in_array('cost.read',$user['permissions']??[],true);
+    }
+
+    public static function financial(array $user): bool
+    {
+        return ($user['role']??'')==='owner'||(self::cost($user)&&in_array('profit.read',$user['permissions']??[],true));
+    }
 
     public static function allows(array $user, string $route, bool $write = false): bool
     {
@@ -34,6 +46,7 @@ final class Permissions
             'warehouses'=>'inventory','inventory'=>'inventory','orders'=>'orders','customers'=>'orders','order-detail'=>'orders','returns'=>'orders',
         ][$route] ?? null;
         if ($group === null) return false;
+        if(in_array($route,['products','product'],true)&&!self::cost($user))return false;
         $permission = $group.'.'.($write?'write':'read');
         $grants = $user['permissions'] ?? array_keys(self::LABELS);
         return in_array($permission,$grants,true);

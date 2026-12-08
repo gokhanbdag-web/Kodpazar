@@ -6,6 +6,9 @@ final class ReportsController extends TenantContext
 {
     public function read(string $route): void {
         $t=$this->tenant;$db=$this->db;$period=\KodPazar\Domain\ReportPeriod::fromQuery($_GET);$days=$period->days;$since=$period->start;$until=$period->end;
+        if(isset($this->user['resource_scope'])||!\KodPazar\Core\Permissions::financial($this->user)){
+            $this->render('sales_scoped',['title'=>$route==='reports'?'Yetkili satış raporu':'Genel bakış','route'=>$route,'period'=>$period,'rows'=>(new \KodPazar\Domain\ScopedOrders($db))->daily($t,$this->user['resource_scope']??null,$period)]);return;
+        }
         $metrics=['Ürünler'=>$db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$t])['n'],'Siparişler'=>$db->one('SELECT COUNT(*) n FROM orders WHERE tenant_id=? AND created_at>=? AND created_at<?',[$t,$since,$until])['n'],'Ciro (TL)'=>(new \KodPazar\Domain\PeriodComparison($db))->totals($t,$since,$until)['gross'],'Kullanılabilir stok'=>$db->one('SELECT COALESCE(SUM(quantity-reserved),0) n FROM inventory WHERE tenant_id=?',[$t])['n']];
         $financial=new \KodPazar\Domain\FinancialReports($db);
         $series=\KodPazar\Domain\ReportSeries::calendar($period,$financial->daily($t,$since,$until));

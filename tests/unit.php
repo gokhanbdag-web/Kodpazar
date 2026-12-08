@@ -166,3 +166,6 @@ check(\KodPazar\Core\AuditChanges::diff('order_payment',['status'=>'pending'],['
 
 check(\KodPazar\Core\StaffResourceScope::filter([['warehouse_id'=>1],['warehouse_id'=>2]],[1])===[['warehouse_id'=>1]],'warehouse resource filtering');
 check(!\KodPazar\Core\StaffResourceScope::route(['resource_scope'=>['mode'=>'store','ids'=>[]]],'reports',false),'scoped staff denied aggregate report');
+
+check(!\KodPazar\Core\Permissions::financial(['role'=>'staff','permissions'=>['cost.read']]),'profit requires explicit permission');
+check(\KodPazar\Core\Permissions::financial(['role'=>'staff','permissions'=>['cost.read','profit.read']]),'explicit financial read permissions');
