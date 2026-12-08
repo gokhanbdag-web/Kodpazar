@@ -425,3 +425,5 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Oturum 10: modül manifestinde tanımlı sum/latest günlük gözlem grafikleri, negatif değer ekseni ve veri yok durumu. Üç kurulum modelinde aynı imzalı modül/HTTP kabulü: satış grafik tutarı, kart sıralama/gizleme/genişlik/sıfırlama, modül yükleme ve kaldırmada görünürlük, gerçek PDF parse, yetkisiz PDF engeli, bildirim filtre/sayaç ve toplu okundu, 105+ bildirim sayfalama, üç deneme ve belirsiz teslimat, iptal edilen tercih/etkin olmayan hesap. CI bekleniyor.
 
 - Eski bildirim kabul verisi artık gerçek firma sahibini kullanır; sahte firma/rol birleşimi reddedilir. Kişisel/ücretsiz modda eski abonelik hatırlatma kuyruğu abonelik tablosu sorgulanmadan atlanır. CI bekleniyor.
+
+- Ortak bildirim kabul senaryosu, önceki ücretsiz SaaS sağlık uyarısı tercihini dikkate alarak sipariş/stok panel bildirimlerini açıkça etkinleştirir; kullanıcı tercihleri korunur ve gerçek yeni olaylar doğrulanır. CI bekleniyor.

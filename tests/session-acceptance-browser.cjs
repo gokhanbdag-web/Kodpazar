@@ -47,6 +47,11 @@ const m=setup.modules;
         assert.equal(await page.locator('[data-dashboard-component="core:refund"]').count(),1);
         assert.equal((await ctx.request.post(url('dashboard'),{form:{action:'dashboard-layout'},maxRedirects:0})).status(),403,'CSRF blocks layout mutation');
         await open('notifications');
+        // Earlier free-SaaS tests deliberately enable only health notices. Explicitly opt in to order/stock panel events for this scenario.
+        const preferenceForm=page.locator('form').filter({has:page.locator('input[name=action][value=preferences]')});
+        for(const checkbox of await preferenceForm.locator('input[name="panel[]"]').all())await checkbox.check();
+        await preferenceForm.locator('button[type=submit],button.btn-primary').last().click();
+        await open('notifications');
         assert.equal(Number(await page.locator('[data-unread-total]').innerText()),phase('dashboard').unread);
         await post('notifications',{action:'read-all'});
         await open('notifications','&state=unread');

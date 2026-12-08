@@ -205,3 +205,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 10 shared three-mode dashboard/module chart/PDF/browser and notification mail regressions added. Verify the latest Push and PR matrix before acceptance.
 
 - d96c16f old MySQL fixture failed because its purported owner did not belong to tenant 2 (which had no owner at that point). Test now uses an actual active owner of tenant 1 and explicitly rejects tenant 2, without weakening the new identity boundary. Recheck latest matrix.
+
+- ca5fcbd free SaaS: session 10 DB acceptance and PDF text/page parsing passed; shared browser assertion after business operations failed because prior free-SaaS fixture intentionally selected only connection.health. Scenario explicitly opts into panel event types before marking all read. Production visibility remains preference-driven. Latest matrix required.
