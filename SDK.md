@@ -137,3 +137,5 @@ Optional capability `shipping_quote` (shipping only). Owner-authorized read-only
 
 ### Completed return document reconciliation
 For a completed create_return_document (including its status poll), return the verified UBL artifact and return_document with document_number, original_document_number, original_reference (the original document external ID from the request), issued_on (YYYY-MM-DD), gross_amount (decimal string matching the recorded refund), and currency TRY. A mismatch or ambiguous original requires review; the Core never initiates another refund. Carrier delivery times are reported separately from polling observations; conflicting timestamps are excluded.
+
+Module lifecycle mutations share an installation-wide exclusive lock; a concurrent mutation fails without changing module state. Automatic pagination is type-specific: import_documents requires an invoice module, other supported imports require a marketplace module. Cursor strings must not contain control characters.

@@ -16,7 +16,11 @@ $key=base64_encode(random_bytes(32));$cipher=Security::encrypt('secret-token',$k
 $manifest=['id'=>'fixture-module','name'=>'Test Fixture','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product'],'fields'=>['token'=>['label'=>'API key']]];
 check(Manifest::validate($manifest)['id']==='fixture-module','valid manifest');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['id'=>'../escape']))),'unsafe module id rejected');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['core_min'=>'99.0.0']))),'incompatible module rejected');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['entrypoint'=>'../adapter.php']))),'unsafe entrypoint rejected');
 foreach(['../escape','/absolute','a/../../b','a\\b','C:/bad',"a\0b"] as $path)check(!Manifest::safePath($path),'unsafe archive path rejected '.json_encode($path));
-check(Manifest::safePath('src/Adapter.php'),'safe archive path');check(Catalog::money('1250.25')==='1250.25','decimal money accepted');check(rejects(fn()=>Catalog::money('-1'))&&rejects(fn()=>Catalog::money('1.234')),'invalid money rejected');check(View::e('<script>')==='&lt;script&gt;','HTML escaping');
+check(Manifest::safePath('src/Adapter.php'),'safe archive path');
+$invoicePagination=array_replace($manifest,['type'=>'invoice','capabilities'=>['import_documents'],'auto_pagination'=>['import_documents']]);
+check(Manifest::validate($invoicePagination)['auto_pagination']===['import_documents'],'invoice pagination supported');
+check(rejects(fn()=>Manifest::validate(array_replace($invoicePagination,['type'=>'marketplace']))),'cross-type pagination denied');
+check(rejects(fn()=>\KodPazar\Modules\ImportPagination::cursor("bad\ncursor")),'control characters in cursor denied');check(Catalog::money('1250.25')==='1250.25','decimal money accepted');check(rejects(fn()=>Catalog::money('-1'))&&rejects(fn()=>Catalog::money('1.234')),'invalid money rejected');check(View::e('<script>')==='&lt;script&gt;','HTML escaping');
 check(\KodPazar\Domain\ChannelPricing::calculate('100','0','20','10','20')==='176.48','channel pricing rounds upward');
 check(rejects(fn()=>\KodPazar\Domain\ChannelPricing::calculate('100','0','20','80','30')),'impossible channel margin rejected');
 check(\KodPazar\Core\Totp::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',1)==='287082','RFC TOTP vector');

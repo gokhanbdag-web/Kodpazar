@@ -17,7 +17,7 @@ final class CarrierDeliveryTimes
         foreach($returns?['return']:['full','partial'] as $kind){
             $table=self::TABLES[$kind];
             $queries[]="SELECT COUNT(DISTINCT o.delivered_at) versions,
-                TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',MIN(o.delivered_at))-UNIX_TIMESTAMP(s.created_at) elapsed
+                TIMESTAMPDIFF(SECOND,'1970-01-01 00:00:00',MIN(o.delivered_at))-CAST(UNIX_TIMESTAMP(s.created_at) AS SIGNED) elapsed
                 FROM $table s JOIN shipping_provider_observations o
                 ON o.tenant_id=s.tenant_id AND o.connection_id=s.connection_id AND o.record_id=s.id
                 AND o.record_kind=? AND o.external_id=s.external_id AND o.delivered_at IS NOT NULL

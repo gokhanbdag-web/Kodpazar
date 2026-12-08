@@ -13,10 +13,12 @@ final class PackageManager {
         if(!is_file($archive)||filesize($archive)>20*1024*1024) throw new \RuntimeException('Paket boyutu geçersiz.');
         if(!sodium_crypto_sign_verify_detached($sig,(string)file_get_contents($archive),$key)) throw new \RuntimeException('Paket imzası geçersiz.');
         $zip=new \ZipArchive(); if($zip->open($archive)!==true) throw new \RuntimeException('ZIP açılamadı.');
-        $stage=Config::directory().'/stage-'.bin2hex(random_bytes(12)); mkdir($stage,0700);
-        $lock=fopen(Config::directory().'/modules.lock','c');
-        if(!$lock||!flock($lock,LOCK_EX)) throw new \RuntimeException('Modül kilidi alınamadı.');
+        $stage=null;
+        try { $lock=self::lifecycleLock(); }
+        catch(\Throwable $e){$zip->close();throw $e;}
         try {
+            $stage=Config::directory().'/stage-'.bin2hex(random_bytes(12));
+            if(!mkdir($stage,0700))throw new \RuntimeException('Modül hazırlık dizini oluşturulamadı.');
             if($zip->numFiles>500) throw new \RuntimeException('Çok fazla paket dosyası.');
             $raw=$zip->getFromName('manifest.json',65537); if($raw===false||strlen($raw)>65536) throw new \RuntimeException('Manifest eksik veya çok büyük.');
             $m=Manifest::validate(json_decode($raw,true,512,JSON_THROW_ON_ERROR));
@@ -52,9 +54,22 @@ final class PackageManager {
             }
             catch(\Throwable $e){self::removeTree($target);throw $e;}
             return $m;
-        } finally { $zip->close(); if(is_dir($stage)) self::removeTree($stage); flock($lock,LOCK_UN); fclose($lock); }
+        } finally { $zip->close(); if($stage!==null&&is_dir($stage)) self::removeTree($stage); flock($lock,LOCK_UN); fclose($lock); }
+    }
+    private static function lifecycleLock() {
+        $lock=fopen(Config::directory().'/modules.lock','c');
+        if(!$lock)throw new \RuntimeException('Modül kilidi açılamadı.');
+        if(!flock($lock,LOCK_EX|LOCK_NB)){
+            fclose($lock);throw new \RuntimeException('Başka bir modül yönetim işlemi devam ediyor.');
+        }
+        return $lock;
     }
     public function change(string $id,string $action,?string $version=null): void {
+        $lock=self::lifecycleLock();
+        try{$this->changeLocked($id,$action,$version);}
+        finally{flock($lock,LOCK_UN);fclose($lock);}
+    }
+    private function changeLocked(string $id,string $action,?string $version): void {
         $m=$this->db->one('SELECT * FROM modules WHERE id=? AND installed=1',[$id]); if(!$m) throw new \RuntimeException('Modül bulunamadı.');
         if($action==='activate'){Dependencies::candidate($this->db,Manifest::validate(json_decode($m['manifest'],true,512,JSON_THROW_ON_ERROR)),true);$this->db->execute('UPDATE modules SET active=1 WHERE id=?',[$id]);}
         elseif($action==='deactivate'){Dependencies::preventRemoval($this->db,$id,true);$this->db->execute('UPDATE modules SET active=0 WHERE id=?',[$id]);}

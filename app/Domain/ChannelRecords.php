@@ -19,6 +19,8 @@ final class ChannelRecords
     public function queue(int $tenant,string $module,int $connection,string $operation,string $cursor=''): int
     {
         if(!isset(ChannelRecordData::OPERATIONS[$operation])||strlen($cursor)>500)throw new HttpError(422,'Geçersiz uzak sorgu.');
+        try{$cursor=\KodPazar\Modules\ImportPagination::cursor($cursor);}
+        catch(\RuntimeException $e){throw new HttpError(422,'Geçersiz uzak sayfa anahtarı.');}
         $this->account($tenant,$module,$connection,$operation);
         return $this->insert($tenant,$connection,$operation,['cursor'=>$cursor]);
     }

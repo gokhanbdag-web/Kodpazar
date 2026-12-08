@@ -516,8 +516,8 @@ check($charges->summary(1,'2000-01-01','2099-01-01')===[]&&$charges->rows(1,'shi
 $manager->change('shipping-fixture','deactivate');
 $manager->change('shipping-fixture','uninstall');
 $taxZip=$storage.'/tax-fixture.zip';$z=new ZipArchive();$z->open($taxZip,ZipArchive::CREATE);
-$z->addFromString('manifest.json',json_encode(['id'=>'tax-fixture','name'=>'Tax lookup fixture','type'=>'invoice','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['taxpayer_lookup','create_document','import_documents','dispute_document','document_exchange_status','create_return_document'],'fields'=>[]]));
-$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="taxpayer_lookup")return ["status"=>"completed","taxpayer_status"=>"registered","reference"=>"verified-fixture"]; return ["status"=>"completed","external_id"=>"document-fixture"]; }};');
+$z->addFromString('manifest.json',json_encode(['id'=>'tax-fixture','name'=>'Tax lookup fixture','type'=>'invoice','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['taxpayer_lookup','create_document','import_documents','dispute_document','document_exchange_status','create_return_document'],'fields'=>[],'auto_pagination'=>['import_documents']]));
+$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array { if($operation==="taxpayer_lookup")return ["status"=>"completed","taxpayer_status"=>"registered","reference"=>"verified-fixture"]; if($operation==="import_documents"){if(isset($payload["_core_root"])||isset($payload["_core_seen"]))throw new RuntimeException("Internal pagination data leaked"); $cursor=$payload["cursor"]??""; if($cursor==="worker-root"||$cursor==="worker-next")return ["status"=>"completed","records"=>[["external_id"=>$cursor,"document_number"=>$cursor,"kind"=>"e_invoice","issued_on"=>"2026-01-02","gross_amount"=>"20.00","currency"=>"TRY","artifacts"=>["ubl"=>base64_encode("<Invoice/>")]]],"next_cursor"=>$cursor==="worker-root"?"worker-next":""];throw new RuntimeException("Unexpected cursor");} return ["status"=>"completed","external_id"=>"document-fixture"]; }};');
 $z->close();$manager->install($taxZip,base64_encode(sodium_crypto_sign_detached(file_get_contents($taxZip),sodium_crypto_sign_secretkey($pair))));
 $manager->change('tax-fixture','activate');
 if($mode==='saas')$db->execute("INSERT INTO plan_modules(plan_id,module_id) VALUES(1,'tax-fixture')");
@@ -569,6 +569,8 @@ try{$db->transaction(fn()=>$pager->advance($pageChild,['status'=>'completed','ne
 check($denied,'cursor loop rejected');
 $db->execute("UPDATE jobs SET status='done' WHERE id IN (?,?)",[$pageRoot,$pageChild['id']]);
 // A completed return document must reconcile the already confirmed refund atomically.
+$db->pdo->beginTransaction();
+try{
 $taxItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$taxOrder])['id'];
 $taxReturn=$returnService->record(1,$taxOrder,$taxItem,1,false,'provider-return-reference');
 $returnDocJob=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'create_return_document',$taxReturn);
@@ -582,6 +584,16 @@ $db->transaction(fn()=>$documentExchange->apply($returnDocRow,$returnDocPayload,
 $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$returnDocJob]);
 check($db->one('SELECT invoice_number FROM return_invoice_refs WHERE return_id=?',[$taxReturn])['invoice_number']==='RETURN-2026-1','verified provider invoice linked to existing refund');
 check((int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$taxOrder])['n']===1,'provider invoice reconciliation never creates another refund');
+}finally{$db->pdo->rollBack();}
+$workerRoot=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents',0,'','worker-root');
+while($worker->runOne()){}
+check($db->one('SELECT status FROM jobs WHERE id=?',[$workerRoot])['status']==='done','worker stages first incoming page');
+$workerNext=$db->one("SELECT id,status FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='worker-next'",[$taxAccount]);
+check($workerNext&&$workerNext['status']==='done','worker stages authorized continuation');
+check((int)$db->one("SELECT COUNT(*) n FROM incoming_documents WHERE tenant_id=1 AND connection_id=? AND external_id IN ('worker-root','worker-next')",[$taxAccount])['n']===2,'both incoming pages archived through worker');
+check($db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$workerNext['id']])===$db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$workerRoot]),'worker continuation retains grant');
+try{$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents',0,'',"bad\ncursor");$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+check($denied,'invalid incoming cursor rejected before enqueue');
 $settings->toggle(1,'tax-fixture',$taxAccount,false);
 $manager->change('tax-fixture','deactivate');$manager->change('tax-fixture','uninstall');
 
@@ -1293,6 +1305,12 @@ $registry->toggle(1,'dep-base',true);$registry->toggle(1,'dep-child',true);
 check(in_array('dep-child',array_column($registry->available(1),'id'),true),'entitled active dependency visible');
 try{$manager->change('dep-base','deactivate');$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'active dependent prevents global deactivation');
+$lifecycleLock=fopen(\KodPazar\Core\Config::directory().'/modules.lock','c');
+check($lifecycleLock&&flock($lifecycleLock,LOCK_EX|LOCK_NB),'fixture owns module lifecycle lock');
+try{
+    try{$manager->change('dep-child','deactivate');$denied=false;}catch(RuntimeException $e){$denied=str_contains($e->getMessage(),'modül yönetim işlemi');}
+    check($denied&&(int)$db->one("SELECT active FROM modules WHERE id='dep-child'")['active']===1,'concurrent lifecycle change cannot mutate active module');
+}finally{flock($lifecycleLock,LOCK_UN);fclose($lifecycleLock);}
 $registry->toggle(1,'dep-child',false);$registry->toggle(1,'dep-base',false);
 $manager->change('dep-child','deactivate');$manager->change('dep-base','deactivate');
 $db->execute("UPDATE modules SET installed=0 WHERE id IN ('dep-base','dep-child')");

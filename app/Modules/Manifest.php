@@ -14,7 +14,10 @@ final class Manifest {
         if(in_array('shipping_quote',$data['capabilities'],true)&&$data['type']!=='shipping')throw new \InvalidArgumentException('Kargo fiyat sorgusu yalnız kargo modüllerinde kullanılabilir.');
         if(isset($data['auto_pagination'])){
             if(!is_array($data['auto_pagination']))throw new \InvalidArgumentException('Geçersiz sayfalama sözleşmesi.');
-            foreach($data['auto_pagination'] as $operation)if(!is_string($operation)||!in_array($operation,ImportPagination::OPERATIONS,true)||!in_array($operation,$data['capabilities'],true))throw new \InvalidArgumentException('Geçersiz sayfalama yeteneği.');
+            foreach($data['auto_pagination'] as $operation){
+                if(!is_string($operation)||!in_array($operation,ImportPagination::OPERATIONS,true)||!in_array($operation,$data['capabilities'],true)||
+                    $data['type']!==($operation==='import_documents'?'invoice':'marketplace'))throw new \InvalidArgumentException('Geçersiz sayfalama yeteneği.');
+            }
             $data['auto_pagination']=array_values(array_unique($data['auto_pagination']));
         }
         foreach($data['fields'] as $key=>$field) if(!is_string($key)||!preg_match('/^[a-z][a-z0-9_]{1,39}$/D',$key)||!is_array($field)||!is_string($field['label']??null)) throw new \InvalidArgumentException('Geçersiz bağlantı alanı.');

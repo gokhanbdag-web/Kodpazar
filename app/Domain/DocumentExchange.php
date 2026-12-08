@@ -14,6 +14,8 @@ final class DocumentExchange
     {
         $tenant=(int)($actor['tenant_id']??0);
         if(($actor['role']??'')!=='owner'||!isset(self::TYPES[$operation])||strlen($reason)>500||strlen($cursor)>500)throw new HttpError(403,'Belge işlem yetkisi yok.');
+        try{$cursor=\KodPazar\Modules\ImportPagination::cursor($cursor);}
+        catch(\RuntimeException $e){throw new HttpError(422,'Geçersiz belge sayfa anahtarı.');}
         $reason=trim($reason);
         return $this->db->transaction(function()use($actor,$tenant,$module,$connection,$operation,$target,$reason,$cursor){
             $epochs=new ModuleActorRevision($this->db);

@@ -159,3 +159,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Added authorized quote fixture, continuation grant/loop tests and immutable tracking event tests. Disabled invoice test account before uninstall to avoid stale paid-plan connection quota. New CI pending.
 
 - `315b2c2d0d8d8b161fdd7ee0e2b1acd229ddf78c`: Push [48164088421](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48164088421) ve PR [48164099396](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48164099396) 18/18 each, 36/36 success. New return reconciliation and carrier delivery aggregate regressions await their own CI. No session acceptance implied.
+
+- `070169569ada9973aeec6317bc71b31d2ed8e22f`: Push [48173462692](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48173462692), PR [48173477041](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48173477041). In progress at inspection; no final conclusion. Lifecycle lock, actual incoming worker pagination, and invalid cursor regression require new CI.
