@@ -134,3 +134,6 @@ For existing full/partial/return shipping operations, `shipping_observation` may
 
 ### Shipping quote
 Optional capability `shipping_quote` (shipping only). Owner-authorized read-only job receives origin_city, origin_district, destination_city, destination_district, desi and weight (decimal strings, kg). Result `status: completed`, `quote: {reference, gross_amount, currency: TRY, valid_until}` with offset-aware ISO timestamp in the future (max 30 days). Price includes tax; this is a quote, not a booked charge. Do not create a shipment or payment. Failed/expired quotes are reviewed and may be retried as read-only operations.
+
+### Completed return document reconciliation
+For a completed create_return_document (including its status poll), return the verified UBL artifact and return_document with document_number, original_document_number, original_reference (the original document external ID from the request), issued_on (YYYY-MM-DD), gross_amount (decimal string matching the recorded refund), and currency TRY. A mismatch or ambiguous original requires review; the Core never initiates another refund. Carrier delivery times are reported separately from polling observations; conflicting timestamps are excluded.

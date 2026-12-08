@@ -157,3 +157,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `4c39b9e40a49154265343b0e3c687122854f636c`: Push [48161914808](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48161914808) 6/18; PR [48161928249](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48161928249) 6/18. 24 failures: mysql.php:387 expected cancellation after in_transit (logs 147816417971, 147816418375). Negative regression preserves dispatch safety. Shipping report expectations adjusted. New CI pending.
 
 - Added authorized quote fixture, continuation grant/loop tests and immutable tracking event tests. Disabled invoice test account before uninstall to avoid stale paid-plan connection quota. New CI pending.
+
+- `315b2c2d0d8d8b161fdd7ee0e2b1acd229ddf78c`: Push [48164088421](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48164088421) ve PR [48164099396](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48164099396) 18/18 each, 36/36 success. New return reconciliation and carrier delivery aggregate regressions await their own CI. No session acceptance implied.

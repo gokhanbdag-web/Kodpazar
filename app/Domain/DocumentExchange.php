@@ -34,6 +34,7 @@ final class DocumentExchange
             }elseif($operation!=='import_documents'){
                 if($operation==='create_return_document'&&!$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$target]))throw new HttpError(404,'İade bulunamadı.');
                 $this->target($tenant,$connection,$operation,$target,$reason);
+                if($operation==='create_return_document'&&$this->db->one("SELECT id FROM document_exchanges WHERE tenant_id=? AND operation='create_return_document' AND target_id=? AND state IN ('queued','pending','completed') FOR UPDATE",[$tenant,$target]))throw new HttpError(409,'İade için başka bir sağlayıcı belge işlemi mevcut.');
                 $existing=$this->db->one('SELECT job_id FROM document_exchanges WHERE tenant_id=? AND connection_id=? AND operation=? AND target_id=? FOR UPDATE',[$tenant,$connection,$operation,$target]);
                 if($existing)throw new HttpError(409,'Belge işlemi zaten kayıtlı; durumunu doğrulayın.');
                 $this->db->execute('INSERT INTO document_exchanges(tenant_id,connection_id,operation,target_id,reason) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,$target,$reason]);
@@ -96,6 +97,9 @@ final class DocumentExchange
         if($row['provider_reference']!==null&&$row['provider_reference']!==$reference)throw new \RuntimeException('Provider reference changed.');
         [$ubl,$pdf]=IncomingDocuments::artifacts($result['artifacts']??null,$row['operation']==='create_return_document'&&$state==='completed');
         if($row['operation']!=='create_return_document'&&($ubl!==null||$pdf!==null))throw new \RuntimeException('Unexpected document artifact.');
+        if($row['operation']==='create_return_document'&&$state==='completed'){
+            (new ProviderReturnInvoice($this->db))->reconcile($row,$job,$result);
+        }
         $this->db->execute('UPDATE document_exchanges SET state=?,provider_reference=?,ubl=?,pdf=? WHERE id=?',[$state,$reference,$ubl,$pdf,$row['id']]);
     }
 

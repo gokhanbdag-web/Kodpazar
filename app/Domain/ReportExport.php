@@ -67,10 +67,12 @@ final class ReportExport
                 $rows[]=['Son geçerli revizyonun belge tarihi bazında manuel kayıtlar; geçersiz kayıtlar hariç. Sipariş maliyetlerine eklenmez ve otomatik finans işlemi oluşturmaz.'];
             }
             self::deliveryTiming($rows,$shipping['accounts'],'Normal gönderilerde gözlenen teslim süresi');
+            self::carrierTiming($rows,$shipping['accounts'],'Normal gönderilerde taşıyıcı bildirimli teslim süresi');
             if(!empty($shipping['return_accounts'])){
                 self::section($rows,'Etkin kargo bağlantılarının iade gönderileri',['Bağlantı','İade paketi','Teslim','İptal / ret / geri dönüş','Sonuçlanmamış','Teslim oranı (%)'],$shipping['return_accounts'],['name','packages','delivered','unsuccessful','unresolved','delivered_percent'],['packages','delivered','unsuccessful','unresolved','delivered_percent']);
                 $rows[]=['İade gönderisi oluşturma tarihi ve güncel taşıyıcı durumu. Taşıyıcı teslimi fiziksel depo kabulü veya para iadesi değildir.'];
                 self::deliveryTiming($rows,$shipping['return_accounts'],'İade gönderilerinde gözlenen teslim süresi');
+                self::carrierTiming($rows,$shipping['return_accounts'],'İade gönderilerinde taşıyıcı bildirimli teslim süresi');
             }
         }
         if(count($rows)>10001)throw new \InvalidArgumentException('Rapor en fazla 10000 veri satırı içerebilir.');
@@ -83,6 +85,14 @@ final class ReportExport
         $rows[]=[];$rows[]=[$title];$rows[]=['Bağlantı','Ölçülen teslim','Güncel teslim','Ortalama (saat)','En kısa (saat)','En uzun (saat)'];
         foreach($accounts as $a)$rows[]=[(string)$a['name'],(int)($a['timed_packages']??0),(int)$a['delivered'],$a['average_hours']??'',$a['minimum_hours']??'',$a['maximum_hours']??''];
         $rows[]=['Gönderi kaydı oluşturma ile ilk doğrulanmış teslim gözlemi arasındaki süre; gerçek taşıma süresi değildir. Eski ölçümsüz kayıtlar hariç.'];
+    }
+
+    private static function carrierTiming(array &$rows,array $accounts,string $title): void
+    {
+        if(!$accounts)return;
+        $rows[]=[];$rows[]=[$title];$rows[]=['Bağlantı','Ölçülen teslim','Güncel teslim','Çelişkili','Ortalama (saat)','En kısa (saat)','En uzun (saat)'];
+        foreach($accounts as $a)$rows[]=[(string)$a['name'],(int)($a['carrier_timed_packages']??0),(int)$a['delivered'],(int)($a['carrier_conflicting_packages']??0),$a['carrier_average_hours']??'',$a['carrier_minimum_hours']??'',$a['carrier_maximum_hours']??''];
+        $rows[]=['Kayıt oluşturma ile taşıyıcı bildirimli teslim arasındaki süre; eksik ve çelişkili ölçümler hariç.'];
     }
 
     public static function download(string $format,ReportPeriod $period,array $data): void

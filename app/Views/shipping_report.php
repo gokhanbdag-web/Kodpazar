@@ -34,6 +34,15 @@
     </tbody></table></div>
 </section><?php endforeach;?>
 
+<?php foreach(['accounts'=>'Normal gönderiler','return_accounts'=>'İade gönderileri'] as $key=>$label):if(empty($shippingReport[$key]))continue;?>
+<section class="panel mb-4" data-carrier-delivery-timing="<?=V::e($key)?>">
+    <h2><?=V::e($label)?> – taşıyıcı bildirimli teslim süresi</h2>
+    <p class="small text-secondary">Kayıt oluşturma ile taşıyıcının bildirdiği teslim zamanı arasındaki süre. Taşıyıcıya devir süresi değildir. Eksik veya çelişkili zamanlar ortalamaya katılmaz.</p>
+    <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Bağlantı</th><th>Ölçülen / teslim</th><th>Çelişkili</th><th>Ortalama (saat)</th><th>En kısa (saat)</th><th>En uzun (saat)</th></tr></thead><tbody>
+    <?php foreach($shippingReport[$key] as $row):?><tr><td><?=V::e($row['name'])?></td><td><?=V::e($row['carrier_timed_packages'].' / '.$row['delivered'])?></td><td><?=V::e($row['carrier_conflicting_packages'])?></td><?php foreach(['carrier_average_hours','carrier_minimum_hours','carrier_maximum_hours'] as $metric):?><td><?=$row[$metric]===null?'Veri yok':number_format($row[$metric],2,',','.')?></td><?php endforeach;?></tr><?php endforeach;?>
+    </tbody></table></div>
+</section><?php endforeach;?>
+
 <?php if(!empty($shippingReport['charges'])):?>
 <section class="panel mb-4" data-shipping-charge-report><h2>Belgelenmiş paket maliyetleri</h2><p class="small text-secondary">Son geçerli revizyonun belge tarihine göre manuel doğrulanmış KDV dahil paket tutarları. Geçersiz kayıtlar hariçtir. Sipariş maliyetleriyle toplanmaz; tüm gönderiler için belge kaydı bulunmayabilir.</p>
 <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Bağlantı</th><th>Paket türü</th><th>Kayıtlı paket</th><th>Tutar (TL)</th></tr></thead><tbody><?php foreach($shippingReport['charges'] as $row):?><tr><td><?=V::e($row['name'])?></td><td><?=V::e(['full'=>'Tam','partial'=>'Parçalı','return'=>'İade'][$row['record_kind']]??$row['record_kind'])?></td><td><?=V::e($row['packages'])?></td><td><?=V::e($row['gross_amount'])?></td></tr><?php endforeach;?></tbody></table></div></section>

@@ -568,6 +568,20 @@ check($db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$p
 try{$db->transaction(fn()=>$pager->advance($pageChild,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));$denied=false;}catch(RuntimeException $e){$denied=true;}
 check($denied,'cursor loop rejected');
 $db->execute("UPDATE jobs SET status='done' WHERE id IN (?,?)",[$pageRoot,$pageChild['id']]);
+// A completed return document must reconcile the already confirmed refund atomically.
+$taxItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$taxOrder])['id'];
+$taxReturn=$returnService->record(1,$taxOrder,$taxItem,1,false,'provider-return-reference');
+$returnDocJob=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'create_return_document',$taxReturn);
+$returnDocRow=$db->one('SELECT * FROM jobs WHERE id=?',[$returnDocJob]);
+$returnDocPayload=$documentExchange->payload($returnDocRow,json_decode($returnDocRow['payload'],true));
+$returnDocResult=['status'=>'completed','reference'=>'RETURN-DOC-1','artifacts'=>['ubl'=>base64_encode('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>')],'return_document'=>['document_number'=>'RETURN-2026-1','original_document_number'=>'ORIGINAL-2026-1','original_reference'=>$returnDocPayload['return']['original_document'],'issued_on'=>date('Y-m-d'),'gross_amount'=>'0.01','currency'=>'TRY']];
+try{$db->transaction(fn()=>$documentExchange->apply($returnDocRow,$returnDocPayload,$returnDocResult));$denied=false;}catch(RuntimeException $e){$denied=true;}
+check($denied&&!$db->one('SELECT return_id FROM return_invoice_refs WHERE return_id=?',[$taxReturn]),'mismatched return invoice rolls back reconciliation');
+$returnDocResult['return_document']['gross_amount']=$db->one('SELECT refund_amount FROM order_returns WHERE id=?',[$taxReturn])['refund_amount'];
+$db->transaction(fn()=>$documentExchange->apply($returnDocRow,$returnDocPayload,$returnDocResult));
+$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$returnDocJob]);
+check($db->one('SELECT invoice_number FROM return_invoice_refs WHERE return_id=?',[$taxReturn])['invoice_number']==='RETURN-2026-1','verified provider invoice linked to existing refund');
+check((int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$taxOrder])['n']===1,'provider invoice reconciliation never creates another refund');
 $settings->toggle(1,'tax-fixture',$taxAccount,false);
 $manager->change('tax-fixture','deactivate');$manager->change('tax-fixture','uninstall');
 
@@ -1548,6 +1562,22 @@ check(count((new \KodPazar\Domain\ShippingTrackingEvents($db))->rows(1,'shipping
 $trackingResult['shipping_observation']['events'][0]['description']='Changed';
 try{$db->transaction(fn()=>$observationService->record($obsJob,$obsPayload,$trackingResult));$denied=false;}catch(RuntimeException $e){$denied=true;}
 check($denied,'changed tracking event requires review');
+// Carrier time is distinct from polling time; repeated timestamps are one measurement.
+$db->transaction(function()use($db,$part2,$shipAccount,$obsJob,$obsPayload,$remote,$observationService,$shippingReport){
+    $db->execute("UPDATE partial_shipments SET status='delivered',created_at=FROM_UNIXTIME(UNIX_TIMESTAMP()-7200) WHERE tenant_id=1 AND id=?",[$part2]);
+    $epoch=(int)$db->one('SELECT UNIX_TIMESTAMP(created_at) n FROM partial_shipments WHERE tenant_id=1 AND id=?',[$part2])['n'];
+    $result=['shipping_observation'=>['external_id'=>$remote,'delivered_at'=>gmdate('Y-m-d\TH:i:s\Z',$epoch+3600)]];
+    $observationService->record($obsJob,$obsPayload,$result);
+    $observationService->record($obsJob,$obsPayload,$result);
+    $summary=(new \KodPazar\Domain\CarrierDeliveryTimes($db))->summary(1,$shipAccount,'2000-01-01','2099-01-01',false);
+    check($summary['carrier_timed_packages']===1&&$summary['carrier_average_hours']===1.0,'carrier UTC delivery time counted once');
+    check((new \KodPazar\Domain\CarrierDeliveryTimes($db))->summary(2,$shipAccount,'2000-01-01','2099-01-01',false)['carrier_timed_packages']===0,'carrier timing tenant isolated');
+    $result['shipping_observation']['delivered_at']=gmdate('Y-m-d\TH:i:s\Z',$epoch+5400);
+    $observationService->record($obsJob,$obsPayload,$result);
+    $summary=(new \KodPazar\Domain\CarrierDeliveryTimes($db))->summary(1,$shipAccount,'2000-01-01','2099-01-01',false);
+    check($summary['carrier_timed_packages']===0&&$summary['carrier_conflicting_packages']===1&&$summary['carrier_average_hours']===null,'conflicting carrier times excluded, never guessed');
+});
+
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);
 $manager->change('shipping-fixture','deactivate');$manager->change('shipping-fixture','uninstall');
 echo "MySQL integration suite passed: $mode\n";
