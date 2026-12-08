@@ -20,7 +20,7 @@ final class ShippingTrackingEvents
             if(!is_array($event)||array_diff(array_keys($event),['reference','occurred_at','status','description']))throw new \RuntimeException('Invalid tracking event.');
             $reference=IncomingDocuments::reference($event['reference']??null);
             $status=$event['status']??null;
-            if(!in_array($status,['submitted','pending','completed','in_transit','delivered','returned','cancelled','rejected','exception'],true))throw new \RuntimeException('Unknown tracking state.');
+            if(!in_array($status,['submitted','pending','completed','handed_over','in_transit','delivered','returned','cancelled','rejected','exception'],true))throw new \RuntimeException('Unknown tracking state.');
             $raw=$event['occurred_at']??null;
             if(!is_string($raw)||!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/D',$raw))throw new \RuntimeException('Invalid tracking timestamp.');
             $time=new \DateTimeImmutable($raw);$errors=\DateTimeImmutable::getLastErrors();

@@ -19,6 +19,8 @@ final class Inbound
     public function queue(int $tenant,string $module,int $connection,string $kind,string $cursor=''): int
     {
         if(!in_array($kind,['products','orders'],true)||strlen($cursor)>500)throw new \InvalidArgumentException('Geçersiz aktarım isteği.');
+        try{$cursor=\KodPazar\Modules\ImportPagination::cursor($cursor);}
+        catch(\RuntimeException $e){throw new HttpError(422,'Geçersiz aktarım sayfa anahtarı.');}
         $operation='import_'.$kind;
         $this->account($tenant,$module,$connection,$operation);
         $key=hash('sha256',$tenant.'|'.$connection.'|'.$operation.'|'.bin2hex(random_bytes(24)));
@@ -33,8 +35,11 @@ final class Inbound
         if(($result['status']??null)!=='completed'||!is_array($result['records']??null)||count($result['records'])>100)throw new \RuntimeException('Geçersiz aktarım yanıtı.');
         $kind=$job['operation']==='import_products'?'product':'order';
         $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$job['tenant_id']]);
+        $seen=[];
         foreach($result['records'] as $row){
-            if(!is_array($row)||!is_string($row['external_id']??null)||trim($row['external_id'])===''||strlen($row['external_id'])>190)throw new \RuntimeException('Geçersiz uzak kayıt kimliği.');
+            if(!is_array($row)||!is_string($row['external_id']??null)||trim($row['external_id'])===''||strlen($row['external_id'])>190||preg_match('/[\x00-\x1f\x7f]/',$row['external_id'])||trim($row['external_id'])!==$row['external_id'])throw new \RuntimeException('Geçersiz uzak kayıt kimliği.');
+            if(isset($seen[$row['external_id']]))throw new \RuntimeException('Duplicate inbound record.');
+            $seen[$row['external_id']]=true;
             $payload=json_encode($row,JSON_THROW_ON_ERROR);
             if(strlen($payload)>262144)throw new \RuntimeException('Uzak kayıt çok büyük.');
             if($kind==='order'){
@@ -48,8 +53,7 @@ final class Inbound
             $this->db->execute("INSERT INTO inbound_records(tenant_id,connection_id,kind,external_id,payload) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE payload=IF(status='pending',VALUES(payload),payload)",[$job['tenant_id'],$job['connection_id'],$kind,$row['external_id'],$payload]);
             (new InboundPolicies($this->db,$this->config,$this->registry))->attempt((int)$job['tenant_id'],(int)$job['connection_id'],$kind,$row['external_id']);
         }
-        $cursor=$result['next_cursor']??'';
-        if(!is_string($cursor)||strlen($cursor)>500)throw new \RuntimeException('Geçersiz sayfalama anahtarı.');
+        $cursor=\KodPazar\Modules\ImportPagination::cursor($result['next_cursor']??'');
         $this->db->execute('INSERT INTO job_results(job_id,tenant_id,connection_id,result_json) VALUES(?,?,?,?)',[$job['id'],$job['tenant_id'],$job['connection_id'],json_encode(['Kayıt sayısı'=>count($result['records']),'Sonraki sayfa'=>$cursor],JSON_THROW_ON_ERROR)]);
     }
 

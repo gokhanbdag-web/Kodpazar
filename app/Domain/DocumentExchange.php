@@ -61,7 +61,8 @@ final class DocumentExchange
             return ['document'=>$row,'reason'=>$reason];
         }
         if($operation==='create_return_document'){
-            $row=$this->db->one("SELECT r.id,r.order_id,r.item_id,r.quantity,r.refund_amount,r.vat_adjustment,d.external_id original_document FROM order_returns r JOIN documents d ON d.tenant_id=r.tenant_id AND d.order_id=r.order_id AND d.kind IN ('e_invoice','e_archive') AND d.status='completed' AND d.external_id IS NOT NULL WHERE r.tenant_id=? AND r.id=? AND d.connection_id=?",[$tenant,$target,$connection]);
+            $rows=$this->db->all("SELECT r.id,r.order_id,r.item_id,r.quantity,r.refund_amount,r.vat_adjustment,d.external_id original_document FROM order_returns r JOIN documents d ON d.tenant_id=r.tenant_id AND d.order_id=r.order_id AND d.kind IN ('e_invoice','e_archive') AND d.status='completed' AND d.external_id IS NOT NULL WHERE r.tenant_id=? AND r.id=? AND d.connection_id=?",[$tenant,$target,$connection]);
+            $row=count($rows)===1?$rows[0]:null;
             if(!$row)throw new HttpError(409,'Doğrulanmış iade ve aynı hesapta asıl fatura gerekli.');
             if($this->db->one('SELECT return_id FROM return_invoice_refs WHERE return_id=?',[$target]))throw new HttpError(409,'İade için dış belge referansı mevcut; önce mutabakat gerekli.');
             return ['return'=>$row];

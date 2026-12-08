@@ -16,7 +16,7 @@ final class ShippingReport
             COALESCE(SUM(d.shipping_cost>0),0) cost_orders,COALESCE(SUM(d.shipping_desi),0) desi
             FROM order_details d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id
             WHERE d.tenant_id=? AND o.status='paid' AND d.paid_at>=? AND d.paid_at<?",[$tenant,$start,$end]);
-        $rows=[];$returns=[];$timing=new DeliveryObservations($this->db);$carrierTiming=new CarrierDeliveryTimes($this->db);
+        $rows=[];$returns=[];$timing=new DeliveryObservations($this->db);$carrierTiming=new CarrierDeliveryTimes($this->db);$transitTiming=new CarrierTransitTimes($this->db);
         // Do not reveal inactive or uninstalled provider identities.
         foreach($this->registry->connections($tenant,'shipping') as $account){
             $id=(int)$account['id'];
@@ -37,11 +37,11 @@ final class ShippingReport
                 WHERE s.tenant_id=? AND s.connection_id=? AND s.created_at>=? AND s.created_at<?",[$tenant,$id,$start,$end]);
             if((int)$returnCounts['packages']>0)$returns[]=['name'=>$account['module_name'].' / '.$account['name']]+$returnCounts+[
                 'delivered_percent'=>round(100*(int)$returnCounts['delivered']/(int)$returnCounts['packages'],2),
-            ]+$timing->summary($tenant,$id,$start,$end,true)+$carrierTiming->summary($tenant,$id,$start,$end,true);
+            ]+$timing->summary($tenant,$id,$start,$end,true)+$carrierTiming->summary($tenant,$id,$start,$end,true)+$transitTiming->summary($tenant,$id,$start,$end,true);
             if((int)$counts['packages']===0)continue;
             $rows[]=['name'=>$account['module_name'].' / '.$account['name']]+$counts+[
                 'delivered_percent'=>round(100*(int)$counts['delivered']/(int)$counts['packages'],2),
-            ]+$timing->summary($tenant,$id,$start,$end,false)+$carrierTiming->summary($tenant,$id,$start,$end,false);
+            ]+$timing->summary($tenant,$id,$start,$end,false)+$carrierTiming->summary($tenant,$id,$start,$end,false)+$transitTiming->summary($tenant,$id,$start,$end,false);
         }
         return ['cost'=>$cost,'accounts'=>$rows,'return_accounts'=>$returns,'charges'=>(new ShippingCharges($this->db,$this->registry))->summary($tenant,$start,$end)];
     }

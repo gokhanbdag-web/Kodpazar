@@ -1606,11 +1606,21 @@ $db->transaction(function()use($db,$part2,$shipAccount,$obsJob,$obsPayload,$remo
     $observationService->record($obsJob,$obsPayload,$result);
     $summary=(new \KodPazar\Domain\CarrierDeliveryTimes($db))->summary(1,$shipAccount,'2000-01-01','2099-01-01',false);
     check($summary['carrier_timed_packages']===1&&$summary['carrier_average_hours']===1.0,'carrier UTC delivery time counted once');
+    $transit=new \KodPazar\Domain\CarrierTransitTimes($db);
+    check($transit->summary(1,$shipAccount,'2000-01-01','2099-01-01',false)['transit_timed_packages']===0,'missing carrier handover never fabricated');
+    $result['shipping_observation']['events']=[['reference'=>'CARRIER-HANDOVER','occurred_at'=>gmdate('Y-m-d\TH:i:s\Z',$epoch+1800),'status'=>'handed_over']];
+    $observationService->record($obsJob,$obsPayload,$result);
+    $actual=$transit->summary(1,$shipAccount,'2000-01-01','2099-01-01',false);
+    check($actual['transit_timed_packages']===1&&$actual['transit_average_hours']===0.5,'physical handover to delivery measured separately');
+    check($transit->summary(2,$shipAccount,'2000-01-01','2099-01-01',false)['transit_timed_packages']===0,'transit timing tenant isolated');
+    unset($result['shipping_observation']['events']);
     check((new \KodPazar\Domain\CarrierDeliveryTimes($db))->summary(2,$shipAccount,'2000-01-01','2099-01-01',false)['carrier_timed_packages']===0,'carrier timing tenant isolated');
     $result['shipping_observation']['delivered_at']=gmdate('Y-m-d\TH:i:s\Z',$epoch+5400);
     $observationService->record($obsJob,$obsPayload,$result);
     $summary=(new \KodPazar\Domain\CarrierDeliveryTimes($db))->summary(1,$shipAccount,'2000-01-01','2099-01-01',false);
     check($summary['carrier_timed_packages']===0&&$summary['carrier_conflicting_packages']===1&&$summary['carrier_average_hours']===null,'conflicting carrier times excluded, never guessed');
+    $actual=$transit->summary(1,$shipAccount,'2000-01-01','2099-01-01',false);
+    check($actual['transit_timed_packages']===0&&$actual['transit_conflicting_packages']===1,'ambiguous delivery excludes transit SLA');
 });
 
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);
