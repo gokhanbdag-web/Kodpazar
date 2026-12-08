@@ -25,6 +25,7 @@ final class NotificationEvents
 
     public function visible(int $tenant,string $type,array $data): bool
     {
+        if($type==='subscription.expiring')return \KodPazar\Core\Mode::packages(Config::read()??[]);
         if(!in_array($type,['job.review','connection.health','module.version_changed'],true))return true;
         $config=Config::read();
         if(!$config)return false;

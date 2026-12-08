@@ -419,3 +419,5 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Sunucudan doğrudan çok sayfalı PDF (işletme, yetkili satış/finans, ücretli SaaS platform), Türkçe metin ve sayfalama; 2500 satır sınırında açık filtre uyarısı. Latin/Türkçe yazı karakterleri dışı Unicode kod noktası görünür biçimde belirtilir. CI bekleniyor.
 
 - Oturum 10: kullanıcı bazlı temel/modül kartı sıralama, gizleme, genişlik ve sıfırlama; etkin yetkili modüller otomatik eklenir. Gerçek günlük ciro/sipariş/iade grafikleri ve erişilebilir veri tablosu; kısıtlı personel yalnız yetkili satış ve finans kapsamı. CI bekleniyor.
+
+- Oturum 10 bildirim merkezi: filtre/sayfalama, gerçek görünür okunmamış sayısı, tekli/toplu okundu, kullanıcıya ait e-posta teslim işleme geçmişi, etkin modül/bağlantı ve mod/rol kontrolü sayım öncesi; kimlik/firma yeniden doğrulanır. E-posta yetki ve tercih tekrar kontrolü, kilitli claim, bilinen başarısızlıkta 3 deneme, belirsiz kesintide kör tekrar yok, pasif firma/kimlik atlanır. Posta kabulü gerçek teslimat değildir. CI bekleniyor.

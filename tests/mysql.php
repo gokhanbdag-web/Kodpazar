@@ -1027,7 +1027,7 @@ check(count($expenses->rows(2))===1&&$expenses->rows(1)===[],'operating expenses
 $analytics=new \KodPazar\Domain\Analytics($db);
 check(count($analytics->stock(2))===1&&count($analytics->sales(2,date('Y-m-d H:i:s',strtotime('-1 day')),'product'))>=1,'stock and product analytics use actual records');
 $notify=new \KodPazar\Domain\Notifications($db);
-$noticeUser=['id'=>$userId,'role'=>'owner'];
+$noticeUser=['id'=>(int)$db->one("SELECT id FROM account_identities WHERE tenant_id=2 AND role='owner' AND active=1 ORDER BY id LIMIT 1")['id'],'tenant_id'=>2,'role'=>'owner'];
 $notices=$notify->rows(2,$noticeUser);
 check(count($notices)>0,'domain notifications available');
 $notify->read(2,$noticeUser,(int)$notices[0]['id']);

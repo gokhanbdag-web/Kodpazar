@@ -199,3 +199,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `5dc23c036006e27cdc6c5c3155d4539eadf10810`: [Push 48186815204](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48186815204) 18/18, [PR 48186829336](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48186829336) 18/18 = 36/36. Session 10 PDF implementation needs separate CI.
 
 - Session 10 dashboard personalization and role-scoped charts added; current matrix pending.
+
+- Session 10 notification visibility, pagination, unread and mail handoff hardening requires fresh acceptance.

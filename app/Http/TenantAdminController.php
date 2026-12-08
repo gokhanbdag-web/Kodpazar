@@ -9,7 +9,12 @@ final class TenantAdminController extends TenantContext
         $t=$this->tenant;$db=$this->db;
         switch($route){
             case 'system-health':$this->render('system_health',['title'=>'Sistem durumu','health'=>(new \KodPazar\Core\SystemHealth($db,$this->config))->snapshot($t)]);return;
-            case 'notifications':$this->render('notifications',['title'=>'Bildirimler','preferences'=>(new \KodPazar\Domain\NotificationPreferences($db))->rows($this->user),'rows'=>(new \KodPazar\Domain\Notifications($db))->rows($t,$this->user)]);return;
+            case 'notifications':
+                $service=new \KodPazar\Domain\Notifications($db);
+                $filter=$_GET['state']??'all';$type=$_GET['type']??'all';
+                if(!is_string($filter)||!is_string($type))throw new HttpError(422,'Geçersiz bildirim filtresi.');
+                $page=$service->page($t,$this->user,$filter,$type,ApiInput::integer($_GET['before']??0,'before',0));
+                $this->render('notifications',['title'=>'Bildirimler','preferences'=>(new \KodPazar\Domain\NotificationPreferences($db))->rows($this->user),'deliveries'=>$service->deliveryHistory($t,$this->user)]+$page);return;
             case 'finance':
                 $ledger=(new \KodPazar\Domain\FinanceLedger($db))->read($t,$_GET);
                 if(in_array($_GET['ledger_export']??'',['csv','xlsx'],true)){
@@ -38,6 +43,7 @@ final class TenantAdminController extends TenantContext
             (new \KodPazar\Domain\NotificationPreferences($db))->save($t,$this->user,$p['panel']??[],$p['email']??[]);
             return [];
         }
+        if($route==='notifications'&&$action==='read-all'){(new \KodPazar\Domain\Notifications($db))->readAll($t,$this->user);return [];}
         if($route==='notifications'&&$action==='read'){(new \KodPazar\Domain\Notifications($db))->read($t,$this->user,(int)$p['id']);return [];}
         if($route==='finance'){
             $settlements=new \KodPazar\Domain\Settlements($db,$this->registry);

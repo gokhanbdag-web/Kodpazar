@@ -12,6 +12,7 @@ final class NotificationPreferences
 
     public function allowed(array $user): array
     {
+        if(!\KodPazar\Core\StaffResourceScope::route($user,'notifications',false))return [];
         $types=[];
         if(Permissions::allows($user,'orders'))$types=['order.created','order.paid','order.cancelled','order.returned','return.requested','fulfillment.review'];
         if(Permissions::allows($user,'inventory'))$types=array_merge($types,['stock.changed','stock.reserved','stock.low']);
@@ -36,7 +37,9 @@ final class NotificationPreferences
     public function save(int $tenant,array $user,array $panel,array $email): void
     {
         if((int)($user['tenant_id']??0)!==$tenant)throw new HttpError(403,'Firma oturumu gerekli.');
+        $user=(new NotificationAudience($this->db))->require($tenant,$user);
         $allowed=$this->allowed($user);
+        foreach(array_merge($panel,$email) as $type)if(!is_string($type))throw new HttpError(422,'Bildirim türü geçersiz.');
         if(array_diff($panel,$allowed)||array_diff($email,$allowed))throw new HttpError(422,'Bildirim türü geçersiz.');
         $this->db->transaction(function()use($user,$allowed,$panel,$email){
             foreach($allowed as $type)$this->db->execute('INSERT INTO notification_preferences(user_id,event_type,panel,email) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE panel=VALUES(panel),email=VALUES(email)',[$user['id'],$type,(int)in_array($type,$panel,true),(int)in_array($type,$email,true)]);

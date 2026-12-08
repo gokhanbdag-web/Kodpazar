@@ -126,6 +126,7 @@ final class Application {
             }
             $menu=Navigation::build($user,$saas,$registry->available($tenant),$packages);
             if($packages&&$access==='blocked')foreach($menu as $group=>$links){$menu[$group]=array_intersect_key($links,array_flip(['profile','subscription','billing','support','announcements']));if(!$menu[$group])unset($menu[$group]);}
+            if(isset($menu['Genel']['notifications']))$user['notification_unread']=(new \KodPazar\Domain\Notifications($db))->unreadCount($tenant,$user);
             (new TenantController($db,$config,$user,$menu,$registry))->dispatch($route,$post);
         }catch(HttpError $e){
             ErrorResponse::send($e->status,$e->getMessage(),$menu,$user);

@@ -16,6 +16,7 @@ final class DashboardPreferences
 
     public function save(int $tenant,int $user,array $allowed,array $order,array $hidden,array $widths=[]): void
     {
+        $order=array_values(array_filter($order,'is_string'));$hidden=array_values(array_filter($hidden,'is_string'));
         $preferences=[
             'order'=>array_values(array_unique(array_intersect($order,$allowed))),
             'hidden'=>array_values(array_unique(array_intersect($hidden,$allowed))),
