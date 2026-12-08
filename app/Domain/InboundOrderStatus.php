@@ -21,7 +21,7 @@ final class InboundOrderStatus
         $discount=Money::minor($record['details']['discount']??'0');
         $localDiscount=Money::minor($this->db->one('SELECT COALESCE(SUM(discount),0) n FROM order_line_adjustments WHERE tenant_id=? AND order_id=?',[$tenant,$order])['n']);
         if($discount!==$localDiscount)throw new \RuntimeException('Remote discount differs from local order.');
-        if($local['status']==='cancelled'||($local['status']==='paid'&&$status==='pending'))throw new \RuntimeException('Remote order state regressed.');
+        if(($local['status']==='cancelled'&&$status!=='cancelled')||($local['status']==='paid'&&$status==='pending'))throw new \RuntimeException('Remote order state regressed.');
         $remote=$record['lines']??null;
         if(!is_array($remote)||count($remote)<1||count($remote)>100)throw new \RuntimeException('Order lines are required for reconciliation.');
         $expected=[];

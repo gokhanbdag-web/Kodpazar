@@ -38,7 +38,13 @@ return new class implements \KodPazar\Modules\Adapter {
             case 'import_products':
                 return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-PRODUCT','sku'=>'ACCEPT-SKU','name'=>'Acceptance product','price'=>'20.00']]];
             case 'import_orders':
-                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-IMPORT-ORDER','status'=>'pending','lines'=>[['sku'=>'ACCEPT-SKU','quantity'=>1,'price'=>'20.00','vat_rate'=>'20']]]]];
+                $cancel=in_array($cursor,['cancel-pending','cancelled'],true);
+                $state=$cursor==='paid'?'paid':($cursor==='cancelled'?'cancelled':'pending');
+                return ['status'=>'completed','records'=>[['external_id'=>$cancel?'ACCEPT-CANCEL-ORDER':'ACCEPT-IMPORT-ORDER','status'=>$state,'lines'=>[['sku'=>'ACCEPT-SKU','quantity'=>1,'price'=>'20.00','vat_rate'=>'20']]]]];
+            case 'import_returns':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-MARKET-RETURN','order_external_id'=>'ACCEPT-IMPORT-ORDER','sku'=>'ACCEPT-SKU','quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20.00','refund_reference'=>'EXTERNAL-TEST-REFUND']]];
+            case 'import_settlements':
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-SETTLEMENT','order_external_id'=>'ACCEPT-IMPORT-ORDER','expected_amount'=>'18.00','due_date'=>date('Y-m-d'),'status'=>'settled','receipts'=>[['reference'=>'ACCEPT-RECEIPT','amount'=>'18.00','paid_on'=>date('Y-m-d')]]]]];
             case 'create_partial_shipment':
                 if(count($payload['items'])!==1||(int)$payload['items'][0]['shipment_quantity']!==1)throw new RuntimeException('Incorrect partial quantity.');
                 return ['status'=>'completed','external_id'=>'ACCEPT-PART-'.$payload['record_id'],'tracking_number'=>'ACCEPT-PART-TRACK','files'=>['label_zpl'=>base64_encode('^XA^FDTEST^FS^XZ')]];

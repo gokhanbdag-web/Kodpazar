@@ -23,7 +23,7 @@ $manager=new PackageManager($db);
 
 if($phase==='setup'){
     $modules=[
-        'accept-market'=>['marketplace',['discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','deliver_invoice'],['discover_categories']],
+        'accept-market'=>['marketplace',['discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','import_returns','import_settlements','deliver_invoice'],['discover_categories']],
         'accept-invoice'=>['invoice',['create_document','import_documents','dispute_document','document_exchange_status','create_return_document'],['import_documents']],
         'accept-carrier'=>['shipping',['create_shipment','shipment_status','cancel_shipment','create_partial_shipment','partial_shipment_status','cancel_partial_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment','shipping_quote'],[]],
     ];
@@ -66,7 +66,7 @@ if($phase==='setup'){
     $line=['variant_id'=>$variant,'warehouse_id'=>$warehouse,'quantity'=>3,'price'=>'20','vat_rate'=>'20'];
     $order=$orders->recordMany($tenant,'connection:'.$state['modules']['accept-market'],'ACCEPT-ORDER',[$line],$details,'paid');
     checkSession($orders->recordMany($tenant,'connection:'.$state['modules']['accept-market'],'ACCEPT-ORDER',[$line],$details,'paid')===$order,'Duplicate order changed ID');
-    $fullOrder=$orders->recordMany($tenant,'manual','ACCEPT-FULL-ORDER',[[...$line,'quantity'=>1]],$details,'paid');
+    $fullOrder=$orders->recordMany($tenant,'manual','ACCEPT-FULL-ORDER',[array_replace($line,['quantity'=>1])],$details,'paid');
     $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$order])['id'];
     $state+=compact('category','brand','product','variant','warehouse','order','fullOrder','item');
     checkSession((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$variant,$warehouse])['quantity']===6,'Paid orders must deduct stock once');
@@ -98,6 +98,12 @@ if($phase==='snapshot'){
     $state['inbound']=$db->all('SELECT id,kind,external_id,status,local_id FROM inbound_records WHERE tenant_id=? AND connection_id=? ORDER BY id',[$tenant,$m['accept-market']]);
     $state['labels']=$db->all("SELECT id FROM fulfillment_files WHERE tenant_id=? AND connection_id=? AND record_type='partial_shipment' AND kind='label_zpl'",[$tenant,$m['accept-carrier']]);
     $state['billed']=$db->all("SELECT id,record_kind,record_id FROM shipping_provider_observations WHERE tenant_id=? AND connection_id=? AND charge_kind='billed' ORDER BY id",[$tenant,$m['accept-carrier']]);
+    $state['importOrder']=$db->one('SELECT id,status FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,'connection:'.$m['accept-market'],'ACCEPT-IMPORT-ORDER']);
+    $state['cancelOrder']=$db->one('SELECT id,status FROM orders WHERE tenant_id=? AND source=? AND external_id=?',[$tenant,'connection:'.$m['accept-market'],'ACCEPT-CANCEL-ORDER']);
+    $state['importReturn']=$state['importOrder']?$db->one('SELECT id,status FROM return_requests WHERE tenant_id=? AND order_id=?',[$tenant,$state['importOrder']['id']]):null;
+    $state['settlement']=$state['importOrder']?$db->one('SELECT id,expected_amount FROM settlement_records WHERE tenant_id=? AND connection_id=? AND order_id=?',[$tenant,$m['accept-market'],$state['importOrder']['id']]):null;
+    $state['settlementReceipts']=$state['settlement']?$db->all('SELECT reference,amount FROM settlement_receipts WHERE tenant_id=? AND settlement_id=?',[$tenant,$state['settlement']['id']]):[];
+    $state['reserved']=(int)$db->one('SELECT reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$state['variant'],$state['warehouse']])['reserved'];
     $state['stock']=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$state['variant'],$state['warehouse']])['quantity'];
     $state['badJobs']=$db->all("SELECT operation,status,error FROM jobs WHERE tenant_id=? AND connection_id IN (?,?,?) AND status<>'done'",[$tenant,$m['accept-market'],$m['accept-invoice'],$m['accept-carrier']]);
     echo json_encode($state,JSON_THROW_ON_ERROR);exit;
