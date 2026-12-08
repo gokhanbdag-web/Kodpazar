@@ -7,6 +7,7 @@ final class TenantController extends TenantContext
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
         if(in_array($route,['subscription','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if(!\KodPazar\Core\StaffResourceScope::route($this->user,$route,$post))throw new HttpError(403,'Kaynak kapsamı dışında.');
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($db,$this->config,$this->user,$this->menu,$route,$post);return;}
         \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&($_POST['action']??'')==='dashboard-layout')&&$route!=='notifications');
         if($post&&Mode::packages($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
@@ -18,7 +19,7 @@ final class TenantController extends TenantContext
         }
         if($route==='orders'&&!$post&&($_GET['export']??'')==='xlsx'){(new \KodPazar\Domain\OrderOperations($db))->export($t,$_GET);return;}
         if($route==='product-image'&&!$post){(new \KodPazar\Domain\ProductImages($db))->send($t,(int)($_GET['id']??0));return;}
-        if($route==='inventory'&&!$post&&($_GET['export']??'')==='xlsx'){(new \KodPazar\Domain\StockTransfer($db))->export($t);return;}
+        if($route==='inventory'&&!$post&&($_GET['export']??'')==='xlsx'){if(isset($this->user['resource_scope']))throw new HttpError(403,'Kapsamlı Excel çıktısı henüz desteklenmiyor.');(new \KodPazar\Domain\StockTransfer($db))->export($t);return;}
         if($route==='products'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){(new \KodPazar\Domain\CatalogTransfer($db,$this->config))->export($t,(string)$_GET['export'],($_GET['kind']??'')==='variants');return;}
         if($route==='reports'&&!$post&&in_array($_GET['export']??'',['csv','xlsx'],true)){
             $period=\KodPazar\Domain\ReportPeriod::fromQuery($_GET);
@@ -46,8 +47,10 @@ final class TenantController extends TenantContext
                         $grant=$db->one('SELECT can_execute FROM staff_module_pages WHERE tenant_id=? AND user_id=? AND module_id=?',[$t,$uid,$parts[1]]);
                         if(!$grant||!(int)$grant['can_execute'])throw new HttpError(403,'İşlem yetkisi yok.');
                     }
+                    $current=$staff?(new \KodPazar\Core\StaffResourceScope($db,$this->registry))->apply($this->user):$this->user;
+                    if(!\KodPazar\Core\StaffResourceScope::route($current,$route,true))throw new HttpError(403,'Kaynak kapsamı dışında.');
                     $scope=$staff?$scopeService->read($t,$uid,$parts[1]):null;
-                    $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope);
+                    $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope,$current['resource_scope']['ids']??null);
                     if(!in_array($_POST['operation']??'',array_column($page['actions'],'operation'),true)||!in_array((int)($_POST['connection_id']??0),array_map('intval',array_column($page['connections'],'id')),true))throw new HttpError(403,'Bağlantı veya işlem yetkisi yok.');
                     (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[]);
                     Audit::record($db,$this->user,'module.page.action',$route);
@@ -55,7 +58,7 @@ final class TenantController extends TenantContext
                 View::redirect($route);
             }
             $scope=$staff?$scopeService->read($t,$uid,$parts[1]):null;
-            $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope);
+            $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope,$this->user['resource_scope']['ids']??null);
             if(!\KodPazar\Core\Permissions::allows($this->user,$route,true))$page['actions']=[];
             $this->render('module_page',['title'=>$page['page']['label']]+$page);
             return;
@@ -71,7 +74,15 @@ final class TenantController extends TenantContext
             default=>throw new HttpError(404,'Sayfa bulunamadı.'),
         };
         $controller=new $class($db,$this->config,$this->user,$this->menu,$this->registry);
-        if($post){$params=$controller->mutate($route);Audit::record($db,$this->user,'tenant.'.$route);$_SESSION['flash']='İşlem kaydedildi.';View::redirect($route,$params);}
+        if($post){
+            if($this->user['role']==='staff'&&in_array($route,['inventory','warehouses'],true)){
+                $params=$db->transaction(function()use($db,$t,$route,$class){
+                    if(!$db->one("SELECT id FROM users WHERE tenant_id=? AND id=? AND role='staff' AND active=1 FOR UPDATE",[$t,(int)$this->user['id']]))throw new HttpError(403,'Personel etkin değil.');
+                    $current=(new \KodPazar\Core\StaffResourceScope($db,$this->registry))->apply($this->user);
+                    \KodPazar\Core\Permissions::enforce($current,$route,true);
+                    return (new $class($db,$this->config,$current,$this->menu,$this->registry))->mutate($route);
+                });
+            }else $params=$controller->mutate($route);Audit::record($db,$this->user,'tenant.'.$route);$_SESSION['flash']='İşlem kaydedildi.';View::redirect($route,$params);}
         $controller->read($route);
     }
 }

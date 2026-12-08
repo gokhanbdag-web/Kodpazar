@@ -21,6 +21,7 @@ final class Auth {
                 $registry=new \KodPazar\Modules\Registry($this->db,$config);
                 $user['module_pages']=(new StaffModulePages($this->db,$registry))->grants((int)$user['tenant_id'],(int)$user['id']);
                 $user['module_page_restrictions']=(new ModulePageScope($this->db,$registry))->pageRestrictions((int)$user['tenant_id'],(int)$user['id']);
+                $user=(new StaffResourceScope($this->db,$registry))->apply($user);
             }
         }
         return $user;

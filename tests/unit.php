@@ -163,3 +163,6 @@ check(\KodPazar\Core\AuditChanges::diff('order_refund',[],['refund_amount'=>'2.0
 check(\KodPazar\Core\AuditChanges::diff('order_stage',['stage'=>'new'],['stage'=>'preparing','customer_name'=>'private'])===['stage'=>['before'=>'new','after'=>'preparing']],'order operation audit excludes personal data');
 
 check(\KodPazar\Core\AuditChanges::diff('order_payment',['status'=>'pending'],['status'=>'paid','origin'=>'panel','customer_name'=>'private'])===['status'=>['before'=>'pending','after'=>'paid'],'origin'=>['before'=>null,'after'=>'panel']],'payment audit allowlist');
+
+check(\KodPazar\Core\StaffResourceScope::filter([['warehouse_id'=>1],['warehouse_id'=>2]],[1])===[['warehouse_id'=>1]],'warehouse resource filtering');
+check(!\KodPazar\Core\StaffResourceScope::route(['resource_scope'=>['mode'=>'store','ids'=>[]]],'reports',false),'scoped staff denied aggregate report');

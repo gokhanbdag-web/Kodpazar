@@ -121,6 +121,21 @@ check($denied,'cross-tenant staff assignment rejected');
 $foreignRole=$roles->save(2,0,'Other role',['catalog.read']);
 try{$roles->assign(1,$staff,$foreignRole);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied,'cross-tenant role assignment rejected');
+$resourceScope=new \KodPazar\Core\StaffResourceScope($db,$registry);
+$resourceOwner=$db->one("SELECT id,tenant_id,role FROM users WHERE tenant_id=1 AND role='owner' AND active=1 LIMIT 1");
+if(!$resourceOwner){$db->execute("INSERT INTO users(tenant_id,email,password_hash,role) VALUES(1,'resource-owner@example.invalid',?,'owner')",[password_hash('FixtureResourcePassword123!',PASSWORD_DEFAULT)]);$resourceOwner=['id'=>$db->id(),'tenant_id'=>1,'role'=>'owner'];}
+$resourceScope->save($resourceOwner,$staff,'warehouse',[1],['adjust','transfer']);
+$scopedStaff=$resourceScope->apply(['id'=>$staff,'tenant_id'=>1,'role'=>'staff','permissions'=>['inventory.read','inventory.write','orders.read','reports.read']]);
+check(\KodPazar\Core\Permissions::allows($scopedStaff,'inventory',true)&&!\KodPazar\Core\Permissions::allows($scopedStaff,'orders')&&!\KodPazar\Core\Permissions::allows($scopedStaff,'warehouses',true),'resource scope restricts routes and warehouse administration');
+$resourceScope->enforceInventory($scopedStaff,['warehouse_id'=>1,'action'=>'adjust']);
+foreach([['warehouse_id'=>2,'action'=>'adjust'],['warehouse_id'=>1,'to_id'=>2,'action'=>'transfer'],['warehouse_id'=>1,'action'=>'count'],['action'=>'stock-import']] as $deniedInput){
+    try{$resourceScope->enforceInventory($scopedStaff,$deniedInput);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'resource scope rejects forbidden warehouse or action');
+}
+try{$resourceScope->save($resourceOwner,$other,'warehouse',[1],[]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+check($denied,'resource scope rejects foreign staff');
+$resourceScope->save($resourceOwner,$staff,'all',[],[]);
+check($resourceScope->read(1,$staff)===null,'resource scope removal restores role permissions');
 
 $before=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity'];
 $pending=$orders->recordMany(1,'manual','P2',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'120','vat_rate'=>'20'],['variant_id'=>$v,'warehouse_id'=>2,'quantity'=>1,'price'=>'60','vat_rate'=>'20']],['customer_name'=>'Test customer','billing_address'=>'Test address'],'pending');
@@ -131,11 +146,11 @@ check($denied,'manual release cannot steal order reservation');
 $paymentInventoryBefore=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
 try{$orders->transition(1,$pending,'pay',$other);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
 check($denied&&$db->one('SELECT status FROM orders WHERE id=?',[$pending])['status']==='pending'&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$paymentInventoryBefore,'foreign payment actor rejected before stock changes');
-$orders->transition(1,$pending,'pay',$userId);$orders->transition(1,$pending,'pay',$userId);
+$orders->transition(1,$pending,'pay',$staff);$orders->transition(1,$pending,'pay',$staff);
 check((int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===$before-1,'payment decreases stock once');
-$orders->transition(1,$pending,'cancel',$userId);$orders->transition(1,$pending,'cancel',$userId);
+$orders->transition(1,$pending,'cancel',$staff);$orders->transition(1,$pending,'cancel',$staff);
 $paymentAudits=array_values(array_filter(\KodPazar\Core\Audit::search($db,1,['action_filter'=>'change.order_payment']),static fn($row)=>(int)$row['entity_id']===$pending));
-check(count($paymentAudits)===3&&$paymentAudits[0]['email']==='owner@example.invalid'&&$paymentAudits[1]['email']==='owner@example.invalid','payment and cancellation attributed once');
+check(count($paymentAudits)===3&&$paymentAudits[0]['email']==='staff@example.invalid'&&$paymentAudits[1]['email']==='staff@example.invalid','payment and cancellation attributed once');
 check(auditPair(json_decode($paymentAudits[0]['changes'],true)['status'],'paid','cancelled')&&auditPair(json_decode($paymentAudits[1]['changes'],true)['status'],'pending','paid'),'payment status change history');
 check(auditPair(json_decode($paymentAudits[2]['changes'],true)['total'],null,'180.00')&&!str_contains(json_encode($paymentAudits),'Test customer'),'order initial total audited without personal information');
 check(!array_filter(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.order_payment']),static fn($row)=>(int)$row['entity_id']===$pending),'payment audit tenant isolation');

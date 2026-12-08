@@ -123,6 +123,8 @@ $pageGrant->save($user,$freeStaff,'free-fixture','execute');
 $scope=new \KodPazar\Core\ModulePageScope($db,$registry);
 $scope->save($user,$freeStaff,'free-fixture',true,[$connection],['lookup_remote'],['lookup']);
 $view=(new \KodPazar\Modules\Pages($db,$registry))->page($tenant,'free-fixture','lookup',$scope->read($tenant,$freeStaff,'free-fixture'));
+$storeRestricted=(new \KodPazar\Modules\Pages($db,$registry))->page($tenant,'free-fixture','lookup',$scope->read($tenant,$freeStaff,'free-fixture'),[]);
+check($storeRestricted['connections']===[],'empty store scope cannot expose module connections');
 check(count($view['connections'])===1&&count($view['actions'])===1,'free SaaS scoped module page');
 
 $db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status,ends_at) VALUES(?,?,'suspended','2020-01-01')",[$other,$plan]);

@@ -18,7 +18,7 @@ final class TenantAdminController extends TenantContext
                 $settlements=new \KodPazar\Domain\Settlements($db,$this->registry);
                 $this->render('settlements',['title'=>'Finans ve hakediş','settlements'=>$settlements->rows($t),'receipts'=>(new \KodPazar\Domain\SettlementReceipts($db,$this->registry))->rows($t),'candidates'=>$settlements->candidates($t),'expenses'=>(new \KodPazar\Domain\Expenses($db))->rows($t),'obligations'=>$ledger['obligations'],'obligationTotals'=>(new \KodPazar\Domain\FinanceObligations($db))->totals($t),'financePayments'=>$ledger['payments'],'ledgerFilters'=>$ledger['filters'],'ledgerTruncated'=>$ledger['truncated']]);return;
             case 'modules':$this->render('modules',['title'=>'Entegrasyon yönetimi','modules'=>$this->registry->available($t,false)]);return;
-            case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t),'staffModules'=>(new \KodPazar\Core\StaffModulePages($db,$this->registry))->eligible($t),'moduleAccess'=>new \KodPazar\Core\StaffModulePages($db,$this->registry),'moduleScope'=>new \KodPazar\Core\ModulePageScope($db,$this->registry)]);return;
+            case 'staff':$this->render('staff',['title'=>'Personel','rows'=>$db->all('SELECT u.id,u.email,u.role,u.active,sr.role_id FROM users u LEFT JOIN staff_roles sr ON sr.tenant_id=u.tenant_id AND sr.user_id=u.id WHERE u.tenant_id=? ORDER BY u.id',[$t]),'roles'=>(new \KodPazar\Core\Roles($db))->rows($t),'staffModules'=>(new \KodPazar\Core\StaffModulePages($db,$this->registry))->eligible($t),'moduleAccess'=>new \KodPazar\Core\StaffModulePages($db,$this->registry),'moduleScope'=>new \KodPazar\Core\ModulePageScope($db,$this->registry),'resourceScope'=>new \KodPazar\Core\StaffResourceScope($db,$this->registry),'resourceChoices'=>(new \KodPazar\Core\StaffResourceScope($db,$this->registry))->choices($t)]);return;
             case 'company':$this->render('company',['title'=>'Firma bilgileri','company'=>(new \KodPazar\Domain\CompanyProfile($db))->read($t)]);return;
             case 'api-keys':
                 $token=$_SESSION['issued_api_token']??null;unset($_SESSION['issued_api_token']);
@@ -64,6 +64,7 @@ final class TenantAdminController extends TenantContext
         }
         if($route==='company'){(new \KodPazar\Domain\CompanyProfile($db))->save($t,$p,(int)$this->user['id']);return [];}
         if($route==='staff'){
+            if($action==='resource-scope'){(new \KodPazar\Core\StaffResourceScope($db,$this->registry))->save($this->user,(int)$p['user_id'],(string)$p['scope_mode'],($p['scope_mode']??'')==='warehouse'?($p['warehouse_ids']??[]):($p['store_ids']??[]),$p['stock_operations']??[]);return [];}
             if($action==='password-reset'){
                 if(($_POST['new_password']??'')!==($_POST['confirmation']??''))throw new \InvalidArgumentException('Parolalar eşleşmiyor.');
                 (new \KodPazar\Core\StaffPasswordReset($db,$this->config['key']))->reset($this->user,(int)$p['id'],(string)$p['current_password'],(string)($p['mfa_code']??''),(string)$p['new_password']);

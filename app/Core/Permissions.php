@@ -19,6 +19,7 @@ final class Permissions
     {
         if (($user['role'] ?? '') === 'owner') return true;
         if (($user['role'] ?? '') !== 'staff') return false;
+        if (!StaffResourceScope::route($user,$route,$write)) return false;
         if (in_array($route,['profile','notifications'],true)) return true;
         if(str_starts_with($route,'module-page:')){
             $parts=explode(':',$route);
