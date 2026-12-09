@@ -227,7 +227,7 @@ const errors=[];
   await post(admin,ap,'package-mode',{expected:paid?'0':'1',enabled:paid?'1':'0',confirmed:'1'});
   await open(page,'site-page',404,otherLink);
   await open(page,'site-home');assert.match(await page.locator('.site-brand').innerText(),new RegExp('Site14 '+audience));
-  await auditScreens(page,'guest-'+mode,[{url:url('site-home')},{url:url('site-page','&slug=session14-help')},{url:url('login')},{url:url('personnel-login')},{url:url('personnel-activate')},{url:url('password-reset')},...(paid?[{url:url('plans-public')},{url:url('purchase')},{url:url('purchase-activate')}]:[{url:url('register')}]),{url:url('site-manage'),status:404}]);
+  await auditScreens(page,'guest-'+mode,[{url:url('site-home')},{url:url('site-page','&slug=home')},{url:url('site-page','&slug=session14-help'),status:404},{url:url('login')},{url:url('personnel-login')},{url:url('personnel-activate')},{url:url('password-reset')},...(paid?[{url:url('plans-public')},{url:url('purchase')},{url:url('purchase-activate')}]:[{url:url('register')}]),{url:url('site-manage'),status:404}]);
   await open(ap,'platform');
   assert.equal(await ap.locator('#main-sidebar a[aria-current="page"]').count(),1);
   assert.equal(await ap.locator('a[href="#workspace-main"]').count(),1);

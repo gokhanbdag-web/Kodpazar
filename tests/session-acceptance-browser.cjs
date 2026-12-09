@@ -32,7 +32,7 @@ const m=setup.modules;
         await page.locator('[name=password]').fill({personal:'ChangedPassword123!',saas:'BrowserPassword123!','saas-free':'FreePassword123!'}[mode]);
         await Promise.all([page.waitForURL(u=>['dashboard','profile'].includes(u.searchParams.get('r'))),page.getByRole('button',{name:'Giriş yap'}).click()]);
         await open('dashboard');
-        await auditMenu(page,'owner-'+mode,[{url:url('order-detail','&id='+setup.order)},{url:url('session15-not-found'),status:404}]);
+        await auditMenu(page,'owner-'+mode,[{url:url('product','&id='+setup.product)},{url:url('order-detail','&id='+setup.order)},{url:url('session15-not-found'),status:404}]);
         await open('dashboard');
         assert.equal(Number(await page.locator('[data-chart-total=total]').innerText()),phase('dashboard').gross,'actual sales chart matches DB');
         for(const id of Object.keys(m))assert.equal(await page.locator('[data-dashboard-component="'+id+'"]').count(),1,'new active module card: '+id);
@@ -336,7 +336,14 @@ const m=setup.modules;
             await staffPage.locator('[name=password]').fill('FixturePassword123!');
             await Promise.all([staffPage.waitForURL(u=>['dashboard','profile'].includes(u.searchParams.get('r'))),staffPage.getByRole('button',{name:'Giriş yap'}).click()]);
             assert.equal((await staffContext.request.get(url('privacy','&export=1&kind=customer&id='+privacy.customer),{maxRedirects:0})).status(),403);
-            await auditMenu(staffPage,'staff-'+mode,[{url:url('staff'),status:403}]);
+            const productUrl=url('product','&id='+setup.product);
+            assert.equal((await staffPage.goto(productUrl)).status(),200);
+            assert.equal(await staffPage.locator('[data-readonly-product]').count(),1);
+            assert.equal(await staffPage.locator('.content form[method=post]').count(),0,'Read-only catalog must not render mutation forms');
+            assert.match(await staffPage.locator('[data-readonly-product]').innerText(),/Alış fiyatı/);
+            const readCsrf=await staffPage.locator('input[name=_csrf]').first().getAttribute('value');
+            assert.equal((await staffContext.request.post(productUrl,{form:{_csrf:readCsrf,action:'update',id:String(setup.product),name:'Denied change'},maxRedirects:0})).status(),403);
+            await auditMenu(staffPage,'staff-'+mode,[{url:productUrl},{url:url('staff'),status:403}]);
         }finally{await staffContext.close();}
         phase('maintenance-on');
         try{

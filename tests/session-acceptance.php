@@ -165,6 +165,8 @@ if($phase==='privacy-setup'){
     $credentials=new \KodPazar\Core\AccountCredentials($db);
     $staff=$credentials->createStaff($tenant,'session12-staff@example.invalid','FixturePassword123!',false);
     $viewer=$credentials->createStaff($tenant,'session12-viewer@example.invalid','FixturePassword123!',true);
+    $roles=new \KodPazar\Core\Roles($db);
+    $roles->assign($tenant,$viewer,$roles->save($tenant,0,'Session 15 read-only catalog',['catalog.read','cost.read','dashboard.read'],$actor),$actor);
     (new \KodPazar\Core\UserProfile($db))->save($staff,'Private staff name','555000');
     (new \KodPazar\Core\SessionStore($db))->issue($staff,hash('sha256',$credentials->hash($staff)),'Fixture device');
     $state['privacy']=compact('customer','address','linked','paid','unlinked','foreign','staff','viewer');
