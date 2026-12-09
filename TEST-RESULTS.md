@@ -271,3 +271,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 13 transaction-bound audit comparisons extended to connection, webhook, token and staff activity; current entitlement checks for connection changes, API last-used write throttling. New CI required.
 
 - `4203f78` sampled CI: PHPStan, PHPCS and OpenAPI passed; installer failed with PDO 2014 after the index migration SELECT sentinel. Replaced it with non-result-producing DO. Added >100 dependency-blocked queue regression, secret-safe audit assertion and parallel login throttling test. Full CI pending.
+
+- `ff4c855`: örnek başarısız PHP 8.5 işlerinde PHPCS `curl_close()` deprecation tespit etti; PHPStan temiz. PHP 8.0+ CurlHandle nesnesini `unset` ile serbest bırakan düzeltme yapıldı; tam matris yeniden doğrulanacak. Önceki migration PDO 2014 düzeltmesi başarılı 8.0/8.1/8.4 CI işlerinde kurulum ve testlerden geçti.

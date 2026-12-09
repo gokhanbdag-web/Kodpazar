@@ -491,3 +491,5 @@ Son uygulama ve test commit'i `4a54524d6646ce4e290a21101161af02acd21d6d`: [Push 
 - Oturum 13 denetim genişletmesi: API anahtarı kapsam/aktiflik, dış webhook olay/aktiflik, bağlantı oluşturma/düzenleme/aktiflik, personel aktifliği transaction içinde önce/sonra. Ad, endpoint ve credential içeriği yalnız değişim işareti, token/sır asla saklanmaz. Bağlantı işlemleri güncel modül/paket yetkisini kilit altında tekrar doğrular; API last_used dakika bazlı yazımı. Yeni regresyonlar ve CI açık.
 
 - Oturum 13: 3.54.0 migration PDO sonuç kümesi üreten SELECT yerine DO ile düzeltildi. Registry önceki modül sıralaması korunur; stale worker recovery 100 kayıtla sınırlandırılır. Bağımlılığı eksik 101 sahte işin arkasındaki geçerli imzalı fixture işi işlenir; engellenen işler dispatch edilmez. Paralel giriş denemelerinde 429 ve token audit gizliliği kabulü. Üretim edge/TLS, doğrudan dosya erişimi, veritabanı lease sınırı ve yük SLA ayrımı OPERATIONS.md'de. CI açık.
+
+- Oturum 13 PHP 8.5 uyumluluğu: outbound HTTPS cURL handle nesnesi kapsam sonunda serbest bırakılır; PHP 8.5'te deprecated curl_close kaldırıldı. PHPCS deprecated fonksiyon kapısı korunur.

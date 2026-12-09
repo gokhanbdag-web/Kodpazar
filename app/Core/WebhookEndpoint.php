@@ -52,6 +52,6 @@ final class WebhookEndpoint
             ]);
             if(curl_exec($ch)===false)return 0;
             return (int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);
-        }finally{curl_close($ch);}
+        }finally{unset($ch);}
     }
 }
