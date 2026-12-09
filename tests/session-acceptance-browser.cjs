@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const {createHmac}=require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
 const mode=process.argv[2];
@@ -199,7 +200,45 @@ const m=setup.modules;
             await page.screenshot({path:process.env.KODPAZAR_STORAGE+'/accept-'+route.replace(/[^a-z0-9-]/gi,'-')+'.png',fullPage:false});
         }
         assert.deepEqual(errors,[],'session acceptance browser errors');
+        // Session 11: exercise real HTTP mutations, bearer scope, replay and disabled integrations in every mode.
+        const api=phase('api-setup');
+        const auth={Authorization:'Bearer '+api.full},readAuth={Authorization:'Bearer '+api.read};
+        const request=(resource,method='GET',data=undefined,headers=auth)=>ctx.request.fetch(url('api/v1/'+resource),{method,headers,...(data===undefined?{}:{data})});
+        assert.equal((await request('products','GET',undefined,{})).status(),401);
+        const readResponse=await request('products','GET',undefined,readAuth);
+        assert.equal(readResponse.status(),200);assert.equal(readResponse.headers()['cache-control'],'no-store');
+        assert.equal((await request('orders','GET',undefined,readAuth)).status(),403);
+        assert.equal((await request('products','POST',{name:'Denied'},readAuth)).status(),403);
+        const create=await request('orders','POST',{external_id:'SESSION11-API-ORDER',status:'paid',lines:[{variant_id:setup.variant,warehouse_id:setup.warehouse,quantity:1,price:'20.00'}],customer_name:'Test API',customer_phone:'123456',tax_number:'1234567890',billing_address:'Test address',shipping_address:'Test address',shipping_city:'Izmir',shipping_district:'Konak',shipping_desi:'2'});
+        assert.equal(create.status(),201,await create.text());const orderId=(await create.json()).id;
+        for(const [resource,connection,kind] of [['documents',m['accept-invoice'],'e_invoice'],['shipments',m['accept-carrier'],undefined]]){
+            const body={connection_id:connection,order_id:orderId,...(kind?{kind}:{})};
+            const response=await request(resource,'POST',body);assert.equal(response.status(),201,await response.text());
+            const id=(await response.json()).id;const listing=await request(resource);
+            assert.equal(listing.status(),200);assert.ok((await listing.json()).data.some(row=>Number(row.id)===id));
+            assert.equal((await request(resource,'POST',body)).status(),409);
+        }
+        const ret=await request('returns','POST',{order_item_id:api.fullItem,quantity:1,reason:'withdrawal',note:'Session 11'});
+        assert.equal(ret.status(),201,await ret.text());
+        const returnId=(await ret.json()).id;
+        assert.ok((await (await request('returns')).json()).data.some(row=>Number(row.id)===returnId&&row.status==='requested'));
+        assert.equal((await request('returns','POST',{order_item_id:api.fullItem,quantity:1,reason:'withdrawal'})).status(),409);
+        assert.equal(phase('api-revoke').revoked,true);
+        assert.equal((await request('products','GET',undefined,readAuth)).status(),401);
+        const hookBody=JSON.stringify({event_id:'SESSION11-EVENT',payload:{number:1}});
+        const hook=(body=hookBody,stamp=String(Math.floor(Date.now()/1000)),signature=null,connection=String(m['accept-market']))=>ctx.request.post(url('webhook','&connection_id='+encodeURIComponent(connection)),{headers:{'Content-Type':'application/json','X-Test-Timestamp':stamp,'X-Test-Signature':signature??createHmac('sha256','ci-only-session11-key').update(stamp+'.'+body).digest('hex')},data:body});
+        assert.equal((await hook(hookBody,undefined,'invalid')).status(),401);
+        assert.equal((await hook(hookBody,String(Math.floor(Date.now()/1000)-600))).status(),401);
+        assert.equal((await hook(hookBody,undefined,null,String(m['accept-market'])+'junk')).status(),422);
+        const received=await hook();assert.equal(received.status(),202,await received.text());
+        const job=(await received.json()).job_id;const duplicate=await hook();assert.equal(duplicate.status(),202);assert.equal((await duplicate.json()).job_id,job);
+        assert.equal((await hook(JSON.stringify({event_id:'SESSION11-EVENT',payload:{number:2}}))).status(),409);
+        phase('drain');
         phase('remove');
+        assert.equal((await hook()).status(),404);
+        assert.equal((await request('documents','POST',{connection_id:m['accept-invoice'],order_id:orderId,kind:'e_invoice'})).status(),404);
+        assert.deepEqual((await (await request('documents')).json()).data,[]);
+        console.log('PASS session 11 REST API and signed fixture webhook HTTP acceptance: '+mode);
         await open('dashboard');
         for(const id of Object.keys(m)){
             assert.equal(await page.locator('[data-dashboard-component="'+id+'"]').count(),0);

@@ -222,3 +222,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 ## Session 11 — initial security fixes
 
 - Session 10 closure `476b2a70234c5c08528dbb8fece1ca47f6bb2ec3`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48192752791) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48192763079) 18/18, 36/36 passed. Session 11 fixes are not yet accepted; fresh matrix and remaining contract/HTTP acceptance required.
+
+- Session 11 additional signed CI-only adapter HTTP replay, invalid signature, freshness, disabled module and positive return/document/shipment acceptance plus separate webhook OpenAPI contracts and independent validator. New head requires 36/36 and any remaining gaps must be reviewed before closure.

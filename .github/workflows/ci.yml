@@ -36,6 +36,13 @@ jobs:
       - run: node --check assets/app.js
       - run: php tests/architecture.php
       - run: php tests/unit.php
+      - name: Independent OpenAPI 3.1 validation
+        run: |
+          python3 -m venv /tmp/kp-openapi
+          /tmp/kp-openapi/bin/pip install openapi-spec-validator==0.7.2
+          for contract in openapi.json openapi-provider-webhook.json openapi-billing-webhook.json; do
+            /tmp/kp-openapi/bin/openapi-spec-validator "$contract"
+          done
       - run: |
           if [ "${{ matrix.mode }}" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php ${{ matrix.mode }}; fi
         env:

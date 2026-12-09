@@ -23,7 +23,7 @@ $manager=new PackageManager($db);
 
 if($phase==='setup'){
     $modules=[
-        'accept-market'=>['marketplace',['discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','import_returns','import_settlements','deliver_invoice'],['discover_categories']],
+        'accept-market'=>['marketplace',['discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','import_returns','import_settlements','deliver_invoice','webhook_event'],['discover_categories']],
         'accept-invoice'=>['invoice',['create_document','import_documents','dispute_document','document_exchange_status','create_return_document'],['import_documents']],
         'accept-carrier'=>['shipping',['create_shipment','shipment_status','cancel_shipment','create_partial_shipment','partial_shipment_status','cancel_partial_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment','shipping_quote'],[]],
     ];
@@ -41,12 +41,12 @@ if($phase==='setup'){
         foreach($modules as $id=>[$type,$caps,$paging]){
             $path=$storage.'/'.$id.'.zip';
             $zip=new ZipArchive();checkSession($zip->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE)===true,'Test archive open failed');
-            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>[],'auto_pagination'=>$paging,'reports'=>$type==='shipping'?[['key'=>'accept_billed','label'=>'Acceptance billed','aggregate'=>'sum','format'=>'money'],['key'=>'accept_balance','label'=>'Acceptance balance','aggregate'=>'latest','format'=>'money']]:[]],JSON_THROW_ON_ERROR));
+            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>$type==='marketplace'?['fixture_secret'=>['label'=>'Test secret','type'=>'password','required'=>true]]:[],'auto_pagination'=>$paging,'reports'=>$type==='shipping'?[['key'=>'accept_billed','label'=>'Acceptance billed','aggregate'=>'sum','format'=>'money'],['key'=>'accept_balance','label'=>'Acceptance balance','aggregate'=>'latest','format'=>'money']]:[]],JSON_THROW_ON_ERROR));
             $zip->addFile(__DIR__.'/fixtures/session-adapter.php','adapter.php');$zip->close();
             $signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($path),sodium_crypto_sign_secretkey($pair)));
             $manager->install($path,$signature);$manager->change($id,'activate');
             if(Mode::packages($config))$db->execute('INSERT INTO plan_modules(plan_id,module_id) VALUES(?,?)',[$plan,$id]);
-            $registry->toggle($tenant,$id,true);$registry->addConnection($tenant,$id,$id.' account',[]);
+            $registry->toggle($tenant,$id,true);$registry->addConnection($tenant,$id,$id.' account',$type==='marketplace'?['fixture_secret'=>'ci-only-session11-key']:[]);
             $state['modules'][$id]=(int)$db->one('SELECT id FROM connections WHERE tenant_id=? AND module_id=?',[$tenant,$id])['id'];
             unlink($path);
         }
@@ -125,6 +125,19 @@ if($phase==='verify'){
     checkSession((int)$db->one('SELECT COUNT(*) n FROM document_exchanges WHERE tenant_id=? AND connection_id IN (?,?) AND state="completed"',[$tenant,$m['accept-invoice'],$m['accept-market']])['n']===3,'Document exchange results incomplete');
     checkSession((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE tenant_id=? AND connection_id IN (?,?,?) AND status<>'done'",[$tenant,$m['accept-market'],$m['accept-invoice'],$m['accept-carrier']])['n']===0,'Acceptance jobs did not all complete');
     echo json_encode(['passed'=>true],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='api-setup'){
+    $tokens=new \KodPazar\Core\ApiTokens($db);
+    $full=$tokens->issue($tenant,'Session 11 API',\KodPazar\Core\ApiTokens::SCOPES);
+    $read=$tokens->issue($tenant,'Session 11 read',['products.read']);
+    $readId=(int)$tokens->authenticate('Bearer '.$read,'products.read')['id'];
+    $fullItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$state['fullOrder']])['id'];
+    echo json_encode(compact('full','read','readId','fullItem'),JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='api-revoke'){
+    $token=$db->one("SELECT id FROM api_tokens WHERE tenant_id=? AND name='Session 11 read' AND revoked_at IS NULL",[$tenant]);
+    if($token)(new \KodPazar\Core\ApiTokens($db))->revoke($tenant,(int)$token['id']);
+    echo json_encode(['revoked'=>true]);exit;
 }
 if($phase==='remove'){
     foreach(array_keys($m) as $id){$registry->toggle($tenant,$id,false);$manager->change($id,'deactivate');$manager->change($id,'uninstall');}

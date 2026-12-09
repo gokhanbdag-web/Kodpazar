@@ -43,3 +43,7 @@ Field-level `change.*` audit entries created within an authenticated mutation al
 ## Request and webhook security
 
 Authenticated requests to supported API methods consume the token quota even if the resource scope is denied. Responses are marked `Cache-Control: no-store`. Token-authenticated writes recheck active tenant and, in paid SaaS only, active subscription within the transaction. Free SaaS outbound webhooks do not require a subscription. Inbound provider webhooks use `index.php?r=webhook&connection_id=<positive canonical integer>`; the installed adapter verifies the raw body. Active connection, tenant and module entitlements are locked through receipt creation. Provider-specific signature and replay-window validation remain adapter responsibilities.
+
+## Webhook OpenAPI contracts
+
+The main [openapi.json](openapi.json) also defines the tenant-configured outbound callback. [Provider ingress](openapi-provider-webhook.json) and [paid billing ingress](openapi-billing-webhook.json) are separate OpenAPI 3.1 descriptions because the query router shares one POST path across different authentication/body contracts. The provider body is opaque and signature rules belong to the installed adapter. Normalized identical provider event replays return the original job ID; a changed payload under that event ID returns 409. CI validates all three OpenAPI documents independently and runs signed local fixture HTTP acceptance. No live provider contract is implied.

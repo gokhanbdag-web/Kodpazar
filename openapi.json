@@ -3,7 +3,7 @@
   "info": {
     "title": "KodPazar Core REST API",
     "version": "1.0.0",
-    "description": "Contract for the eleven token-authenticated Core resources. Query routing is required. Provider ingress, billing webhook and outbound delivery contracts are documented separately; this document does not claim live provider support."
+    "description": "Token-authenticated Core resources and tenant outbound callback. Query routing is required. Separate provider ingress and billing OpenAPI documents describe their different authentication contracts. No live provider support is claimed."
   },
   "servers": [
     {
@@ -1998,6 +1998,236 @@
           "id"
         ],
         "additionalProperties": true
+      },
+      "OutboundEvent": {
+        "type": "object",
+        "required": [
+          "delivery_id",
+          "event_id",
+          "type",
+          "data"
+        ],
+        "properties": {
+          "delivery_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "event_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "catalog.created",
+              "catalog.updated",
+              "catalog.variant_added",
+              "catalog.variant_updated",
+              "stock.changed",
+              "stock.reserved",
+              "stock.low",
+              "return.requested",
+              "fulfillment.review",
+              "order.created",
+              "order.paid",
+              "order.cancelled",
+              "order.returned"
+            ]
+          },
+          "data": {
+            "description": "Only allowlisted numeric operation metadata; an empty PHP array is encoded as [].",
+            "anyOf": [
+              {
+                "type": "array",
+                "maxItems": 0
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "product_id": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "variant_id": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "warehouse_id": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "order_id": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "request_id": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "task_id": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "delta": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "quantity": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "available": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "reserved": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "minimum": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "webhooks": {
+    "outboundEvent": {
+      "post": {
+        "operationId": "receiveKodPazarEvent",
+        "summary": "Tenant-configured public HTTPS callback",
+        "description": "Receiver must verify HMAC with the literal one-time hex secret and persistently deduplicate delivery ID. At most five attempts; 2xx accepts.",
+        "parameters": [
+          {
+            "name": "X-KP-Timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix seconds; verify freshness.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$"
+            }
+          },
+          {
+            "name": "X-KP-Signature",
+            "in": "header",
+            "required": true,
+            "description": "HMAC-SHA256 of timestamp + dot + exact raw body.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          {
+            "name": "X-KP-Delivery",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutboundEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "408": {
+            "description": "Retryable timeout"
+          },
+          "429": {
+            "description": "Retryable rate limit"
+          },
+          "2XX": {
+            "description": "Accepted"
+          },
+          "5XX": {
+            "description": "Retryable receiver failure"
+          },
+          "default": {
+            "description": "Other responses are terminal"
+          }
+        }
       }
     }
   }

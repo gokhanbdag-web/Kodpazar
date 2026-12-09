@@ -3,13 +3,24 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'||getenv('KP_BROWSER_FIXTURE')!=='1'){http_response_code(404);exit;}
 
 // CI-only adapter. It never calls a real provider or sends money or statutory documents.
-return new class implements \KodPazar\Modules\Adapter {
+return new class implements \KodPazar\Modules\WebhookAdapter {
+    public function verifyWebhook(array $credentials,array $headers,string $rawBody): ?array
+    {
+        $stamp=$headers['x-test-timestamp']??'';$signature=$headers['x-test-signature']??'';
+        $key=$credentials['fixture_secret']??'';
+        if($key===''||!preg_match('/^[0-9]{10}$/D',$stamp)||abs(time()-(int)$stamp)>300||!hash_equals(hash_hmac('sha256',$stamp.'.'.$rawBody,$key),$signature))return null;
+        $event=json_decode($rawBody,true);
+        return is_array($event)?$event:null;
+    }
+
     public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey): array
     {
         $ubl=base64_encode('<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>');
         $cursor=$payload['cursor']??'';
         if(isset($payload['_core_root'],$payload['_core_seen']))throw new RuntimeException('Core paging metadata leaked.');
         switch($operation){
+            case 'webhook_event':
+                return ['status'=>'completed'];
             case 'create_document':
                 return ['status'=>'completed','external_id'=>'ACCEPT-ORIGINAL-'.$payload['record_id'],'files'=>['ubl'=>$ubl]];
             case 'import_documents':
