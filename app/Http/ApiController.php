@@ -23,6 +23,7 @@ final class ApiController
     {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
         echo json_encode($body,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
     }
 
@@ -42,20 +43,21 @@ final class ApiController
                 if($method!=='POST')throw new HttpError(405,'POST gerekli.');
                 $headers=[];
                 foreach($_SERVER as $key=>$value)if(str_starts_with($key,'HTTP_'))$headers[strtolower(str_replace('_','-',substr($key,5)))]=(string)$value;
-                $job=(new Webhooks($this->db,$this->config,new Registry($this->db,$this->config)))->receive((int)($_GET['connection_id']??0),$headers,$this->body());
+                $job=(new Webhooks($this->db,$this->config,new Registry($this->db,$this->config)))->receive(ApiInput::integer($_GET['connection_id']??null,'connection_id'),$headers,$this->body());
                 $this->response(['accepted'=>true,'job_id'=>$job],202);
                 return;
             }
             $resource=substr($route,7);
             if(!str_starts_with($route,'api/v1/')||!isset(ApiResources::METHODS[$resource]))throw new HttpError(404,'API adresi bulunamadı.');
             if(!in_array($method,ApiResources::METHODS[$resource],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
-            $token=(new ApiTokens($this->db))->authenticate((string)($_SERVER['HTTP_AUTHORIZATION']??''),$resource.'.'.($method==='GET'?'read':'write'));
+            $token=(new ApiTokens($this->db))->authenticate((string)($_SERVER['HTTP_AUTHORIZATION']??''));
             $tenant=(int)$token['tenant_id'];
             $traffic=new \KodPazar\Core\ApiTraffic($this->db);
             if(!$traffic->allow((int)$token['id'])){
                 header('Retry-After: 60');
                 throw new HttpError(429,'API istek sınırı doldu.');
             }
+            ApiTokens::requireScope($token,$resource.'.'.($method==='GET'?'read':'write'));
             if(Mode::packages($this->config)){
                 $access=(new \KodPazar\Domain\SubscriptionLifecycle($this->db))->access($tenant);
                 if($access==='blocked'||($access==='grace'&&$method!=='GET'))throw new HttpError(403,'Abonelik yenilemesi gerekli.');

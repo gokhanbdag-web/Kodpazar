@@ -330,7 +330,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 8 | SaaS satın alma sonrası hesap aktivasyonu, paket değişikliği, oransal ücret, abonelik | Core kabul edildi: 36/36 (1db2458) |
 | 9 | SaaS gelir ve finans analizleri | Core kabul edildi: 36/36 (61a460d) |
 | 10 | Dashboard, PDF, grafik, bildirim | Core kabul edildi: 36/36 (7862bbf) |
-| 11 | REST API, OpenAPI ve Webhook | Planlandı |
+| 11 | REST API, OpenAPI ve Webhook | Geliştirme başladı; kabul açık |
 | 12 | Core güncelleme, yedek, KVKK | Planlandı |
 | 13 | Kalite, güvenlik, performans ve eşzamanlılık | Planlandı |
 | 14 | Premium SaaS ön yüzü, dinamik sayfalar ve menü yönetimi | Planlandı |
@@ -435,3 +435,7 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 ## Oturum 10 — kapanış ve doğrulanmış Core kabulü
 
 **10. oturumun tanımlı Core kapsamı tamamlandı ve doğrulandı.** Son kod/test commit'i `7862bbf1a2d273277a200db004480b6034ab28a1`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48191310483), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48191318812), **36/36 başarılı, 0 başarısız, 0 bekleyen**. PHP 8.0–8.5 × kişisel/ücretsiz SaaS/ücretli SaaS. Gerçek sipariş/iade ve modül gözlemlerine bağlı grafikler, tenant/platform kullanıcı düzeni, modül ve rol izolasyonu, Türkçe çok sayfalı PDF ve PDF metin parse, 105+ bildirim sayfalama, okunmamış ve toplu okundu, yetki/tercih değişimi, üç deneme, kesinti ve yerel test MTA kabulü, eski kurulum kimlik migration kabulü doğrulandı. PDF tek raporda 2500 satırla sınırlı; desteklenmeyen Latin/Türkçe dışı karakterler görünür Unicode kod noktası olarak temsil edilir. Posta taşıyıcısının kabulü alıcıya canlı teslimat garantisi değildir; canlı MTA/sağlayıcı işlemi yapılmadı. Önceki Oturum 10 geliştirme notlarındaki CI bekleme ifadelerinin yerine bu kayıt geçer. 1–10 Core kapsamı kabul edildi; 11–15 planlı. Main birleştirilmedi, gerçek sağlayıcı modüllerine başlanmadı.
+
+## Oturum 11 — API/Webhook güvenlik düzeltmeleri
+
+- Ücretsiz SaaS dış webhook uygunluğu paketli moddan ayrıldı; ücretsiz modelde abonelik gerekmez. Gelen webhook bağlantı kimliği kanonik tam sayı olmalı; tenant, etkin bağlantı ve modül/bağımlılık/paket hakları doğrulama ve kuyruk kaydı boyunca kilitli tutulur. Kontrol karakterli olay kimlikleri reddedilir. API yanıtları no-store; geçerli anahtarın kapsamı yetersiz istekleri de kota sayacına dahil edilir. Tokenli yazmada etkin firma ve paketli SaaS aboneliği işlem içinde yeniden kontrol edilir. Ücretsiz SaaS regresyonu eklendi. Tam OpenAPI ve olumlu iade/belge/gönderi HTTP kabulü, ek güvenlik regresyonları ve yeni CI açık; oturum tamamlanmadı.

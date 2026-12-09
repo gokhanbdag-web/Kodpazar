@@ -39,3 +39,7 @@ IDs and cursor values accept integers or canonical decimal digit strings (no fra
 Successful HTTP mutations store the authenticated token's numeric identifier with the operation-level audit entry. Tenant, revocation and write scope are checked again inside the transaction. Token values and hashes are not copied to audit history. Historical identifiers remain after revocation; pre-existing records and trusted internal calls may have no token actor. Detailed field-level change records remain separate.
 
 Field-level `change.*` audit entries created within an authenticated mutation also carry the same numeric token actor. The context is scoped to that database transaction and cleared even after exceptions. Tenant owners can filter audit history by the numeric identifier, including revoked keys; older records are not retroactively attributed.
+
+## Request and webhook security
+
+Authenticated requests to supported API methods consume the token quota even if the resource scope is denied. Responses are marked `Cache-Control: no-store`. Token-authenticated writes recheck active tenant and, in paid SaaS only, active subscription within the transaction. Free SaaS outbound webhooks do not require a subscription. Inbound provider webhooks use `index.php?r=webhook&connection_id=<positive canonical integer>`; the installed adapter verifies the raw body. Active connection, tenant and module entitlements are locked through receipt creation. Provider-specific signature and replay-window validation remain adapter responsibilities.

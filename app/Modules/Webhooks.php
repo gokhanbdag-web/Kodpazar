@@ -14,6 +14,12 @@ final class Webhooks
         $account=$this->db->one('SELECT c.* FROM connections c JOIN tenants t ON t.id=c.tenant_id AND t.active=1 WHERE c.id=? AND c.active=1',[$connection]);
         if(!$account)throw new HttpError(404,'Bağlantı bulunamadı.');
         $tenant=(int)$account['tenant_id'];
+        return $this->db->transaction(function()use($tenant,$connection,$headers,$body){
+        if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(404,'Bağlantı bulunamadı.');
+        $account=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1 FOR UPDATE',[$tenant,$connection]);
+        if(!$account)throw new HttpError(404,'Bağlantı bulunamadı.');
+        $this->registry->require($tenant,$account['module_id']);
+        $this->registry->lockEntitlements($tenant,$account['module_id']);
         $module=$this->registry->require($tenant,$account['module_id']);
         $manifest=json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR);
         if(!in_array('webhook_event',$manifest['capabilities'],true))throw new HttpError(404,'Webhook desteklenmiyor.');
@@ -21,12 +27,11 @@ final class Webhooks
         if(!$adapter instanceof WebhookAdapter)throw new HttpError(404,'Webhook desteklenmiyor.');
         $credentials=json_decode(Security::decrypt($account['credentials'],$this->config['key']),true,512,JSON_THROW_ON_ERROR);
         $event=$adapter->verifyWebhook($credentials,$headers,$body);
-        if(!$event||!is_string($event['event_id']??null)||trim($event['event_id'])===''||strlen($event['event_id'])>250||!is_array($event['payload']??null))throw new HttpError(401,'Webhook doğrulanamadı.');
+        if(!$event||!is_string($event['event_id']??null)||trim($event['event_id'])===''||strlen($event['event_id'])>250||preg_match('/[\x00-\x1f\x7f]/',$event['event_id'])||!is_array($event['payload']??null))throw new HttpError(401,'Webhook doğrulanamadı.');
         $payload=json_encode($event['payload'],JSON_THROW_ON_ERROR);
         if(strlen($payload)>1048576)throw new HttpError(422,'Webhook verisi çok büyük.');
         $hash=hash('sha256',$event['event_id']);
-        return $this->db->transaction(function()use($tenant,$connection,$payload,$hash){
-            $this->db->one('SELECT id FROM connections WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$connection]);
+        // The connection and entitlement locks cover verification and receipt creation.
             $receipt=$this->db->one('SELECT job_id FROM webhook_receipts WHERE tenant_id=? AND connection_id=? AND event_hash=?',[$tenant,$connection,$hash]);
             if($receipt)return (int)$receipt['job_id'];
             $dedupe=hash('sha256','webhook|'.$tenant.'|'.$connection.'|'.$hash);

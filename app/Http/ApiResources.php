@@ -70,7 +70,8 @@ final class ApiResources
         if($method==='GET'||!in_array($method,self::METHODS[$resource]??[],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
         $input=ApiMutationInput::validate($resource,$input);
         return $this->db->transaction(function()use($tenant,$resource,$method,$input,$apiToken){
-            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(403,'Aktif firma gerekli.');
+            if($apiToken!==null&&\KodPazar\Core\Mode::packages($this->config)&&!$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW()) FOR SHARE",[$tenant]))throw new HttpError(403,'Aktif abonelik gerekli.');
             return ApiAudit::within($this->db,$tenant,$apiToken,$resource.'.write',fn()=>$this->write($tenant,$resource,$method,$input));
         });
     }

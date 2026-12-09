@@ -11,7 +11,7 @@ final class OutboundWebhooks
     public function eligible(int $tenant): bool
     {
         if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1',[$tenant]))return false;
-        return !Mode::saas($this->config)||(bool)$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]);
+        return !Mode::packages($this->config)||(bool)$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]);
     }
 
     public function create(int $tenant,string $name,string $url,array $events): string

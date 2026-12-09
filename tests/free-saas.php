@@ -37,6 +37,12 @@ $api=(new ApiTokens($db))->issue($tenant,'Free fixture',['products.read','produc
 check((int)$db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$tenant])['n']===1,'catalog works without subscription');
 $db->transaction(fn()=>(new PlanLimits($db))->enforce($tenant,'warehouses'));
 check(!in_array('subscription.expiring',(new NotificationPreferences($db))->allowed($user),true),'subscription notices hidden');
+$hooks=new \KodPazar\Domain\OutboundWebhooks($db,$config);
+check($hooks->eligible($tenant),'free SaaS outbound webhook eligibility without subscription');
+$hookSecret=$hooks->create($tenant,'Free mode webhook fixture','https://hooks.example.com/events',['stock.low']);
+$hook=$hooks->rows($tenant)[0];
+check(strlen($hookSecret)===64&&!isset($hook['secret']),'free SaaS webhook secret one-time display');
+$hooks->disable($tenant,(int)$hook['id']);
 $pair=sodium_crypto_sign_keypair();
 file_put_contents($storage.'/module-public.key',base64_encode(sodium_crypto_sign_publickey($pair)));
 $archive=$storage.'/free-fixture.zip';

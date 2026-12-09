@@ -20,14 +20,19 @@ final class ApiTokens
         return $token;
     }
 
-    public function authenticate(string $authorization,string $scope): array
+    public function authenticate(string $authorization,?string $scope=null): array
     {
         if(!preg_match('/^Bearer (kp_[a-f0-9]{64})$/D',$authorization,$match))throw new HttpError(401,'API anahtarı gerekli.');
         $row=$this->db->one('SELECT a.id,a.tenant_id,a.scopes FROM api_tokens a JOIN tenants t ON t.id=a.tenant_id AND t.active=1 WHERE a.token_hash=? AND a.revoked_at IS NULL',[hash('sha256',$match[1])]);
         if(!$row)throw new HttpError(401,'API anahtarı geçersiz.');
-        if(!in_array($scope,json_decode($row['scopes'],true,512,JSON_THROW_ON_ERROR),true))throw new HttpError(403,'API kapsamı yetersiz.');
+        if($scope!==null)self::requireScope($row,$scope);
         $this->db->execute('UPDATE api_tokens SET last_used_at=NOW() WHERE id=?',[$row['id']]);
         return $row;
+    }
+
+    public static function requireScope(array $token,string $scope): void
+    {
+        if(!in_array($scope,json_decode($token['scopes'],true,512,JSON_THROW_ON_ERROR),true))throw new HttpError(403,'API kapsamı yetersiz.');
     }
 
     public function revoke(int $tenant,int $id): void
