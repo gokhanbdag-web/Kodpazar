@@ -1,0 +1,43 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'||getenv('KP_BROWSER_FIXTURE')!=='1'){http_response_code(404);exit(2);}
+require dirname(__DIR__).'/app/bootstrap.php';
+
+use KodPazar\Core\{Config,Database,Mode,AccountCredentials,HttpError};
+use KodPazar\Domain\{PublicSite,PublicPlanProfile,PlanTerms};
+use KodPazar\Http\AdminLoginPath;
+
+function check14(bool $ok,string $message): void { if(!$ok)throw new RuntimeException($message); }
+$config=Config::read();$db=new Database($config);
+$mode=Mode::packages($config)?'saas':(Mode::saas($config)?'saas-free':'personal');
+if(($argv[1]??'')==='snapshot'){
+    echo json_encode(['tenants'=>(int)$db->one('SELECT COUNT(*) n FROM tenants')['n'],'identities'=>(int)$db->one('SELECT COUNT(*) n FROM account_identities')['n'],'intents'=>Mode::saas($config)?(int)$db->one('SELECT COUNT(*) n FROM purchase_intents')['n']:0],JSON_THROW_ON_ERROR);exit;
+}
+check14(($argv[1]??'')==='setup','Unknown phase');
+$tables=array_map(fn($row)=>array_values($row)[0],$db->all('SHOW TABLES'));
+foreach(['public_site_settings','public_site_pages','public_site_links','public_site_presentation','public_plan_profiles'] as $table)check14(in_array($table,$tables,true)===Mode::saas($config),'Site schema mode isolation: '.$table);
+if(!Mode::saas($config)){
+    try{new PublicSite($db,$config);throw new RuntimeException('Personal site service allowed');}catch(HttpError $e){check14($e->status===404,'Personal site service status');}
+    echo json_encode(['mode'=>$mode]);exit;
+}
+$admin=$db->one("SELECT id,email,tenant_id,role FROM account_identities WHERE role='platform_admin' AND active=1 ORDER BY id LIMIT 1");
+check14($admin!==null,'Admin missing');
+$code=bin2hex(random_bytes(10));
+$table=(new AccountCredentials($db))->securityTable((int)$admin['id'],'recovery');
+$db->execute('INSERT INTO '.$table.'(user_id,code_hash) VALUES(?,?)',[$admin['id'],hash('sha256',$code)]);
+$audience=Mode::packages($config)?'paid':'free';
+$other=$audience==='paid'?'free':'paid';
+$db->execute("INSERT INTO public_site_pages(audience,slug,title,summary,body,published) VALUES(?,'other-mode-fixture','Other mode secret title','','<p>OTHER_MODE_CONTENT</p>',1)",[$other]);
+$otherId=$db->id();
+$db->execute("INSERT INTO public_site_links(audience,placement,label,target,position) VALUES(?,'header','Other mode link','page:other-mode-fixture',1)",[$other]);
+$plans=[];
+if($audience==='paid'){
+    foreach(['both'=>123,'monthly'=>50,'annual'=>0,'hidden'=>75,'inactive'=>40,'zero'=>0] as $kind=>$price){
+        $db->execute('INSERT INTO plans(name,monthly_price,product_limit,connection_limit,active) VALUES(?,?,17,3,?)',['Site14 '.$kind,$price,(int)($kind!=='inactive')]);
+        $plans[$kind]=$db->id();
+    }
+    (new PlanTerms($db))->save($plans['both'],'1234');
+    (new PlanTerms($db))->save($plans['annual'],'700');
+    (new PublicPlanProfile($db))->save($admin,['plan_id'=>$plans['hidden'],'revision'=>0,'position'=>1,'description'=>'Hidden fixture','listed'=>'0','featured'=>'0']);
+}
+echo json_encode(['mode'=>$mode,'audience'=>$audience,'other'=>$other,'otherId'=>$otherId,'adminPath'=>AdminLoginPath::url($config),'adminEmail'=>$admin['email'],'code'=>$code,'plans'=>$plans],JSON_THROW_ON_ERROR);

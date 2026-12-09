@@ -13,7 +13,7 @@ final class View {
     public static function redirect(string $route,array $params=[]): void {header('Location: '.self::url($route,$params),true,303);exit;}
     public static function field(string $name,string $label,string $type='text',$value='',bool $required=true,?string $id=null,?string $autocomplete=null): string {
         $id=$id??$name;
-        return '<div class="mb-3"><label class="form-label" for="'.self::e($id).'">'.self::e($label).'</label><input class="form-control" id="'.self::e($name).'" name="'.self::e($name).'" type="'.self::e($type).'" value="'.self::e($value).'"'.($required?' required':'').($autocomplete!==null?' autocomplete="'.self::e($autocomplete).'"':($type==='password'?' autocomplete="new-password"':'')).'></div>';
+        return '<div class="mb-3"><label class="form-label" for="'.self::e($id).'">'.self::e($label).'</label><input class="form-control" id="'.self::e($id).'" name="'.self::e($name).'" type="'.self::e($type).'" value="'.self::e($value).'"'.($required?' required':'').($autocomplete!==null?' autocomplete="'.self::e($autocomplete).'"':($type==='password'?' autocomplete="new-password"':'')).'></div>';
     }
     public static function richText(string $name,string $label,string $value): string {
         $id='rich-'.bin2hex(random_bytes(8));

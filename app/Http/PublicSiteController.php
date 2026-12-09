@@ -40,7 +40,7 @@ final class PublicSiteController
         if(isset($_GET['preview'])){
             if(!is_string($_GET['preview']))throw new HttpError(404,'Sayfa bulunamadı.');
             $page=$site->page($_GET['preview'],true);
-            View::render('site_preview',['title'=>'Sayfa önizleme','page'=>$page],$menu,$user);return;
+            View::render('site_preview',['title'=>'Sayfa önizleme','page'=>$page,'site'=>$site->publicData(),'home'=>$page['slug']==='home'],$menu,$user);return;
         }
         View::render('site_manage',['title'=>'Web sitesi yönetimi','siteSettings'=>$site->settings(),'pages'=>$site->pages(),'links'=>$site->links(),'targets'=>$site->targets(),'planProfiles'=>$site->audience()==='paid'?(new PublicPlanProfile($db))->rows():[]],$menu,$user);
     }

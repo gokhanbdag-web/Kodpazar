@@ -293,3 +293,5 @@ Verified test scope: 16 concurrent reservation attempts against 10 units, 20 pay
 - Session 14 dynamic hero/pricing presentation and plan visibility with server-side new purchase gate. Fresh CI required.
 
 - `d8c279f` 36/36 verified. Session 14 checkout period UI and independent validation, improved form labels, accessibility and shared CSS. Fresh CI required.
+
+- Session 14 browser acceptance added in all three matrix modes, after existing purchase/subscription suite, including actual CMS form interaction, XSS sanitation, optimistic revisions, role and mode isolation, public plan visibility, responsive menu and pricing. Fresh matrix pending.

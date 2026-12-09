@@ -128,3 +128,4 @@ jobs:
             sleep 1
           done
           node tests/session8-browser.cjs ${{ matrix.mode }}
+          node tests/session14-browser.cjs ${{ matrix.mode }}
