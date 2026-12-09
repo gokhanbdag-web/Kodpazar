@@ -63,12 +63,12 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Dinamik bağlantı formu ve mağaza hesabı | Kodlandı | Şifreli oluşturma/düzenleme, aktif-pasif, desteklenirse test_connection işi; gerçek sağlayıcı testi modül aşamasında |
 | Merkezi e-belge iş kuyruğu ve kayıt | Core doğrulandı; canlı sağlayıcı aşaması ayrı | Müşteri/vergi/adres ve satır KDV verileri payload'da; durum sorgulama ve iptal sözleşmesi mevcut; sağlayıcı UBL/PDF arşivi, yetkili indirme, sayfalama, itiraz/durum, pazaryerine fatura iletimi, iade belgesi finans referansı ve doğrulanmış uygulanmamış işlem yeniden açma; mükellef sorgusu ve gerçek yasal doğrulama modüle bağlı |
 | Merkezi kargo iş kuyruğu ve kayıt | Core doğrulandı; canlı sağlayıcı aşaması ayrı | Alıcı adresi, desi/ağırlık ve telefon doğrulaması; takip numarası, durum sorgusu ve iptal sözleşmesi; sağlayıcı PDF/PNG etiket arşivi; onaylı iade talebine ayrı gönderi, iade deposu, takip/iptal ve etiket sözleşmesi; fiyat teklifi, takip olayları, gerçek taşıma süresi ve belgelenmiş maliyet mutabakatı Core fixture ile doğrulandı |
-| Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Kodlandı | Boş veri durumu, gerçek sipariş ve modül ölçütü MySQL testleri |
-| Dinamik modül dashboard kartları | Kodlandı | Bağlantı, iş, hata, manifest tanımlı sum/latest ölçütler; yalnız etkin ve yetkili modüller |
+| Dashboard gerçek veri metrikleri, dönem seçimi ve satış grafiği | Core kabul edildi | Gerçek günlük satış/sipariş/iade, dönem karşılaştırması, erişilebilir grafik tabloları, firma/rol/kaynak sınırı; üç mod HTTP kabulü |
+| Dinamik modül dashboard kartları | Core kabul edildi | Etkin ve yetkili modüllerin otomatik kartları, manifest sum/latest günlük grafikler, negatif değer ve veri yok durumu; kurulum/kaldırma kabulü |
 | Finans/kârlılık, komisyon, mutabakat, detaylı raporlar | Kısmi | Satış, KDV, maliyet, komisyon/kargo, katkı; manuel sipariş hakediş/vade/doğrulama/fark, genel giderler, ürün/varyasyon/kategori/marka raporu ve stok değerlemesi; sağlayıcı kaynaklı otomatik hakediş, parçalı hakediş, mağaza finansı ve maliyet dağıtımı açık |
-| Bildirim merkezi | Kısmi | Domain olaylarından yetkiye göre sipariş/stok bildirimi, kullanıcı bazlı okundu; hata, kritik stok, e-posta ve SaaS süre bildirimleri açık |
+| Bildirim merkezi | Core kabul edildi | Yetkili olaylar, okunmamış sayaç, filtre, sayfalama, tekli/toplu okundu, panel/e-posta tercihleri, hata/stok ve mod kapsamlı abonelik hatırlatma, yerel posta kabulü, üç deneme ve belirsiz gönderim koruması; canlı MTA teslimatı ayrı |
 | Modül yükleme ve yönetimi ayrı sayfalar | Kodlandı | Yönetim ve imzalı ZIP yükleme ayrı rotalar, kişiselde owner ve SaaS platform yetkisi |
-| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Kısmi | CSV, gerçek XLSX, gelişmiş rapor CSV/XLSX, tarayıcıdan PDF kaydetme, kart sıralama/gizleme ve üç genişlik seçeneği; doğrudan PDF dosyası eksik |
+| Rapor Excel/PDF çıktıları, özelleştirilebilir düzen | Core kabul edildi | CSV/XLSX ve sunucu tarafında çok sayfalı Türkçe PDF; tenant ve ücretli SaaS finans raporları yetki kapsamlı; kullanıcı/ platform yönetici düzeni, sıralama/gizleme/genişlik/sıfırlama |
 | Premium Bootstrap 5.3.6 ortak stil sistemi | Kodlandı | Yerel Bootstrap ve ortak stil; Chromium davranış testleri var, görsel tasarım onayı açık |
 | Responsive yan menü | Kodlandı | Chromium menü kapatma hatası bulundu ve 7ba112f commit'inde düzeltildi; d5e215b matrisi başarılı |
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
@@ -82,7 +82,7 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
 | Modül SDK | Kısmi | Manifest, adaptör, dinamik doğrulamalı işlem formları, ayrı menü/rota ve rapor sayfası (günlük metrik grafikleri), şifreli state migration/rollback; bağımlılıklar ve özel personel izinleri açık |
 | Modül zamanlanmış sorguları | Kodlandı | Bağlantı bazlı 5–10080 dakika, test/ürün/sipariş sorguları, aktif/yetkili bağlantı kontrolü; CLI worker çalıştırılması gerekli |
-| CI ve PHP 8.x uyumluluğu | CI doğrulandı | PHP 8.0–8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 61a460d kod commit'inde 18 Push + 18 PR, 36/36 başarılı; yeni kod head'i ayrıca doğrulanır |
+| CI ve PHP 8.x uyumluluğu | CI doğrulandı | PHP 8.0–8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 7862bbf kod commit'inde 18 Push + 18 PR, 36/36 başarılı; yeni kod head'i ayrıca doğrulanır |
 | Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
@@ -114,8 +114,8 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
 | Kargo | Sipariş bazında kayıtlı maliyet/desi ve etkin bağlantı paket durum performansı raporlandı; iade kargosu ayrı durum ve teslim oranı olarak kodlandı; manuel fiyat/desi tarife karşılaştırması kodlandı; canlı/bölgesel teklifler, kapıda ödeme, gerçek taşıma süresi/sağlayıcı zaman damgaları, manuel belgelenmiş paket maliyetleri kodlandı; maliyet düzeltme/geçersiz işaretleme ve revizyon geçmişi kodlandı; otomatik sağlayıcı maliyeti ve nihai kabul açık; Core ilk teslim gözlemi süre analizi kodlandı |
 | Finans | Genel tahsilat/ödeme panel filtreleri, CSV/XLSX ve işlevsel HTTP kabul senaryoları kodlandı ve CI doğrulandı; nihai görsel kabul açık |
-| Dashboard | Günlük ciro/sipariş/iade tutarı/iade adedi için önceki eşit dönem karşılaştırma grafikleri ve CSV/XLSX kodlandı; doğrudan PDF, diğer gelişmiş grafikler ve nihai kabul açık; günlük sipariş/iade grafikleri mevcut |
-| Bildirim | Gerçek MTA teslimat kabulü (panel/e-posta tercihleri, işlem hatası ve SaaS süre uyarıları kodlandı) |
+| Dashboard | Oturum 10 Core kabul edildi; gerçek veri grafikleri, dönem karşılaştırması, yetkili PDF/CSV/XLSX, kişiselleştirilebilir tenant/platform kartları ve dinamik modül grafikleri doğrulandı. Genel görsel kabul Oturum 15 kapsamında. |
+| Bildirim | Oturum 10 Core kabul edildi; yerel test MTA kabulü, yetki ve tercih tekrar kontrolü, yeniden deneme, tekilleştirme ve belirsiz kesinti koruması doğrulandı. Üretim MTA teslimatı ayrı dağıtım doğrulamasıdır. |
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Oturum 8 satın alma, aktivasyon, aylık/yıllık fiyat, yükseltme/düşürme, yenileme, iptal ve ek süre Core kabulü tamamlandı. Oturum 9 dönem/ödeme geçmişine dayalı MRR/ARR/churn, zamanında/gecikmeli yenileme, paket/firma gelirleri, tarihsel karşılaştırma, ödeme ve sözleşme geçmişi ile CSV/XLSX finans raporu Core kabulü tamamlandı; premium ön yüz oturum 14; genel görsel kabul oturum 15; canlı tahsilat ve otomatik yasal belge için sağlayıcı seçimi ayrı |
 | Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni ve seçili bağlantı/işlem/sayfa kapsamı kodlandı; etkin bağlantı işlem sağlığı ve durum değişiminde panel/e-posta uyarıları kodlandı; etkin modül sürüm değişikliği bildirimleri kodlandı; diğer modül operasyonları ve nihai kabul açık |
@@ -329,7 +329,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 7 | Pazaryeri ortak altyapısı ve SDK | Core kabul edildi: 36/36 (caeb1ef) |
 | 8 | SaaS satın alma sonrası hesap aktivasyonu, paket değişikliği, oransal ücret, abonelik | Core kabul edildi: 36/36 (1db2458) |
 | 9 | SaaS gelir ve finans analizleri | Core kabul edildi: 36/36 (61a460d) |
-| 10 | Dashboard, PDF, grafik, bildirim | Planlandı |
+| 10 | Dashboard, PDF, grafik, bildirim | Core kabul edildi: 36/36 (7862bbf) |
 | 11 | REST API, OpenAPI ve Webhook | Planlandı |
 | 12 | Core güncelleme, yedek, KVKK | Planlandı |
 | 13 | Kalite, güvenlik, performans ve eşzamanlılık | Planlandı |
@@ -431,3 +431,7 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Oturum 10 platform dashboard: ücretli/ücretsiz SaaS yönetici kimliğine ayrı sıralama/gizleme/genişlik/sıfırlama, ücretsiz modda ücretli abonelik/tahsilat/finans kart ve tercihleri yok. Gerçek firma durumu ve 12 aylık doğrulanmış tahsilat grafiği. Yerel test MTA üzerinden gerçek mail() çağrısı, kabul kaydı ve veri sızıntısı kontrolü. Kişisel modda platform tercihi tablosu/servisi bulunmaz. CI bekleniyor.
 
 - Oturum 10: eski kurulum yükseltme kabulü, 3.40.0 ve sonrası tüm Core/SaaS migration'larını gerçek yükseltme sırasına bırakır; platform tercih tablosunun account_identities bağımlılığı korunur. CI bekleniyor.
+
+## Oturum 10 — kapanış ve doğrulanmış Core kabulü
+
+**10. oturumun tanımlı Core kapsamı tamamlandı ve doğrulandı.** Son kod/test commit'i `7862bbf1a2d273277a200db004480b6034ab28a1`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48191310483), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48191318812), **36/36 başarılı, 0 başarısız, 0 bekleyen**. PHP 8.0–8.5 × kişisel/ücretsiz SaaS/ücretli SaaS. Gerçek sipariş/iade ve modül gözlemlerine bağlı grafikler, tenant/platform kullanıcı düzeni, modül ve rol izolasyonu, Türkçe çok sayfalı PDF ve PDF metin parse, 105+ bildirim sayfalama, okunmamış ve toplu okundu, yetki/tercih değişimi, üç deneme, kesinti ve yerel test MTA kabulü, eski kurulum kimlik migration kabulü doğrulandı. PDF tek raporda 2500 satırla sınırlı; desteklenmeyen Latin/Türkçe dışı karakterler görünür Unicode kod noktası olarak temsil edilir. Posta taşıyıcısının kabulü alıcıya canlı teslimat garantisi değildir; canlı MTA/sağlayıcı işlemi yapılmadı. Önceki Oturum 10 geliştirme notlarındaki CI bekleme ifadelerinin yerine bu kayıt geçer. 1–10 Core kapsamı kabul edildi; 11–15 planlı. Main birleştirilmedi, gerçek sağlayıcı modüllerine başlanmadı.
