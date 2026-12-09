@@ -142,3 +142,29 @@ document.querySelectorAll('[data-rich-editor]').forEach(wrapper => {
   });
   wrapper.closest('form')?.addEventListener('submit', sync);
 });
+
+
+document.querySelectorAll('[data-purchase-form]').forEach(form => {
+  const plans = form.querySelector('[data-purchase-plan]');
+  const periods = form.querySelector('[name="months"]');
+  const summary = form.querySelector('[data-purchase-price]');
+  const submit = form.querySelector('[data-purchase-submit]');
+  const update = () => {
+    const plan = plans.selectedOptions[0];
+    if (!plan) { submit.disabled = true; return; }
+    for (const option of periods.options) {
+      const amount = option.value === '12' ? plan.dataset.annual : plan.dataset.monthly;
+      option.disabled = !(Number(amount) > 0);
+    }
+    if (periods.selectedOptions[0]?.disabled) {
+      const available = Array.from(periods.options).find(option => !option.disabled);
+      if (available) periods.value = available.value;
+    }
+    const amount = periods.value === '12' ? plan.dataset.annual : plan.dataset.monthly;
+    submit.disabled = !(Number(amount) > 0);
+    summary.textContent = submit.disabled ? 'Bu dönem satışa açık değil.' : amount + ' TL / ' + (periods.value === '12' ? 'yıl' : 'ay');
+  };
+  plans.addEventListener('change', update);
+  periods.addEventListener('change', update);
+  update();
+});

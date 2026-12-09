@@ -32,3 +32,7 @@
 .site-limits dt{font-weight:500;color:var(--kp-muted)}
 .site-limits dd{font-weight:650}
 @media(max-width:767px){.site-wide,.site-form-wrap{padding-top:1.5rem;padding-bottom:2rem}.site-hero h1{font-size:2rem}.site-brand{font-size:1.1rem}.site-brand small{max-width:14rem}}
+
+.rich-content{min-height:9rem;white-space:pre-wrap}
+.site-steps li{border-radius:2rem;border:1px solid var(--kp-border);padding:.45rem .8rem;color:var(--kp-muted);font-size:.8rem}
+.site-steps [aria-current="step"]{background:var(--kp-accent);color:#fff;border-color:var(--kp-accent)}

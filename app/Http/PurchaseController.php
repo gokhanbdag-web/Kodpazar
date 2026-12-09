@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Http;
 
 use KodPazar\Core\{AccountMail,Database,HttpError};
-use KodPazar\Domain\{BillingGuard,HostedCheckout,PurchaseIntents,PlanTerms};
+use KodPazar\Domain\{BillingGuard,HostedCheckout,PurchaseIntents,PublicPlans};
 
 final class PurchaseController
 {
@@ -14,10 +14,15 @@ final class PurchaseController
         if($route==='purchase'){
             if($post){
                 if(!HostedCheckout::enabled()||!AccountMail::enabled())throw new HttpError(503,'Ödeme ve e-posta hizmeti henüz yapılandırılmadı.');
-                $id=$service->create((string)($_POST['company']??''),(string)($_POST['email']??''),(int)($_POST['plan_id']??0),(int)($_POST['months']??0),$ip);
+                $id=$service->create((string)($_POST['company']??''),(string)($_POST['email']??''),ApiInput::integer($_POST['plan_id']??null,'plan_id'),ApiInput::integer($_POST['months']??null,'months'),$ip);
                 $_SESSION['purchase_intent']=$id;View::redirect('purchase-status');
             }
-            PublicSiteController::render($db,'purchase',['title'=>'Paket satın al','plans'=>(new PlanTerms($db))->options(),'ready'=>HostedCheckout::enabled()&&AccountMail::enabled(),'selected'=>(int)($_GET['plan_id']??0)]);return;
+            $plans=(new PublicPlans($db))->rows();
+            $selected=isset($_GET['plan_id'])?ApiInput::integer($_GET['plan_id'],'plan_id'):0;
+            $months=isset($_GET['months'])?ApiInput::integer($_GET['months'],'months'):1;
+            if(!in_array($months,[1,12],true))throw new HttpError(422,'Geçersiz ödeme dönemi.');
+            if($selected&&!in_array($selected,array_map('intval',array_column($plans,'id')),true))throw new HttpError(404,'Paket bulunamadı.');
+            PublicSiteController::render($db,'purchase',['title'=>'Paket satın al','plans'=>$plans,'ready'=>HostedCheckout::enabled()&&AccountMail::enabled(),'selected'=>$selected,'months'=>$months]);return;
         }
         if($route==='purchase-status'){
             if($post)throw new HttpError(405,'Geçersiz yöntem.');
