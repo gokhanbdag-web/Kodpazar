@@ -297,3 +297,15 @@ Verified test scope: 16 concurrent reservation attempts against 10 units, 20 pay
 - Session 14 browser acceptance added in all three matrix modes, after existing purchase/subscription suite, including actual CMS form interaction, XSS sanitation, optimistic revisions, role and mode isolation, public plan visibility, responsive menu and pricing. Fresh matrix pending.
 
 - `da8d1f0`: 36/36 verified. `d8f2f5d`: personal acceptance jobs passed; sampled paid/free SaaS jobs reached mobile menu check after successful CMS draft/publish/SEO/XSS checks but Playwright waitForFunction required eval, blocked by the existing CSP. Changed test to locator visibility/class waits, did not weaken CSP. Extended home and footer CRUD and mobile admin checks; fresh CI pending.
+
+## Session 14 — verified implementation acceptance
+
+Implementation/test commit `57a0135761958b5f1b585529a8200492e48e0097`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913) and [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282907926), **36/36 successful, zero failures and zero pending jobs**. PHP 8.0–8.5 × three models × two events. Mandatory quality gates and previous regressions remain green. The intermediate mobile test failure was Playwright's waitForFunction eval blocked by strict CSP; locator waits corrected the test without weakening CSP.
+
+| PHP 8.5 Push job | Session 8 regression | Session 14 browser acceptance |
+|---|---|---|
+| [Personal](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913/job/148229857453) | PASS | PASS: schema, routes, forms, menu isolation |
+| [Free SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913/job/148229857097) | PASS | PASS: CMS, draft/publish, SEO, menus, role/mode separation, responsive |
+| [Paid SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913/job/148229857371) | PASS: checkout, activation, proration, lifecycle, grace | PASS: CMS, draft/publish, SEO, menus, role/mode separation, responsive |
+
+Verified: SaaS-only schema, platform role/MFA entry, owner and guest denial, actual draft form, draft preview, publishing, HTML/XSS sanitation, SEO metadata, home update/protection, header ordering, footer CRUD/enablement, optimistic revisions, mode switch isolation, hidden/inactive/zero-price package exclusion, new intent denial for hidden package, annual/monthly price and selection, no prepayment account, closed free registration, responsive viewport widths 360/768/1440 and mobile management overflow checks. Live payment/mail providers and subjective final visual review are not claimed; session 15 is the comprehensive final screen/mode acceptance. Documentation-only closure must independently pass all 36 jobs before starting session 15. No merge or provider development.
