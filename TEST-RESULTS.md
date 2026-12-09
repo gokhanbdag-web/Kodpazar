@@ -295,3 +295,5 @@ Verified test scope: 16 concurrent reservation attempts against 10 units, 20 pay
 - `d8c279f` 36/36 verified. Session 14 checkout period UI and independent validation, improved form labels, accessibility and shared CSS. Fresh CI required.
 
 - Session 14 browser acceptance added in all three matrix modes, after existing purchase/subscription suite, including actual CMS form interaction, XSS sanitation, optimistic revisions, role and mode isolation, public plan visibility, responsive menu and pricing. Fresh matrix pending.
+
+- `da8d1f0`: 36/36 verified. `d8f2f5d`: personal acceptance jobs passed; sampled paid/free SaaS jobs reached mobile menu check after successful CMS draft/publish/SEO/XSS checks but Playwright waitForFunction required eval, blocked by the existing CSP. Changed test to locator visibility/class waits, did not weaken CSP. Extended home and footer CRUD and mobile admin checks; fresh CI pending.
