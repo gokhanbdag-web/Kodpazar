@@ -18,7 +18,7 @@ final class PublicSite
 
     public function settings(): array
     {
-        $row=$this->db->one('SELECT * FROM public_site_settings WHERE audience=?',[$this->audience]);
+        $row=$this->db->one('SELECT s.*,p.highlights_title,p.highlights,p.pricing_title,p.pricing_summary FROM public_site_settings s JOIN public_site_presentation p ON p.audience=s.audience WHERE s.audience=?',[$this->audience]);
         if(!$row)throw new HttpError(503,'Site yapılandırması bulunamadı.');
         return $row;
     }
@@ -47,7 +47,7 @@ final class PublicSite
         $targets=['home'=>'Ana sayfa','login'=>'Müşteri girişi','personnel-login'=>'Personel girişi'];
         if($this->audience==='paid')$targets+=['plans-public'=>'Paketler','purchase-activate'=>'Ödenmiş paketi etkinleştir'];
         elseif(!$publishedOnly||(new Registration($this->db))->enabled())$targets['register']='Firma başvurusu';
-        foreach($this->pages() as $page){
+        foreach($this->db->all('SELECT slug,title,published FROM public_site_pages WHERE audience=? ORDER BY slug',[$this->audience]) as $page){
             if($page['slug']==='home'||($publishedOnly&&!$page['published']))continue;
             $targets['page:'.$page['slug']]=$page['title'];
         }
@@ -55,6 +55,11 @@ final class PublicSite
     }
 
     public function publicData(): array
+    {
+        return $this->db->transaction(fn()=>$this->snapshot());
+    }
+
+    private function snapshot(): array
     {
         $settings=$this->settings();
         $targets=$this->targets(true);

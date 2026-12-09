@@ -43,10 +43,10 @@ try{
     $from=CoreVersion::current();$to='1.0.1';
     file_put_contents($root.'/candidate/VERSION',$to."\n");
     file_put_contents($root.'/candidate/assets/session12-fixture.txt','release fixture');
-    file_put_contents($root.'/candidate/db/migrations/3.56.0-core.sql',"CREATE TABLE IF NOT EXISTS session12_release_fixture (id INT PRIMARY KEY);\n");
+    file_put_contents($root.'/candidate/db/migrations/3.57.0-core.sql',"CREATE TABLE IF NOT EXISTS session12_release_fixture (id INT PRIMARY KEY);\n");
     $migration=$root.'/candidate/app/Core/Migrations.php';
     $source=file_get_contents($migration);
-    $source=str_replace('        return $definitions;', '        $definitions[\'3.56.0-core\']=KP_ROOT.\'/db/migrations/3.56.0-core.sql\';'."\n".'        return $definitions;',$source,$replaced);
+    $source=str_replace('        return $definitions;', '        $definitions[\'3.57.0-core\']=KP_ROOT.\'/db/migrations/3.57.0-core.sql\';'."\n".'        return $definitions;',$source,$replaced);
     check12($replaced===1,'Migration fixture not inserted');file_put_contents($migration,$source);
     CoreRelease::build($root.'/candidate',$root.'/release.zip',$from);
     $pair=sodium_crypto_sign_keypair();
@@ -68,7 +68,7 @@ try{
     $output=[];$exit=1;
     exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/live/bin/core-update.php').' finish 2>&1',$output,$exit);
     check12($exit===0,'New release finish: '.implode("\n",$output));
-    check12($copy->one("SELECT version FROM schema_versions WHERE version='3.56.0-core'")!==null,'New migration not applied');
+    check12($copy->one("SELECT version FROM schema_versions WHERE version='3.57.0-core'")!==null,'New migration not applied');
     check12($copy->one('SELECT COUNT(*) n FROM session12_release_fixture')!==null,'New schema unavailable');
     check12($up->status()['pending']===null&&$up->status()['current']===$to&&Maintenance::enabled(),'Finish state incorrect');
     check12($copy->one('SELECT COUNT(*) n FROM orders')['n']===$count,'Update lost order records');

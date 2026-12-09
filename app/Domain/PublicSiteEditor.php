@@ -40,6 +40,10 @@ final class PublicSiteEditor
             if($action==='settings'){
                 $changed=$this->db->execute('UPDATE public_site_settings SET brand=?,tagline=?,footer_text=?,revision=revision+1 WHERE audience=? AND revision=?',[self::text($input,'brand',80),self::text($input,'tagline',180,false),self::text($input,'footer_text',500,false),$audience,self::integer($input,'revision',1)])->rowCount();
                 if($changed!==1)throw new HttpError(409,'Site ayarları değişti.');
+                $highlights=self::text($input,'highlights',1200,false);
+                $lines=array_values(array_filter(array_map('trim',preg_split('/\r\n|\r|\n/',$highlights)?:[]),fn($line)=>$line!==''));
+                if(count($lines)>6||array_filter($lines,fn($line)=>strlen($line)>180))throw new HttpError(422,'En fazla altı kısa özellik satırı.');
+                $this->db->execute('UPDATE public_site_presentation SET highlights_title=?,highlights=?,pricing_title=?,pricing_summary=? WHERE audience=?',[self::text($input,'highlights_title',180,false),implode("\n",$lines),$audience==='paid'?self::text($input,'pricing_title',180):'', $audience==='paid'?self::text($input,'pricing_summary',320,false):'',$audience]);
             }elseif(in_array($action,['page-save','page-delete'],true)){
                 $this->page($input,$audience,$action);
             }elseif(in_array($action,['link-save','link-delete'],true)){

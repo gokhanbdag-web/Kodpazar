@@ -19,6 +19,7 @@ final class PurchaseIntents
             BillingGuard::lock($this->db);
             if($this->db->one('SELECT id FROM account_identities WHERE email=?',[$email]))throw new HttpError(409,'Mevcut hesabınızla giriş yapın.');
             if($this->db->one("SELECT id FROM purchase_intents WHERE email=? AND (state='paid' OR (state='pending' AND expires_at>NOW()))",[$email]))throw new HttpError(409,'Bu e-posta için açık satın alma mevcut.');
+            (new PublicPlanProfile($this->db))->requireListed($plan);
             $price=(new PlanTerms($this->db))->quote($plan,$months);
             if(Money::minor($price)<1)throw new HttpError(422,'Pozitif fiyatlı paket gerekli.');
             $id=bin2hex(random_bytes(32));

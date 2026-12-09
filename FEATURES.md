@@ -503,3 +503,5 @@ Son uygulama ve test commit'i `4a54524d6646ce4e290a21101161af02acd21d6d`: [Push 
 ## Oturum 14 — SaaS web sitesi
 
 - 3.55.0-saas: yalnız SaaS kurulumunda ayrı ücretsiz/ücretli site kimliği, sayfalar, üst/alt menüler; varsayılan ana sayfalar DB seed. Platform yöneticisine site ayarı, sayfa oluşturma/düzenleme/yayın/taslak/önizleme/silme, menü bağlantısı konum/sıra/etkinlik yönetimi, revision çakışması ve mod kontrolü. HTML allowlist, SEO başlığı/açıklaması, açık hedef allowlist ve yayın filtresi. Kişiselde tablolar/rotalar/menü yok. SaaS misafir kökü dinamik ana sayfa, ortak responsive Bootstrap site kabuğu, müşteri/personel/kayıt/satın alma ekranları ve gerçek paket fiyatı/limit/etkin modül yetkileri. Yeni CI ve tarayıcı kabulü açık.
+
+- Oturum 14: 3.56.0-saas ile ana sayfa özellik listesi ve paket sayfası başlık/açıklaması dinamik; site kimliğiyle atomik revision. Ücretli modda paket kartı açıklama/sıra/öne çıkarma/satış görünürlüğü yönetimi, gizli paket için doğrudan yeni satın alma engeli; mevcut ödeme/abonelik etkilenmez. Yeni CI açık.

@@ -289,3 +289,5 @@ Verified test scope: 16 concurrent reservation attempts against 10 units, 20 pay
 ## Session 14 — public SaaS site
 
 - Session 13 closure `bbb9ab9ce8b409433314b33e70936db11218093e`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48277268491) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48277277894) 18/18, 36/36 verified. Added SaaS-only site storage and mode-specific CMS/navigation, shared premium Bootstrap site shell and authoritative paid plan presentation. New acceptance pending.
+
+- Session 14 dynamic hero/pricing presentation and plan visibility with server-side new purchase gate. Fresh CI required.

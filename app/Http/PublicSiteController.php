@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Http;
 
 use KodPazar\Core\{Auth,Config,Database,HttpError};
-use KodPazar\Domain\{PublicSite,PublicSiteEditor,PublicPlans};
+use KodPazar\Domain\{PublicSite,PublicSiteEditor,PublicPlans,PublicPlanProfile};
 
 final class PublicSiteController
 {
@@ -19,8 +19,11 @@ final class PublicSiteController
         $site=new PublicSite($db,$config);
         $slug=$route==='site-home'?'home':($_GET['slug']??'');
         if(!is_string($slug))throw new HttpError(404,'Sayfa bulunamadı.');
-        $page=$site->page($slug);
-        self::render($db,'site_page',['title'=>$page['title'],'page'=>$page,'home'=>$slug==='home','seoTitle'=>$page['seo_title'],'seoDescription'=>$page['seo_description']],true);
+        $data=$db->transaction(function()use($site,$slug){
+            $page=$site->page($slug);
+            return ['title'=>$page['title'],'page'=>$page,'home'=>$slug==='home','seoTitle'=>$page['seo_title'],'seoDescription'=>$page['seo_description'],'site'=>$site->publicData(),'siteWide'=>true];
+        });
+        View::render('site_page',$data);
     }
 
     public static function manage(Database $db,array $config,array $user,array $menu,bool $post): void
@@ -28,7 +31,10 @@ final class PublicSiteController
         Auth::requireRole($user,['platform_admin']);
         $site=new PublicSite($db,$config);
         if($post){
-            (new PublicSiteEditor($db,$site,$user))->save($_POST);
+            if(($_POST['action']??'')==='plan-presentation'){
+                if(($_POST['audience']??null)!==$site->audience())throw new HttpError(409,'Site modu değişti.');
+                (new PublicPlanProfile($db))->save($user,$_POST);
+            }else (new PublicSiteEditor($db,$site,$user))->save($_POST);
             $_SESSION['flash']='Site değişikliği kaydedildi.';View::redirect('site-manage');
         }
         if(isset($_GET['preview'])){
@@ -36,7 +42,7 @@ final class PublicSiteController
             $page=$site->page($_GET['preview'],true);
             View::render('site_preview',['title'=>'Sayfa önizleme','page'=>$page],$menu,$user);return;
         }
-        View::render('site_manage',['title'=>'Web sitesi yönetimi','siteSettings'=>$site->settings(),'pages'=>$site->pages(),'links'=>$site->links(),'targets'=>$site->targets()],$menu,$user);
+        View::render('site_manage',['title'=>'Web sitesi yönetimi','siteSettings'=>$site->settings(),'pages'=>$site->pages(),'links'=>$site->links(),'targets'=>$site->targets(),'planProfiles'=>$site->audience()==='paid'?(new PublicPlanProfile($db))->rows():[]],$menu,$user);
     }
 
     public static function plans(Database $db): void

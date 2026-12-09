@@ -12,7 +12,7 @@ final class PublicPlans
     public function rows(): array
     {
         BillingGuard::paidMode();
-        $rows=$this->db->all('SELECT p.id,p.name,p.monthly_price,p.product_limit,p.connection_limit,y.annual_price FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id WHERE p.active=1 AND (p.monthly_price>0 OR y.annual_price>0) ORDER BY p.monthly_price,p.id');
+        $rows=$this->db->all('SELECT p.id,p.name,p.monthly_price,p.product_limit,p.connection_limit,y.annual_price,COALESCE(s.description,\'\') description,COALESCE(s.featured,0) featured FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id LEFT JOIN public_plan_profiles s ON s.plan_id=p.id WHERE p.active=1 AND COALESCE(s.listed,1)=1 AND (p.monthly_price>0 OR y.annual_price>0) ORDER BY COALESCE(s.position,100),p.monthly_price,p.id');
         $limits=[];
         foreach($this->db->all('SELECT l.* FROM plan_resource_limits l JOIN plans p ON p.id=l.plan_id AND p.active=1') as $limit)$limits[$limit['plan_id']][$limit['resource']]=$limit['maximum'];
         $modules=[];
