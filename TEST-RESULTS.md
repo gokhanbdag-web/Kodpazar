@@ -1,4 +1,3 @@
-undefined
 ## Core genişletme turu — 7 Aralık 2026
 
 | Commit | CI | Doğrulama |
@@ -309,3 +308,8 @@ Implementation/test commit `57a0135761958b5f1b585529a8200492e48e0097`: [Push 18/
 | [Paid SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913/job/148229857371) | PASS: checkout, activation, proration, lifecycle, grace | PASS: CMS, draft/publish, SEO, menus, role/mode separation, responsive |
 
 Verified: SaaS-only schema, platform role/MFA entry, owner and guest denial, actual draft form, draft preview, publishing, HTML/XSS sanitation, SEO metadata, home update/protection, header ordering, footer CRUD/enablement, optimistic revisions, mode switch isolation, hidden/inactive/zero-price package exclusion, new intent denial for hidden package, annual/monthly price and selection, no prepayment account, closed free registration, responsive viewport widths 360/768/1440 and mobile management overflow checks. Live payment/mail providers and subjective final visual review are not claimed; session 15 is the comprehensive final screen/mode acceptance. Documentation-only closure must independently pass all 36 jobs before starting session 15. No merge or provider development.
+
+## Session 15 — start and screen audit implementation
+
+- Session 14 closure `c3e2c09ec1e41cc1b5d25df29dceae771dec3845`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48284691845) and [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48284700544), verified **36/36**, zero failed or pending. Individual job results inspected across PHP 8.0–8.5 × three installation models.
+- Added repeated field ID regression, platform error navigation, keyboard skip link, active navigation marker, shared mobile wrapping and authorized menu/public screen audit at 360/768/1440. PHP 8.5 fixture screenshots and JSON diagnostics are uploaded for review. New implementation CI pending; no release acceptance or comprehensive human visual review yet. Existing functional, security, tenant and role regression suites remain mandatory.

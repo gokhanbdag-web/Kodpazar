@@ -115,16 +115,16 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Grup | Kalan işler |
 |---|---|
 | Katalog | Nihai görsel/işlevsel kabul (zengin metin editörü dahil kodlandı) |
-| Depo/stok | Mağazalara münhasır fiziksel stok tahsisi (mağaza stok üst sınırı hazır) |
+| Depo/stok | Oturum 2 kapsamında münhasır fiziksel stok tahsisi, rezervasyon ve fazla satış Core kabulü 36/36; uzak stok yayılımı sağlayıcı aşamasında; nihai ekran kabulü açık |
 | Sipariş | Nihai parçalı gönderi görsel/işlevsel kabul |
 | İade | Dış belge referansı ilişkilendirme, düzeltme ve geçersiz işaretleme kodlandı; nihai kabul ve sağlayıcı belge doğrulaması açık |
 | Pazaryeri ortak altyapısı | Keşif/eşleştirme, otomatik aktarım ve soru-cevap/kampanya nihai görsel/işlevsel kabulü |
-| E-belge | Gelen belge, itiraz/iade belgesi, pazaryerine fatura iletimi |
+| E-belge | Oturum 5 gelen belge, itiraz/iade belgesi ve pazaryerine fatura iletimi ortak sözleşmesi imzalı fixture ile kabul edildi; gerçek yasal belge/sağlayıcı doğrulaması ayrı |
 | Kargo | Sipariş bazında kayıtlı maliyet/desi ve etkin bağlantı paket durum performansı raporlandı; iade kargosu ayrı durum ve teslim oranı olarak kodlandı; manuel fiyat/desi tarife karşılaştırması kodlandı; canlı/bölgesel teklifler, kapıda ödeme, gerçek taşıma süresi/sağlayıcı zaman damgaları, manuel belgelenmiş paket maliyetleri kodlandı; maliyet düzeltme/geçersiz işaretleme ve revizyon geçmişi kodlandı; otomatik sağlayıcı maliyeti ve nihai kabul açık; Core ilk teslim gözlemi süre analizi kodlandı |
 | Finans | Genel tahsilat/ödeme panel filtreleri, CSV/XLSX ve işlevsel HTTP kabul senaryoları kodlandı ve CI doğrulandı; nihai görsel kabul açık |
 | Dashboard | Oturum 10 Core kabul edildi; gerçek veri grafikleri, dönem karşılaştırması, yetkili PDF/CSV/XLSX, kişiselleştirilebilir tenant/platform kartları ve dinamik modül grafikleri doğrulandı. Genel görsel kabul Oturum 15 kapsamında. |
 | Bildirim | Oturum 10 Core kabul edildi; yerel test MTA kabulü, yetki ve tercih tekrar kontrolü, yeniden deneme, tekilleştirme ve belirsiz kesinti koruması doğrulandı. Üretim MTA teslimatı ayrı dağıtım doğrulamasıdır. |
-| Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
+| Kullanıcı/yetki | Oturum 3 depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı Core kabulü 36/36; bütün rol ekranlarının nihai taraması açık |
 | SaaS | Oturum 8 satın alma, aktivasyon, aylık/yıllık fiyat, yükseltme/düşürme, yenileme, iptal ve ek süre Core kabulü tamamlandı. Oturum 9 dönem/ödeme geçmişine dayalı MRR/ARR/churn, zamanında/gecikmeli yenileme, paket/firma gelirleri, tarihsel karşılaştırma, ödeme ve sözleşme geçmişi ile CSV/XLSX finans raporu Core kabulü tamamlandı; premium ön yüz, dinamik sayfa/menü ve mod bazlı paket/başvuru oturum 14 Core kabulü tamamlandı; genel görsel kabul oturum 15; canlı tahsilat ve otomatik yasal belge için sağlayıcı seçimi ayrı |
 | Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni ve seçili bağlantı/işlem/sayfa kapsamı kodlandı; etkin bağlantı işlem sağlığı ve durum değişiminde panel/e-posta uyarıları kodlandı; etkin modül sürüm değişikliği bildirimleri kodlandı; diğer modül operasyonları ve nihai kabul açık |
 | API/Webhook | Oturum 11 Core kabul edildi; 11 kaynağın 34 yöntem/rotası, üç OpenAPI 3.1 belgesi, HTTP mutasyon/izolasyon/kota ve imzalı webhook kabulü. Gerçek sağlayıcı doğrulaması modül aşamasında; genel edge güvenliği/yük kabulü oturum 13 ve dağıtım aşamasında. |
@@ -342,7 +342,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 12 | Core güncelleme, yedek, KVKK | Core kabul edildi: 36/36 (4a54524) |
 | 13 | Kalite, güvenlik, performans ve eşzamanlılık | Tanımlı Core kabulü: 36/36 (01504c4) |
 | 14 | Premium SaaS ön yüzü, dinamik sayfalar ve menü yönetimi | Tanımlı Core kabulü: 36/36 (57a0135) |
-| 15 | Tüm ekranlar, üç kurulum modeli, nihai kabul | Planlandı |
+| 15 | Tüm ekranlar, üç kurulum modeli, nihai kabul | Devam ediyor: ekran taraması ve düzeltmeler; CI ve görsel inceleme açık |
 
 Oturum 1: JSON nesne anahtarı sırası nedeniyle yanlış manifest değişikliği reddi düzeltildi; iç içe nesnelerde sıralama, liste sırası ve veri türleri korunur. Bilinmeyen aktörsüz özel işler artık manifestten kaldırılmış olsa bile reddedilir. Firma/modül/bağımlılık/paket erişim kayıtlarının paylaşımlı kilitleri adapter çağrısı süresince tutulur. Yetki sürümü güncel kilitli okuma, rol izin düzenlemesi üyelerinin sürümünü geçersizleştirme, parola güncelleme ve giriş işlemlerinde hesap kilidi, modül ve depo yetkisi değişikliklerinde etkin firma yöneticisini tekrar doğrulama eklendi. Gerçek sağlayıcı çağrı süre sınırı, kapsamlı operasyon ve yük kabulü 7/13. oturumlarda açık. Yeni CI sonuçlanmadan tamamlandı sayılmaz.
 
@@ -517,3 +517,11 @@ Son uygulama ve test commit'i `4a54524d6646ce4e290a21101161af02acd21d6d`: [Push 
 ## Oturum 14 — doğrulanmış uygulama kabulü
 
 `57a0135761958b5f1b585529a8200492e48e0097`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282907926) = **36/36 başarılı, 0 başarısız, 0 bekleyen**. PHP 8.0–8.5 × kişisel, ücretsiz SaaS, ücretli SaaS. PHP 8.5 Push iş kayıtları ayrıca incelendi: kişisel 148229857453 (site şeması/rota/menü izolasyonu), ücretsiz SaaS 148229857097 (CMS/yayın/SEO/menü/yetki/mod/responsive), ücretli SaaS 148229857371 (CMS ve önceki ücretli checkout/aktivasyon/lifecycle). Yeni 3.55.0-saas ve 3.56.0-saas migration yalnız SaaS'ta uygulanır; kişiselde site tabloları yok. İki SaaS görünümü ayrı; mod geçişinde içerik korunur. 100 sayfa/40 menü sınırı, oluşturulunca sabit slug, iç bağlantı hedefleri, izinli HTML, sabit ortak Bootstrap tasarım sistemi (tema/serbest kod yönetimi yok). Satış görünürlüğü yalnız yeni public purchase intent'i etkiler; gerçek sağlayıcı, canlı ödeme ve e-posta teslimi ayrı. Tüm ekranların görsel/fonksiyonel kabulü oturum 15; kapanış dokümantasyon commit'i için bağımsız 36/36 koşulu sürer. Önceki 14 notlarındaki bekleyen ifadeler bu doğrulamayla kapanmıştır. Main birleştirilmedi.
+
+## Oturum 15 — nihai kabul çalışması (başlangıç)
+
+14. oturum kapanışı `c3e2c09ec1e41cc1b5d25df29dceae771dec3845`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48284691845) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48284700544) = 36/36; iki iş listesindeki 36 sonuç ayrı ayrı doğrulandı. Eski kalan iş listesindeki oturum 2, 3 ve 5 kayıtları sonraki kabul kanıtlarıyla uzlaştırıldı. Tarihsel geliştirme kayıtları silinmedi.
+
+- Tekrarlanan form alanlarının varsayılan ID çakışması (ör. yıllık fiyat ve kaynak limitleri) ortak View yardımcısında düzeltildi; form isimleri ve ilk ID korunur. Platform hata ekranında yetkili menü korunur; panelde klavye ile içeriğe geçiş ve geçerli menü `aria-current` işareti eklendi. Dar ekran panel ve form alanları için ortak stil düzenlemesi.
+- Mevcut işlevsel/regresyon paketlerine yetkili firma, kısıtlı personel, platform ve açık sayfa rotalarının 360/768/1440 pikselde HTML/durum, ana içerik/başlık, yatay taşma ve JS hata taraması eklendi. Tekrarlanan ID ve etiketsiz hedefler tanı çıktısıdır; yıllık paket alanları için benzersizlik zorunlu regresyondur. PHP 8.5 fixture ekran görüntüleri ve JSON ölçümleri CI artifact olarak saklanır. Bu tarama tüm detay/mutasyon kombinasyonlarının veya öznel görsel kalitenin kanıtı değildir. Kurulum öncesi ekran, tüm detay varyasyonları, artifact görsel incelemesi ve envanterin tüm açık maddelerinin kapanışı ayrıca gerekir.
+- Nihai CI ve Core kabulü henüz açık. Main birleştirilmedi, gerçek sağlayıcı geliştirilmedi. Canlı ödeme, e-belge, posta ve üretim güvenliği iddia edilmez.

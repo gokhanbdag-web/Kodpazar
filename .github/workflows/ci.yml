@@ -19,6 +19,7 @@ jobs:
     env:
       KODPAZAR_STORAGE: /tmp/kodpazar-browser
       KP_BROWSER_FIXTURE: '1'
+      KP_SCREEN_CAPTURE: ${{ matrix.php == '8.5' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -129,3 +130,12 @@ jobs:
           done
           node tests/session8-browser.cjs ${{ matrix.mode }}
           node tests/session14-browser.cjs ${{ matrix.mode }}
+
+      - name: Session 15 screen evidence (PHP 8.5 fixtures only)
+        if: ${{ always() && matrix.php == '8.5' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: session15-screens-${{ matrix.mode }}
+          path: /tmp/kp-screen-audit
+          if-no-files-found: warn
+          retention-days: 7

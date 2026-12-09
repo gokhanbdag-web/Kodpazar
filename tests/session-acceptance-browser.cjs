@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const {createHmac}=require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
+const {auditMenu}=require('./screen-audit.cjs');
 const mode=process.argv[2];
 const base='http://127.0.0.1:8090/index.php';
 const url=(route,extra='')=>base+'?r='+encodeURIComponent(route)+extra;
@@ -30,6 +31,8 @@ const m=setup.modules;
         await page.locator('[name=email]').fill(setup.email);
         await page.locator('[name=password]').fill({personal:'ChangedPassword123!',saas:'BrowserPassword123!','saas-free':'FreePassword123!'}[mode]);
         await Promise.all([page.waitForURL(u=>['dashboard','profile'].includes(u.searchParams.get('r'))),page.getByRole('button',{name:'Giriş yap'}).click()]);
+        await open('dashboard');
+        await auditMenu(page,'owner-'+mode,[{url:url('order-detail','&id='+setup.order)},{url:url('session15-not-found'),status:404}]);
         await open('dashboard');
         assert.equal(Number(await page.locator('[data-chart-total=total]').innerText()),phase('dashboard').gross,'actual sales chart matches DB');
         for(const id of Object.keys(m))assert.equal(await page.locator('[data-dashboard-component="'+id+'"]').count(),1,'new active module card: '+id);
@@ -333,6 +336,7 @@ const m=setup.modules;
             await staffPage.locator('[name=password]').fill('FixturePassword123!');
             await Promise.all([staffPage.waitForURL(u=>['dashboard','profile'].includes(u.searchParams.get('r'))),staffPage.getByRole('button',{name:'Giriş yap'}).click()]);
             assert.equal((await staffContext.request.get(url('privacy','&export=1&kind=customer&id='+privacy.customer),{maxRedirects:0})).status(),403);
+            await auditMenu(staffPage,'staff-'+mode,[{url:url('staff'),status:403}]);
         }finally{await staffContext.close();}
         phase('maintenance-on');
         try{

@@ -130,7 +130,8 @@ final class Application {
             }
             if($user['role']==='platform_admin') {
                 if(!$saas)throw new HttpError(403,'Platform kapalı.');
-                $controller=new PlatformController($db,$config,$user,Navigation::build($user,true,[],$packages));$controller->dispatch($route==='dashboard'?'platform':$route,$post);return;
+                $menu=Navigation::build($user,true,[],$packages);
+                $controller=new PlatformController($db,$config,$user,$menu);$controller->dispatch($route==='dashboard'?'platform':$route,$post);return;
             }
             if($route==='dashboard'&&!$post&&!\KodPazar\Core\Permissions::allows($user,'dashboard')) View::redirect('profile');
             $tenant=Auth::tenant($user);

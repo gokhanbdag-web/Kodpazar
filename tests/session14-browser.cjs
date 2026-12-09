@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright');
+const {auditScreens,auditMenu}=require('./screen-audit.cjs');
 const mode=process.argv[2];
 const origin='http://127.0.0.1:8091',base=origin+'/index.php';
 const url=(r,extra='')=>base+'?r='+encodeURIComponent(r)+extra;
@@ -38,6 +39,7 @@ const errors=[];
     for(const route of ['site-home','site-page','site-manage','plans-public','register','purchase'])await open(page,route,404);
     await open(page,'login');
     await post(guest,page,'site-manage',{action:'page-save',audience:'paid'},404);
+    await auditScreens(page,'guest-'+mode,[{url:url('login')},{url:url('personnel-login')},{url:url('personnel-activate')},{url:url('password-reset')},{url:url('site-manage'),status:404}]);
     await login(page,'owner@example.invalid','ChangedPassword123!');
     assert.equal(await page.locator('nav a[href*="site-manage"]').count(),0);
     await open(page,'site-manage',404);
@@ -225,6 +227,13 @@ const errors=[];
   await post(admin,ap,'package-mode',{expected:paid?'0':'1',enabled:paid?'1':'0',confirmed:'1'});
   await open(page,'site-page',404,otherLink);
   await open(page,'site-home');assert.match(await page.locator('.site-brand').innerText(),new RegExp('Site14 '+audience));
+  await auditScreens(page,'guest-'+mode,[{url:url('site-home')},{url:url('site-page','&slug=session14-help')},{url:url('login')},{url:url('personnel-login')},{url:url('personnel-activate')},{url:url('password-reset')},...(paid?[{url:url('plans-public')},{url:url('purchase')},{url:url('purchase-activate')}]:[{url:url('register')}]),{url:url('site-manage'),status:404}]);
+  await open(ap,'platform');
+  assert.equal(await ap.locator('#main-sidebar a[aria-current="page"]').count(),1);
+  assert.equal(await ap.locator('a[href="#workspace-main"]').count(),1);
+  if(paid){await open(ap,'plans');const formIds=await ap.locator('input[name=annual_price]').evaluateAll(nodes=>nodes.map(node=>node.id));assert.ok(formIds.length>1);assert.equal(formIds.length,new Set(formIds).size);}
+  await auditMenu(ap,'platform-'+mode,[{url:url('session15-not-found'),status:404}]);
+  assert.ok(await ap.locator('#main-sidebar nav a').count()>0,'Platform error preserves authorized navigation');
   assert.deepEqual(errors,[]);
   console.log('PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: '+mode);
  }finally{await browser.close();}
