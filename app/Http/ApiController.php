@@ -69,7 +69,7 @@ final class ApiController
                 $this->response($service->mutate($tenant,$resource,$method,$input,(int)$token['id']),$method==='POST'?201:200);
                 return;
             }
-            $rows=$service->rows($tenant,$resource,ApiInput::integer($_GET['after']??0,'after',0));
+            $rows=$service->readAuthorized($tenant,$resource,ApiInput::integer($_GET['after']??0,'after',0),(int)$token['id']);
             $this->response(['data'=>$rows,'next_after'=>$rows?(int)end($rows)['id']:null]);
         }catch(HttpError $e){$this->response(['error'=>$e->getMessage()],$e->status);}
         catch(\InvalidArgumentException|\JsonException $e){$this->response(['error'=>$e->getMessage()],422);}

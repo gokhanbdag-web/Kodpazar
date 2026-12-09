@@ -209,6 +209,42 @@ const m=setup.modules;
         assert.equal(readResponse.status(),200);assert.equal(readResponse.headers()['cache-control'],'no-store');
         assert.equal((await request('orders','GET',undefined,readAuth)).status(),403);
         assert.equal((await request('products','POST',{name:'Denied'},readAuth)).status(),403);
+        // A valid but scope-denied token consumes the same quota. Seed the current
+        // minute in CI to exercise HTTP 429 without depending on request speed.
+        let limited;
+        for(let attempt=0;attempt<2;attempt++){
+            assert.equal(phase('api-quota').seeded,true);
+            limited=await request('products','GET',undefined,readAuth);
+            if(limited.status()===429)break;
+        }
+        assert.equal(limited.status(),429);assert.equal(limited.headers()['retry-after'],'60');
+        assert.equal((await request('products')).status(),200,'Quota is isolated per token');
+        const categoryList=await request('categories');assert.equal(categoryList.status(),200);
+        assert.ok(!(await categoryList.json()).data.some(row=>Number(row.id)===api.foreignCategory));
+        assert.equal((await request('categories','PATCH',{id:api.foreignCategory,name:'Must not change'})).status(),404);
+        assert.equal((await request('categories','DELETE',{id:api.foreignCategory})).status(),404);
+        const newId=async(resource,data)=>{const r=await request(resource,'POST',data);assert.equal(r.status(),201,await r.text());return (await r.json()).id;};
+        const category=await newId('categories',{name:'Session 11 category'});
+        assert.equal((await request('categories','PATCH',{id:category,name:'Session 11 category updated'})).status(),200);
+        const brand=await newId('brands',{name:'Session 11 brand'});
+        assert.equal((await request('brands','PATCH',{id:brand,name:'Session 11 brand updated'})).status(),200);
+        const attribute=await newId('attributes',{name:'Session 11 attribute',is_variant:true});
+        const value=await newId('attributes',{attribute_id:attribute,name:'Value'});
+        assert.equal((await request('attributes','PATCH',{id:value,kind:'attribute_value',name:'Value updated'})).status(),200);
+        const product=await newId('products',{sku:'SESSION11-API-PRODUCT',name:'API product',cost:'1.00',price:'2.00',category_id:category,brand_id:brand});
+        assert.equal((await request('products','PATCH',{id:product,name:'Updated API product'})).status(),200);
+        const variant=await newId('variants',{product_id:product,sku:'SESSION11-API-VARIANT',price:'3.00'});
+        assert.equal((await request('variants','PATCH',{id:variant,price:'4.00'})).status(),200);
+        assert.equal((await request('variants','DELETE',{id:variant})).status(),200);
+        assert.equal((await request('products','DELETE',{id:product})).status(),200);
+        assert.equal((await request('attributes','DELETE',{id:value,kind:'attribute_value'})).status(),200);
+        assert.equal((await request('attributes','DELETE',{id:attribute})).status(),200);
+        const warehouse=await newId('warehouses',{name:'Session 11 warehouse',city:'Izmir'});
+        assert.equal((await request('warehouses','PATCH',{id:warehouse,priority:20})).status(),200);
+        assert.equal((await request('warehouses','DELETE',{id:warehouse})).status(),200);
+        for(const resource of ['products','orders','stock','categories','brands','attributes','variants','warehouses','returns','documents','shipments']){
+            const r=await request(resource);assert.equal(r.status(),200,resource);assert.ok(Array.isArray((await r.json()).data));
+        }
         const create=await request('orders','POST',{external_id:'SESSION11-API-ORDER',status:'paid',lines:[{variant_id:setup.variant,warehouse_id:setup.warehouse,quantity:1,price:'20.00'}],customer_name:'Test API',customer_phone:'123456',tax_number:'1234567890',billing_address:'Test address',shipping_address:'Test address',shipping_city:'Izmir',shipping_district:'Konak',shipping_desi:'2'});
         assert.equal(create.status(),201,await create.text());const orderId=(await create.json()).id;
         for(const [resource,connection,kind] of [['documents',m['accept-invoice'],'e_invoice'],['shipments',m['accept-carrier'],undefined]]){

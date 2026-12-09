@@ -71,7 +71,15 @@ final class SubscriptionLifecycle
 
     public function access(int $tenant): string
     {
-        $this->sync($tenant);$sub=$this->current($tenant);
+        $this->sync($tenant);return $this->accessCurrent($tenant);
+    }
+
+    // Call after sync when a request already holds its tenant lock. Do not acquire
+    // the global billing lock while a tenant lock is held.
+    public function accessCurrent(int $tenant): string
+    {
+        BillingGuard::paidMode();
+        $sub=$this->current($tenant);
         if(!$sub||!$sub['plan_active']||!in_array($sub['status'],['active','trial'],true))return 'blocked';
         if($sub['ends_at']===null||$sub['ends_at']>$sub['stamp'])return 'active';
         $p=$this->db->one('SELECT grace_days,cancel_at_end FROM subscription_policies WHERE tenant_id=?',[$tenant]);

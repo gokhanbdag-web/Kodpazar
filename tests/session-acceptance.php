@@ -132,7 +132,18 @@ if($phase==='api-setup'){
     $read=$tokens->issue($tenant,'Session 11 read',['products.read']);
     $readId=(int)$tokens->authenticate('Bearer '.$read,'products.read')['id'];
     $fullItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$state['fullOrder']])['id'];
-    echo json_encode(compact('full','read','readId','fullItem'),JSON_THROW_ON_ERROR);exit;
+    $other=$db->one('SELECT id FROM tenants WHERE id<>? ORDER BY id LIMIT 1',[$tenant]);
+    checkSession($other!==null,'Foreign tenant isolation fixture missing');
+    $db->execute('INSERT INTO categories(tenant_id,name) VALUES(?,?)',[$other['id'],'Session 11 foreign category']);$foreignCategory=$db->id();
+    echo json_encode(compact('full','read','readId','fullItem','foreignCategory'),JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='api-quota'){
+    $token=$db->one("SELECT id FROM api_tokens WHERE tenant_id=? AND name='Session 11 read' AND revoked_at IS NULL",[$tenant]);
+    checkSession($token!==null,'Rate token missing');
+    $denied=(int)$db->one('SELECT COUNT(*) n FROM api_request_log WHERE token_id=? AND status_code=403',[$token['id']])['n'];
+    checkSession($denied>=2,'Scope denials must be logged against the authenticated token');
+    $db->execute('INSERT INTO api_rate_buckets(token_id,minute_bucket,requests) VALUES(?,?,120) ON DUPLICATE KEY UPDATE minute_bucket=VALUES(minute_bucket),requests=VALUES(requests)',[$token['id'],intdiv(time(),60)]);
+    echo json_encode(['seeded'=>true]);exit;
 }
 if($phase==='api-revoke'){
     $token=$db->one("SELECT id FROM api_tokens WHERE tenant_id=? AND name='Session 11 read' AND revoked_at IS NULL",[$tenant]);

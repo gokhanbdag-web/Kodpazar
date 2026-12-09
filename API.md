@@ -1,6 +1,6 @@
 # KodPazar API v1
 
-All routes use `index.php?r=api/v1/<resource>`. HTTPS and `Authorization: Bearer kp_...` are required. Tokens have explicit `resource.read` and `resource.write` grants. Writes require an active SaaS subscription when installed in SaaS mode. GET supports `after` (ascending numeric ID cursor, up to 100 records). PATCH and DELETE accept a JSON body with id. DELETE products archives rather than erases historical data. Other deletion operations refuse linked records. Authenticated requests are limited to 120 per token per minute. Metadata is recorded without request bodies or credentials.
+All routes use `index.php?r=api/v1/<resource>`. HTTPS and `Authorization: Bearer kp_...` are required. Tokens have explicit `resource.read` and `resource.write` grants. Writes require an active subscription in paid SaaS only; personal and free SaaS do not require a package. GET supports `after` (ascending numeric ID cursor, up to 100 records). PATCH and DELETE accept a JSON body with id. DELETE products archives rather than erases historical data. Other deletion operations refuse linked records. Authenticated requests are limited to 120 per token per minute. Metadata is recorded without request bodies or credentials.
 
 | Resource | Methods | Body details |
 |---|---|---|
@@ -47,3 +47,5 @@ Authenticated requests to supported API methods consume the token quota even if 
 ## Webhook OpenAPI contracts
 
 The main [openapi.json](openapi.json) also defines the tenant-configured outbound callback. [Provider ingress](openapi-provider-webhook.json) and [paid billing ingress](openapi-billing-webhook.json) are separate OpenAPI 3.1 descriptions because the query router shares one POST path across different authentication/body contracts. The provider body is opaque and signature rules belong to the installed adapter. Normalized identical provider event replays return the original job ID; a changed payload under that event ID returns 409. CI validates all three OpenAPI documents independently and runs signed local fixture HTTP acceptance. No live provider contract is implied.
+
+Read authorization rechecks the active tenant and token in the read transaction; paid SaaS also rechecks current subscription access after lifecycle synchronization. Provider job creation locks the active connection and module entitlement. Scope denial counts against the per-token fixed-minute limit. HTTP regressions cover 429 with Retry-After and separate-token quota, cross-tenant category read/update/delete denial, and all resource methods across the three installation models.

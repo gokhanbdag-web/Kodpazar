@@ -46,6 +46,16 @@ final class ApiResources
         return $this->db->all($sql,[$tenant,$after]);
     }
 
+    public function readAuthorized(int $tenant,string $resource,int $after,int $token): array
+    {
+        return $this->db->transaction(function()use($tenant,$resource,$after,$token){
+            if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR SHARE',[$tenant]))throw new HttpError(403,'Aktif firma gerekli.');
+            ApiAudit::authorize($this->db,$tenant,$token,$resource.'.read');
+            if(\KodPazar\Core\Mode::packages($this->config)&&(new \KodPazar\Domain\SubscriptionLifecycle($this->db))->accessCurrent($tenant)==='blocked')throw new HttpError(403,'Abonelik yenilemesi gerekli.');
+            return $this->rows($tenant,$resource,$after);
+        });
+    }
+
     private function id(array $input,string $key='id'): int
     {
         return ApiInput::integer($input[$key]??null,$key);
@@ -187,6 +197,8 @@ final class ApiResources
                 $connection=$this->id($input,'connection_id');
                 $account=null;foreach($registry->connections($tenant,$resource==='documents'?'invoice':'shipping') as $c)if((int)$c['id']===$connection)$account=$c;
                 if(!$account)throw new HttpError(404,'Bağlantı bulunamadı.');
+                if(!$this->db->one('SELECT id FROM connections WHERE tenant_id=? AND id=? AND module_id=? AND active=1 FOR SHARE',[$tenant,$connection,$account['module_id']]))throw new HttpError(404,'Bağlantı bulunamadı.');
+                $registry->lockEntitlements($tenant,$account['module_id']);
                 $order=$this->id($input,'order_id');$kind=$resource==='documents'?(string)($input['kind']??''):'shipment';
                 (new Fulfillment($this->db,$registry))->enqueue($tenant,$account['module_id'],$connection,$order,$kind);
                 $id=(int)$this->db->one("SELECT id FROM $resource WHERE tenant_id=? AND connection_id=? AND order_id=? ORDER BY id DESC LIMIT 1",[$tenant,$connection,$order])['id'];
