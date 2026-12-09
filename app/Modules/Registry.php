@@ -61,7 +61,8 @@ final class Registry {
         if(!$eligible)return [];
         $marks=implode(',',array_fill(0,count($eligible),'?'));
         $rows=$this->db->all("SELECT id,module_id,name,active FROM connections WHERE tenant_id=? AND active=1 AND module_id IN ($marks) ORDER BY module_id,id",[$tenant,...array_keys($eligible)]);
-        foreach($rows as $c)$out[]=$c+$eligible[$c['module_id']];
+        $grouped=[];foreach($rows as $c)$grouped[$c['module_id']][]=$c;
+        foreach($eligible as $module=>$metadata)foreach($grouped[$module]??[] as $c)$out[]=$c+$metadata;
         return $out;
     }
     public function addConnection(int $tenant,string $id,string $name,array $fields,?int $actor=null): void {

@@ -269,3 +269,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `8633c09`: 36/36 passed. `e4089f3` sampled PHP 8.0 job: PHPStan level 0 passed, PHPCS 3.13.6 installed successfully; PHPCS flagged PHP-supported short echo tags and two empty statements. Excluded only EchoFound from the short-tag rule and corrected both empty statements; pinned verified PHPCS version. Full CI and new acceptance still pending.
 
 - Session 13 transaction-bound audit comparisons extended to connection, webhook, token and staff activity; current entitlement checks for connection changes, API last-used write throttling. New CI required.
+
+- `4203f78` sampled CI: PHPStan, PHPCS and OpenAPI passed; installer failed with PDO 2014 after the index migration SELECT sentinel. Replaced it with non-result-producing DO. Added >100 dependency-blocked queue regression, secret-safe audit assertion and parallel login throttling test. Full CI pending.

@@ -34,5 +34,16 @@ async function get(route,headers=auth,method='GET',body){
     assert.equal((await fetch(base+'?r[]=dashboard',{redirect:'manual'})).status,422);
     assert.equal((await get('dashboard',{},'PUT')).status,405);
     assert.equal((await get('login',{'Content-Type':'application/x-www-form-urlencoded'},'POST','_csrf%5B%5D=bad')).status,403);
+    const loginAttempts=await Promise.all(Array.from({length:12},async()=>{
+        const response=await get('login',{});
+        assert.equal(response.status,200);
+        const cookie=response.headers.get('set-cookie').split(';')[0];
+        const html=await response.text(),csrf=html.match(/name="_csrf" value="([a-f0-9]+)"/);
+        assert.ok(csrf,'Login CSRF missing');
+        const attempt=await get('login',{'Content-Type':'application/x-www-form-urlencoded',Cookie:cookie},'POST',new URLSearchParams({_csrf:csrf[1],email:'session13-invalid@example.invalid',password:'not-valid'}).toString());
+        return attempt.status;
+    }));
+    assert.ok(loginAttempts.every(status=>status===401||status===429));
+    assert.ok(loginAttempts.filter(status=>status===429).length>=2,'Concurrent login rate limit not enforced');
     console.log('PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: '+mode+'; count=64; p95_ms='+Math.round(p95)+'; elapsed_ms='+Math.round(elapsed));
 })().catch(e=>{console.error(e);process.exitCode=1;});

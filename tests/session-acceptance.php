@@ -196,6 +196,21 @@ if($phase==='maintenance-on'||$phase==='maintenance-off'){
 if($phase==='worker-race'){
     require __DIR__.'/fixtures/ConcurrentProcesses.php';
     $connection=$m['accept-market'];
+    // Deliberately inconsistent CI-only module registration models a lost dependency.
+    // No adapter exists for this module and none of these jobs may be dispatched.
+    $blocked='session13-blocked';
+    $module=$db->one('SELECT manifest FROM modules WHERE id=?',['accept-market']);
+    $manifest=json_decode($module['manifest'],true,32,JSON_THROW_ON_ERROR);
+    $manifest['id']=$blocked;$manifest['dependencies']=['session13-missing'=>['min'=>'1.0.0']];
+    $db->execute("INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,'marketplace','1.0.0',?,1,1)",[$blocked,$blocked,json_encode($manifest,JSON_THROW_ON_ERROR)]);
+    $db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,1)',[$tenant,$blocked]);
+    if(Mode::packages($config)){
+        $plan=(int)$db->one('SELECT plan_id FROM subscriptions WHERE tenant_id=?',[$tenant])['plan_id'];
+        $db->execute('INSERT INTO plan_modules(plan_id,module_id) VALUES(?,?)',[$plan,$blocked]);
+    }
+    $db->execute('INSERT INTO connections(tenant_id,module_id,name,credentials) VALUES(?,?,?,?)',[$tenant,$blocked,$blocked,\KodPazar\Core\Security::encrypt('{}',$config['key'])]);
+    $blockedConnection=$db->id();
+    for($i=0;$i<101;$i++)$db->execute('INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)',[$tenant,$blockedConnection,'webhook_event','{}',hash('sha256','session13-blocked-'.$i)]);
     $db->execute('INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)',[$tenant,$connection,'webhook_event',json_encode(['event_id'=>'SESSION13-RACE','payload'=>['number'=>1]],JSON_THROW_ON_ERROR),hash('sha256','session13-worker-'.$tenant)]);
     $job=$db->id();
     (new \KodPazar\Core\DatabaseLease($db))->run('worker',function()use($config){
@@ -207,11 +222,20 @@ if($phase==='worker-race'){
     $row=$db->one('SELECT status,attempts FROM jobs WHERE id=?',[$job]);
     checkSession($row['status']==='done'&&(int)$row['attempts']===1,'Concurrent worker did not complete exactly once');
     checkSession(count(array_filter($results,fn($r)=>$r['ok']&&$r['result']===true))>=1,'No worker processed isolated job');
+    checkSession((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE tenant_id=? AND connection_id=? AND status='queued' AND attempts=0",[$tenant,$blockedConnection])['n']===101,'Blocked dependencies were dispatched');
+    $db->execute('DELETE FROM jobs WHERE tenant_id=? AND connection_id=?',[$tenant,$blockedConnection]);
+    $db->execute('DELETE FROM connections WHERE tenant_id=? AND id=?',[$tenant,$blockedConnection]);
+    $db->execute('DELETE FROM tenant_modules WHERE tenant_id=? AND module_id=?',[$tenant,$blocked]);
+    if(Mode::packages($config))$db->execute('DELETE FROM plan_modules WHERE module_id=?',[$blocked]);
+    $db->execute('DELETE FROM modules WHERE id=?',[$blocked]);
     echo json_encode(['ok'=>true],JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='load-setup'){
     $tokens=new \KodPazar\Core\ApiTokens($db);
-    $token=$tokens->issue($tenant,'Session 13 HTTP load',['products.read','attributes.read']);
+    $token=$tokens->issue($tenant,'Session 13 HTTP load',['products.read','attributes.read'],(int)$owner['id']);
+    $id=(int)$tokens->authenticate('Bearer '.$token)['id'];
+    $audit=$db->one("SELECT a.user_id,c.changes FROM audit_changes c JOIN audit_log a ON a.id=c.audit_id WHERE a.tenant_id=? AND c.entity='api_token' AND c.entity_id=? ORDER BY a.id DESC LIMIT 1",[$tenant,$id]);
+    checkSession((int)$audit['user_id']===(int)$owner['id']&&!str_contains($audit['changes'],$token)&&!str_contains($audit['changes'],'Session 13 HTTP load'),'Token audit actor or secrecy failed');
     echo json_encode(['token'=>$token,'tenant'=>$tenant],JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='remove'){

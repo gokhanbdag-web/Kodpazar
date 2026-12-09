@@ -14,7 +14,7 @@ final class Worker {
     private function recoverLocked(int $minutes): int {
         if ($minutes < 1 || $minutes > 1440) throw new \InvalidArgumentException('Invalid recovery interval');
         return $this->db->transaction(function () use ($minutes) {
-            $rows = $this->db->all("SELECT * FROM jobs WHERE status='running' AND claimed_at < DATE_SUB(NOW(), INTERVAL $minutes MINUTE) FOR UPDATE");
+            $rows = $this->db->all("SELECT * FROM jobs WHERE status='running' AND claimed_at < DATE_SUB(NOW(), INTERVAL $minutes MINUTE) ORDER BY claimed_at,id LIMIT 100 FOR UPDATE");
             foreach ($rows as $job) {
                 $payload = json_decode($job['payload'], true, 512, JSON_THROW_ON_ERROR);
                 if (in_array($job['operation'],['publish_product','update_product','unpublish_product','republish_product'],true)) {
