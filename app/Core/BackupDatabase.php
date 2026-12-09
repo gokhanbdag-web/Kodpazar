@@ -58,6 +58,27 @@ final class BackupDatabase
             foreach($tables as $ddl)$this->db->pdo->exec($ddl);
             foreach($tables as $name=>$ddl)$this->restoreRows($zip,$name);
         }finally{$this->db->pdo->exec('SET FOREIGN_KEY_CHECKS=1');}
+        $this->verifyReferences();
+    }
+
+    /** MySQL does not retroactively validate rows when FOREIGN_KEY_CHECKS is enabled. */
+    public function verifyReferences(): void
+    {
+        $groups=[];
+        foreach($this->db->all("SELECT TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME,REFERENCED_TABLE_SCHEMA FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION") as $row){
+            $groups[$row['TABLE_NAME'].'/'.$row['CONSTRAINT_NAME']][]=$row;
+        }
+        $schema=$this->db->one('SELECT DATABASE() name')['name'];
+        foreach($groups as $columns){
+            $first=$columns[0];$child=self::name($first['TABLE_NAME']);$parent=self::name($first['REFERENCED_TABLE_NAME']);$matches=[];$nonNull=[];
+            foreach($columns as $column){
+                if($column['REFERENCED_TABLE_SCHEMA']!==$schema)throw new \RuntimeException('Cross-database foreign key not supported.');
+                $local='c.'.self::name($column['COLUMN_NAME']);$foreign='p.'.self::name($column['REFERENCED_COLUMN_NAME']);
+                $matches[]=$local.'='.$foreign;$nonNull[]=$local.' IS NOT NULL';
+            }
+            $sql='SELECT 1 FROM '.$child.' c WHERE '.implode(' AND ',$nonNull).' AND NOT EXISTS (SELECT 1 FROM '.$parent.' p WHERE '.implode(' AND ',$matches).') LIMIT 1';
+            if($this->db->one($sql))throw new \RuntimeException('Restored foreign key integrity check failed: '.$first['TABLE_NAME']);
+        }
     }
 
     private function restoreRows(\ZipArchive $zip,string $name): void

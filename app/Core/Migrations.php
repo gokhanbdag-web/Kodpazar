@@ -27,6 +27,8 @@ final class Migrations
     public function pending(): array
     {
         $applied = array_column($this->db->all('SELECT version FROM schema_versions'),'version');
+        $known=array_keys($this->definitions());$known[]='1.0.0';
+        if(array_diff($applied,$known))throw new HttpError(503,'Veritabanı bu Core sürümüyle uyumlu değil.');
         return array_diff_key($this->definitions(),array_fill_keys($applied,true));
     }
 

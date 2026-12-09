@@ -239,3 +239,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 ## Session 12 — initial privacy implementation
 
 - Session 11 closure `0e001c5509f69c555608c3eaed45831451aa0cab`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48208928815) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48208936418) 18/18 = 36/36. Initial customer privacy service requires fresh CI and dedicated acceptance; session 12 remains open.
+
+- Session 12 backup metadata Core version, restore FK integrity validation, incomplete restore maintenance guard, version display and exclusive migration CLI added. Full three-mode acceptance pending.

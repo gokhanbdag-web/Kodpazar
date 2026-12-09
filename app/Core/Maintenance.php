@@ -36,7 +36,10 @@ final class Maintenance
             if($enabled){
                 if(file_put_contents($flag,gmdate('c'),LOCK_EX)===false)throw new \RuntimeException('Maintenance flag could not be written.');
                 chmod($flag,0600);
-            }elseif(is_file($flag)&&!unlink($flag))throw new \RuntimeException('Maintenance flag could not be removed.');
+            }else{
+                if(is_file(Config::directory().'/restore-incomplete.flag')||is_file(Config::directory().'/core-update-incomplete.flag'))throw new \RuntimeException('Incomplete restore or Core update; keep maintenance enabled.');
+                if(is_file($flag)&&!unlink($flag))throw new \RuntimeException('Maintenance flag could not be removed.');
+            }
         }finally{fclose($file);}
     }
 
