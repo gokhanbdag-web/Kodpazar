@@ -64,6 +64,8 @@ jobs:
           pdfinfo "$KODPAZAR_STORAGE/session10-report.pdf" | grep -E 'Pages:[[:space:]]+3'
       - name: Legacy account migration and integrity
         run: php tests/account-upgrade.php
+      - name: Session 12 signed release, restore and maintenance acceptance
+        run: php tests/session12.php
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

@@ -1,0 +1,85 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__).'/app/bootstrap.php';
+
+use KodPazar\Core\{AccountCredentials,BackupCipher,BackupDatabase,BackupFiles,Config,CoreRelease,CoreReleaseFiles,CoreUpdate,CoreVersion,Database,Maintenance,Mode,SessionStore};
+
+function check12(bool $ok,string $message): void {if(!$ok)throw new RuntimeException($message);}
+function deny12(callable $action,string $message): void {
+    try{$action();}catch(Throwable $e){return;}
+    throw new RuntimeException($message);
+}
+check12(getenv('KP_BROWSER_FIXTURE')==='1','CI fixture only');
+$config=Config::read();$db=new Database($config);$storage=Config::directory();
+$root=sys_get_temp_dir().'/kp-session12-'.bin2hex(random_bytes(6));
+mkdir($root,0700);
+$key=bin2hex(random_bytes(32));$archive=null;$database='kp_session12_'.bin2hex(random_bytes(6));
+$owner=$db->one("SELECT id FROM account_identities WHERE role='owner' AND active=1 ORDER BY id LIMIT 1");
+check12($owner!==null,'Fixture owner required');
+$id=(int)$owner['id'];$stamp=hash('sha256',(new AccountCredentials($db))->hash($id));
+$token=(new SessionStore($db))->issue($id,$stamp,'Session 12 fixture');
+$count=$db->one('SELECT COUNT(*) n FROM orders')['n'];
+try{
+    deny12(fn()=>(new \KodPazar\Core\InstallationBackup())->create('session12-no-maintenance',$key),'Backup without maintenance');
+    Maintenance::set(true);
+    try{$archive=(new \KodPazar\Core\InstallationBackup())->create('session12-original',$key);}
+    finally{Maintenance::set(false);}
+    deny12(fn()=>BackupCipher::open($archive,$root.'/wrong.zip',bin2hex(random_bytes(32))),'Wrong backup key accepted');
+    $db->execute('CREATE DATABASE '.$database.' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    $target=array_replace($config,['database'=>$database]);
+    putenv('KODPAZAR_STORAGE='.$root.'/private');
+    Maintenance::set(true);
+    (new \KodPazar\Core\InstallationBackup())->restore($archive,$target,$key);
+    $restored=Config::read();$copy=new Database($restored);
+    check12($restored['key']===$config['key']&&$restored['mode']===$config['mode']&&Mode::packages($restored)===Mode::packages($config),'Restore configuration mismatch');
+    check12($copy->one('SELECT COUNT(*) n FROM orders')['n']===$count,'Restore lost order records');
+    check12(!(new SessionStore($copy))->active($id,$token,$stamp),'Restore resurrected session');
+    (new BackupDatabase($copy))->verifyReferences();
+    check12(Maintenance::enabled(),'Restore reopened maintenance');
+    deny12(fn()=>(new \KodPazar\Core\InstallationBackup())->restore($archive,$target,$key),'Nonempty restore target accepted');
+    $inventory=CoreRelease::inventory(KP_ROOT);
+    CoreReleaseFiles::snapshot(KP_ROOT,$root.'/live',$inventory);
+    CoreReleaseFiles::snapshot(KP_ROOT,$root.'/candidate',$inventory);
+    $from=CoreVersion::current();$to='1.0.1';
+    file_put_contents($root.'/candidate/VERSION',$to."\n");
+    file_put_contents($root.'/candidate/assets/session12-fixture.txt','release fixture');
+    file_put_contents($root.'/candidate/db/migrations/3.54.0-core.sql',"CREATE TABLE IF NOT EXISTS session12_release_fixture (id INT PRIMARY KEY);\n");
+    $migration=$root.'/candidate/app/Core/Migrations.php';
+    $source=file_get_contents($migration);
+    $source=str_replace('        return $definitions;', '        $definitions[\'3.54.0-core\']=KP_ROOT.\'/db/migrations/3.54.0-core.sql\';'."\n".'        return $definitions;',$source,$replaced);
+    check12($replaced===1,'Migration fixture not inserted');file_put_contents($migration,$source);
+    CoreRelease::build($root.'/candidate',$root.'/release.zip',$from);
+    $pair=sodium_crypto_sign_keypair();
+    $public=base64_encode(sodium_crypto_sign_publickey($pair));
+    $sig=base64_encode(sodium_crypto_sign_detached(file_get_contents($root.'/release.zip'),sodium_crypto_sign_secretkey($pair)));
+    file_put_contents(Config::directory().'/core-release-public.key',$public);
+    $up=new CoreUpdate($root.'/live');
+    deny12(fn()=>$up->prepare($root.'/release.zip',base64_encode(random_bytes(64)),'bad-release',$key),'Invalid signature accepted');
+    check12($up->status()['pending']===null,'Invalid signature left state');
+    $up->prepare($root.'/release.zip',$sig,'pre-rollback',$key);
+    deny12(fn()=>Maintenance::set(false),'Staged update permitted reopening');
+    $up->deploy();
+    check12($up->status()['current']===$to,'Source deployment failed');
+    $up->rollback();
+    check12(CoreRelease::inventory($root.'/live')===$inventory,'Rollback inventory differs');
+    check12($up->status()['pending']===null&&Maintenance::enabled(),'Rollback state incorrect');
+    $up->prepare($root.'/release.zip',$sig,'pre-update',$key);
+    $up->deploy();
+    $output=[];$exit=1;
+    exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg($root.'/live/bin/core-update.php').' finish 2>&1',$output,$exit);
+    check12($exit===0,'New release finish: '.implode("\n",$output));
+    check12($copy->one("SELECT version FROM schema_versions WHERE version='3.54.0-core'")!==null,'New migration not applied');
+    check12($copy->one('SELECT COUNT(*) n FROM session12_release_fixture')!==null,'New schema unavailable');
+    check12($up->status()['pending']===null&&$up->status()['current']===$to&&Maintenance::enabled(),'Finish state incorrect');
+    check12($copy->one('SELECT COUNT(*) n FROM orders')['n']===$count,'Update lost order records');
+    deny12(fn()=>$up->rollback(),'Rollback after schema migration accepted');
+    Maintenance::set(false);$lock=Maintenance::enter();fclose($lock);
+    echo "PASS session 12 signed release, rollback, migrated update, encrypted restore, integrity and maintenance\n";
+}finally{
+    putenv('KODPAZAR_STORAGE='.$storage);
+    (new SessionStore($db))->revokeToken($id,$token);
+    if($archive!==null&&is_file($archive))unlink($archive);
+    $db->execute('DROP DATABASE IF EXISTS '.$database);
+    BackupFiles::clean($root);
+    if(Maintenance::enabled())Maintenance::set(false);
+}

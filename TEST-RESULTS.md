@@ -247,3 +247,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Added independent order privacy export/redaction, note protection, self-account metadata export and subscription-independent owner privacy page. Dedicated tests and matrix pending.
 
 - Added inactive staff pseudonymization, credential/session/recovery cleanup, owner confirmation with password/MFA and restore-time session/reset invalidation. Dedicated tests pending.
+
+- `e901ec2` and `5608a9d`: each verified Push 18/18 + PR 18/18. Added dedicated session 12 release/restore/migration and privacy HTTP tests to all 18 matrix jobs per event. Full acceptance pending on the new head.

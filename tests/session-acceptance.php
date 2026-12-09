@@ -150,6 +150,46 @@ if($phase==='api-revoke'){
     if($token)(new \KodPazar\Core\ApiTokens($db))->revoke($tenant,(int)$token['id']);
     echo json_encode(['revoked'=>true]);exit;
 }
+if($phase==='privacy-setup'){
+    $actor=(int)$owner['id'];$book=new \KodPazar\Domain\CustomerBook($db);
+    $details=['customer_name'=>'Privacy fixture','customer_email'=>'privacy-fixture@example.invalid','customer_phone'=>'123456','billing_address'=>'Private billing','shipping_address'=>'Private shipping','shipping_city'=>'Izmir','shipping_country'=>'TR','label'=>'Fixture address'];
+    $customer=$book->save($tenant,0,$details,$actor);$address=$book->address($tenant,$customer,0,$details,$actor);
+    $orders=new Orders($db);$line=[['variant_id'=>$state['variant'],'warehouse_id'=>$state['warehouse'],'quantity'=>1,'price'=>'20','vat_rate'=>'20']];
+    $linked=$orders->recordMany($tenant,'manual','SESSION12-LINKED',$line,['customer_address_id'=>$address],'pending',$actor);
+    $paid=$orders->recordMany($tenant,'manual','SESSION12-PAID',$line,['customer_address_id'=>$address],'paid',$actor);
+    $unlinked=$orders->recordMany($tenant,'manual','SESSION12-UNLINKED',$line,$details,'pending',$actor);
+    $orders->transition($tenant,$unlinked,'cancel',$actor);
+    $other=$db->one('SELECT id FROM tenants WHERE id<>? AND active=1 ORDER BY id LIMIT 1',[$tenant]);
+    checkSession($other!==null,'Foreign tenant required');
+    $foreign=$book->save((int)$other['id'],0,['customer_name'=>'Foreign privacy fixture']);
+    $credentials=new \KodPazar\Core\AccountCredentials($db);
+    $staff=$credentials->createStaff($tenant,'session12-staff@example.invalid','FixturePassword123!',false);
+    (new \KodPazar\Core\UserProfile($db))->save($staff,'Private staff name','555000');
+    (new \KodPazar\Core\SessionStore($db))->issue($staff,hash('sha256',$credentials->hash($staff)),'Fixture device');
+    $state['privacy']=compact('customer','address','linked','paid','unlinked','foreign','staff');
+    file_put_contents($statePath,json_encode($state,JSON_THROW_ON_ERROR),LOCK_EX);
+    echo json_encode($state['privacy'],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='privacy-cancel'){
+    (new Orders($db))->transition($tenant,$state['privacy']['linked'],'cancel',(int)$owner['id']);
+    echo json_encode(['ok'=>true]);exit;
+}
+if($phase==='privacy-verify'){
+    $p=$state['privacy'];
+    checkSession($db->one('SELECT customer_email,active FROM customers WHERE id=?',[$p['customer']])===['customer_email'=>'','active'=>0]||$db->one('SELECT customer_email FROM customers WHERE id=?',[$p['customer']])['customer_email']==='','Customer data remains');
+    foreach(['linked','unlinked'] as $kind)checkSession($db->one('SELECT customer_email FROM order_details WHERE order_id=?',[$p[$kind]])['customer_email']==='','Order data remains');
+    checkSession($db->one('SELECT customer_email FROM order_details WHERE order_id=?',[$p['paid']])['customer_email']==='privacy-fixture@example.invalid','Paid order snapshot changed');
+    checkSession($db->one('SELECT status FROM orders WHERE id=?',[$p['paid']])['status']==='paid','Financial state changed');
+    checkSession($db->one('SELECT customer_name FROM customers WHERE id=?',[$p['foreign']])['customer_name']==='Foreign privacy fixture','Foreign record changed');
+    checkSession($db->one('SELECT user_id FROM staff_privacy_erasure WHERE user_id=?',[$p['staff']])!==null,'Staff erasure absent');
+    checkSession($db->one('SELECT user_id FROM personnel_sessions WHERE user_id=?',[$p['staff']])===null,'Staff session retained');
+    checkSession($db->one('SELECT user_id FROM user_profiles WHERE user_id=?',[$p['staff']])===null,'Staff profile retained');
+    echo json_encode(['ok'=>true]);exit;
+}
+if($phase==='maintenance-on'||$phase==='maintenance-off'){
+    \KodPazar\Core\Maintenance::set($phase==='maintenance-on');
+    echo json_encode(['ok'=>true]);exit;
+}
 if($phase==='remove'){
     foreach(array_keys($m) as $id){$registry->toggle($tenant,$id,false);$manager->change($id,'deactivate');$manager->change($id,'uninstall');}
     echo json_encode(['removed'=>true],JSON_THROW_ON_ERROR);exit;

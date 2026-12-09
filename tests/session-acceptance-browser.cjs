@@ -290,5 +290,48 @@ const m=setup.modules;
         for(const route of [market,invoice,carrier])await open(route,'',404);
         console.log('PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: '+mode);
         console.log('PASS sessions 4–7 cross-module HTTP/browser acceptance: '+mode);
+        const privacy=phase('privacy-setup');
+        const password={personal:'ChangedPassword123!',saas:'BrowserPassword123!','saas-free':'FreePassword123!'}[mode];
+        await open('privacy');
+        const exportPrivacy=async(kind,id,expected=200)=>{
+            const res=await ctx.request.get(url('privacy','&export=1&kind='+kind+'&id='+id),{maxRedirects:0});
+            assert.equal(res.status(),expected);
+            if(expected===200){assert.equal(res.headers()['cache-control'],'no-store');return await res.json();}
+        };
+        const erase=async(kind,id,expected=303,extra={})=>post('privacy',{kind,id:String(id),confirm:'ERASE',current_password:password,...extra},'',expected);
+        assert.equal((await exportPrivacy('customer',privacy.customer)).customer.customer_email,'privacy-fixture@example.invalid');
+        await exportPrivacy('customer',privacy.foreign,404);
+        await erase('customer',privacy.customer,403,{current_password:'incorrect'});
+        await erase('customer',privacy.customer,409);
+        assert.equal(phase('privacy-cancel').ok,true);
+        await erase('customer',privacy.customer);
+        await open('privacy');
+        assert.ok((await exportPrivacy('customer',privacy.customer)).erased_at);
+        assert.equal((await exportPrivacy('order',privacy.unlinked)).order.customer_email,'privacy-fixture@example.invalid');
+        await erase('order',privacy.unlinked);
+        await open('privacy');
+        await erase('order',privacy.paid,409);
+        const staffExport=await exportPrivacy('staff',privacy.staff);
+        assert.equal(staffExport.account.email,'session12-staff@example.invalid');
+        assert.ok(!JSON.stringify(staffExport).includes('token_hash'));
+        await erase('staff',privacy.staff);
+        await open('privacy');
+        assert.ok((await exportPrivacy('staff',privacy.staff)).erased_at);
+        await open('staff');
+        await post('staff',{action:'toggle',id:String(privacy.staff)},'',409);
+        const accountResponse=await ctx.request.get(url('profile','&privacy_export=1'));
+        assert.equal(accountResponse.status(),200);
+        assert.equal((await accountResponse.json()).account.email,setup.email);
+        assert.equal(phase('privacy-verify').ok,true);
+        phase('maintenance-on');
+        try{
+            const maintenance=await ctx.request.get(url('dashboard'),{maxRedirects:0});
+            assert.equal(maintenance.status(),503);
+            assert.equal((await request('products')).status(),503);
+            assert.equal((await hook()).status(),503);
+        }finally{phase('maintenance-off');}
+        await open('dashboard');
+        console.log('PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: '+mode);
+
     }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

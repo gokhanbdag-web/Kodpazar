@@ -8,7 +8,7 @@ final class Maintenance
     public static function enter()
     {
         $file=self::lock(LOCK_SH|LOCK_NB);
-        if(is_file(Config::directory().'/maintenance.flag')){
+        if(self::enabled()||is_file(Config::directory().'/restore-incomplete.flag')||is_file(Config::directory().'/core-update-incomplete.flag')){
             fclose($file);
             throw new HttpError(503,'Sistem bakımda. Lütfen daha sonra tekrar deneyin.');
         }
