@@ -14,7 +14,7 @@ async function auditScreens(page,group,entries){
  page.on('pageerror',handle);
  try{
   for(const [index,entry] of entries.entries()){
-   const {url,status=200}=entry;
+   const {url,status=200,label=url,prepare}=entry;
    await page.setViewportSize({width:1440,height:900});
    const response=await page.goto(url);
    if(!response||response.status()!==status){
@@ -25,6 +25,7 @@ async function auditScreens(page,group,entries){
     problems.push(group+' '+url+' missing HTML response');continue;
    }
    if(status!==200&&await page.locator('[data-error-status]').innerText()!==String(status))problems.push(group+' '+url+' incorrect error label');
+   if(prepare)await prepare(page);
    for(const width of widths){
     await page.setViewportSize({width,height:900});
     const result=await page.evaluate(()=>{
@@ -36,7 +37,7 @@ async function auditScreens(page,group,entries){
        duplicates:[...new Set(ids.filter((id,i)=>ids.indexOf(id)!==i))],
        missingLabels:Array.from(document.querySelectorAll('label[for]')).filter(label=>!label.control).map(label=>label.htmlFor)};
     });
-    report.push({url,status,viewport:width,...result});
+    report.push({url,label,status,viewport:width,...result});
     if(result.scrollWidth>result.width+1)problems.push(group+' '+url+' '+width+'px overflow '+result.scrollWidth);
     if(result.main!==1||result.headings!==1)problems.push(group+' '+url+' invalid main/h1 structure');
     if(dir){

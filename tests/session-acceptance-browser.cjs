@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {createHmac}=require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
-const {auditMenu}=require('./screen-audit.cjs');
+const {auditMenu,auditScreens}=require('./screen-audit.cjs');
 const mode=process.argv[2];
 const base='http://127.0.0.1:8090/index.php';
 const url=(route,extra='')=>base+'?r='+encodeURIComponent(route)+extra;
@@ -349,6 +349,8 @@ const m=setup.modules;
         try{
             const maintenance=await ctx.request.get(url('dashboard'),{maxRedirects:0});
             assert.equal(maintenance.status(),503);
+            assert.equal(maintenance.headers()['retry-after'],'60');
+            await auditScreens(page,'maintenance-'+mode,[{url:url('dashboard'),status:503}]);
             assert.equal((await request('products')).status(),503);
             assert.equal((await hook()).status(),503);
         }finally{phase('maintenance-off');}

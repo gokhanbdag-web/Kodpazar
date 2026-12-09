@@ -91,6 +91,20 @@ jobs:
             sleep $((attempt * 10))
           done
           exit 1
+      - name: Session 15 isolated pre-install wizard acceptance
+        run: |
+          setup_storage=$(mktemp -d)
+          printf '%s' 'session15-disposable-setup-key' > "$setup_storage/setup.key"
+          chmod 600 "$setup_storage/setup.key"
+          env KODPAZAR_STORAGE="$setup_storage" php -S 127.0.0.1:8093 -t . > /tmp/kodpazar-session15-setup.log 2>&1 &
+          server=$!
+          trap 'kill "$server"; cat /tmp/kodpazar-session15-setup.log; rm -rf -- "$setup_storage"' EXIT
+          for i in $(seq 1 20); do
+            if curl --silent --fail 'http://127.0.0.1:8093/index.php' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/session15-setup.cjs ${{ matrix.mode }}
+          test ! -e "$setup_storage/config.json"
       - name: Browser and HTTP acceptance
         run: |
           php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &

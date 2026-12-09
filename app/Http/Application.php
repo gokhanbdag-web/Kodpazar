@@ -24,7 +24,7 @@ final class Application {
             if(!in_array($method,['GET','HEAD','POST'],true)){header('Allow: GET, HEAD, POST');throw new HttpError(405,'Yöntem desteklenmiyor.');}
             Security::start();
             if($post)Security::verifyCsrf();
-            if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!hash_equals(trim((string)file_get_contents($secret)),(string)($_POST['setup_key']??'')))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);$installed=Config::read();if($installed&&Mode::saas($installed)){header('Location: '.AdminLoginPath::url($installed),true,303);exit;}View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
+            if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!is_string($_POST['setup_key']??null)||!hash_equals(trim((string)file_get_contents($secret)),$_POST['setup_key']))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);$installed=Config::read();if($installed&&Mode::saas($installed)){header('Location: '.AdminLoginPath::url($installed),true,303);exit;}View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
             $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
             if($route==='saas-finance'){if(!Mode::packages($config))throw new HttpError(404,'Sayfa bulunamadı.');if(!$user||$user['role']!=='platform_admin')throw new HttpError(403,'Platform yönetici yetkisi gerekli.');}
             if($route==='personnel-activate'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');StaffActivationController::handle($db,$post);return;}
@@ -42,6 +42,7 @@ final class Application {
             if(!$user){
                 $role=['login'=>'owner','personnel-login'=>'staff','admin-login'=>'platform_admin'][$route]??'owner';
                 if($post&&in_array($route,['login','personnel-login','admin-login'],true)){
+                    foreach(['email','password','mfa_code'] as $field)if(!is_string($_POST[$field]??''))throw new HttpError(422,'Geçersiz giriş alanı.');
                     if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??''),(string)($_POST['mfa_code']??''),$role))View::redirect('dashboard');
                     throw new HttpError(401,'Giriş bilgileri hatalı.');
                 }
