@@ -226,3 +226,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 11 additional signed CI-only adapter HTTP replay, invalid signature, freshness, disabled module and positive return/document/shipment acceptance plus separate webhook OpenAPI contracts and independent validator. New head requires 36/36 and any remaining gaps must be reviewed before closure.
 
 - Session 11 read-time reauthorization, active-tenant token issuance, provider entitlement lock, all-mode catalog mutation and per-token quota/tenant isolation HTTP regressions added. New matrix must pass before session 11 closure.
+
+- Fixed duplicate JavaScript fixture declaration and added positive stock count and unlinked category/brand deletion HTTP coverage; new CI required.

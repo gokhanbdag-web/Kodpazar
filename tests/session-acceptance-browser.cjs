@@ -226,12 +226,12 @@ const m=setup.modules;
         const newId=async(resource,data)=>{const r=await request(resource,'POST',data);assert.equal(r.status(),201,await r.text());return (await r.json()).id;};
         const category=await newId('categories',{name:'Session 11 category'});
         assert.equal((await request('categories','PATCH',{id:category,name:'Session 11 category updated'})).status(),200);
-        const brand=await newId('brands',{name:'Session 11 brand'});
-        assert.equal((await request('brands','PATCH',{id:brand,name:'Session 11 brand updated'})).status(),200);
+        const apiBrand=await newId('brands',{name:'Session 11 brand'});
+        assert.equal((await request('brands','PATCH',{id:apiBrand,name:'Session 11 brand updated'})).status(),200);
         const attribute=await newId('attributes',{name:'Session 11 attribute',is_variant:true});
         const value=await newId('attributes',{attribute_id:attribute,name:'Value'});
         assert.equal((await request('attributes','PATCH',{id:value,kind:'attribute_value',name:'Value updated'})).status(),200);
-        const product=await newId('products',{sku:'SESSION11-API-PRODUCT',name:'API product',cost:'1.00',price:'2.00',category_id:category,brand_id:brand});
+        const product=await newId('products',{sku:'SESSION11-API-PRODUCT',name:'API product',cost:'1.00',price:'2.00',category_id:category,brand_id:apiBrand});
         assert.equal((await request('products','PATCH',{id:product,name:'Updated API product'})).status(),200);
         const variant=await newId('variants',{product_id:product,sku:'SESSION11-API-VARIANT',price:'3.00'});
         assert.equal((await request('variants','PATCH',{id:variant,price:'4.00'})).status(),200);
@@ -245,6 +245,13 @@ const m=setup.modules;
         for(const resource of ['products','orders','stock','categories','brands','attributes','variants','warehouses','returns','documents','shipments']){
             const r=await request(resource);assert.equal(r.status(),200,resource);assert.ok(Array.isArray((await r.json()).data));
         }
+        const disposableCategory=await newId('categories',{name:'Session 11 disposable category'});
+        const disposableBrand=await newId('brands',{name:'Session 11 disposable brand'});
+        assert.equal((await request('categories','DELETE',{id:disposableCategory})).status(),200);
+        assert.equal((await request('brands','DELETE',{id:disposableBrand})).status(),200);
+        assert.equal((await request('attributes','PATCH',{id:attribute,name:'Session 11 attribute updated'})).status(),404,'Deleted attribute no longer writable');
+        const stockResponse=await request('stock','POST',{variant_id:setup.variant,warehouse_id:setup.warehouse,quantity:8});
+        assert.equal(stockResponse.status(),201,await stockResponse.text());
         const create=await request('orders','POST',{external_id:'SESSION11-API-ORDER',status:'paid',lines:[{variant_id:setup.variant,warehouse_id:setup.warehouse,quantity:1,price:'20.00'}],customer_name:'Test API',customer_phone:'123456',tax_number:'1234567890',billing_address:'Test address',shipping_address:'Test address',shipping_city:'Izmir',shipping_district:'Konak',shipping_desi:'2'});
         assert.equal(create.status(),201,await create.text());const orderId=(await create.json()).id;
         for(const [resource,connection,kind] of [['documents',m['accept-invoice'],'e_invoice'],['shipments',m['accept-carrier'],undefined]]){
