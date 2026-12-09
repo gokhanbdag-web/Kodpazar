@@ -26,7 +26,7 @@ final class LabelArchive
             $closed=true;
             if(!chmod($path,0600))throw new \RuntimeException('Arşiv izinleri ayarlanamadı.');
             $ok=true;return $path;
-        }finally{if(!$ok){if(!$closed){try{$zip->close();}catch(\Throwable $ignored){}}if(is_file($path))unlink($path);}}
+        }finally{if(!$ok){if(!$closed){try{$zip->close();}catch(\Throwable $ignored){error_log('KodPazar label archive close failed');}}if(is_file($path))unlink($path);}}
     }
 
     public function download(int $tenant,string $module,array $ids): void

@@ -6,7 +6,8 @@
     <file>index.php</file>
     <arg name="extensions" value="php"/>
     <rule ref="Generic.Files.ByteOrderMark"/>
-    <rule ref="Generic.PHP.DisallowShortOpenTag"/>
+    <!-- PHP 8 supports <?= independently of short_open_tag; retain the actual short-tag prohibition. -->
+    <rule ref="Generic.PHP.DisallowShortOpenTag"><exclude name="Generic.PHP.DisallowShortOpenTag.EchoFound"/></rule>
     <rule ref="Generic.PHP.DeprecatedFunctions"/>
     <rule ref="Generic.CodeAnalysis.EmptyStatement"/>
 </ruleset>

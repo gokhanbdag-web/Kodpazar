@@ -16,7 +16,9 @@ if(\KodPazar\Core\Mode::packages($config))(new \KodPazar\Domain\SubscriptionLife
 (new \KodPazar\Modules\Schedules($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
 if(\KodPazar\Core\Mode::packages($config))(new \KodPazar\Domain\SubscriptionReminders($db))->tick();
 $worker=new Worker($db,$config);
-for($i=0;$i<100&&$worker->runOne();$i++){}
+for($i=0;$i<100;$i++){
+    if(!$worker->runOne())break;
+}
 
 (new \KodPazar\Modules\ConnectionHealthAlerts($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
 (new \KodPazar\Modules\ModuleVersionNotices($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
