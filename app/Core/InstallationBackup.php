@@ -79,6 +79,12 @@ final class InstallationBackup
             $target['mode']=$meta['mode'];$target['key']=$meta['key'];
             if(Mode::saas($target)){$target['packages_enabled']=(bool)($meta['packages_enabled']??true);$target['admin_login_path']=\KodPazar\Http\AdminLoginPath::validate($meta['admin_login_path']??'/admin/login');}
             if((new Migrations($db,$target['mode']))->pending())throw new \RuntimeException('Restore with the matching Core version before migration.');
+            // A restored snapshot must not resurrect previously issued browser sessions or recovery links.
+            $db->transaction(function()use($db){
+                foreach(['user_sessions','personnel_sessions','admin_sessions'] as $table)$db->execute("UPDATE $table SET revoked_at=NOW() WHERE revoked_at IS NULL");
+                foreach(['password_resets','personnel_password_resets'] as $table)$db->execute("DELETE FROM $table");
+                $db->execute('UPDATE staff_invitations SET expires_at=NOW()');
+            });
             Config::write($target);
             if(!unlink($restoreMarker))throw new \RuntimeException('Restore marker could not be cleared.');
         }finally{

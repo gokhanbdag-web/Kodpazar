@@ -31,7 +31,7 @@ final class CustomerController extends TenantContext
             case 'privacy-erase':
                 \KodPazar\Core\Auth::requireRole($this->user,['owner']);
                 if(($p['confirm']??'')!=='ERASE')throw new HttpError(422,'Silme onayı gerekli.');
-                (new \KodPazar\Domain\CustomerPrivacy($this->db))->erase($this->tenant,$actor,\KodPazar\Http\ApiInput::integer($p['id']??null,'id'));
+                (new \KodPazar\Core\PrivacyConfirmation($this->db,$this->config['key']))->run($this->user,(string)($p['current_password']??''),(string)($p['mfa_code']??''),fn()=>(new \KodPazar\Domain\CustomerPrivacy($this->db))->erase($this->tenant,$actor,\KodPazar\Http\ApiInput::integer($p['id']??null,'id')));
                 break;
             case 'save':$book->save($this->tenant,(int)($p['id']??0),$p,$actor);break;
             case 'address':$book->address($this->tenant,(int)$p['customer_id'],(int)($p['id']??0),$p,$actor);break;

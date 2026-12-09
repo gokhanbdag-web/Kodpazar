@@ -36,6 +36,7 @@ final class AccountCredentials
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Credential update requires transaction.');
         $identity=$this->db->one('SELECT tenant_id FROM account_identities WHERE id=? FOR UPDATE',[$user]);
         if(!$identity)throw new HttpError(403,'Hesap bulunamadı.');
+        if($this->db->one('SELECT user_id FROM staff_privacy_erasure WHERE user_id=?',[$user]))throw new HttpError(409,'Kimlik bilgileri temizlenmiş hesap değiştirilemez.');
         [$table,$key]=$this->table($user);
         if($this->db->execute("UPDATE $table SET password_hash=? WHERE $key=?",[$hash,$user])->rowCount()!==1)throw new HttpError(403,'Hesap kimlik bilgisi güncellenemedi.');
         if($identity['tenant_id']!==null)(new ModuleActorRevision($this->db))->bump((int)$identity['tenant_id'],$user);

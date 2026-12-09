@@ -245,3 +245,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Signed Core release workflow and controlled source replacement added, with encrypted pre-update backup, schema-gated rollback and persistent maintenance marker. Dedicated release/restore/privacy acceptance still required.
 
 - Added independent order privacy export/redaction, note protection, self-account metadata export and subscription-independent owner privacy page. Dedicated tests and matrix pending.
+
+- Added inactive staff pseudonymization, credential/session/recovery cleanup, owner confirmation with password/MFA and restore-time session/reset invalidation. Dedicated tests pending.
