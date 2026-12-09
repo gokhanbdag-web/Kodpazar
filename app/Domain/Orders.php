@@ -24,8 +24,6 @@ final class Orders
         $discount=Money::minor(($details['discount']??'')===''?'0':$details['discount']);
         $address=(int)($details['customer_address_id']??0);
         if($address&& !in_array($source,['manual','api'],true))throw new \InvalidArgumentException('Kayıtlı adres yalnız yerel siparişlerde kullanılabilir.');
-        if($address)$details=(new CustomerBook($this->db))->snapshot($tenant,$address)+$details;
-        $details=OrderData::normalize($details);
         return $this->db->transaction(function()use($tenant,$source,$external,$lines,$details,$status,$minutes,$discount,$address,$user,$requestHash){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $this->requireActor($tenant,$user);
@@ -35,6 +33,8 @@ final class Orders
                 if($prior&&!hash_equals($prior['request_hash'],$requestHash))throw new HttpError(409,'Sipariş referansı farklı içerikle kullanılmış.');
                 return (int)$existing['id'];
             }
+            if($address)$details=(new CustomerBook($this->db))->snapshot($tenant,$address)+$details;
+            $details=OrderData::normalize($details);
             $stockAllocations=new StockAllocations($this->db);$connection=$stockAllocations->connection($tenant,$source);
             $normalized=[];$total=0;$allocated=[];
             foreach($lines as $line){

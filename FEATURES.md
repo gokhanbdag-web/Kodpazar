@@ -331,7 +331,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 9 | SaaS gelir ve finans analizleri | Core kabul edildi: 36/36 (61a460d) |
 | 10 | Dashboard, PDF, grafik, bildirim | Core kabul edildi: 36/36 (7862bbf) |
 | 11 | REST API, OpenAPI ve Webhook | Core kabul edildi: 36/36 (25111c7) |
-| 12 | Core güncelleme, yedek, KVKK | Planlandı |
+| 12 | Core güncelleme, yedek, KVKK | Geliştirme başladı; kabul açık |
 | 13 | Kalite, güvenlik, performans ve eşzamanlılık | Planlandı |
 | 14 | Premium SaaS ön yüzü, dinamik sayfalar ve menü yönetimi | Planlandı |
 | 15 | Tüm ekranlar, üç kurulum modeli, nihai kabul | Planlandı |
@@ -451,3 +451,7 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 ## Oturum 11 — kapanış ve doğrulanmış Core kabulü
 
 **11. oturumun tanımlı Core kapsamı tamamlandı ve doğrulandı.** Son kod/test commit'i `25111c7344b1aa5c6284a321bf2c308abb8e0e7b`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48206882426), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48206891389), **36/36 başarılı, 0 başarısız, 0 bekleyen**. PHP 8.0–8.5 × kişisel/ücretsiz SaaS/ücretli SaaS. 11 REST kaynağının 34 yöntem/rota sözleşmesi, olumlu/olumsuz HTTP mutasyonları, Bearer kapsamı ve iptali, tenant izolasyonu, token başına 120/dakika ve 429/Retry-After, kapsam reddi logu, etkin modül/bağlantı/abonelik kontrolleri, imzalı CI-only webhook'un tazelik/imza/tekrar/çakışma/kaldırma kabulü, mevcut dış webhook güvenliği ve ücretli ödeme webhook'u regresyonları; üç OpenAPI 3.1 belgesinin bağımsız doğrulaması geçti. Önceki oturumların kabul testleri de matriste çalıştı. Eski oturum 11 notlarının CI bekleyen/kısmi ifadelerinin yerine bu kabul kaydı geçer. Sağlayıcıya özgü imza/hesap bağlama kuralları gerçek entegrasyon aşamasındadır; canlı dış teslimat ve üretim edge/yük doğrulaması iddia edilmez. 1–11 Core kapsamı kabul edildi; 12–15 planlı. Main birleştirilmedi, gerçek sağlayıcı modüllerine başlanmadı. Kapanış dokümantasyon commit'i ayrıca kontrol edilir.
+
+## Oturum 12 — ilk KVKK Core geliştirmesi
+
+- Firma sahibi için müşteri/adres defteri ve açıkça bağlı sipariş snapshot JSON dışa aktarımı, no-store ve kişisel veri içermeyen audit. Etkin owner ve tenant işlem içinde kilitlenir. Açık siparişte silme reddi; yalnız iptal edilmiş, ödenmemiş yerel ve belge/gönderi/iade bağlantısız sipariş snapshot kişisel alanları temizlenir. Finansal ve sağlayıcı kayıtları saklanır; anonimleştirilmiş adres defteri tekrar etkinleştirilemez/düzenlenemez (3.51.0-core). Sipariş snapshot alımı tenant kilidi içine taşındı. Bağımsız siparişler, diğer kişisel veri kaynakları, tam yedek/güncelleme ve üç mod kabulü açık. KVKK hukuki uygunluk iddiası değildir.

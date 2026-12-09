@@ -15,6 +15,8 @@ final class CustomerBook
         $values=array_intersect_key(OrderData::normalize($input),self::CUSTOMER_FIELDS);
         if($values['customer_name']==='')throw new \InvalidArgumentException('Müşteri adı gerekli.');
         return $this->db->transaction(function()use($tenant,$id,$values,$actor){
+            $this->lockTenant($tenant);
+            if($id)$this->requireMutable($tenant,$id);
             if($id){
                 $before=$this->db->one('SELECT * FROM customers WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
                 if(!$before)throw new HttpError(404,'Müşteri bulunamadı.');
@@ -35,6 +37,8 @@ final class CustomerBook
         $values=array_intersect_key(OrderData::normalize($input),self::ADDRESS_FIELDS);
         if($label===''||strlen($label)>120||$values['billing_address']===''||$values['shipping_address']==='')throw new \InvalidArgumentException('Adres adı, fatura ve teslimat adresi gerekli.');
         return $this->db->transaction(function()use($tenant,$customer,$id,$label,$values,$actor){
+            $this->lockTenant($tenant);
+            $this->requireMutable($tenant,$customer);
             if(!$this->db->one('SELECT id FROM customers WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$customer]))throw new HttpError(404,'Müşteri bulunamadı.');
             if($id){
                 $before=$this->db->one('SELECT * FROM customer_addresses WHERE tenant_id=? AND customer_id=? AND id=? FOR UPDATE',[$tenant,$customer,$id]);
@@ -56,6 +60,9 @@ final class CustomerBook
         if(!$table)throw new HttpError(422,'Geçersiz kayıt türü.');
         $entity=$kind==='customer'?'customer':'customer_address';
         $this->db->transaction(function()use($tenant,$table,$entity,$id,$actor){
+            $this->lockTenant($tenant);
+            $customer=$table==='customers'?$id:(int)($this->db->one('SELECT customer_id FROM customer_addresses WHERE tenant_id=? AND id=?',[$tenant,$id])['customer_id']??0);
+            $this->requireMutable($tenant,$customer);
             $before=$this->db->one("SELECT active FROM $table WHERE tenant_id=? AND id=? FOR UPDATE",[$tenant,$id]);
             if(!$before)throw new HttpError(404,'Kayıt bulunamadı.');
             $active=1-(int)$before['active'];
@@ -64,10 +71,21 @@ final class CustomerBook
         });
     }
 
+    private function lockTenant(int $tenant): void
+    {
+        if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(403,'Etkin firma gerekli.');
+    }
+
+    private function requireMutable(int $tenant,int $customer): void
+    {
+        if(!$this->db->one('SELECT id FROM customers WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$customer]))throw new HttpError(404,'Müşteri bulunamadı.');
+        if($this->db->one('SELECT customer_id FROM customer_privacy_erasure WHERE tenant_id=? AND customer_id=?',[$tenant,$customer]))throw new HttpError(409,'Kimlik bilgileri temizlenmiş müşteri düzenlenemez.');
+    }
+
     public function rows(int $tenant,string $q=''): array
     {
         $q='%'.substr(trim($q),0,150).'%';
-        return $this->db->all('SELECT * FROM customers WHERE tenant_id=? AND (customer_name LIKE ? OR customer_email LIKE ? OR customer_phone LIKE ?) ORDER BY customer_name,id LIMIT 100',[$tenant,$q,$q,$q]);
+        return $this->db->all('SELECT c.*,EXISTS(SELECT 1 FROM customer_privacy_erasure e WHERE e.tenant_id=c.tenant_id AND e.customer_id=c.id) erased FROM customers c WHERE tenant_id=? AND (customer_name LIKE ? OR customer_email LIKE ? OR customer_phone LIKE ?) ORDER BY customer_name,id LIMIT 100',[$tenant,$q,$q,$q]);
     }
 
     public function addresses(int $tenant,int $customer): array
