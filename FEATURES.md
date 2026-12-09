@@ -445,3 +445,5 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Oturum 11 ek güvenlik: GET sırasında etkin firma, token kapsamı/iptali ve paketli abonelik erişimi işlem içinde yeniden doğrulanır. Abonelik senkronizasyonu global kilit alınırken tenant kilidi tutmaz; güncel erişim ayrı okunur. Token oluşturma etkin firma kilidiyle; belge/gönderi kuyruklaması etkin bağlantı ve modül hakları kilidiyle korunur. Üç modelde kapsam hatası logu, 429/Retry-After, ayrı token kotası, diğer firma kategori sızıntısı ve mutasyon reddi, katalog/depo/marka/nitelik/varyasyon HTTP regresyonları genişletildi. Yeni CI bekleniyor.
 
 - Oturum 11 ortak tarayıcı fixture'ında yerel marka değişkeni çakışması giderildi; bağımsız kategori/marka silme ve stok sayımı HTTP senaryoları eklendi. Yeni CI gerekli.
+
+- Oturum 11 CI: `633d19a` HTTP webhook testi 401 yerine 404 aldı; CI-only adaptörün PHP CLI sunucusundaki SAPI koruması doğrulandı. Sadece CI işaretli bootstrap bağlamında cli/cli-server izni, doğrudan dosya erişiminde ve üretimde ret korunuyor. Önceki olumlu REST iade/fatura/gönderi testleri ve OpenAPI doğrulaması gözlenen loglarda geçti. Yeni CI gerekli.

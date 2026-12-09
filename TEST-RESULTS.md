@@ -228,3 +228,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 11 read-time reauthorization, active-tenant token issuance, provider entitlement lock, all-mode catalog mutation and per-token quota/tenant isolation HTTP regressions added. New matrix must pass before session 11 closure.
 
 - Fixed duplicate JavaScript fixture declaration and added positive stock count and unlinked category/brand deletion HTTP coverage; new CI required.
+
+- `77696223c3e11a25471afa2dd267f02e522da004`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48205942338) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48205947293) 18/18 = 36/36 passed. `633d19a` browser failure observed in personal and free SaaS: signed fixture HTTP ingress got 404 instead of 401 because the CI adapter guard excluded cli-server; allow only bootstrapped CI CLI or cli-server, not direct HTTP access or production. Logs showed previous REST positive mutations and independent OpenAPI validation passed in sampled failed jobs. Recheck latest matrix before session acceptance.

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-if(PHP_SAPI!=='cli'||getenv('KP_BROWSER_FIXTURE')!=='1'){http_response_code(404);exit;}
+if(!defined('KP_ROOT')||!in_array(PHP_SAPI,['cli','cli-server'],true)||getenv('KP_BROWSER_FIXTURE')!=='1'){http_response_code(404);exit;}
 
 // CI-only adapter. It never calls a real provider or sends money or statutory documents.
 return new class implements \KodPazar\Modules\WebhookAdapter {
