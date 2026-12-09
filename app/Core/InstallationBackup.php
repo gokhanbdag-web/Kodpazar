@@ -13,9 +13,18 @@ final class InstallationBackup
 
     public function create(string $name,string $key): string
     {
+        $lock=Maintenance::exclusive();
+        try{return $this->createLocked($name,$key);}
+        finally{fclose($lock);}
+    }
+
+    /** Internal to a CLI operation holding the exclusive maintenance lock. */
+    public function createLocked(string $name,string $key): string
+    {
+        if(PHP_SAPI!=='cli'||!Maintenance::enabled())throw new \RuntimeException('Exclusive maintenance required.');
         BackupCipher::key($key);
         if(!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$name))throw new \InvalidArgumentException('Invalid backup name.');
-        $lock=Maintenance::exclusive();$stage=null;$zip=null;
+        $stage=null;$zip=null;
         try{
             $config=Config::read();if(!$config)throw new \RuntimeException('Not installed.');
             $db=new Database($config);
@@ -36,7 +45,6 @@ final class InstallationBackup
         }finally{
             if($zip!==null)@$zip->close();
             if($stage!==null)BackupFiles::clean($stage);
-            fclose($lock);
         }
     }
 

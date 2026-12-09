@@ -5,7 +5,7 @@ namespace KodPazar\Core;
 final class BackupFiles
 {
     private const DIRECTORIES=['modules','product-images'];
-    private const FILES=['module-public.key'];
+    private const FILES=['module-public.key','core-release-public.key'];
 
     public static function add(\ZipArchive $zip,string $root): void
     {
