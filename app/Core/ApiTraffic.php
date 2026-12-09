@@ -13,6 +13,8 @@ final class ApiTraffic
             $minute=intdiv($this->clock===null?time():($this->clock)(),60);
             $this->db->execute('INSERT INTO api_rate_buckets(token_id,minute_bucket,requests) VALUES(?,?,0) ON DUPLICATE KEY UPDATE token_id=token_id',[$token,$minute]);
             $row=$this->db->one('SELECT minute_bucket,requests FROM api_rate_buckets WHERE token_id=? FOR UPDATE',[$token]);
+            // A delayed transaction must never move a bucket backwards across a minute boundary.
+            $minute=max($minute,(int)$row['minute_bucket']);
             $count=(int)$row['minute_bucket']===$minute?(int)$row['requests']:0;
             if($count>=self::LIMIT)return false;
             $this->db->execute('UPDATE api_rate_buckets SET minute_bucket=?,requests=? WHERE token_id=?',[$minute,$count+1,$token]);

@@ -9,6 +9,9 @@ final class Worker {
      * Call only while holding the worker lock. Never repeat an ambiguous remote mutation.
      */
     public function recoverStale(int $minutes = 60): int {
+        return (new \KodPazar\Core\DatabaseLease($this->db))->run('worker',fn()=>$this->recoverLocked($minutes),0);
+    }
+    private function recoverLocked(int $minutes): int {
         if ($minutes < 1 || $minutes > 1440) throw new \InvalidArgumentException('Invalid recovery interval');
         return $this->db->transaction(function () use ($minutes) {
             $rows = $this->db->all("SELECT * FROM jobs WHERE status='running' AND claimed_at < DATE_SUB(NOW(), INTERVAL $minutes MINUTE) FOR UPDATE");
@@ -32,8 +35,11 @@ final class Worker {
         });
     }
     public function runOne(): bool {
+        return (new \KodPazar\Core\DatabaseLease($this->db))->run('worker',fn()=>$this->runLocked(),false);
+    }
+    private function runLocked(): bool {
         if(\KodPazar\Core\Mode::packages($this->config))(new \KodPazar\Domain\SubscriptionLifecycle($this->db))->tick();
-        $this->recoverStale();
+        $this->recoverLocked(60);
         $job=$this->db->transaction(function(){
             $sql="SELECT j.* FROM jobs j JOIN tenants t ON t.id=j.tenant_id AND t.active=1
                 JOIN connections c ON c.tenant_id=j.tenant_id AND c.id=j.connection_id AND c.active=1
@@ -96,7 +102,7 @@ final class Worker {
                 });
             }catch(DispatchDenied $e){
                 $this->db->transaction(function()use($job){
-                    $this->db->execute("UPDATE jobs SET status='review',error='Yetki değişti; uzak işlem başlatılmadı.' WHERE id=? AND status='running'",[$job['id']]);
+                    $this->db->execute("UPDATE jobs SET status='review',error='Yetki değişti; uzak işlem başlatılmadı.' WHERE id=? AND status='running' AND attempts=?",[$job['id'],(int)$job['attempts']+1]);
                     (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
                 });
                 return true;
@@ -106,6 +112,7 @@ final class Worker {
                 throw new \RuntimeException('Synchronization outcome requires confirmation');
             }
             $this->db->transaction(function()use($job,$payload,$result,$tenant,$manifest){
+                if(!$this->db->one("SELECT id FROM jobs WHERE id=? AND tenant_id=? AND status='running' AND attempts=? FOR UPDATE",[$job['id'],$tenant,(int)$job['attempts']+1]))throw new \RuntimeException('Worker claim changed before result application.');
                 if(array_key_exists('module_state',$result)){
                     if(($manifest['state_version']??0)<1||!is_array($result['module_state']))throw new \RuntimeException('Unexpected module state.');
                     $module=$this->db->one('SELECT version,manifest FROM modules WHERE id=? AND installed=1 FOR SHARE',[$manifest['id']]);
@@ -145,12 +152,12 @@ final class Worker {
         }catch(\Throwable $e){
             if($e instanceof SafeRetry&&(int)$job['attempts']+1<5){
                 $delay=30*(2**(int)$job['attempts']);
-                $this->db->execute("UPDATE jobs SET status='queued',claimed_at=NULL,available_at=DATE_ADD(NOW(),INTERVAL $delay SECOND),error='Güvenli yeniden deneme planlandı.' WHERE id=?",[$job['id']]);
+                $this->db->execute("UPDATE jobs SET status='queued',claimed_at=NULL,available_at=DATE_ADD(NOW(),INTERVAL $delay SECOND),error='Güvenli yeniden deneme planlandı.' WHERE id=? AND status='running' AND attempts=?",[$job['id'],(int)$job['attempts']+1]);
                 return true;
             }
             // Remote outcome may be unknown. Never blindly retry a financial or publishing mutation.
             $this->db->transaction(function()use($job){
-            $this->db->execute('UPDATE jobs SET status=\'review\',error=\'İşlem sonucu doğrulanmalı.\' WHERE id=?',[$job['id']]);
+            if($this->db->execute('UPDATE jobs SET status=\'review\',error=\'İşlem sonucu doğrulanmalı.\' WHERE id=? AND status=\'running\' AND attempts=?',[$job['id'],(int)$job['attempts']+1])->rowCount()!==1)return;
             (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
                 (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->fail($job);
             if(in_array($job['operation'],['publish_product','update_product','unpublish_product','republish_product'],true)){$p=json_decode($job['payload'],true);$this->db->execute('UPDATE listings SET status=\'review\' WHERE tenant_id=? AND product_id=? AND connection_id=?',[$job['tenant_id'],$p['product_id'],$job['connection_id']]);}

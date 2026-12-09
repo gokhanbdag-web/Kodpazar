@@ -7,6 +7,8 @@ try{$maintenance=\KodPazar\Core\Maintenance::enter();}catch(\KodPazar\Core\HttpE
 $config=Config::read();if(!$config)exit("Not installed\n");
 $lock=fopen(Config::directory().'/worker.lock','c');if(!$lock||!flock($lock,LOCK_EX|LOCK_NB))exit(0);
 $db=new Database($config);
+$lease=new \KodPazar\Core\DatabaseLease($db);
+$lease->run('worker',function()use($db,$config){
 if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())exit("Run migrations first\n");
 if(\KodPazar\Core\Mode::packages($config))(new \KodPazar\Domain\SubscriptionLifecycle($db))->tick();
 (new \KodPazar\Domain\ReservationExpiry($db))->tick();
@@ -21,3 +23,6 @@ for($i=0;$i<100&&$worker->runOne();$i++){}
 (new \KodPazar\Domain\NotificationMail($db))->tick();
 
 (new \KodPazar\Domain\OutboundDelivery($db,$config))->tick();
+
+return true;
+},false);

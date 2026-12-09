@@ -11,12 +11,22 @@ final class NotificationMail
     /** An ambiguous interrupted handoff must not be automatically sent a second time. */
     public function recoverStale(): int
     {
+        return (new \KodPazar\Core\DatabaseLease($this->db))->run('notification',fn()=>$this->recoverLocked(),0);
+    }
+
+    private function recoverLocked(): int
+    {
         return $this->db->execute("UPDATE notification_deliveries SET status='failed' WHERE status='sending' AND available_at<=NOW()")->rowCount();
     }
 
     public function tick(?callable $transport=null): int
     {
-        $this->recoverStale();
+        return (new \KodPazar\Core\DatabaseLease($this->db))->run('notification',fn()=>$this->tickLocked($transport),0);
+    }
+
+    private function tickLocked(?callable $transport): int
+    {
+        $this->recoverLocked();
         if($transport===null&&!AccountMail::enabled())return 0;
         $transport=$transport??[AccountMail::class,'send'];
         $count=0;

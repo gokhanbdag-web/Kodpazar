@@ -336,7 +336,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 10 | Dashboard, PDF, grafik, bildirim | Core kabul edildi: 36/36 (7862bbf) |
 | 11 | REST API, OpenAPI ve Webhook | Core kabul edildi: 36/36 (25111c7) |
 | 12 | Core güncelleme, yedek, KVKK | Core kabul edildi: 36/36 (4a54524) |
-| 13 | Kalite, güvenlik, performans ve eşzamanlılık | Planlandı |
+| 13 | Kalite, güvenlik, performans ve eşzamanlılık | Geliştirme başladı; kabul açık |
 | 14 | Premium SaaS ön yüzü, dinamik sayfalar ve menü yönetimi | Planlandı |
 | 15 | Tüm ekranlar, üç kurulum modeli, nihai kabul | Planlandı |
 
@@ -475,3 +475,7 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 ## Oturum 12 — doğrulanmış Core kabulü
 
 Son uygulama ve test commit'i `4a54524d6646ce4e290a21101161af02acd21d6d`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48254940847), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48254952497), **36/36 başarılı, 0 başarısız, 0 bekleyen**. PHP 8.0–8.5 × kişisel, ücretsiz SaaS, ücretli SaaS. Her işte önceki regresyonlar ve oturum 12 kabulü çalıştı. Üç modun örnek iş loglarında imzalı release, rollback, yeni süreç migration, şifreli restore, bütünlük, bakım ve KVKK HTTP PASS kayıtları doğrulandı. Firma sahibi/tenant ve personel yetkileri, yanlış parola, finansal kayıt koruma, personel yeniden etkinleştirme ve profil yazma engeli, restore sonrası oturum iptali ve API/webhook bakım reddi kapsam dahilindedir. Önceki oturum 12 notlarındaki CI bekleyen ifadelerinin yerine bu kayıt geçer. Sunucu yöneticisine özel CLI tercih edildi; web üzerinden tüm kurulum verisini indirme veya güncelleme yetkisi verilmez. Yedekten önceki kişisel veri silme taleplerinin tekrar uygulanması, sır rotasyonu, yasal saklama süreleri ve firma sahibi hesabının kapatılması otomatik silme değildir; operatörün kontrollü sürecidir. Üretim dağıtımı ve hukuki KVKK uygunluğu iddia edilmez. 1–12 tanımlı Core oturumları kabul edildi; 13–15 planlı. Kapanış dokümantasyon commit'i için ayrı 36/36 kontrolü gerekir. Main birleştirilmedi, gerçek sağlayıcı modülleri başlatılmadı.
+
+## Oturum 13 — eşzamanlı worker ve ilk sorgu iyileştirmeleri
+
+- MySQL bağlantı bazlı, kurulum kapsamlı worker, e-posta ve dış webhook lease; çoklu süreç/host için yerel dosya kilidine ek koruma. Aktif lease varken stale recovery ve ikinci dispatch çalışmaz; iş sonucu ve retry/review yazımı claim denemesiyle sınırlandırılır. Registry bağlantıları tek IN sorgusunda toplar. API dakika kovası gecikmiş transaction ile geriye dönmez. Yeni eşzamanlı süreç ve kalite testleri, tam CI kabulü açık.

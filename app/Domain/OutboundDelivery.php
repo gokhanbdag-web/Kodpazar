@@ -31,6 +31,11 @@ final class OutboundDelivery
 
     public function tick(?callable $transport=null,int $limit=20): int
     {
+        return (new \KodPazar\Core\DatabaseLease($this->db))->run('outbound',fn()=>$this->tickLocked($transport,$limit),0);
+    }
+
+    private function tickLocked(?callable $transport,int $limit): int
+    {
         if($limit<1||$limit>100)throw new \InvalidArgumentException('Invalid delivery batch.');
         if($transport===null&&!function_exists('curl_init'))return 0;
         $transport=$transport??[WebhookEndpoint::class,'post'];
@@ -52,7 +57,7 @@ final class OutboundDelivery
             elseif(($code===0||$code===408||$code===429||$code>=500)&&$row['attempts']<5)$state='queued';
             else $state='failed';
             $delay=60*(2**min(4,$row['attempts']-1));
-            $this->db->execute("UPDATE outbound_deliveries SET status=?,http_status=?,available_at=DATE_ADD(NOW(),INTERVAL $delay SECOND),claimed_at=NULL WHERE id=? AND status='sending'",[$state,$code?:null,$row['id']]);
+            $this->db->execute("UPDATE outbound_deliveries SET status=?,http_status=?,available_at=DATE_ADD(NOW(),INTERVAL $delay SECOND),claimed_at=NULL WHERE id=? AND status='sending' AND attempts=?",[$state,$code?:null,$row['id'],$row['attempts']]);
         }
         return $delivered;
     }

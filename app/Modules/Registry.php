@@ -56,7 +56,12 @@ final class Registry {
     }
     public function connections(int $tenant,?string $type=null): array {
         $modules=$this->available($tenant); $out=[];
-        foreach($modules as $m) if($type===null||$type===$m['type']) foreach($this->db->all('SELECT id,module_id,name,active FROM connections WHERE tenant_id=? AND module_id=? AND active=1',[$tenant,$m['id']]) as $c) {$c['module_name']=$m['name'];$c['capabilities']=json_decode($m['manifest'],true)['capabilities'];$out[]=$c;}
+        $eligible=[];
+        foreach($modules as $m)if($type===null||$type===$m['type'])$eligible[$m['id']]=['module_name'=>$m['name'],'capabilities'=>json_decode($m['manifest'],true,512,JSON_THROW_ON_ERROR)['capabilities']];
+        if(!$eligible)return [];
+        $marks=implode(',',array_fill(0,count($eligible),'?'));
+        $rows=$this->db->all("SELECT id,module_id,name,active FROM connections WHERE tenant_id=? AND active=1 AND module_id IN ($marks) ORDER BY module_id,id",[$tenant,...array_keys($eligible)]);
+        foreach($rows as $c)$out[]=$c+$eligible[$c['module_id']];
         return $out;
     }
     public function addConnection(int $tenant,string $id,string $name,array $fields): void {
