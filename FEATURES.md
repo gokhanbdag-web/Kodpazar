@@ -74,16 +74,16 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Tema ve dil ayarları | Kapsam dışı | Türkçe UI, İngilizce kod |
 | İşlem kuyruğu ve CLI worker | Kodlandı | Eski/şüpheli işler review, SafeRetry ile 5 deneme ve gecikme, pasif işlerin kuyruğu tıkamaması; yetkili ve referanslı inceleme, salt sorgu tekrar denemesi, doğrulanmış yayın/belge/gönderi sonuçları |
 | Olay sistemi | Kodlandı | Transaction içinde katalog, stok, rezervasyon, sipariş, ödeme/iptal/iade olay kaydı ve manifest aboneliğine göre etkin bağlantılara idempotent kuyruk teslimi |
-| REST API | Kısmi | Firma tokeni, kapsam, iptal; ürün GET/POST/PATCH/arşiv, kategori/marka/depo CRUD, nitelik ve varyasyon, sipariş, stok sayımı, iade talebi, etkin sağlayıcı belge/gönderi uçları; tüm liste uçları ile kategori oluşturma/güncelleme/silme için HTTP regresyonu eklendi; diğer mutasyon uçları ve tam OpenAPI şemaları açık |
-| API istek sınırlama ve kayıtları | Kodlandı | Kimliği doğrulanmış token başına dakikada 120 istek, yalnız metadata ve HTTP durum kaydı; kötüye kullanım için IP/edge sınırı ayrı |
+| REST API | Core kabul edildi | 11 kaynak, 34 yöntem/rota; firma tokeni, kapsam/iptal ve işlem içi yetki kontrolü; ürün, kategori, marka, depo, nitelik, varyasyon, sipariş, stok, iade, etkin belge/gönderi; üç kurulum modelinde HTTP kabulü; OpenAPI 3.1 ve bağımsız doğrulama |
+| API istek sınırlama ve kayıtları | Core kabul edildi | Kimliği doğrulanmış token başına sabit dakika penceresinde 120 istek, kapsam reddi dahil; 429/Retry-After, tokenlar arası kota izolasyonu; metadata ve HTTP durum kaydı, no-store yanıtlar; IP/edge sınırı ayrı dağıtım güvenliği |
 | Sistem durumu | Kısmi | Owner ekranında PHP/DB, disk, bileşenler, etkin bağlantı kuyruk sayıları, API metadata; yedekleme/geri yükleme, bakım modu ve çekirdek güncelleme açık |
-| Webhook | Kısmi | Sağlayıcı doğrulama arayüzü, etkin bağlantı ve olay tekrar engeli; gerçek sağlayıcı imzası modül aşamasında |
+| Webhook | Core kabul edildi | Etkin tenant/bağlantı/modül ve paket hakları kilidi, adapter doğrulama sözleşmesi, idempotent olay ve değişmiş payload 409, dış webhook HMAC/SSRF koruması ve ücretsiz SaaS uygunluğu; üç OpenAPI belgesi ve imzalı CI fixture kabulü; gerçek sağlayıcı imzası modül aşamasında |
 | Audit log | Kısmi | Panel/API/güvenlik ve ödeme kayıtları, domain event geçmişi, işlem/tarih/kullanıcı arşiv görünümü ve sayfalama; retention ve değişiklik karşılaştırması açık |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
 | Modül SDK | Kısmi | Manifest, adaptör, dinamik doğrulamalı işlem formları, ayrı menü/rota ve rapor sayfası (günlük metrik grafikleri), şifreli state migration/rollback; bağımlılıklar ve özel personel izinleri açık |
 | Modül zamanlanmış sorguları | Kodlandı | Bağlantı bazlı 5–10080 dakika, test/ürün/sipariş sorguları, aktif/yetkili bağlantı kontrolü; CLI worker çalıştırılması gerekli |
-| CI ve PHP 8.x uyumluluğu | CI doğrulandı | PHP 8.0–8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 7862bbf kod commit'inde 18 Push + 18 PR, 36/36 başarılı; yeni kod head'i ayrıca doğrulanır |
-| Playwright tarayıcı ve HTTP kabul testleri | Kodlandı | İki mod, CSRF, yetki, menü, mobil, API kapsamları; son test sonucu gerekli |
+| CI ve PHP 8.x uyumluluğu | CI doğrulandı | PHP 8.0–8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 25111c7 kod/test commit'i 18 Push + 18 PR, 36/36 başarılı; yeni head ayrıca doğrulanır |
+| Playwright tarayıcı ve HTTP kabul testleri | Core kabul edildi (oturum 1–11 kapsamı) | Üç modelde mevcut oturumların HTTP/tarayıcı kabulü; CSRF, yetki, menü, mobil, API kapsamları ve webhook; bütün ekranların nihai görsel kabulü oturum 15 |
 | PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
 
 ## Onaylanan 32 bağımsız entegrasyon hedefi (tamamı planlandı)
@@ -119,7 +119,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | Kullanıcı/yetki | Depo/mağaza/modül ve işlem seviyesinde izin, alış fiyatı/kâr kısıtı |
 | SaaS | Oturum 8 satın alma, aktivasyon, aylık/yıllık fiyat, yükseltme/düşürme, yenileme, iptal ve ek süre Core kabulü tamamlandı. Oturum 9 dönem/ödeme geçmişine dayalı MRR/ARR/churn, zamanında/gecikmeli yenileme, paket/firma gelirleri, tarihsel karşılaştırma, ödeme ve sözleşme geçmişi ile CSV/XLSX finans raporu Core kabulü tamamlandı; premium ön yüz oturum 14; genel görsel kabul oturum 15; canlı tahsilat ve otomatik yasal belge için sağlayıcı seçimi ayrı |
 | Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni ve seçili bağlantı/işlem/sayfa kapsamı kodlandı; etkin bağlantı işlem sağlığı ve durum değişiminde panel/e-posta uyarıları kodlandı; etkin modül sürüm değişikliği bildirimleri kodlandı; diğer modül operasyonları ve nihai kabul açık |
-| API/Webhook | Tam OpenAPI şeması, diğer yazma uçlarının HTTP testleri; sağlayıcı doğrulaması modül aşamasında |
+| API/Webhook | Oturum 11 Core kabul edildi; 11 kaynağın 34 yöntem/rotası, üç OpenAPI 3.1 belgesi, HTTP mutasyon/izolasyon/kota ve imzalı webhook kabulü. Gerçek sağlayıcı doğrulaması modül aşamasında; genel edge güvenliği/yük kabulü oturum 13 ve dağıtım aşamasında. |
 | Sistem/kalite | Core güncelleme, hata ekranı nihai görsel kabulü, denetim değişiklik karşılaştırmasının diğer alanlara genişletilmesi, KVKK anonimleştirme, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik ve tüm ekranların görsel kabulü |
 
 Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıcı değildir. Main'e birleştirme ve modül geliştirme onayı verilmemiştir.
@@ -330,7 +330,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 8 | SaaS satın alma sonrası hesap aktivasyonu, paket değişikliği, oransal ücret, abonelik | Core kabul edildi: 36/36 (1db2458) |
 | 9 | SaaS gelir ve finans analizleri | Core kabul edildi: 36/36 (61a460d) |
 | 10 | Dashboard, PDF, grafik, bildirim | Core kabul edildi: 36/36 (7862bbf) |
-| 11 | REST API, OpenAPI ve Webhook | Geliştirme başladı; kabul açık |
+| 11 | REST API, OpenAPI ve Webhook | Core kabul edildi: 36/36 (25111c7) |
 | 12 | Core güncelleme, yedek, KVKK | Planlandı |
 | 13 | Kalite, güvenlik, performans ve eşzamanlılık | Planlandı |
 | 14 | Premium SaaS ön yüzü, dinamik sayfalar ve menü yönetimi | Planlandı |
@@ -447,3 +447,7 @@ Durum: Planlandı. Bu kayıt kodlama veya kabul testi yapıldığı anlamına ge
 - Oturum 11 ortak tarayıcı fixture'ında yerel marka değişkeni çakışması giderildi; bağımsız kategori/marka silme ve stok sayımı HTTP senaryoları eklendi. Yeni CI gerekli.
 
 - Oturum 11 CI: `633d19a` HTTP webhook testi 401 yerine 404 aldı; CI-only adaptörün PHP CLI sunucusundaki SAPI koruması doğrulandı. Sadece CI işaretli bootstrap bağlamında cli/cli-server izni, doğrudan dosya erişiminde ve üretimde ret korunuyor. Önceki olumlu REST iade/fatura/gönderi testleri ve OpenAPI doğrulaması gözlenen loglarda geçti. Yeni CI gerekli.
+
+## Oturum 11 — kapanış ve doğrulanmış Core kabulü
+
+**11. oturumun tanımlı Core kapsamı tamamlandı ve doğrulandı.** Son kod/test commit'i `25111c7344b1aa5c6284a321bf2c308abb8e0e7b`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48206882426), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48206891389), **36/36 başarılı, 0 başarısız, 0 bekleyen**. PHP 8.0–8.5 × kişisel/ücretsiz SaaS/ücretli SaaS. 11 REST kaynağının 34 yöntem/rota sözleşmesi, olumlu/olumsuz HTTP mutasyonları, Bearer kapsamı ve iptali, tenant izolasyonu, token başına 120/dakika ve 429/Retry-After, kapsam reddi logu, etkin modül/bağlantı/abonelik kontrolleri, imzalı CI-only webhook'un tazelik/imza/tekrar/çakışma/kaldırma kabulü, mevcut dış webhook güvenliği ve ücretli ödeme webhook'u regresyonları; üç OpenAPI 3.1 belgesinin bağımsız doğrulaması geçti. Önceki oturumların kabul testleri de matriste çalıştı. Eski oturum 11 notlarının CI bekleyen/kısmi ifadelerinin yerine bu kabul kaydı geçer. Sağlayıcıya özgü imza/hesap bağlama kuralları gerçek entegrasyon aşamasındadır; canlı dış teslimat ve üretim edge/yük doğrulaması iddia edilmez. 1–11 Core kapsamı kabul edildi; 12–15 planlı. Main birleştirilmedi, gerçek sağlayıcı modüllerine başlanmadı. Kapanış dokümantasyon commit'i ayrıca kontrol edilir.
