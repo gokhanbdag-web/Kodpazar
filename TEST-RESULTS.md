@@ -263,3 +263,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 13: restartable query indexes (3.54.0-core), date-bounded financial aggregate and SQL attribute pagination, route/method validation and stateless API/webhook entry, mandatory PHPStan level 0, PHPCS selected rules, ESLint and Stylelint added. Quality tool execution and performance/concurrency acceptance pending.
 
 - First mandatory quality gate rejected PHPCS 3.11.3 due to Composer security advisory PKSA-rdkp-vv9z-mjkg. Updated the tool constraint without disabling advisory checks. Added concurrent independent process stock/payment/expiry/duplicate/quota/tenant and signed fixture worker race, cursor and index checks. Fresh matrix pending.
+
+- Session 13 queue cursor/CAS claim, tenant-first dispatch locking and outbound reauthorization, malformed CSRF rejection and 64-request parallel HTTP security/load acceptance added. Fresh CI required.

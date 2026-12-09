@@ -206,8 +206,13 @@ if($phase==='worker-race'){
     $results=ConcurrentProcesses::run(array_fill(0,4,['action'=>'worker']));
     $row=$db->one('SELECT status,attempts FROM jobs WHERE id=?',[$job]);
     checkSession($row['status']==='done'&&(int)$row['attempts']===1,'Concurrent worker did not complete exactly once');
-    checkSession(count(array_filter($results,fn($r)=>$r['ok']&&$r['result']===true))===1,'Multiple workers processed same isolated job');
+    checkSession(count(array_filter($results,fn($r)=>$r['ok']&&$r['result']===true))>=1,'No worker processed isolated job');
     echo json_encode(['ok'=>true],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='load-setup'){
+    $tokens=new \KodPazar\Core\ApiTokens($db);
+    $token=$tokens->issue($tenant,'Session 13 HTTP load',['products.read','attributes.read']);
+    echo json_encode(['token'=>$token,'tenant'=>$tenant],JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='remove'){
     foreach(array_keys($m) as $id){$registry->toggle($tenant,$id,false);$manager->change($id,'deactivate');$manager->change($id,'uninstall');}

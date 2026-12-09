@@ -9,7 +9,7 @@ final class Security {
         session_start();
     }
     public static function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(32)); }
-    public static function verifyCsrf(): void { if (!hash_equals(self::csrf(), (string)($_POST['_csrf']??''))) throw new HttpError(403,'Geçersiz güvenlik anahtarı.'); }
+    public static function verifyCsrf(): void { if (!is_string($_POST['_csrf']??null)||!hash_equals(self::csrf(), $_POST['_csrf'])) throw new HttpError(403,'Geçersiz güvenlik anahtarı.'); }
     public static function encrypt(string $value,string $key): string {
         $nonce=random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         return base64_encode($nonce.sodium_crypto_secretbox($value,$nonce,self::key($key)));

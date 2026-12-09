@@ -50,9 +50,16 @@ final class Worker {
                     JOIN plans p ON p.id=s.plan_id AND p.active=1
                     JOIN plan_modules pm ON pm.plan_id=p.id AND pm.module_id=m.id";
             }
-            $rows=$this->db->all($sql." WHERE j.status='queued' AND j.available_at<=NOW() ORDER BY j.id LIMIT 100 FOR UPDATE");
-            foreach($rows as $j) { $allowed=array_column($this->registry->connections((int)$j['tenant_id']),'id');if(!in_array((int)$j['connection_id'],array_map('intval',$allowed),true))continue;
-                $this->db->execute('UPDATE jobs SET status=\'running\',attempts=attempts+1,claimed_at=NOW() WHERE id=?',[$j['id']]);return $j; }
+            $after=0;$allowed=[];
+            do{
+                $rows=$this->db->all($sql." WHERE j.status='queued' AND j.available_at<=NOW() AND j.id>? ORDER BY j.id LIMIT 100",[$after]);
+                foreach($rows as $j){
+                    $after=(int)$j['id'];$tenant=(int)$j['tenant_id'];
+                    $allowed[$tenant]??=array_map('intval',array_column($this->registry->connections($tenant),'id'));
+                    if(!in_array((int)$j['connection_id'],$allowed[$tenant],true))continue;
+                    if($this->db->execute("UPDATE jobs SET status='running',attempts=attempts+1,claimed_at=NOW() WHERE id=? AND status='queued' AND available_at<=NOW() AND attempts=?",[$j['id'],$j['attempts']])->rowCount()===1)return $j;
+                }
+            }while(count($rows)===100);
             return null;
         });
         if(!$job)return false;
@@ -112,6 +119,7 @@ final class Worker {
                 throw new \RuntimeException('Synchronization outcome requires confirmation');
             }
             $this->db->transaction(function()use($job,$payload,$result,$tenant,$manifest){
+                $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
                 if(!$this->db->one("SELECT id FROM jobs WHERE id=? AND tenant_id=? AND status='running' AND attempts=? FOR UPDATE",[$job['id'],$tenant,(int)$job['attempts']+1]))throw new \RuntimeException('Worker claim changed before result application.');
                 if(array_key_exists('module_state',$result)){
                     if(($manifest['state_version']??0)<1||!is_array($result['module_state']))throw new \RuntimeException('Unexpected module state.');
@@ -157,6 +165,7 @@ final class Worker {
             }
             // Remote outcome may be unknown. Never blindly retry a financial or publishing mutation.
             $this->db->transaction(function()use($job){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$job['tenant_id']]);
             if($this->db->execute('UPDATE jobs SET status=\'review\',error=\'İşlem sonucu doğrulanmalı.\' WHERE id=? AND status=\'running\' AND attempts=?',[$job['id'],(int)$job['attempts']+1])->rowCount()!==1)return;
             (new \KodPazar\Domain\NotificationEvents($this->db))->review($job);
                 (new \KodPazar\Domain\TaxpayerChecks($this->db,$this->registry))->fail($job);

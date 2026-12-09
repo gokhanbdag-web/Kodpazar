@@ -17,11 +17,11 @@ final class AuthorizedDispatch
         return $this->db->transaction(function()use($auth,$job,$connection,$manifest,$payload,$execute){
             $tenant=(int)$job['tenant_id'];
             try{
+                if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR SHARE',[$tenant]))throw new HttpError(403,'Firma etkin değil.');
                 if($auth){
                     $identity=(new ModuleActorRevision($this->db))->lock($tenant,(int)$auth['actor_id']);
                     if(!$identity['active'])throw new HttpError(403,'İşlem kullanıcısı etkin değil.');
                 }
-                if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR SHARE',[$tenant]))throw new HttpError(403,'Firma etkin değil.');
                 $current=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1 FOR SHARE',[$tenant,$job['connection_id']]);
                 $module=$this->db->one('SELECT manifest FROM modules WHERE id=? AND installed=1 AND active=1 FOR SHARE',[$connection['module_id']]);
                 if(!$current||!$module||$current['module_id']!==$connection['module_id']||$current['credentials']!==$connection['credentials']||!self::sameManifest(json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR),$manifest))throw new HttpError(403,'Bağlantı veya modül değişti.');

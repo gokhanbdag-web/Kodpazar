@@ -102,6 +102,17 @@ jobs:
           if [ "${{ matrix.mode }}" = saas-free ]; then node tests/free-saas-browser.cjs; else node tests/browser.cjs ${{ matrix.mode }}; fi
           node tests/session-acceptance-browser.cjs ${{ matrix.mode }}
 
+      - name: Session 13 parallel HTTP load and security acceptance
+        run: |
+          setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &
+          server=$!
+          trap 'kill -- -"$server" 2>/dev/null || true; cat /tmp/kodpazar-session13.log' EXIT
+          for i in $(seq 1 20); do
+            if curl --silent --fail 'http://127.0.0.1:8092/index.php?r=login' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/session13-http.cjs ${{ matrix.mode }}
+
       - name: Session 8 purchase and subscription HTTP acceptance
         env:
           KODPAZAR_BILLING_WEBHOOK_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'

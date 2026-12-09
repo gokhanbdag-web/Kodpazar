@@ -51,13 +51,22 @@ final class OutboundDelivery
             $timestamp=(string)time();
             $secret=Security::decrypt($row['secret'],$this->config['key']);
             try{
-                $code=(int)$transport($row['endpoint'],$body,['Content-Type: application/json','X-KP-Timestamp: '.$timestamp,'X-KP-Signature: '.self::signature($secret,$timestamp,$body),'X-KP-Delivery: '.$row['id']]);
+                $code=$this->db->transaction(function()use($row,$body,$timestamp,$secret,$transport){
+                    $tenant=(int)$row['tenant_id'];
+                    if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR SHARE',[$tenant]))return -1;
+                    if(\KodPazar\Core\Mode::packages($this->config)&&!$this->db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW()) FOR SHARE",[$tenant]))return -1;
+                    $webhook=$this->db->one('SELECT endpoint,secret,active FROM outbound_webhooks WHERE tenant_id=? AND id=? FOR SHARE',[$tenant,$row['webhook_id']]);
+                    if(!$webhook||!$webhook['active']||$webhook['endpoint']!==$row['endpoint']||$webhook['secret']!==$row['secret'])return -1;
+                    if(!$this->db->one("SELECT id FROM outbound_deliveries WHERE tenant_id=? AND id=? AND status='sending' AND attempts=? FOR UPDATE",[$tenant,$row['id'],$row['attempts']]))return -1;
+                    return (int)$transport($row['endpoint'],$body,['Content-Type: application/json','X-KP-Timestamp: '.$timestamp,'X-KP-Signature: '.self::signature($secret,$timestamp,$body),'X-KP-Delivery: '.$row['id']]);
+                });
             }catch(\Throwable $e){$code=0;}
-            if($code>=200&&$code<300){$state='delivered';$delivered++;}
+            if($code===-1)$state='skipped';
+            elseif($code>=200&&$code<300){$state='delivered';$delivered++;}
             elseif(($code===0||$code===408||$code===429||$code>=500)&&$row['attempts']<5)$state='queued';
             else $state='failed';
             $delay=60*(2**min(4,$row['attempts']-1));
-            $this->db->execute("UPDATE outbound_deliveries SET status=?,http_status=?,available_at=DATE_ADD(NOW(),INTERVAL $delay SECOND),claimed_at=NULL WHERE id=? AND status='sending' AND attempts=?",[$state,$code?:null,$row['id'],$row['attempts']]);
+            $this->db->execute("UPDATE outbound_deliveries SET status=?,http_status=?,available_at=DATE_ADD(NOW(),INTERVAL $delay SECOND),claimed_at=NULL WHERE id=? AND status='sending' AND attempts=?",[$state,$code>0?$code:null,$row['id'],$row['attempts']]);
         }
         return $delivered;
     }
