@@ -62,7 +62,7 @@ final class CoreRelease
     {
         $size=filesize($archive);
         if($size===false||$size<1||$size>self::MAX_ARCHIVE)throw new \RuntimeException('Invalid release archive size.');
-        $raw=file_get_contents($archive);
+        $raw=file_get_contents($archive,false,null,0,self::MAX_ARCHIVE+1);
         $key=base64_decode(trim($publicKey),true);$sig=base64_decode(trim($signature),true);
         if($raw===false||strlen($raw)!==$size||$key===false||strlen($key)!==SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES||$sig===false||strlen($sig)!==SODIUM_CRYPTO_SIGN_BYTES||!sodium_crypto_sign_verify_detached($sig,$raw,$key))throw new \RuntimeException('Core release signature invalid.');
         if(file_exists($target)||!mkdir($target,0700))throw new \RuntimeException('Release staging unavailable.');

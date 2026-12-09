@@ -19,6 +19,12 @@ final class CoreReleaseFiles
     public static function replace(string $root,string $source,array $expected,array $previous): void
     {
         if(CoreRelease::inventory($source)!==$expected)throw new \RuntimeException('Staged release changed.');
+        // Reserved deterministic temporary names allow recovery after a killed CLI.
+        foreach(array_keys($expected+$previous) as $path){
+            $temp=dirname($root.'/'.$path).'/.kp-core-update-'.hash('sha256',$path);
+            if(is_link($temp))throw new \RuntimeException('Unexpected release temporary symbolic link.');
+            if(is_file($temp)&&!unlink($temp))throw new \RuntimeException('Interrupted release temporary file cannot be removed.');
+        }
         $actual=CoreRelease::inventory($root);
         foreach($actual as $path=>$hash){
             if((!isset($previous[$path])||!hash_equals($previous[$path],$hash))&&(!isset($expected[$path])||!hash_equals($expected[$path],$hash)))throw new \RuntimeException('Managed code modified outside release process.');
@@ -28,8 +34,10 @@ final class CoreReleaseFiles
             $out=$root.'/'.$path;$dir=dirname($out);
             if(!is_dir($dir)&&!mkdir($dir,0755,true))throw new \RuntimeException('Release destination directory unavailable.');
             if(is_link($out)||is_link($dir))throw new \RuntimeException('Release destination symbolic link.');
-            $temp=tempnam($dir,'kp-release-');
-            if($temp===false)throw new \RuntimeException('Release temporary file unavailable.');
+            $temp=$dir.'/.kp-core-update-'.hash('sha256',$path);
+            $handle=fopen($temp,'xb');
+            if(!$handle)throw new \RuntimeException('Release temporary file unavailable.');
+            fclose($handle);
             try{
                 if(!copy($source.'/'.$path,$temp)||!hash_equals($hash,hash_file('sha256',$temp)))throw new \RuntimeException('Release write mismatch.');
                 chmod($temp,0644);

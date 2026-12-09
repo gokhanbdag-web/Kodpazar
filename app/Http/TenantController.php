@@ -6,6 +6,7 @@ final class TenantController extends TenantContext
 {
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
+        if($route==='privacy'){(new PrivacyController($db,$this->config,$this->user,$this->menu,$this->registry))->dispatch($post);return;}
         if(in_array($route,['subscription','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(Mode::packages($this->config)){
             $access=(new \KodPazar\Domain\SubscriptionLifecycle($db))->access($t);

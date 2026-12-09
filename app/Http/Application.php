@@ -65,6 +65,9 @@ final class Application {
                 if($user['role']==='platform_admin'&&!$mfa->enabled((int)$user['id']))$menu=[];
                 $profile=new \KodPazar\Core\UserProfile($db);
                 $uid=(int)$user['id'];
+                if(!$post&&($_GET['privacy_export']??'')==='1'){
+                    PrivacyController::download('account-'.$uid,(new \KodPazar\Core\AccountPrivacy($db))->export($user));return;
+                }
                 $sessions=new \KodPazar\Core\SessionStore($db);
                 if($post&&($_POST['action']??'')==='session-revoke'){
                     $sessions->revoke($uid,(int)($_POST['session_id']??0));
@@ -125,7 +128,7 @@ final class Application {
                 if($access==='blocked'&&$route==='dashboard'&&!$post)View::redirect($user['role']==='owner'?'subscription':'profile');
             }
             $menu=Navigation::build($user,$saas,$registry->available($tenant),$packages);
-            if($packages&&$access==='blocked')foreach($menu as $group=>$links){$menu[$group]=array_intersect_key($links,array_flip(['profile','subscription','billing','support','announcements']));if(!$menu[$group])unset($menu[$group]);}
+            if($packages&&$access==='blocked')foreach($menu as $group=>$links){$menu[$group]=array_intersect_key($links,array_flip(['profile','privacy','subscription','billing','support','announcements']));if(!$menu[$group])unset($menu[$group]);}
             if(isset($menu['Genel']['notifications']))$user['notification_unread']=(new \KodPazar\Domain\Notifications($db))->unreadCount($tenant,$user);
             (new TenantController($db,$config,$user,$menu,$registry))->dispatch($route,$post);
         }catch(HttpError $e){

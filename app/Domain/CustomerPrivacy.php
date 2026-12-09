@@ -55,20 +55,12 @@ final class CustomerPrivacy
                 if($order['status']==='pending')throw new HttpError(409,'Önce açık siparişi sonuçlandırın.');
             }
             $redacted=0;$retained=0;
+            $privacy=new OrderPrivacy($this->db);
             foreach($orders as $order){
-                $id=(int)$order['order_id'];
-                if($order['status']!=='cancelled'||$order['paid_at']!==null||!in_array($order['source'],['manual','api'],true)
-                    ||$this->db->one('SELECT id FROM documents WHERE tenant_id=? AND order_id=? LIMIT 1',[$tenant,$id])
-                    ||$this->db->one('SELECT id FROM shipments WHERE tenant_id=? AND order_id=? LIMIT 1',[$tenant,$id])
-                    ||$this->db->one('SELECT id FROM partial_shipments WHERE tenant_id=? AND order_id=? LIMIT 1',[$tenant,$id])
-                    ||$this->db->one('SELECT id FROM return_requests WHERE tenant_id=? AND order_id=? LIMIT 1',[$tenant,$id])){
-                    $retained++;continue;
-                }
-                $this->db->execute("UPDATE order_details SET customer_name='',customer_email='',customer_phone='',tax_number='',tax_office='',billing_address='',shipping_address='',shipping_city='',shipping_district='',shipping_postcode='',shipping_country='ZZ' WHERE tenant_id=? AND order_id=?",[$tenant,$id]);
-                $redacted++;
+                if($privacy->clearLocked($tenant,$order))$redacted++;else $retained++;
             }
             $this->db->execute("UPDATE customers SET customer_name=?,customer_email='',customer_phone='',tax_number='',tax_office='',active=0 WHERE tenant_id=? AND id=?",['Anonim müşteri #'.$customer,$tenant,$customer]);
-            $this->db->execute("UPDATE customer_addresses SET label=CONCAT('Anonim adres #',id),billing_address='',shipping_address='',shipping_city='',shipping_district='',shipping_postcode='',shipping_country='ZZ',active=0 WHERE tenant_id=? AND customer_id=?",[$tenant,$customer]);
+            $this->db->execute("UPDATE customer_addresses SET label=CONCAT('Anonim adres ',id,'-',?),billing_address='',shipping_address='',shipping_city='',shipping_district='',shipping_postcode='',shipping_country='ZZ',active=0 WHERE tenant_id=? AND customer_id=?",[bin2hex(random_bytes(8)),$tenant,$customer]);
             $this->db->execute('INSERT INTO customer_privacy_erasure(tenant_id,customer_id) VALUES(?,?)',[$tenant,$customer]);
             Audit::record($this->db,['tenant_id'=>$tenant,'id'=>$actor],'privacy.customer_erasure','Customer '.$customer.'; redacted '.$redacted.'; retained '.$retained);
             return ['already_erased'=>false,'redacted_orders'=>$redacted,'retained_orders'=>$retained];

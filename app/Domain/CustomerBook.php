@@ -100,7 +100,7 @@ final class CustomerBook
 
     public function snapshot(int $tenant,int $address): array
     {
-        $row=$this->db->one('SELECT c.customer_name,c.customer_email,c.customer_phone,c.tax_number,c.tax_office,a.billing_address,a.shipping_address,a.shipping_city,a.shipping_district,a.shipping_postcode,a.shipping_country FROM customer_addresses a JOIN customers c ON c.tenant_id=a.tenant_id AND c.id=a.customer_id WHERE a.tenant_id=? AND a.id=? AND a.active=1 AND c.active=1',[$tenant,$address]);
+        $row=$this->db->one('SELECT c.customer_name,c.customer_email,c.customer_phone,c.tax_number,c.tax_office,a.billing_address,a.shipping_address,a.shipping_city,a.shipping_district,a.shipping_postcode,a.shipping_country FROM customer_addresses a JOIN customers c ON c.tenant_id=a.tenant_id AND c.id=a.customer_id WHERE a.tenant_id=? AND a.id=? AND a.active=1 AND c.active=1'.($this->db->pdo->inTransaction()?' FOR SHARE':''),[$tenant,$address]);
         if(!$row)throw new HttpError(404,'Etkin müşteri adresi bulunamadı.');
         return $row;
     }

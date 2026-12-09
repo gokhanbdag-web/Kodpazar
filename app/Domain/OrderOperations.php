@@ -41,7 +41,9 @@ final class OrderOperations
         $body=trim($body);
         if($body===''||strlen($body)>2000)throw new \InvalidArgumentException('Not boş veya çok uzun.');
         $this->db->transaction(function()use($tenant,$order,$user,$body){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             if(!$this->db->one('SELECT id FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]))throw new HttpError(404,'Sipariş bulunamadı.');
+            if($this->db->one('SELECT order_id FROM order_privacy_erasure WHERE tenant_id=? AND order_id=?',[$tenant,$order]))throw new HttpError(409,'Kişisel alanları temizlenmiş siparişe not eklenemez.');
             if(!$this->db->one('SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND active=1 FOR UPDATE',[$tenant,$user]))throw new HttpError(403,'Geçersiz işlem kullanıcısı.');
             $this->history($tenant,$order,$user,'note',$body);
         });

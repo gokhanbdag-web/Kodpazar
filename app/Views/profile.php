@@ -18,3 +18,5 @@
 
 <section class="panel mt-4"><h2>Aktif oturumlar</h2><p class="small text-secondary">Oturumlar 12 saat kullanılmadığında veya girişten 7 gün sonra sona erer.</p>
 <?php foreach($sessions as $session):?><div class="d-flex flex-wrap align-items-center gap-2 border-bottom py-3"><div class="me-auto"><strong><?=$session['current_session']?'Mevcut oturum':'Diğer oturum'?></strong><div class="small text-secondary"><?=V::e($session['device'])?></div><div class="small text-secondary"><?=V::e('Son işlem: '.$session['last_seen'])?></div></div><form method="post"><?=V::csrf()?><input type="hidden" name="action" value="session-revoke"><input type="hidden" name="session_id" value="<?=V::e($session['id'])?>"><button class="btn btn-outline-danger btn-sm">Oturumu sonlandır</button></form></div><?php endforeach;?></section>
+
+<section class="panel mt-4"><h2>Kişisel hesap verileri</h2><p class="text-secondary">Hesap, profil ve oturum bilgilerini dışa aktarır; parola, doğrulama sırrı ve oturum anahtarları dahil değildir.</p><a class="btn btn-outline-primary" href="<?=V::e(V::url('profile',['privacy_export'=>1]))?>">Hesap verilerimi indir (JSON)</a></section>

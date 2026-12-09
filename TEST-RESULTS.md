@@ -243,3 +243,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 12 backup metadata Core version, restore FK integrity validation, incomplete restore maintenance guard, version display and exclusive migration CLI added. Full three-mode acceptance pending.
 
 - Signed Core release workflow and controlled source replacement added, with encrypted pre-update backup, schema-gated rollback and persistent maintenance marker. Dedicated release/restore/privacy acceptance still required.
+
+- Added independent order privacy export/redaction, note protection, self-account metadata export and subscription-independent owner privacy page. Dedicated tests and matrix pending.
