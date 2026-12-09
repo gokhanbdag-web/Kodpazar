@@ -40,6 +40,10 @@ final class AuditChanges
         'channel_stock_allocation'=>['quantity'],
         'inbound_product_policy'=>['policy'],
         'inbound_order_policy'=>['policy','warehouse_id'],
+        'api_token'=>['active','scopes'],
+        'outbound_webhook'=>['active','events'],
+        'connection'=>['active','module_id'],
+        'staff_account'=>['active'],
     ];
     private const REDACTED=[
         'product'=>['description'],
@@ -76,6 +80,10 @@ final class AuditChanges
         'channel_stock_allocation'=>[],
         'inbound_product_policy'=>[],
         'inbound_order_policy'=>[],
+        'api_token'=>['name'],
+        'outbound_webhook'=>['name','endpoint'],
+        'connection'=>['name','credentials'],
+        'staff_account'=>[],
     ];
 
     public static function diff(string $entity,array $before,array $after): array

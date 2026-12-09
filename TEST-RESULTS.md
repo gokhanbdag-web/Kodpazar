@@ -267,3 +267,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 13 queue cursor/CAS claim, tenant-first dispatch locking and outbound reauthorization, malformed CSRF rejection and 64-request parallel HTTP security/load acceptance added. Fresh CI required.
 
 - `8633c09`: 36/36 passed. `e4089f3` sampled PHP 8.0 job: PHPStan level 0 passed, PHPCS 3.13.6 installed successfully; PHPCS flagged PHP-supported short echo tags and two empty statements. Excluded only EchoFound from the short-tag rule and corrected both empty statements; pinned verified PHPCS version. Full CI and new acceptance still pending.
+
+- Session 13 transaction-bound audit comparisons extended to connection, webhook, token and staff activity; current entitlement checks for connection changes, API last-used write throttling. New CI required.

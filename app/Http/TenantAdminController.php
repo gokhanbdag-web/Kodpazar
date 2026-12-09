@@ -60,11 +60,11 @@ final class TenantAdminController extends TenantContext
         if($route==='modules'){$this->registry->toggle($t,(string)$p['module_id'],$action==='activate');return [];}
         if($route==='api-keys'){
             $webhooks=new \KodPazar\Domain\OutboundWebhooks($db,$this->config);
-            if($action==='webhook-create'){$_SESSION['issued_webhook_secret']=$webhooks->create($t,(string)$p['name'],(string)$p['endpoint'],$p['events']??[]);return [];}
-            if($action==='webhook-disable'){$webhooks->disable($t,(int)$p['id']);return [];}
+            if($action==='webhook-create'){$_SESSION['issued_webhook_secret']=$webhooks->create($t,(string)$p['name'],(string)$p['endpoint'],$p['events']??[],(int)$this->user['id']);return [];}
+            if($action==='webhook-disable'){$webhooks->disable($t,(int)$p['id'],(int)$this->user['id']);return [];}
             $tokens=new \KodPazar\Core\ApiTokens($db);
-            if($action==='issue')$_SESSION['issued_api_token']=$tokens->issue($t,(string)$p['name'],$p['scopes']??[]);
-            elseif($action==='revoke')$tokens->revoke($t,(int)$p['id']);
+            if($action==='issue')$_SESSION['issued_api_token']=$tokens->issue($t,(string)$p['name'],$p['scopes']??[],(int)$this->user['id']);
+            elseif($action==='revoke')$tokens->revoke($t,(int)$p['id'],(int)$this->user['id']);
             else throw new HttpError(405,'İşlem desteklenmiyor.');
             return [];
         }
@@ -81,7 +81,7 @@ final class TenantAdminController extends TenantContext
             if($action==='module-page-access'){(new \KodPazar\Core\StaffModulePages($db,$this->registry))->save($this->user,(int)$p['user_id'],(string)$p['module_id'],(string)$p['access']);return [];}
             if($action==='role-save'){$roles->save($t,(int)($p['role_id']??0),(string)$p['name'],$p['permissions']??[],(int)$this->user['id']);return [];}
             if($action==='role-assign'){$roles->assign($t,(int)$p['user_id'],(int)$p['role_id'],(int)$this->user['id']);return [];}
-            if($action==='toggle'){$db->transaction(function()use($db,$t,$p){$id=(int)$p['id'];if(!$db->one("SELECT id FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$t,$id]))throw new HttpError(404,'Personel bulunamadı.');if($db->one('SELECT user_id FROM staff_privacy_erasure WHERE user_id=?',[$id]))throw new HttpError(409,'Kimlik bilgileri temizlenmiş personel etkinleştirilemez.');if($db->one('SELECT user_id FROM staff_invitations WHERE user_id=?',[$id]))throw new HttpError(409,'Önce personel daveti doğrulanmalı.');$db->execute('UPDATE account_identities SET active=1-active WHERE id=?',[$id]);(new \KodPazar\Core\ModuleActorRevision($db))->bump($t,$id);(new \KodPazar\Core\SessionStore($db))->revokeAll($id);});return [];}
+            if($action==='toggle'){$db->transaction(function()use($db,$t,$p){$db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$t]);$id=(int)$p['id'];if(!$before=$db->one("SELECT id,active FROM account_identities WHERE tenant_id=? AND id=? AND role='staff' FOR UPDATE",[$t,$id]))throw new HttpError(404,'Personel bulunamadı.');if($db->one('SELECT user_id FROM staff_privacy_erasure WHERE user_id=?',[$id]))throw new HttpError(409,'Kimlik bilgileri temizlenmiş personel etkinleştirilemez.');if($db->one('SELECT user_id FROM staff_invitations WHERE user_id=?',[$id]))throw new HttpError(409,'Önce personel daveti doğrulanmalı.');$db->execute('UPDATE account_identities SET active=1-active WHERE id=?',[$id]);(new \KodPazar\Core\ModuleActorRevision($db))->bump($t,$id);(new \KodPazar\Core\SessionStore($db))->revokeAll($id);\KodPazar\Core\AuditChanges::record($db,$t,(int)$this->user['id'],'staff_account',$id,['active'=>(int)$before['active']],['active'=>1-(int)$before['active']]);});return [];}
             if($action==='invite-revoke'){(new \KodPazar\Core\StaffInvitations($db))->revoke($this->user,(int)$p['id']);return [];}
             if($action!=='invite')throw new HttpError(405,'İşlem desteklenmiyor.');
             if(!\KodPazar\Core\AccountMail::enabled())throw new HttpError(503,'Personel daveti için e-posta sunucusu yapılandırılmalı.');

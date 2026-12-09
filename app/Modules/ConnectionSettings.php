@@ -14,13 +14,16 @@ final class ConnectionSettings
         return $this->db->all('SELECT id,name,active FROM connections WHERE tenant_id=? AND module_id=? ORDER BY id',[$tenant,$module]);
     }
 
-    public function update(int $tenant,string $module,int $id,string $name,array $fields): void
+    public function update(int $tenant,string $module,int $id,string $name,array $fields,?int $actor=null): void
     {
         $manifest=json_decode($this->registry->require($tenant,$module)['manifest'],true,512,JSON_THROW_ON_ERROR);
         $name=trim($name);
         if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Hesap adı zorunlu.');
-        $this->db->transaction(function()use($tenant,$module,$id,$name,$fields,$manifest){
-            $row=$this->db->one('SELECT credentials FROM connections WHERE tenant_id=? AND module_id=? AND id=? FOR UPDATE',[$tenant,$module,$id]);
+        $this->db->transaction(function()use($tenant,$module,$id,$name,$fields,$manifest,$actor){
+            $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $this->registry->lockEntitlements($tenant,$module);
+            if(!AuthorizedDispatch::sameManifest(json_decode($this->registry->require($tenant,$module)['manifest'],true,512,JSON_THROW_ON_ERROR),$manifest))throw new HttpError(409,'Modül değişti; işlemi yeniden başlatın.');
+            $row=$this->db->one('SELECT name,credentials FROM connections WHERE tenant_id=? AND module_id=? AND id=? FOR UPDATE',[$tenant,$module,$id]);
             if(!$row)throw new HttpError(404,'Bağlantı bulunamadı.');
             $old=json_decode(Security::decrypt($row['credentials'],$this->config['key']),true,512,JSON_THROW_ON_ERROR);
             $values=[];
@@ -30,15 +33,18 @@ final class ConnectionSettings
                 if((($field['required']??true)&&$value==='')||strlen($value)>4096)throw new \InvalidArgumentException('Bağlantı alanı geçersiz: '.$field['label']);
                 $values[$key]=$value;
             }
+            if($row['name']===$name&&$old===$values)return;
             $this->db->execute('UPDATE connections SET name=?,credentials=? WHERE tenant_id=? AND module_id=? AND id=?',[$name,Security::encrypt(json_encode($values,JSON_THROW_ON_ERROR),$this->config['key']),$tenant,$module,$id]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'connection',$id,['name'=>$row['name'],'credentials'=>json_encode($old,JSON_THROW_ON_ERROR)],['name'=>$name,'credentials'=>json_encode($values,JSON_THROW_ON_ERROR)]);
         });
     }
 
-    public function toggle(int $tenant,string $module,int $id,bool $enabled): void
+    public function toggle(int $tenant,string $module,int $id,bool $enabled,?int $actor=null): void
     {
         $this->registry->require($tenant,$module);
-        $this->db->transaction(function()use($tenant,$module,$id,$enabled){
+        $this->db->transaction(function()use($tenant,$module,$id,$enabled,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $this->registry->lockEntitlements($tenant,$module);
             $row=$this->db->one('SELECT active FROM connections WHERE tenant_id=? AND module_id=? AND id=? FOR UPDATE',[$tenant,$module,$id]);
             if(!$row)throw new HttpError(404,'Bağlantı bulunamadı.');
             if((bool)$row['active']===$enabled)return;
@@ -48,6 +54,7 @@ final class ConnectionSettings
                 if(!$limit||($limit['connection_limit']!==null&&(int)$count['n']>=(int)$limit['connection_limit']))throw new HttpError(403,'Mağaza bağlantısı limitine ulaşıldı.');
             }
             $this->db->execute('UPDATE connections SET active=? WHERE tenant_id=? AND module_id=? AND id=?',[(int)$enabled,$tenant,$module,$id]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'connection',$id,['active'=>(int)$row['active']],['active'=>(int)$enabled]);
             if($enabled)(new \KodPazar\Domain\SyncQueue($this->db))->resyncModule($tenant,$module);
         });
     }

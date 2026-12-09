@@ -64,14 +64,17 @@ final class Registry {
         foreach($rows as $c)$out[]=$c+$eligible[$c['module_id']];
         return $out;
     }
-    public function addConnection(int $tenant,string $id,string $name,array $fields): void {
+    public function addConnection(int $tenant,string $id,string $name,array $fields,?int $actor=null): void {
         $m=$this->require($tenant,$id);$manifest=json_decode($m['manifest'],true);$values=[];
         foreach($manifest['fields'] as $key=>$field) {$v=trim((string)($fields[$key]??'')); if(($field['required']??true)&&$v==='') throw new \InvalidArgumentException('Eksik alan: '.$field['label']); $values[$key]=$v;}
         if(trim($name)===''||strlen($name)>180) throw new \InvalidArgumentException('Hesap adı zorunlu.');
-        $this->db->transaction(function()use($tenant,$id,$name,$values){
+        $this->db->transaction(function()use($tenant,$id,$name,$values,$actor,$manifest){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
+            $this->lockEntitlements($tenant,$id);
+            if(!AuthorizedDispatch::sameManifest(json_decode($this->require($tenant,$id)['manifest'],true,512,JSON_THROW_ON_ERROR),$manifest))throw new HttpError(409,'Modül değişti; işlemi yeniden başlatın.');
             if(Mode::packages($this->config)) { $limit=$this->db->one('SELECT p.connection_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=?',[$tenant]);$count=$this->db->one('SELECT COUNT(*) n FROM connections WHERE tenant_id=? AND active=1',[$tenant]);if(!$limit||($limit['connection_limit']!==null&&(int)$count['n']>=(int)$limit['connection_limit'])) throw new HttpError(403,'Mağaza bağlantısı limitine ulaşıldı.'); }
             $this->db->execute('INSERT INTO connections(tenant_id,module_id,name,credentials) VALUES(?,?,?,?)',[$tenant,$id,$name,Security::encrypt(json_encode($values,JSON_THROW_ON_ERROR),$this->config['key'])]);
+            \KodPazar\Core\AuditChanges::record($this->db,$tenant,$actor,'connection',$this->db->id(),[],['active'=>1,'module_id'=>$id,'name'=>$name,'credentials'=>'configured']);
         });
     }
 }

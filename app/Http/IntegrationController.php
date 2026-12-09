@@ -130,8 +130,8 @@ final class IntegrationController extends TenantContext
         if($post&&in_array($_POST['action']??'',['connection-update','connection-toggle','module-action'],true)){
             $connection=(int)$_POST['connection_id'];
             $action=(string)$_POST['action'];
-            if($action==='connection-update')$settings->update($this->tenant,$id,$connection,(string)$_POST['name'],$_POST['fields']??[]);
-            elseif($action==='connection-toggle')$settings->toggle($this->tenant,$id,$connection,($_POST['enabled']??'')==='1');
+            if($action==='connection-update')$settings->update($this->tenant,$id,$connection,(string)$_POST['name'],$_POST['fields']??[],(int)$this->user['id']);
+            elseif($action==='connection-toggle')$settings->toggle($this->tenant,$id,$connection,($_POST['enabled']??'')==='1',(int)$this->user['id']);
             else $actions->queue($this->tenant,$id,$connection,(string)$_POST['operation'],$_POST['values']??[],null,$this->user,'@integration');
             Audit::record($this->db,$this->user,$action,$id);
             $_SESSION['flash']='İşlem kaydedildi.';
@@ -149,7 +149,7 @@ final class IntegrationController extends TenantContext
             View::redirect('integration:'.$id);
         }
         if($post&&($_POST['action']??'')==='fulfill'){(new Fulfillment($this->db,$this->registry))->enqueue($this->tenant,$id,(int)$_POST['connection_id'],(int)$_POST['order_id'],(string)$_POST['kind']);Audit::record($this->db,$this->user,'fulfillment.queue',$id);$_SESSION['flash']='İşlem kuyruğa eklendi.';View::redirect('integration:'.$id);}
-        if($post){$this->registry->addConnection($this->tenant,$id,(string)$_POST['name'],$_POST['fields']??[]);Audit::record($this->db,$this->user,'connection.create',$id);$_SESSION['flash']='Bağlantı bilgileri şifrelenerek kaydedildi.';View::redirect('integration:'.$id);}
+        if($post){$this->registry->addConnection($this->tenant,$id,(string)$_POST['name'],$_POST['fields']??[],(int)$this->user['id']);Audit::record($this->db,$this->user,'connection.create',$id);$_SESSION['flash']='Bağlantı bilgileri şifrelenerek kaydedildi.';View::redirect('integration:'.$id);}
         $bulkResult=$_SESSION['fulfillment_bulk_'.$id]??null;unset($_SESSION['fulfillment_bulk_'.$id]);
         $hasFulfillment=in_array($m['type'],['shipping','invoice'],true);
         $partialOrder=$m['type']==='shipping'&&in_array('create_partial_shipment',$manifest['capabilities'],true)?(int)($_GET['partial_order_id']??0):0;
