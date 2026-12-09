@@ -11,6 +11,7 @@ final class AccountPrivacy
     {
         $id=(int)$actor['id'];
         return $this->db->transaction(function()use($id,$actor){
+            if($actor['tenant_id']!==null&&!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$actor['tenant_id']]))throw new HttpError(403,'Etkin firma gerekli.');
             $row=$this->db->one('SELECT id,tenant_id,email,role,active FROM account_identities WHERE id=? AND active=1 FOR UPDATE',[$id]);
             if(!$row||$row['role']!==$actor['role']||($row['tenant_id']===null?null:(int)$row['tenant_id'])!==($actor['tenant_id']===null?null:(int)$actor['tenant_id']))throw new HttpError(403,'Etkin hesap gerekli.');
             $store=new AccountCredentials($this->db);

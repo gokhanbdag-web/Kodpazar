@@ -21,6 +21,11 @@ final class CoreReleaseFiles
         if(CoreRelease::inventory($source)!==$expected)throw new \RuntimeException('Staged release changed.');
         // Reserved deterministic temporary names allow recovery after a killed CLI.
         foreach(array_keys($expected+$previous) as $path){
+            $parent=dirname($path);
+            while($parent!=='.'){
+                if(is_link($root.'/'.$parent))throw new \RuntimeException('Release destination symbolic link.');
+                $parent=dirname($parent);
+            }
             $temp=dirname($root.'/'.$path).'/.kp-core-update-'.hash('sha256',$path);
             if(is_link($temp))throw new \RuntimeException('Unexpected release temporary symbolic link.');
             if(is_file($temp)&&!unlink($temp))throw new \RuntimeException('Interrupted release temporary file cannot be removed.');

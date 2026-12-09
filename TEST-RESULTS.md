@@ -249,3 +249,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Added inactive staff pseudonymization, credential/session/recovery cleanup, owner confirmation with password/MFA and restore-time session/reset invalidation. Dedicated tests pending.
 
 - `e901ec2` and `5608a9d`: each verified Push 18/18 + PR 18/18. Added dedicated session 12 release/restore/migration and privacy HTTP tests to all 18 matrix jobs per event. Full acceptance pending on the new head.
+
+- `ba46eda` and `57c3810`: each verified Push 18/18 + PR 18/18. Added staff HTTP export denial, erased profile write regression and maintenance/CLI/release path hardening. Dedicated session 12 acceptance still pending.

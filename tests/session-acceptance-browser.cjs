@@ -323,6 +323,15 @@ const m=setup.modules;
         assert.equal(accountResponse.status(),200);
         assert.equal((await accountResponse.json()).account.email,setup.email);
         assert.equal(phase('privacy-verify').ok,true);
+        const staffContext=await browser.newContext();
+        try{
+            const staffPage=await staffContext.newPage();
+            await staffPage.goto(url('personnel-login'));
+            await staffPage.locator('[name=email]').fill('session12-viewer@example.invalid');
+            await staffPage.locator('[name=password]').fill('FixturePassword123!');
+            await Promise.all([staffPage.waitForURL(u=>['dashboard','profile'].includes(u.searchParams.get('r'))),staffPage.getByRole('button',{name:'Giriş yap'}).click()]);
+            assert.equal((await staffContext.request.get(url('privacy','&export=1&kind=customer&id='+privacy.customer),{maxRedirects:0})).status(),403);
+        }finally{await staffContext.close();}
         phase('maintenance-on');
         try{
             const maintenance=await ctx.request.get(url('dashboard'),{maxRedirects:0});

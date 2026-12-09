@@ -164,9 +164,10 @@ if($phase==='privacy-setup'){
     $foreign=$book->save((int)$other['id'],0,['customer_name'=>'Foreign privacy fixture']);
     $credentials=new \KodPazar\Core\AccountCredentials($db);
     $staff=$credentials->createStaff($tenant,'session12-staff@example.invalid','FixturePassword123!',false);
+    $viewer=$credentials->createStaff($tenant,'session12-viewer@example.invalid','FixturePassword123!',true);
     (new \KodPazar\Core\UserProfile($db))->save($staff,'Private staff name','555000');
     (new \KodPazar\Core\SessionStore($db))->issue($staff,hash('sha256',$credentials->hash($staff)),'Fixture device');
-    $state['privacy']=compact('customer','address','linked','paid','unlinked','foreign','staff');
+    $state['privacy']=compact('customer','address','linked','paid','unlinked','foreign','staff','viewer');
     file_put_contents($statePath,json_encode($state,JSON_THROW_ON_ERROR),LOCK_EX);
     echo json_encode($state['privacy'],JSON_THROW_ON_ERROR);exit;
 }
@@ -184,6 +185,8 @@ if($phase==='privacy-verify'){
     checkSession($db->one('SELECT user_id FROM staff_privacy_erasure WHERE user_id=?',[$p['staff']])!==null,'Staff erasure absent');
     checkSession($db->one('SELECT user_id FROM personnel_sessions WHERE user_id=?',[$p['staff']])===null,'Staff session retained');
     checkSession($db->one('SELECT user_id FROM user_profiles WHERE user_id=?',[$p['staff']])===null,'Staff profile retained');
+    try{(new \KodPazar\Core\UserProfile($db))->save($p['staff'],'Restored identity','555');throw new RuntimeException('Erased profile recreated');}catch(\KodPazar\Core\HttpError $e){checkSession($e->status===409,'Unexpected erased profile status');}
+    try{(new \KodPazar\Domain\CustomerPrivacy($db))->export($tenant,$p['viewer'],$p['customer']);throw new RuntimeException('Staff export allowed');}catch(\KodPazar\Core\HttpError $e){checkSession($e->status===403,'Unexpected staff export status');}
     echo json_encode(['ok'=>true]);exit;
 }
 if($phase==='maintenance-on'||$phase==='maintenance-off'){
