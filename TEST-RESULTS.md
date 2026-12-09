@@ -285,3 +285,7 @@ Implementation commit `01504c477086e352792190df9edf7986876f0310`: [Push 18/18](h
 | [Paid SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344/job/148175678447) | PASS (2.11 s) | PASS | PASS | 75 ms | 340 ms |
 
 Verified test scope: 16 concurrent reservation attempts against 10 units, 20 payment attempts against 10 orders, idempotent order reference, expiry/payment and manual release races, 160 requests against 120 quota, foreign tenant denial, database worker/delivery leases, 101 dependency-blocked jobs, 215 attribute cursor rows and repeatable index migration/EXPLAIN. HTTP tests cover parallel authenticated reads, scope denial, malformed route and CSRF, method validation, session-free API and login throttling. Bounded CI load is not a production benchmark; independent security audit, actual deployment/edge hardening and real providers remain outside this acceptance. The documentation closure commit must independently pass 36/36 before session 14. No merge or provider development.
+
+## Session 14 — public SaaS site
+
+- Session 13 closure `bbb9ab9ce8b409433314b33e70936db11218093e`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48277268491) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48277277894) 18/18, 36/36 verified. Added SaaS-only site storage and mode-specific CMS/navigation, shared premium Bootstrap site shell and authoritative paid plan presentation. New acceptance pending.

@@ -8,6 +8,7 @@ final class PlatformController {
     public function dispatch(string $route,bool $post): void {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
         if(in_array($route,['plans','subscriptions','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if($route==='site-manage'){PublicSiteController::manage($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if($route==='platform'){PlatformDashboardController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if($route==='saas-finance'){SaasFinanceController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($this->db,$this->config,$this->user,$this->menu,$route,$post);return;}

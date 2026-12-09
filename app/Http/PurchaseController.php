@@ -17,12 +17,12 @@ final class PurchaseController
                 $id=$service->create((string)($_POST['company']??''),(string)($_POST['email']??''),(int)($_POST['plan_id']??0),(int)($_POST['months']??0),$ip);
                 $_SESSION['purchase_intent']=$id;View::redirect('purchase-status');
             }
-            View::render('purchase',['title'=>'Paket satın al','plans'=>(new PlanTerms($db))->options(),'ready'=>HostedCheckout::enabled()&&AccountMail::enabled(),'selected'=>(int)($_GET['plan_id']??0)]);return;
+            PublicSiteController::render($db,'purchase',['title'=>'Paket satın al','plans'=>(new PlanTerms($db))->options(),'ready'=>HostedCheckout::enabled()&&AccountMail::enabled(),'selected'=>(int)($_GET['plan_id']??0)]);return;
         }
         if($route==='purchase-status'){
             if($post)throw new HttpError(405,'Geçersiz yöntem.');
             $intent=$service->read((string)($_SESSION['purchase_intent']??''));
-            View::render('purchase_status',['title'=>'Satın alma durumu','intent'=>$intent,'checkout'=>$intent['state']==='pending'&&$intent['valid']&&HostedCheckout::enabled()?HostedCheckout::url($intent):null]);return;
+            PublicSiteController::render($db,'purchase_status',['title'=>'Satın alma durumu','intent'=>$intent,'checkout'=>$intent['state']==='pending'&&$intent['valid']&&HostedCheckout::enabled()?HostedCheckout::url($intent):null]);return;
         }
         if($route==='purchase-activate'){
             if($post){
@@ -35,7 +35,7 @@ final class PurchaseController
                 $service->activate((string)($_POST['intent_id']??''),(string)($_POST['code']??''),(string)($_POST['password']??''),$ip);
                 unset($_SESSION['purchase_intent']);$_SESSION['flash']='Hesabınız etkinleştirildi. Giriş yapabilirsiniz.';View::redirect('login');
             }
-            View::render('purchase_activate',['title'=>'Ödenmiş paketi etkinleştir','intentId'=>(string)($_SESSION['purchase_intent']??'')]);return;
+            PublicSiteController::render($db,'purchase_activate',['title'=>'Ödenmiş paketi etkinleştir','intentId'=>(string)($_SESSION['purchase_intent']??'')]);return;
         }
         throw new HttpError(404,'Sayfa bulunamadı.');
     }

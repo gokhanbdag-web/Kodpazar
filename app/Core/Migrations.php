@@ -24,6 +24,7 @@ final class Migrations
         $definitions['3.52.0-core']=KP_ROOT.'/db/migrations/3.52.0-core.sql';
         $definitions['3.53.0-core']=KP_ROOT.'/db/migrations/3.53.0-core.sql';
         $definitions['3.54.0-core']=KP_ROOT.'/db/migrations/3.54.0-core.sql';
+        if($this->mode===Mode::SAAS)$definitions['3.55.0-saas']=KP_ROOT.'/db/migrations/3.55.0-saas.sql';
         return $definitions;
     }
 

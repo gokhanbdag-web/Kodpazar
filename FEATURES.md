@@ -339,7 +339,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 11 | REST API, OpenAPI ve Webhook | Core kabul edildi: 36/36 (25111c7) |
 | 12 | Core güncelleme, yedek, KVKK | Core kabul edildi: 36/36 (4a54524) |
 | 13 | Kalite, güvenlik, performans ve eşzamanlılık | Tanımlı Core kabulü: 36/36 (01504c4) |
-| 14 | Premium SaaS ön yüzü, dinamik sayfalar ve menü yönetimi | Planlandı |
+| 14 | Premium SaaS ön yüzü, dinamik sayfalar ve menü yönetimi | Geliştirme başladı; kabul açık |
 | 15 | Tüm ekranlar, üç kurulum modeli, nihai kabul | Planlandı |
 
 Oturum 1: JSON nesne anahtarı sırası nedeniyle yanlış manifest değişikliği reddi düzeltildi; iç içe nesnelerde sıralama, liste sırası ve veri türleri korunur. Bilinmeyen aktörsüz özel işler artık manifestten kaldırılmış olsa bile reddedilir. Firma/modül/bağımlılık/paket erişim kayıtlarının paylaşımlı kilitleri adapter çağrısı süresince tutulur. Yetki sürümü güncel kilitli okuma, rol izin düzenlemesi üyelerinin sürümünü geçersizleştirme, parola güncelleme ve giriş işlemlerinde hesap kilidi, modül ve depo yetkisi değişikliklerinde etkin firma yöneticisini tekrar doğrulama eklendi. Gerçek sağlayıcı çağrı süre sınırı, kapsamlı operasyon ve yük kabulü 7/13. oturumlarda açık. Yeni CI sonuçlanmadan tamamlandı sayılmaz.
@@ -499,3 +499,7 @@ Son uygulama ve test commit'i `4a54524d6646ce4e290a21101161af02acd21d6d`: [Push 
 ## Oturum 13 — doğrulanmış uygulama kabulü
 
 `01504c477086e352792190df9edf7986876f0310`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267248630) = **36/36 başarılı, 0 başarısız, 0 bekleyen**. PHP 8.0–8.5, kişisel / ücretsiz SaaS / ücretli SaaS. Her işte PHPStan, PHPCS, ESLint, Stylelint, geçmiş regresyonlar ve yeni eşzamanlı süreç/HTTP testleri başarılı. PHP 8.5 Push iş kayıtları ayrıca incelendi: kişisel 148175678706 (P95 59 ms), ücretsiz SaaS 148175678485 (57 ms), ücretli SaaS 148175678447 (75 ms); her birinde 64 istek, imzalı fixture worker yarışı ve stok/rezervasyon/ödeme/kota/tenant/indeks PASS. Önceki oturum 13 notlarındaki bekleyen ifadeleri bu kanıtla güncellendi. Kapanış dokümantasyon commit'i için yeni 36/36 koşulu geçerlidir. Bağımsız pentest, tam PSR-12/ileri PHPStan, canlı sağlayıcı, üretim kapasite SLA'sı veya tüm güvenlik açıklarının yokluğu iddia edilmez. Core kabulü tanımlı CI kapsamıyla sınırlıdır; 14 ve 15 planlı, main birleştirilmedi.
+
+## Oturum 14 — SaaS web sitesi
+
+- 3.55.0-saas: yalnız SaaS kurulumunda ayrı ücretsiz/ücretli site kimliği, sayfalar, üst/alt menüler; varsayılan ana sayfalar DB seed. Platform yöneticisine site ayarı, sayfa oluşturma/düzenleme/yayın/taslak/önizleme/silme, menü bağlantısı konum/sıra/etkinlik yönetimi, revision çakışması ve mod kontrolü. HTML allowlist, SEO başlığı/açıklaması, açık hedef allowlist ve yayın filtresi. Kişiselde tablolar/rotalar/menü yok. SaaS misafir kökü dinamik ana sayfa, ortak responsive Bootstrap site kabuğu, müşteri/personel/kayıt/satın alma ekranları ve gerçek paket fiyatı/limit/etkin modül yetkileri. Yeni CI ve tarayıcı kabulü açık.

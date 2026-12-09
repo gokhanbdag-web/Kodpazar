@@ -3,3 +3,32 @@
 .public-panel{width:min(100%,1100px)}
 
 @media print{.app-shell{display:block}.sidebar,.topbar,.content button,.content form,.content a.btn{display:none!important}.content{padding:0;max-width:none}.panel{box-shadow:none;break-inside:avoid}.workspace{width:100%}body{background:white;color:black}}
+
+/* Public SaaS shell shares the panel palette, controls and typography. */
+.site-shell{min-height:100vh;display:flex;flex-direction:column;background:var(--kp-bg);overflow-wrap:anywhere}
+.site-header,.site-footer{background:#fff;border-bottom:1px solid var(--kp-border)}
+.site-footer{border-top:1px solid var(--kp-border);border-bottom:0}
+.site-brand{margin-bottom:0;max-width:100%;min-width:0}
+.site-brand small{color:var(--kp-muted);letter-spacing:0}
+.site-brand .brand-mark{flex-shrink:0}
+.site-header .nav-link{font-weight:600;color:var(--kp-ink)}
+.site-wide{padding-top:3rem;padding-bottom:4rem}
+.site-form-wrap{display:grid;place-items:center;padding-top:3rem;padding-bottom:3rem;flex:1}
+.site-form{width:min(100%,560px)}
+.site-hero{background:linear-gradient(135deg,#142238,#263f82);color:#fff}
+.site-hero .lead{color:#e1e8f9;max-width:38rem}
+.site-kicker{color:#dce6ff;font-weight:650;letter-spacing:.1em}
+.site-hero-card{background:#ffffff12;border:1px solid #ffffff36}
+.site-hero-item{background:#ffffff12;border:1px solid #ffffff25}
+.site-copy{line-height:1.8;max-width:100%}
+.site-copy h2{font-size:1.35rem;margin-top:1.5rem}
+.site-copy h2:first-child{margin-top:0}
+.site-copy h3,.site-copy h4{font-size:1.1rem;margin-top:1.2rem}
+.site-pricing-heading{max-width:48rem;margin-inline:auto}
+.site-price-card{border-top:4px solid var(--kp-accent)}
+.site-price{font-size:2rem;line-height:1.2;letter-spacing:-.04em;font-weight:750}
+.site-price small{font-size:.9rem;color:var(--kp-muted);letter-spacing:0}
+.site-limits>div{border-bottom:1px solid var(--kp-border)}
+.site-limits dt{font-weight:500;color:var(--kp-muted)}
+.site-limits dd{font-weight:650}
+@media(max-width:767px){.site-wide,.site-form-wrap{padding-top:1.5rem;padding-bottom:2rem}.site-hero h1{font-size:2rem}.site-brand{font-size:1.1rem}.site-brand small{max-width:14rem}}

@@ -29,7 +29,14 @@ final class Application {
             if($route==='saas-finance'){if(!Mode::packages($config))throw new HttpError(404,'Sayfa bulunamadı.');if(!$user||$user['role']!=='platform_admin')throw new HttpError(403,'Platform yönetici yetkisi gerekli.');}
             if($route==='personnel-activate'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');StaffActivationController::handle($db,$post);return;}
             if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}
-            if($route==='plans-public'){if(!Mode::packages($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');View::render('public_plans',['title'=>'KodPazar işletme platformu','publicPage'=>true,'plans'=>$db->all('SELECT p.id,p.name,p.monthly_price,p.product_limit,p.connection_limit,y.annual_price FROM plans p LEFT JOIN plan_yearly_prices y ON y.plan_id=p.id WHERE p.active=1 AND (p.monthly_price>0 OR y.annual_price>0) ORDER BY p.monthly_price,p.id')]);return;}
+            if(in_array($route,['site-home','site-page','site-manage'],true)&&!Mode::saas($config))throw new HttpError(404,'Sayfa bulunamadı.');
+            if($route==='site-manage'&&(!$user||$user['role']!=='platform_admin'))throw new HttpError(404,'Sayfa bulunamadı.');
+            if(!$user&&!$post&&$route==='dashboard'&&!isset($_GET['r'])&&Mode::saas($config))$route='site-home';
+            if(in_array($route,['site-home','site-page'],true)){
+                if($user)throw new HttpError(404,'Sayfa bulunamadı.');
+                PublicSiteController::show($db,$config,$route,$post);return;
+            }
+            if($route==='plans-public'){if(!Mode::packages($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');PublicSiteController::plans($db);return;}
             if(in_array($route,['purchase','purchase-status','purchase-activate'],true)){if(!Mode::packages($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');PurchaseController::handle($db,$route,$post);return;}
             if($route==='register'){if(!Mode::saas($config)||Mode::packages($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::publicPage($db,$post);return;}
             if(!$user){
@@ -38,7 +45,8 @@ final class Application {
                     if($auth->login((string)($_POST['email']??''),(string)($_POST['password']??''),(string)($_POST['mfa_code']??''),$role))View::redirect('dashboard');
                     throw new HttpError(401,'Giriş bilgileri hatalı.');
                 }
-                View::render('login',['title'=>['owner'=>'Müşteri girişi','staff'=>'Personel girişi','platform_admin'=>'Platform yönetici girişi'][$role],'loginRole'=>$role,'loginAction'=>$role==='platform_admin'?AdminLoginPath::url($config):View::url($role==='staff'?'personnel-login':'login'),'saasPublic'=>$role==='owner'&&Mode::packages($config),'registrationOpen'=>$role==='owner'&&Mode::saas($config)&&(new \KodPazar\Domain\Registration($db))->enabled()]);return;
+                $loginData=['title'=>['owner'=>'Müşteri girişi','staff'=>'Personel girişi','platform_admin'=>'Platform yönetici girişi'][$role],'loginRole'=>$role,'loginAction'=>$role==='platform_admin'?AdminLoginPath::url($config):View::url($role==='staff'?'personnel-login':'login'),'saasPublic'=>$role==='owner'&&Mode::packages($config),'registrationOpen'=>$role==='owner'&&Mode::saas($config)&&(new \KodPazar\Domain\Registration($db))->enabled()];
+                if(Mode::saas($config)&&$role!=='platform_admin')PublicSiteController::render($db,'login',$loginData);else View::render('login',$loginData);return;
             }
             if($route==='logout'&&$post){Auth::logout($db);View::redirect('login');}
             $saas=Mode::saas($config);$packages=Mode::packages($config);$registry=new Registry($db,$config);
