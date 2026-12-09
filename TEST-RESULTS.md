@@ -273,3 +273,15 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - `4203f78` sampled CI: PHPStan, PHPCS and OpenAPI passed; installer failed with PDO 2014 after the index migration SELECT sentinel. Replaced it with non-result-producing DO. Added >100 dependency-blocked queue regression, secret-safe audit assertion and parallel login throttling test. Full CI pending.
 
 - `ff4c855`: örnek başarısız PHP 8.5 işlerinde PHPCS `curl_close()` deprecation tespit etti; PHPStan temiz. PHP 8.0+ CurlHandle nesnesini `unset` ile serbest bırakan düzeltme yapıldı; tam matris yeniden doğrulanacak. Önceki migration PDO 2014 düzeltmesi başarılı 8.0/8.1/8.4 CI işlerinde kurulum ve testlerden geçti.
+
+## Session 13 — verified implementation acceptance
+
+Implementation commit `01504c477086e352792190df9edf7986876f0310`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344) and [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267248630), **36/36 successful, zero failures or pending jobs**, six PHP versions (8.0–8.5) × three installation models × two events. The mandatory PHPStan level 0, PHPCS selected rules, ESLint, Stylelint, PHP/JS syntax, OpenAPI, prior regressions, and new session 13 checks passed. No security advisory checks were disabled. PHP 8.5 cURL deprecation fixed.
+
+| PHP 8.5 Push job | Process race/index suite | Signed fixture worker race | Parallel HTTP (64 requests) | P95 | Elapsed |
+|---|---|---|---|---:|---:|
+| [Personal](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344/job/148175678706) | PASS (1.52 s) | PASS | PASS | 59 ms | 236 ms |
+| [Free SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344/job/148175678485) | PASS (1.50 s) | PASS | PASS | 57 ms | 232 ms |
+| [Paid SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344/job/148175678447) | PASS (2.11 s) | PASS | PASS | 75 ms | 340 ms |
+
+Verified test scope: 16 concurrent reservation attempts against 10 units, 20 payment attempts against 10 orders, idempotent order reference, expiry/payment and manual release races, 160 requests against 120 quota, foreign tenant denial, database worker/delivery leases, 101 dependency-blocked jobs, 215 attribute cursor rows and repeatable index migration/EXPLAIN. HTTP tests cover parallel authenticated reads, scope denial, malformed route and CSRF, method validation, session-free API and login throttling. Bounded CI load is not a production benchmark; independent security audit, actual deployment/edge hardening and real providers remain outside this acceptance. The documentation closure commit must independently pass 36/36 before session 14. No merge or provider development.

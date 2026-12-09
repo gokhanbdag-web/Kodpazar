@@ -11,11 +11,11 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Kişisel tek firma ve yönetici | Kodlandı | Installer |
 | SaaS tablolarının kişiselde oluşturulmaması | Kodlandı | MySQL CI testi iki modda çalıştırıldı |
 | SaaS rotalarının kişisel modda kapatılması | Kodlandı | Menü ve HTTP rota testleri eklendi; d5e215b commit'inde dört tarayıcı matrisi başarılı |
-| Firma veri izolasyonu | Kodlandı | Tenant filtreleri, bileşik FK ve negatif MySQL testleri; bağımsız güvenlik denetimi açık |
+| Firma veri izolasyonu | Core kabul edildi (tanımlı CI kapsamı) | Tenant filtreleri, bileşik FK, negatif MySQL/HTTP ve bağımsız süreç stok/sipariş izolasyon testleri. Bağımsız penetrasyon testi ve üretim güvenliği ayrıca değerlendirilir. |
 | Platform/firma ayrık paneller | Yerel test / Kodlandı | Menü kontrolü |
 | Oturum, giriş/çıkış, parola hashleme | Kodlandı | Sabit roller |
-| Giriş hızı sınırlama | Kodlandı | E-posta/IP ve genel IP kovası; HTTP yük testi bekliyor |
-| CSRF, çıktı kaçışlama, temel güvenlik başlıkları | Kodlandı | HTML kaçış testi geçti |
+| Giriş hızı sınırlama | Core kabul edildi | E-posta/IP ve genel IP kovası; paralel HTTP giriş denemelerinde 429 doğrulandı. |
+| CSRF, çıktı kaçışlama, temel güvenlik başlıkları | Core kabul edildi (tanımlı testler) | HTML kaçış, CSRF scalar reddi, rota/yöntem kontrolü, CSP, nosniff, frame denial, Permissions-Policy, HTTPS HSTS, no-store ve stateless API. |
 | API gizli veri şifreleme | Yerel test | Sodium secretbox, yanlış anahtar testi |
 | Personel oluşturma ve askıya alma | Kodlandı | Owner/staff sabit rolleri |
 | Özel rol/ayrıntılı izin yönetimi | Kodlandı | Firma bazlı rol, personel atama, menü ve sunucu rotası kontrolü; tarayıcı test paketi eklendi |
@@ -82,13 +82,15 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Bakım modu | Core kabul edildi | CLI yetkisi, web/API/webhook/worker ortak kilidi, özel güncelleme ve restore kilidi, 503/Retry-After ve yarım işlem koruması |
 | KVKK veri işlemleri | Core kabul edildi (tanımlı kapsam) | Etkin firma sahibine müşteri, sipariş ve pasif personel JSON export ve korumalı kimlik temizleme; profil öz veri export; parola/MFA ve denetim, tenant izolasyonu, finansal kayıt koruması. Yasal saklama, eski yedekler, dış sistemler ve firma sahibi hesabının kapatılması ayrı kontrollü süreçlerdir |
 | Webhook | Core kabul edildi | Etkin tenant/bağlantı/modül ve paket hakları kilidi, adapter doğrulama sözleşmesi, idempotent olay ve değişmiş payload 409, dış webhook HMAC/SSRF koruması ve ücretsiz SaaS uygunluğu; üç OpenAPI belgesi ve imzalı CI fixture kabulü; gerçek sağlayıcı imzası modül aşamasında |
-| Audit log | Kısmi | Panel/API/güvenlik ve ödeme kayıtları, domain event geçmişi, işlem/tarih/kullanıcı arşiv görünümü ve sayfalama; retention ve değişiklik karşılaştırması açık |
+| Audit log | Core doğrulandı (tanımlı kapsam) | Panel/API/güvenlik/ödeme ve domain event kayıtları, işlem/tarih/kullanıcı filtreleri, sayfalama, CLI retention ve alan allowlist'li değişiklik karşılaştırması. Oturum 13 API token, dış webhook, bağlantı ve personel aktiflik değişiklikleri eklendi; sırlar ve kişisel alan içerikleri saklanmaz. Tüm olası alanların geçmişini tutma iddiası yoktur. |
 | Veritabanı migration sistemi | Kodlandı | Core sürümlü, yeniden başlatılabilir SQL migration ve CLI; SaaS özel migration ayrımı mevcut; modül bağlantı veri migration sözleşmesi mevcut |
 | Modül SDK | Kısmi | Manifest, adaptör, dinamik doğrulamalı işlem formları, ayrı menü/rota ve rapor sayfası (günlük metrik grafikleri), şifreli state migration/rollback; bağımlılıklar ve özel personel izinleri açık |
 | Modül zamanlanmış sorguları | Kodlandı | Bağlantı bazlı 5–10080 dakika, test/ürün/sipariş sorguları, aktif/yetkili bağlantı kontrolü; CLI worker çalıştırılması gerekli |
 | CI ve PHP 8.x uyumluluğu | CI doğrulandı | PHP 8.0–8.5 × kişisel, paketli SaaS, ücretsiz SaaS; 25111c7 kod/test commit'i 18 Push + 18 PR, 36/36 başarılı; yeni head ayrıca doğrulanır |
 | Playwright tarayıcı ve HTTP kabul testleri | Core kabul edildi (oturum 1–11 kapsamı) | Üç modelde mevcut oturumların HTTP/tarayıcı kabulü; CSRF, yetki, menü, mobil, API kapsamları ve webhook; bütün ekranların nihai görsel kabulü oturum 15 |
-| PHPStan/PHPCS/Stylelint ve kapsamlı güvenlik/yük testleri | Planlandı | |
+| PHPStan/PHPCS/ESLint/Stylelint | Core kabul edildi | Her CI işi için PHPStan 1.12.28 seviye 0, PHP 8.0 hedefi; PHPCS 3.13.6 seçili güvenlik/uyumluluk kuralları; ESLint 9.22.0 ve Stylelint 16.15.0 seçili kurallar. PHP lint, JS syntax ve OpenAPI doğrulaması korunur. PSR-12 veya ileri analiz seviyesi iddia edilmez. |
+| Eşzamanlı stok, sipariş ve worker | Core kabul edildi (CI) | 16 eşzamanlı rezervasyon/10 stok; 20 ödeme denemesi/10 sipariş, tekrarlı referans, süre dolumu ve ödeme yarışı, manuel rezervasyon kaldırma, 160 kota isteği/120 limit; MySQL lease, claim fencing, 101 engelli kuyruk işi, imzalı fixture worker yarışı. |
+| SQL performansı ve HTTP yük | Core kabul edildi (CI) | 3.54.0-core restartable 10 indeks, SQL cursor ve EXPLAIN, tarih sınırlı finansal toplamlar, toplu bağlantı sorgusu, doğrusal nitelik gruplama. 64 istek/8 paralel akış/4 HTTP worker; üç modelde P95 ve süre bütçesi, giriş 429, kapsam ve CSRF testleri. Üretim SLA değildir. |
 
 ## Onaylanan 32 bağımsız entegrasyon hedefi (tamamı planlandı)
 
@@ -124,7 +126,7 @@ Bu tablo, önceki envanteri tamamlayan açık iş listesidir. Yukarıdaki **Kodl
 | SaaS | Oturum 8 satın alma, aktivasyon, aylık/yıllık fiyat, yükseltme/düşürme, yenileme, iptal ve ek süre Core kabulü tamamlandı. Oturum 9 dönem/ödeme geçmişine dayalı MRR/ARR/churn, zamanında/gecikmeli yenileme, paket/firma gelirleri, tarihsel karşılaştırma, ödeme ve sözleşme geçmişi ile CSV/XLSX finans raporu Core kabulü tamamlandı; premium ön yüz oturum 14; genel görsel kabul oturum 15; canlı tahsilat ve otomatik yasal belge için sağlayıcı seçimi ayrı |
 | Modül SDK | Tanımlı modül sayfalarında personel görüntüleme/işlem izni ve seçili bağlantı/işlem/sayfa kapsamı kodlandı; etkin bağlantı işlem sağlığı ve durum değişiminde panel/e-posta uyarıları kodlandı; etkin modül sürüm değişikliği bildirimleri kodlandı; diğer modül operasyonları ve nihai kabul açık |
 | API/Webhook | Oturum 11 Core kabul edildi; 11 kaynağın 34 yöntem/rotası, üç OpenAPI 3.1 belgesi, HTTP mutasyon/izolasyon/kota ve imzalı webhook kabulü. Gerçek sağlayıcı doğrulaması modül aşamasında; genel edge güvenliği/yük kabulü oturum 13 ve dağıtım aşamasında. |
-| Sistem/kalite | Oturum 12 tanımlı Core güncelleme, yedek/restore, bakım ve KVKK kapsamı kabul edildi. Kalan: hata ekranı nihai görsel kabulü, denetim karşılaştırmasının diğer alanları, PHPStan/PHPCS/CSS/JS kalite denetimi, eşzamanlılık/yük/güvenlik (13), tüm ekranların görsel kabulü (15). Üretim yedek rotasyonu, yasal saklama kararı ve canlı dağıtım operatör süreçleridir. |
+| Sistem/kalite | Oturum 12 ve 13 tanımlı Core kapsamı kabul edildi: güncelleme, yedek/restore, bakım, KVKK, seçili zorunlu kalite kapıları, denetim karşılaştırması genişletmesi, eşzamanlılık, güvenlik ve sınırlı yük kabulü. Kalan Core: premium SaaS ön yüzü (14), hata ekranı ve tüm ekranların nihai görsel/fonksiyonel kabulü (15). Üretim edge/TLS, bağımsız güvenlik denetimi, gerçek kapasite/SLA, yedek rotasyonu ve yasal saklama kararları ayrıca doğrulanır. |
 
 Gerçek sağlayıcı çağrısı yapılmadı. Test fixture'ı gerçek sağlayıcı değildir. Main'e birleştirme ve modül geliştirme onayı verilmemiştir.
 
@@ -336,7 +338,7 @@ Her oturum önce mevcut head Push/PR CI sonuçlarını denetler, açık hatalar�
 | 10 | Dashboard, PDF, grafik, bildirim | Core kabul edildi: 36/36 (7862bbf) |
 | 11 | REST API, OpenAPI ve Webhook | Core kabul edildi: 36/36 (25111c7) |
 | 12 | Core güncelleme, yedek, KVKK | Core kabul edildi: 36/36 (4a54524) |
-| 13 | Kalite, güvenlik, performans ve eşzamanlılık | Geliştirme başladı; kabul açık |
+| 13 | Kalite, güvenlik, performans ve eşzamanlılık | Tanımlı Core kabulü: 36/36 (01504c4) |
 | 14 | Premium SaaS ön yüzü, dinamik sayfalar ve menü yönetimi | Planlandı |
 | 15 | Tüm ekranlar, üç kurulum modeli, nihai kabul | Planlandı |
 
@@ -493,3 +495,7 @@ Son uygulama ve test commit'i `4a54524d6646ce4e290a21101161af02acd21d6d`: [Push 
 - Oturum 13: 3.54.0 migration PDO sonuç kümesi üreten SELECT yerine DO ile düzeltildi. Registry önceki modül sıralaması korunur; stale worker recovery 100 kayıtla sınırlandırılır. Bağımlılığı eksik 101 sahte işin arkasındaki geçerli imzalı fixture işi işlenir; engellenen işler dispatch edilmez. Paralel giriş denemelerinde 429 ve token audit gizliliği kabulü. Üretim edge/TLS, doğrudan dosya erişimi, veritabanı lease sınırı ve yük SLA ayrımı OPERATIONS.md'de. CI açık.
 
 - Oturum 13 PHP 8.5 uyumluluğu: outbound HTTPS cURL handle nesnesi kapsam sonunda serbest bırakılır; PHP 8.5'te deprecated curl_close kaldırıldı. PHPCS deprecated fonksiyon kapısı korunur.
+
+## Oturum 13 — doğrulanmış uygulama kabulü
+
+`01504c477086e352792190df9edf7986876f0310`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267248630) = **36/36 başarılı, 0 başarısız, 0 bekleyen**. PHP 8.0–8.5, kişisel / ücretsiz SaaS / ücretli SaaS. Her işte PHPStan, PHPCS, ESLint, Stylelint, geçmiş regresyonlar ve yeni eşzamanlı süreç/HTTP testleri başarılı. PHP 8.5 Push iş kayıtları ayrıca incelendi: kişisel 148175678706 (P95 59 ms), ücretsiz SaaS 148175678485 (57 ms), ücretli SaaS 148175678447 (75 ms); her birinde 64 istek, imzalı fixture worker yarışı ve stok/rezervasyon/ödeme/kota/tenant/indeks PASS. Önceki oturum 13 notlarındaki bekleyen ifadeleri bu kanıtla güncellendi. Kapanış dokümantasyon commit'i için yeni 36/36 koşulu geçerlidir. Bağımsız pentest, tam PSR-12/ileri PHPStan, canlı sağlayıcı, üretim kapasite SLA'sı veya tüm güvenlik açıklarının yokluğu iddia edilmez. Core kabulü tanımlı CI kapsamıyla sınırlıdır; 14 ve 15 planlı, main birleştirilmedi.
