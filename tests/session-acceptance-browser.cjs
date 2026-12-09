@@ -277,6 +277,8 @@ const m=setup.modules;
         const job=(await received.json()).job_id;const duplicate=await hook();assert.equal(duplicate.status(),202);assert.equal((await duplicate.json()).job_id,job);
         assert.equal((await hook(JSON.stringify({event_id:'SESSION11-EVENT',payload:{number:2}}))).status(),409);
         phase('drain');
+        assert.equal(phase('worker-race').ok,true);
+        console.log('PASS session 13 multi-process signed fixture worker race: '+mode);
         phase('remove');
         assert.equal((await hook()).status(),404);
         assert.equal((await request('documents','POST',{connection_id:m['accept-invoice'],order_id:orderId,kind:'e_invoice'})).status(),404);

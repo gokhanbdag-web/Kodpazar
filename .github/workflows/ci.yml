@@ -37,7 +37,7 @@ jobs:
       - name: PHPStan and PHPCS mandatory quality gates
         run: |
           mkdir -p /tmp/kp-quality
-          composer --working-dir=/tmp/kp-quality require --no-interaction --no-progress phpstan/phpstan:1.12.28 squizlabs/php_codesniffer:3.11.3
+          composer --working-dir=/tmp/kp-quality require --no-interaction --no-progress phpstan/phpstan:1.12.28 'squizlabs/php_codesniffer:^3.13.0'
           /tmp/kp-quality/vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=512M
           /tmp/kp-quality/vendor/bin/phpcs --standard=phpcs.xml -s
       - run: php tests/architecture.php
@@ -72,6 +72,8 @@ jobs:
         run: php tests/account-upgrade.php
       - name: Session 12 signed release, restore and maintenance acceptance
         run: php tests/session12.php
+      - name: Session 13 concurrent stock, quotas and index acceptance
+        run: php tests/session13.php
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

@@ -1,1 +1,1 @@
--- Indexes are applied by the restartable PerformanceIndexes migration.
+SELECT 1;

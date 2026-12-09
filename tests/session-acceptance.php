@@ -193,6 +193,22 @@ if($phase==='maintenance-on'||$phase==='maintenance-off'){
     \KodPazar\Core\Maintenance::set($phase==='maintenance-on');
     echo json_encode(['ok'=>true]);exit;
 }
+if($phase==='worker-race'){
+    require __DIR__.'/fixtures/ConcurrentProcesses.php';
+    $connection=$m['accept-market'];
+    $db->execute('INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key) VALUES(?,?,?,?,?)',[$tenant,$connection,'webhook_event',json_encode(['event_id'=>'SESSION13-RACE','payload'=>['number'=>1]],JSON_THROW_ON_ERROR),hash('sha256','session13-worker-'.$tenant)]);
+    $job=$db->id();
+    (new \KodPazar\Core\DatabaseLease($db))->run('worker',function()use($config){
+        $another=new Database($config);
+        checkSession(!(new Worker($another,$config))->runOne(),'Second worker bypassed database lease');
+        return true;
+    },false);
+    $results=ConcurrentProcesses::run(array_fill(0,4,['action'=>'worker']));
+    $row=$db->one('SELECT status,attempts FROM jobs WHERE id=?',[$job]);
+    checkSession($row['status']==='done'&&(int)$row['attempts']===1,'Concurrent worker did not complete exactly once');
+    checkSession(count(array_filter($results,fn($r)=>$r['ok']&&$r['result']===true))===1,'Multiple workers processed same isolated job');
+    echo json_encode(['ok'=>true],JSON_THROW_ON_ERROR);exit;
+}
 if($phase==='remove'){
     foreach(array_keys($m) as $id){$registry->toggle($tenant,$id,false);$manager->change($id,'deactivate');$manager->change($id,'uninstall');}
     echo json_encode(['removed'=>true],JSON_THROW_ON_ERROR);exit;

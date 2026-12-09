@@ -261,3 +261,5 @@ Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; s
 - Session 12 closure `2e0fc2f4b00a3752f735bd050fce5d4928e12af1`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48262953510) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48262965434) 18/18 = 36/36. Added database-scoped worker and delivery leases, claim fencing, batched connection discovery and monotonic API minute windows. New CI and dedicated cross-process tests required.
 
 - Session 13: restartable query indexes (3.54.0-core), date-bounded financial aggregate and SQL attribute pagination, route/method validation and stateless API/webhook entry, mandatory PHPStan level 0, PHPCS selected rules, ESLint and Stylelint added. Quality tool execution and performance/concurrency acceptance pending.
+
+- First mandatory quality gate rejected PHPCS 3.11.3 due to Composer security advisory PKSA-rdkp-vv9z-mjkg. Updated the tool constraint without disabling advisory checks. Added concurrent independent process stock/payment/expiry/duplicate/quota/tenant and signed fixture worker race, cursor and index checks. Fresh matrix pending.
