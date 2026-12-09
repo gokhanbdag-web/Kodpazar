@@ -12,9 +12,23 @@ final class Attributes
     {
         $rows=$this->db->all('SELECT * FROM catalog_attributes WHERE tenant_id=? ORDER BY name',[$tenant]);
         $values=$this->db->all('SELECT * FROM catalog_attribute_values WHERE tenant_id=? ORDER BY name',[$tenant]);
-        foreach($rows as &$row)$row['values']=array_values(array_filter($values,static fn($v)=>(int)$v['attribute_id']===(int)$row['id']));
-        unset($row);
-        return $rows;
+        return self::attachValues($rows,$values);
+    }
+
+    public function page(int $tenant,int $after): array
+    {
+        $rows=$this->db->all('SELECT * FROM catalog_attributes WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',[$tenant,$after]);
+        if(!$rows)return [];
+        $ids=array_column($rows,'id');$marks=implode(',',array_fill(0,count($ids),'?'));
+        $values=$this->db->all("SELECT * FROM catalog_attribute_values WHERE tenant_id=? AND attribute_id IN ($marks) ORDER BY name",[$tenant,...$ids]);
+        return self::attachValues($rows,$values);
+    }
+
+    private static function attachValues(array $rows,array $values): array
+    {
+        $grouped=[];foreach($values as $value)$grouped[(int)$value['attribute_id']][]=$value;
+        foreach($rows as &$row)$row['values']=$grouped[(int)$row['id']]??[];
+        unset($row);return $rows;
     }
 
     public function rules(int $tenant): array

@@ -23,6 +23,7 @@ final class Migrations
         $definitions['3.51.0-core']=KP_ROOT.'/db/migrations/3.51.0-core.sql';
         $definitions['3.52.0-core']=KP_ROOT.'/db/migrations/3.52.0-core.sql';
         $definitions['3.53.0-core']=KP_ROOT.'/db/migrations/3.53.0-core.sql';
+        $definitions['3.54.0-core']=KP_ROOT.'/db/migrations/3.54.0-core.sql';
         return $definitions;
     }
 
@@ -45,6 +46,7 @@ final class Migrations
             $done = [];
             foreach ($this->pending() as $version => $file) {
                 if($version==='3.42.0-core') (new AccountIdentityMigration($this->db))->apply();
+                if($version==='3.54.0-core') (new PerformanceIndexes($this->db))->apply();
                 $sql = file_get_contents($file);
                 if ($sql === false) {
                     throw new \RuntimeException('Migration file unavailable: '.$version);

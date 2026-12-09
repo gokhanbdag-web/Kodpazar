@@ -20,11 +20,12 @@ final class FinancialReports
                 SELECT i.tenant_id,i.order_id,SUM(i.quantity*x.unit_cost) cost,SUM(x.vat_total) vat,
                 COUNT(*) details_count
                 FROM order_items i JOIN order_line_details x ON x.tenant_id=i.tenant_id AND x.order_id=i.order_id AND x.item_id=i.id
-                WHERE i.tenant_id=? GROUP BY i.tenant_id,i.order_id
+                JOIN order_details pd ON pd.tenant_id=i.tenant_id AND pd.order_id=i.order_id
+                WHERE i.tenant_id=? AND pd.paid_at>=? AND pd.paid_at<? GROUP BY i.tenant_id,i.order_id
              ) l ON l.tenant_id=o.tenant_id AND l.order_id=o.id
              WHERE o.tenant_id=? AND o.status='paid' AND d.paid_at>=? AND d.paid_at<?
              AND l.details_count=(SELECT COUNT(*) FROM order_items oi WHERE oi.tenant_id=o.tenant_id AND oi.order_id=o.id)",
-            [$tenant,$tenant,$since,$until]
+            [$tenant,$since,$until,$tenant,$since,$until]
         );
         $all=$this->db->one("SELECT COUNT(*) n FROM orders o LEFT JOIN order_details d ON d.tenant_id=o.tenant_id AND d.order_id=o.id WHERE o.tenant_id=? AND o.status='paid' AND COALESCE(d.paid_at,o.created_at)>=? AND COALESCE(d.paid_at,o.created_at)<?",[$tenant,$since,$until]);
         $returns=$this->db->one('SELECT COALESCE(SUM(refund_amount),0) refund,COALESCE(SUM(vat_adjustment),0) return_vat,COALESCE(SUM(recovered_cost),0) recovered_cost FROM order_returns WHERE tenant_id=? AND created_at>=? AND created_at<?',[$tenant,$since,$until]);

@@ -1,0 +1,11 @@
+parameters:
+    level: 0
+    phpVersion: 80000
+    paths:
+        - app/Core
+        - app/Domain
+        - app/Http
+        - app/Modules
+    bootstrapFiles:
+        - app/bootstrap.php
+    tmpDir: /tmp/kodpazar-phpstan

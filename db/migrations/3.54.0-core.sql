@@ -1,0 +1,1 @@
+-- Indexes are applied by the restartable PerformanceIndexes migration.

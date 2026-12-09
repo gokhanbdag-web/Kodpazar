@@ -31,9 +31,7 @@ final class ApiResources
             'returns'=>'SELECT id,item_id,quantity,reason,status FROM return_requests WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
         ][$resource]??null;
         if($resource==='attributes'){
-            $rows=array_values(array_filter((new Attributes($this->db))->rows($tenant),fn($r)=>(int)$r['id']>$after));
-            usort($rows,fn($a,$b)=>(int)$a['id']<=>(int)$b['id']);
-            return array_slice($rows,0,100);
+            return (new Attributes($this->db))->page($tenant,$after);
         }
         if(in_array($resource,['documents','shipments'],true)){
             $registry=new Registry($this->db,$this->config);
