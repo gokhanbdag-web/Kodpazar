@@ -14,9 +14,9 @@ final class PlatformPresentation
         return $links;
     }
 
-    public static function metric(string $label,$value,string $icon): string
+    public static function metric(string $label,$value,string $icon,bool $fillHeight=true): string
     {
-        return '<div class="workspace-financial-metric border rounded p-3 h-100"><div class="metric-top"><span class="metric-label">'.View::e($label).'</span><span class="metric-icon">'.MenuPresentation::icon($icon).'</span></div><strong class="d-block mt-2">'.View::e($value).'</strong></div>';
+        return '<div class="workspace-financial-metric border rounded p-3'.($fillHeight?' h-100':'').'"><div class="metric-top"><span class="metric-label">'.View::e($label).'</span><span class="metric-icon">'.MenuPresentation::icon($icon).'</span></div><strong class="d-block mt-2">'.View::e($value).'</strong></div>';
     }
 
     public static function status(string $code,?string $label=null): string
