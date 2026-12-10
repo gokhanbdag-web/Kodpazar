@@ -1,5 +1,5 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
-<section class="panel">
+<section class="panel workspace-list" id="integration-connections">
     <h2>Kayıtlı bağlantılar</h2>
     <?php if(!$settings):?><div class="empty-state">Henüz bağlantı yok.</div><?php endif;?>
     <?php foreach($settings as $account):?>

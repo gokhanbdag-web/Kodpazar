@@ -550,3 +550,9 @@ Başlatıldı: ortak Design System 2.0 (gece laciverti, elektrik mavi, mor vurgu
 - PR #2 ikinci denemesinde sipariş geçmişi tablosunda 360px taşması tespit edildi. 36/36 doğrulanmış PR #1 tablo ve işlem formu yapısı geri getirildi; yeni form başlıkları, panel düzeni ve paylaşılan tablo stilleri korundu. Aynı düzeltme premium dalına alındı. CI bekleniyor.
 
 - Premium 1/5 2FA: ilk giriş ve normal profil için cihazda çalışan QR kod, manuel anahtar alternatifi, sabit yerel MIT lisanslı qrcode-generator kaynağı (83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8). Dış QR servisi yok. Yeni SaaS test hesabıyla zorunlu yönlendirme, QR resmi, TOTP doğrulaması, 10 kurtarma kodu, yeniden giriş ve menünün açılması için tarayıcı senaryosu eklendi. CI bekleniyor. Oturum 4 zorunlu kapsam: ayrı pazaryeri, kargo ve e-Fatura tanıtım bölümleri, gerçek durumlarına göre dinamik marka/entegrasyon görünürlüğü, ürün ekranları, paketler, SSS ve CTA. Canlı olmayan sağlayıcılar etkin gösterilmez.
+
+## Premium UI 1/5 acceptance and 2/5 start
+
+Session 1 head `652098b32aea709ac8d8a20b389cf34102515cb0`: 36/36 passed (Push 48448329043, PR 48448335303). Actual SaaS artifact 16355769639 sampled at 360/1440: owner dashboard/catalog/orders, three installed fixture integrations, platform/staff dashboards (16 images). Shared shell accepted; detailed screens in sessions 2–4. PR #2 merged after 36/36; PR #3 now targets main.
+
+Session 2 initial implementation: shared workspace presentation, authorized dashboard shortcuts, KPI icons, period toolbar, catalog and order list before create forms including scoped staff, semantic order/operation states, three shared integration workspace types with actual connection and operation counts, module cards and finance metrics. Existing authorization and module availability unchanged. No real provider implementation. Additional firm screens and fresh CI/visual acceptance pending.

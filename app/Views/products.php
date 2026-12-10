@@ -1,9 +1,11 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; $write=Permissions::allows($user,'products',true);?>
-<?php if($write):?><section class="panel mb-4"><h2>Yeni ürün</h2><form method="post"><?=V::csrf()?><?php require __DIR__.'/product_fields.php';require __DIR__.'/targets.php';?><button class="btn btn-primary">Ürünü kaydet</button></form></section><?php endif;?>
+<?=\KodPazar\Http\WorkspacePresentation::intro('box','Katalog yönetimi','Ürün kataloğunuz','Mevcut ürünlerinizi bulun, filtreleyin ve yetkili işlemleri uygulayın.',($write)?['#new-product'=>'+ Yeni ürün']:[])?>
+
+
 <?php require __DIR__.'/catalog_transfer.php';?>
 <?php if($publication):?><section class="panel mb-3"><h2>Toplu yayın sonucu</h2><p><?=V::e($publication['queued'])?> iş kuyruğa alındı.</p><?php foreach($publication['errors'] as $error):?><p class="small text-danger"><?=V::e('Ürün #'.$error['product'].' / Mağaza #'.$error['connection'].': '.$error['message'])?></p><?php endforeach;?></section><?php endif;?>
-<section class="panel">
-    <h2>Ürün kataloğu</h2>
+<section class="panel workspace-list" data-workspace-list>
+    <div class="workspace-list-heading"><h2>Ürün kataloğu</h2><span class="workspace-count"><?=count($rows)?> kayıt / sayfa</span></div>
     <form method="get" class="row g-2 align-items-end mb-3"><input type="hidden" name="r" value="products">
         <div class="col-lg-4"><?=V::field('q','Ürün, SKU veya barkod ara','text',$_GET['q']??'',false)?></div>
         <div class="col-lg-3"><?=V::options('category_id','Kategori',$categories,$_GET['category_id']??null,true)?></div>
@@ -22,3 +24,5 @@
     </form><?php endif;?>
     <?php if(count($rows)===50):?><a class="btn btn-outline-secondary" href="<?=V::e(V::url('products',['before'=>$rows[49]['id'],'q'=>$_GET['q']??'','category_id'=>$_GET['category_id']??'','brand_id'=>$_GET['brand_id']??'','active'=>$_GET['active']??'','warehouse_id'=>$_GET['warehouse_id']??'','connection_id'=>$_GET['connection_id']??'']))?>Sonraki 50 ürün</a><?php endif;?>
 </section>
+
+<?php if($write):?><section id="new-product" data-workspace-create class="panel mb-4 mt-4"><h2>Yeni ürün</h2><form method="post"><?=V::csrf()?><?php require __DIR__.'/product_fields.php';require __DIR__.'/targets.php';?><button class="btn btn-primary">Ürünü kaydet</button></form></section><?php endif;?>

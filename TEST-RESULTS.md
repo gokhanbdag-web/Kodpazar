@@ -338,3 +338,8 @@ Stacked on PR #2 correction 4e15f8694b9df5a61890f21f52a6667d4268f555 while its C
 - PR #2 correction 4e15f869: Push 48447003353 failed screen audit (jobs 148813170281, 148813170812, 360px orders overflow 831). Restored previously verified order table markup and original bounded responsive wrapper, removed new minimum widths and action layout overrides. Preserved strict diagnostics; fresh verification pending.
 
 - Premium 1/5 local QR support added for enrollment, pinned MIT vendor source 83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8, no third-party QR request; manual fallback. Browser scenario adds disposable platform admin in SaaS CI fixtures, verifies mandatory onboarding, locally generated data GIF, real TOTP, recovery code and restored navigation, mobile overflow and no external request. CI pending. PR #2 remains a prerequisite for retargeting PR #3 to main.
+
+## Premium UI 1/5 acceptance and 2/5 start
+
+- Exact head `652098b32aea709ac8d8a20b389cf34102515cb0`: Push 48448329043 18/18, PR 48448335303 18/18; all 36 passed. Push artifacts personal 16356941712, SaaS 16355769639, free SaaS 16355624386. Actual 16 SaaS PNGs manually sampled at 360/1440: owner dashboard/catalog/orders, all three fixture integration routes, platform/staff dashboards. Shared shell accepted, screen-specific composition in subsequent sessions; not every screenshot manually inspected.
+- Session 2: workspace presentation, list-first product/order, integration overview, status and finance cards; added browser checks for catalog ordering and status. Additional screens and new 36/36 pending.
