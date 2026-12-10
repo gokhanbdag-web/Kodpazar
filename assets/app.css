@@ -140,10 +140,10 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
   .table-responsive{position:relative;width:100%;min-width:0;max-width:100%;contain:inline-size paint;overflow-x:auto}
   .table-responsive>.table:has(tr> :nth-child(4)){min-width:38rem}
   .table-responsive>.table th{white-space:nowrap;overflow-wrap:normal;word-break:normal}
-  /* Keep the original proven minimum table width and isolate intrinsic sizing.
-     Only headings must remain on one line; long data and action text may wrap. */
-  .order-data-scroll{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;contain:inline-size layout paint;overflow-x:auto}
-  .order-data-scroll>.order-data-table{width:100%;min-width:38rem;table-layout:auto}
+  /* Independently size the scroll viewport and the readable order table.
+     The viewport cap also covers narrow screens where intrinsic sizing expands the panel. */
+  [data-order-scroll]{display:block;box-sizing:border-box;width:100%;max-width:min(100%,calc(100vw - 4.25rem));min-width:0;overflow-x:auto;contain:inline-size paint}
+  [data-order-scroll]>.order-data-table{width:48rem;min-width:48rem;table-layout:auto}
   .order-data-table thead th{white-space:nowrap;overflow-wrap:normal;word-break:normal;hyphens:none}
   .order-data-table td{overflow-wrap:anywhere;word-break:normal}
   .order-history{width:100%;max-width:100%;min-width:0}
