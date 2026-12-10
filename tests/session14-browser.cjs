@@ -65,11 +65,20 @@ const errors=[];
     assert.match(await publicLogin.locator('h1').innerText(),new RegExp(title));
     assert.equal(await publicLogin.locator('form[method=post]').getAttribute('action'),route);
   }
-  assert.equal((await publicLogin.goto(origin+'/admin')).status(),200);
-  assert.equal(new URL(publicLogin.url()).pathname,'/admin');
-  assert.equal(await publicLogin.locator('form[method=post]').getAttribute('action'),'/admin');
-  assert.equal((await publicLogin.goto(origin+'/index.php/admin/login')).status(),200);
-  assert.equal(new URL(publicLogin.url()).pathname,'/admin','Legacy admin GET redirects to clean address');
+  const adminPath=fixture.adminPath;
+  assert.equal((await publicLogin.goto(origin+adminPath)).status(),200);
+  assert.equal(new URL(publicLogin.url()).pathname,adminPath);
+  assert.equal(await publicLogin.locator('form[method=post]').getAttribute('action'),adminPath);
+  if(adminPath==='/admin'){
+    assert.equal((await publicLogin.goto(origin+'/index.php/admin/login')).status(),200);
+    assert.equal(new URL(publicLogin.url()).pathname,'/admin','Legacy admin GET redirects to clean address');
+  }else{
+    assert.equal(adminPath,'/yonetim/giris/abc/df','Previous free SaaS test configured a private admin path');
+    assert.equal((await publicLogin.goto(origin+'/admin')).status(),404,'Default admin route stays closed');
+    assert.equal((await publicLogin.goto(origin+'/index.php/admin/login')).status(),404,'Old legacy admin route stays closed');
+    assert.equal((await publicLogin.goto(origin+'/index.php'+adminPath)).status(),200);
+    assert.equal(new URL(publicLogin.url()).pathname,adminPath,'Legacy custom URL redirects to clean private path');
+  }
   assert.equal((await publicLogin.goto(origin+'/login?r=admin-login')).status(),404);
   assert.equal((await publicLogin.goto(origin+'/invalid-public-route')).status(),404);
   await publicLogin.close();
