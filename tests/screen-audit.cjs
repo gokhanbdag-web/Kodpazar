@@ -56,6 +56,13 @@ async function auditScreens(page,group,entries){
          const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
          return style.whiteSpace!=='nowrap'||new Set(rects.map(r=>Math.round(r.top))).size>1;
        }).map(th=>th.textContent.trim()):[],
+       unreadableRecordActions:[...document.querySelectorAll('[data-record-actions] .btn')].filter(button=>{
+         if(!button.getClientRects().length)return false;
+         const bounds=button.getBoundingClientRect();
+         const range=document.createRange();range.selectNodeContents(button);
+         const rects=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0);
+         return new Set(rects.map(rect=>Math.round(rect.top))).size>1||rects.some(rect=>rect.left<bounds.left-1||rect.right>bounds.right+1);
+       }).map(button=>button.textContent.trim()),
        duplicates:[...new Set(ids.filter((id,i)=>ids.indexOf(id)!==i))],
        missingLabels:Array.from(document.querySelectorAll('label[for]')).filter(label=>!label.control).map(label=>label.htmlFor)};
     });
@@ -71,6 +78,7 @@ async function auditScreens(page,group,entries){
     if(result.wrappedPlatformStates.length)problems.push(group+' '+url+' '+width+'px wrapped platform states: '+result.wrappedPlatformStates.join(', '));
     if(result.oversizedOrderScroll.length)problems.push(group+' '+url+' '+width+'px oversized order scroll viewport: '+result.oversizedOrderScroll.join(', '));
     if(result.unreadableOrderHeadings.length)problems.push(group+' '+url+' '+width+'px unreadable order headings: '+result.unreadableOrderHeadings.join(', '));
+    if(result.unreadableRecordActions.length)problems.push(group+' '+url+' '+width+'px unreadable record actions: '+result.unreadableRecordActions.join(', '));
     if(result.duplicates.length||result.missingLabels.length)problems.push(group+' '+url+' invalid ID/label association: '+JSON.stringify([result.duplicates,result.missingLabels]));
     if(dir){
      fs.mkdirSync(dir,{recursive:true});
