@@ -8,12 +8,12 @@
 </head><body class="site-shell">
 <a class="visually-hidden-focusable btn btn-light" href="#site-main">İçeriğe geç</a>
 <header class="site-header">
-<nav class="navbar container px-3 py-3 site-navigation" aria-label="Site menüsü">
-<a class="brand site-brand" href="<?=V::e(V::url('site-home'))?>"><span class="brand-mark"><?=V::e(mb_strtoupper(mb_substr($brand,0,1)))?></span><span><?=V::e($brand)?><small><?=V::e($site['settings']['tagline'])?></small></span></a>
+<nav class="navbar container site-navigation" aria-label="Site menüsü">
+<a class="brand site-brand" href="<?=V::e(V::url('site-home'))?>"><span class="site-brand-symbol" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 32 32" fill="none"><path d="M5 6h10v10H5zM17 6h10v10H17zM5 18h10v9H5z" fill="currentColor"/><path d="M17 18h10v9H17z" fill="currentColor" opacity=".45"/></svg></span><span><?=V::e($brand)?><small><?=V::e($site['settings']['tagline'])?></small></span></a>
 <button class="site-menu-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#site-nav" aria-controls="site-nav" aria-expanded="false" aria-label="Site menüsünü aç"><span class="site-menu-lines" aria-hidden="true"><span></span><span></span></span></button>
 <div class="collapse navbar-collapse" id="site-nav">
 <ul class="navbar-nav site-nav-links"><?php foreach($site['menu']['header'] as $link):?><li class="nav-item"><a class="nav-link" href="<?=V::e(Site::link($link['target']))?>"><?=V::e($link['label'])?></a></li><?php endforeach;?></ul>
-<div class="d-flex flex-wrap gap-2 site-nav-actions"><?php if(!empty($signedInVisitor)):?><a class="btn btn-outline-primary" href="<?=V::e(V::url('dashboard'))?>">Yönetim paneline dön</a><?php else:?><a class="btn btn-outline-primary" href="<?=V::e(V::url('login'))?>">Müşteri girişi</a><?php endif;?>
+<div class="d-flex flex-wrap gap-2 site-nav-actions"><?php if(!empty($signedInVisitor)):?><a class="btn btn-outline-primary" href="<?=V::e(V::url('dashboard'))?>">Yönetim paneline dön</a><?php else:?><a class="site-nav-login" href="<?=V::e(V::url('login'))?>">Müşteri girişi <span aria-hidden="true">→</span></a><?php endif;?>
 <?php if($site['paid']):?><a class="btn btn-primary" href="<?=V::e(V::url('plans-public'))?>">Paketleri incele</a><?php elseif($site['registrationOpen']&&empty($signedInVisitor)):?><a class="btn btn-primary" href="<?=V::e(V::url('register'))?>">Başvur</a><?php endif;?></div>
 </div></nav></header>
 <main id="site-main" class="<?=!empty($siteWide)?'container site-wide':'container site-form-wrap'?>">
@@ -22,5 +22,5 @@
 <?=$body?>
 <?php if(empty($siteWide)):?></div><?php endif;?>
 </main>
-<footer class="site-footer mt-auto"><div class="container py-4"><div class="row g-4 align-items-start"><div class="col-lg-7"><strong><?=V::e($brand)?></strong><p class="text-secondary mt-2 mb-0"><?=V::e($site['settings']['footer_text'])?></p></div><div class="col-lg-5"><nav aria-label="Alt menü" class="d-flex flex-wrap gap-3 justify-content-lg-end"><?php foreach($site['menu']['footer'] as $link):?><a href="<?=V::e(Site::link($link['target']))?>"><?=V::e($link['label'])?></a><?php endforeach;?><?php if(empty($signedInVisitor)):?><a href="<?=V::e(V::url('personnel-login'))?>">Personel girişi</a><?php endif;?></nav></div></div></div></footer>
+<footer class="site-footer mt-auto"><div class="container site-footer-inner"><div class="row g-4 align-items-start"><div class="col-lg-7"><strong class="site-footer-brand"><?=V::e($brand)?></strong><p class="text-secondary mt-2 mb-0"><?=V::e($site['settings']['footer_text'])?></p></div><div class="col-lg-5"><nav aria-label="Alt menü" class="d-flex flex-wrap gap-3 justify-content-lg-end"><?php foreach($site['menu']['footer'] as $link):?><a href="<?=V::e(Site::link($link['target']))?>"><?=V::e($link['label'])?></a><?php endforeach;?><?php if(empty($signedInVisitor)):?><a href="<?=V::e(V::url('personnel-login'))?>">Personel girişi</a><?php endif;?></nav></div></div></div></footer>
 <script src="<?=V::e(V::asset('bootstrap.bundle.min.js'))?>" defer></script><script src="<?=V::e(V::asset('app.js'))?>" defer></script></body></html>

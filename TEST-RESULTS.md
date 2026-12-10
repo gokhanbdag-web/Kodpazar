@@ -1,3 +1,9 @@
+## Editoryal premium ön yüz yeniden tasarımı
+
+- Ana sayfa, header/footer, hero, entegrasyon katalogları, panel tanıtımı, paket/CTA, içerik sayfaları ve ortak giriş/başvuru formu tasarımı yenilendi. Eski ön yüz stilleri birleştirilerek tek public stil bölümü oluşturuldu. Manrope ve Bootstrap korunur; canlı yönetici içeriği ve modül durumları değişmez. Hero yalnız yayımlanmış panel görselini kullanır. Yeni CI ve bağımsız görsel kabul bekleniyor.
+- Playwright: önceki tüm kabul koşulları, açık zemin/renk, yayınlanmış hero görselinin decode edilmesi, bölüm düzenleri, 320–1440px responsive kontroller ve 360/768/1440px hero/viewport ekran görüntüleri. Görsel kalite yalnız CI sonucu ile onaylanmış sayılmaz.
+- PR #6: head `0f6d6fe31d43db20d8a661dbdb436064821284d0`, [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48662620585), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48662629046); main merge `b452311900bc39e777e2162dcf5efe89e65a21f9`.
+
 ## Temiz URL ve premium mobil menü düzeltmesi
 
 - İlk PR #6 Push CI: 12/18 başarılı; altı ücretsiz SaaS işinde oturum 14 testi, önceki ücretsiz SaaS testinin değiştirdiği özel yönetici yolu yerine varsayılan `/admin` adresini bekledi. Oturum 14 artık gerçek fixture adresini, varsayılan yolun kapanmasını ve eski özel adresin temiz özel adrese yönlenmesini ayrı doğrular. Uygulama güvenliği ve test matrisi değiştirilmedi. Yeni 36 CI sonucu bekleniyor.
