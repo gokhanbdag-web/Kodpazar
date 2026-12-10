@@ -18,14 +18,14 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     }
     async function login(email, password) {
       const admin=mode==='saas'&&email==='owner@example.invalid';
-      if(admin)assert.equal((await page.goto(base+'/admin/login')).status(),200);else await open(email==='staff@example.invalid'?'personnel-login':'login');
+      if(admin)assert.equal((await page.goto(new URL('/admin',base).href)).status(),200);else await open(email==='staff@example.invalid'?'personnel-login':'login');
       await page.locator('[name=email]').fill(email);
       await page.locator('[name=password]').fill(password);
       if(admin)await page.locator('[name=mfa_code]').fill(fs.readFileSync(process.env.KODPAZAR_STORAGE+'/admin-browser-code','utf8').trim());
       await Promise.all([page.waitForURL(value => ['dashboard','profile'].includes(value.searchParams.get('r'))), page.getByRole('button', { name: 'Giriş yap' }).click()]);
     }
     async function logout() {
-      await Promise.all([page.waitForURL('**/index.php?r=login'), page.getByRole('button', { name: 'Çıkış' }).click()]);
+      await Promise.all([page.waitForURL('**/login'), page.getByRole('button', { name: 'Çıkış' }).click()]);
     }
     await open('login');
     if (mode === 'personal') { await open('register', 404); await open('plans-public', 404); }

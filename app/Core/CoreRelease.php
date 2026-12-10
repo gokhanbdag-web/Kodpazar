@@ -6,7 +6,7 @@ namespace KodPazar\Core;
 final class CoreRelease
 {
     private const DIRS=['app','assets','bin','db'];
-    private const FILES=['index.php','panel/index.php','VERSION','API.md','BILLING.md','FEATURES.md','README.md','SAAS-FINANCE.md','SDK.md','TEST-RESULTS.md','openapi.json','openapi-billing-webhook.json','openapi-provider-webhook.json','OPERATIONS.md'];
+    private const FILES=['index.php','.htaccess','panel/index.php','VERSION','API.md','BILLING.md','FEATURES.md','README.md','SAAS-FINANCE.md','SDK.md','TEST-RESULTS.md','openapi.json','openapi-billing-webhook.json','openapi-provider-webhook.json','OPERATIONS.md'];
     private const MAX_ARCHIVE=67108864;
     private const MAX_EXPANDED=134217728;
 

@@ -1,3 +1,9 @@
+## Temiz URL ve premium mobil menü düzeltmesi
+
+- Tarayıcı adresleri `/admin`, `/login`, `/personnel/login`, `/register`, `/plans`, `/page`, `/panel/`; özel admin yolu, eski query ve API/webhook uyumluluğu korunur. Apache/OpenLiteSpeed front-controller rewrite dosyası imzalı Core envanterine dahil edildi. Canlı vhost yapılandırması doğrulanmadı.
+- Çerçevesiz iki çizgili mobil menü, dokunmada outline/gölge yok, yumuşak geçiş, Escape/dışarı tıklama, reduced-motion ve klavye odağı. Yeni regresyonlar temiz URL ve eski admin yönlendirmesi, kişisel mod izolasyonu, menü CSS kontrolü. Yeni 36 CI sonucu bekleniyor.
+- Önceki PR #5: head `a71d2f506cc0feb99c05181de6be9b8dcf0c54f8`, [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48654777709), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48654792070); main merge `b445168fbdf1b9cc8819aed0055d5a495dd4523e`.
+
 ## Premium SaaS ön yüzü — navigasyon ve tipografi
 
 - İkinci CI turu: ESLint/Stylelint geçti; ücretli ve ücretsiz SaaS oturum 14 tarayıcı testinde Playwright `waitForFunction` CSP tarafından engellendi. Menü durumları aynı doğrulamalarla locator beklemelerine taşındı; CSP ve test koşulları gevşetilmedi. Yeni commit CI bekleniyor.
