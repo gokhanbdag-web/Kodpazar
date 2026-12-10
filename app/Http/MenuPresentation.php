@@ -29,9 +29,27 @@ final class MenuPresentation
         return '<span class="kp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">'.(self::ICONS[$name]??self::ICONS['list']).'</svg></span>';
     }
 
+    /** Regroup only existing authorized platform links; never introduce routes here. */
+    public static function platformGroups(array $menu): array
+    {
+        if(!isset($menu['Platform']))return $menu;
+        $links=$menu['Platform'];$out=[];
+        foreach([
+            'Platform'=>['platform','firms','registrations'],
+            'Abonelik ve finans'=>['plans','subscriptions','billing','purchases','saas-finance'],
+            'Modüller'=>['packages','package-upload'],
+            'İletişim ve içerik'=>['support','announcements','site-manage'],
+            'Güvenlik ve sistem'=>['audit','admin-login-settings','package-mode','platform-health','profile'],
+        ] as $group=>$routes){
+            foreach($routes as $route)if(isset($links[$route])){$out[$group][$route]=$links[$route];unset($links[$route]);}
+        }
+        if($links)$out['Platform']=($out['Platform']??[])+$links;
+        return $out;
+    }
+
     public static function groupIcon(string $group): string
     {
-        return ['Genel'=>'grid','Platform'=>'grid','Katalog'=>'box','Operasyon'=>'cart','Analiz'=>'chart','Hesap'=>'user','Hesabım'=>'user','Yönetim'=>'settings','Pazaryerleri'=>'store','E-Fatura'=>'file','Kargo'=>'truck','Entegrasyonlar'=>'plug'][$group]??'list';
+        return ['Genel'=>'grid','Platform'=>'grid','Abonelik ve finans'=>'chart','Modüller'=>'plug','İletişim ve içerik'=>'bell','Güvenlik ve sistem'=>'shield','Katalog'=>'box','Operasyon'=>'cart','Analiz'=>'chart','Hesap'=>'user','Hesabım'=>'user','Yönetim'=>'settings','Pazaryerleri'=>'store','E-Fatura'=>'file','Kargo'=>'truck','Entegrasyonlar'=>'plug'][$group]??'list';
     }
 
     public static function groupLabel(string $group): string
@@ -41,7 +59,7 @@ final class MenuPresentation
 
     public static function linkIcon(string $route,string $group): string
     {
-        return ['dashboard'=>'grid','platform'=>'grid','notifications'=>'bell','products'=>'box','orders'=>'cart','warehouses'=>'warehouse','inventory'=>'warehouse','reports'=>'chart','finance'=>'chart','profile'=>'user','modules'=>'plug','packages'=>'plug','package-upload'=>'plug','audit'=>'shield','admin-login-settings'=>'shield','site-manage'=>'file','staff'=>'user','firms'=>'store','customers'=>'user'][$route]??self::groupIcon($group);
+        return ['dashboard'=>'grid','platform'=>'grid','notifications'=>'bell','products'=>'box','orders'=>'cart','warehouses'=>'warehouse','inventory'=>'warehouse','reports'=>'chart','finance'=>'chart','profile'=>'user','modules'=>'plug','packages'=>'plug','package-upload'=>'plug','audit'=>'shield','admin-login-settings'=>'shield','site-manage'=>'file','plans'=>'box','subscriptions'=>'file','billing'=>'file','purchases'=>'cart','saas-finance'=>'chart','support'=>'bell','announcements'=>'bell','registrations'=>'user','package-mode'=>'settings','platform-health'=>'settings','staff'=>'user','firms'=>'store','customers'=>'user'][$route]??self::groupIcon($group);
     }
 
     public static function roleLabel(string $role): string

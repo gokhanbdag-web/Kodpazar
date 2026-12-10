@@ -8,6 +8,7 @@ final class PlatformController {
     public function dispatch(string $route,bool $post): void {
         Auth::requireRole($this->user,['platform_admin']);if(!Mode::saas($this->config))throw new HttpError(404,'Bulunamadı.');
         if(in_array($route,['plans','subscriptions','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+        if($route==='platform-health'){if($post)throw new HttpError(405,'İşlem desteklenmiyor.');View::render('platform_health',['title'=>'Platform sistem durumu','health'=>(new \KodPazar\Core\SystemHealth($this->db,$this->config))->runtime()],$this->menu,$this->user);return;}
         if($route==='site-manage'){PublicSiteController::manage($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if($route==='platform'){PlatformDashboardController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}
         if($route==='saas-finance'){SaasFinanceController::handle($this->db,$this->config,$this->user,$this->menu,$post);return;}

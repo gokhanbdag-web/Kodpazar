@@ -26,6 +26,7 @@ final class Application {
             if($post)Security::verifyCsrf();
             if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!is_string($_POST['setup_key']??null)||!hash_equals(trim((string)file_get_contents($secret)),$_POST['setup_key']))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);$installed=Config::read();if($installed&&Mode::saas($installed)){header('Location: '.AdminLoginPath::url($installed),true,303);exit;}View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
             $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
+            if($route==='platform-health'&&(!Mode::saas($config)||!$user||$user['role']!=='platform_admin'))throw new HttpError(404,'Sayfa bulunamadı.');
             if($route==='saas-finance'){if(!Mode::packages($config))throw new HttpError(404,'Sayfa bulunamadı.');if(!$user||$user['role']!=='platform_admin')throw new HttpError(403,'Platform yönetici yetkisi gerekli.');}
             if($route==='personnel-activate'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');StaffActivationController::handle($db,$post);return;}
             if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}

@@ -35,6 +35,13 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
     assert.equal(denied.status(), 403, 'CSRF required');
     await login('owner@example.invalid', 'ChangedPassword123!');
     if (mode === 'saas') {
+      for(const route of ['platform','firms','plans','subscriptions','billing','purchases','saas-finance','packages','package-upload','support','announcements','site-manage','audit','admin-login-settings','package-mode','platform-health','profile']){
+        await open(route);
+        assert.ok(await page.locator('[data-workspace-intro]').isVisible(),route+' platform workspace intro');
+      }
+      await open('platform-health');
+      assert.ok(await page.locator('[data-platform-health]').isVisible());
+      assert.equal(await page.locator('[data-platform-health] form').count(),0,'health is read only');
       await open('firms');
       assert.equal(await page.locator('input[name=email]').count(),0,'paid platform cannot directly create a firm');
       const firmCsrf=await page.locator('input[name=_csrf]').first().getAttribute('value');
@@ -64,6 +71,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       assert.equal(Number(await page.locator('[data-metric=churn_rate]').innerText()),33.33);
       assert.equal(Number(await page.locator('[data-metric=renewal_rate]').innerText()),50);
       assert.equal(await page.locator('[data-saas-finance-monthly] tbody tr').count(),1);
+      assert.equal(await page.locator('[data-platform-finance-trend] progress').count(),2,'MRR and receipts reflect the actual monthly row');
       await open('saas-finance',200,financeQuery+'&plan_id='+financeFixture.basic);
       assert.equal(Number(await page.locator('[data-metric=mrr]').innerText()),190);
       assert.equal(await page.locator('[data-saas-finance-plans] tbody tr').count(),1);
@@ -85,7 +93,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await logout();
       await login('tenant@example.invalid', 'BrowserPassword123!');
       await open('billing');
-      await open('saas-finance',403);await open('saas-finance',403,'&export=csv');await open('saas-finance',403,'&export=pdf');
+      await open('platform-health',404);await open('saas-finance',403);await open('saas-finance',403,'&export=csv');await open('saas-finance',403,'&export=pdf');
       await open('support');
       await open('subscription');
       assert.ok(await page.locator('[data-subscription-usage]').isVisible());
@@ -95,6 +103,7 @@ const url = (route, extra = '') => base + '?r=' + encodeURIComponent(route) + ex
       await open('firms', 404);
     } else {
       await open('billing', 404);
+      await open('platform-health',404);
       await open('saas-finance',404);await open('saas-finance',404,'&export=xlsx');await open('saas-finance',404,'&export=pdf');
       assert.equal((await ctx.request.post(url('billing-webhook'), {data: {}})).status(), 404);
       await open('support', 404);

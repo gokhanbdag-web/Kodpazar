@@ -20,7 +20,7 @@ if(isset($site)&&!$user){require __DIR__.'/site_layout.php';return;}
     <a class="brand" href="<?=V::url('dashboard')?>"><span class="brand-mark">K</span><span>KodPazar<small>OPERASYON MERKEZİ</small></span></a>
     <div class="sidebar-context"><?=M::icon($user['role']==='platform_admin'?'shield':'store')?> <span><?=V::e($roleLabel)?></span></div>
     <nav aria-label="Ana menü">
-    <?php foreach($menu as $group=>$links):if(!$links)continue;?>
+    <?php foreach($user['role']==='platform_admin'?M::platformGroups($menu):$menu as $group=>$links):if(!$links)continue;?>
         <details class="nav-group" open>
             <summary class="nav-heading"><?=M::icon(M::groupIcon($group))?><span><?=V::e(M::groupLabel($group))?></span><span class="nav-chevron"><?=M::icon('chevron')?></span></summary>
             <div class="nav-items">

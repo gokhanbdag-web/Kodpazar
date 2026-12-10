@@ -40,7 +40,12 @@ const url=r=>base+'?r='+encodeURIComponent(r);
   await page.locator('[name=password]').fill('PlatformPassword123!');
   await page.locator('[name=mfa_code]').fill(adminCodes[2]);
   await Promise.all([page.waitForURL('**/index.php?r=dashboard'),page.getByRole('button',{name:'Giriş yap'}).click()]);
+  for(const route of ['platform','firms','registrations','packages','package-upload','support','announcements','site-manage','audit','admin-login-settings','package-mode','platform-health','profile']){
+    await open(route);assert.ok(await page.locator('[data-workspace-intro]').isVisible(),route+' free platform workspace intro');
+  }
+  await open('platform-health');assert.ok(await page.locator('[data-platform-health]').isVisible());
   await open('platform');assert.equal(await page.locator('[data-free-platform]').count(),1);
+  assert.equal(await page.locator('[data-workspace-intro] a[href*="purchases"], [data-workspace-intro] a[href*="saas-finance"], nav a[href*="subscriptions"]').count(),0,'paid shortcuts absent in free mode');
   assert.equal(await page.locator('[data-saas-collections],[data-saas-usage]').count(),0);
   assert.equal(await page.locator('input[name="order[]"][value="platform:collections"]').count(),0);
   await page.locator('input[name="hidden[]"][value="platform:modules"]').check();
@@ -82,7 +87,7 @@ const url=r=>base+'?r='+encodeURIComponent(r);
   assert.equal(await page.locator('[data-audit-changes]').count(),2,'owner sees reservation and release audit');
   assert.ok(await page.getByText('Rezerve stok miktarı',{exact:true}).count());
   await open('notifications');assert.ok(await page.getByText('Bağlantı işlem sağlığı uyarısı',{exact:true}).count(),'health notification visible to owner');assert.ok(await page.getByText('Modül sürümü değişti',{exact:true}).count(),'owner version notice visible');
-  await open('support');await open('announcements');await open('subscription',404);await open('billing',404);await open('package-mode',404);
+  await open('platform-health',404);await open('support');await open('announcements');await open('subscription',404);await open('billing',404);await open('package-mode',404);
   await open('dashboard');assert.equal(await page.locator('nav a[href*="subscription"],nav a[href*="billing"]').count(),0);
   const token=fs.readFileSync(process.env.KODPAZAR_STORAGE+'/free-browser-token','utf8').trim();
   const headers={Authorization:'Bearer '+token};
