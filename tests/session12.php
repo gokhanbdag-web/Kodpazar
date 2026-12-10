@@ -40,7 +40,7 @@ try{
     $inventory=CoreRelease::inventory(KP_ROOT);
     CoreReleaseFiles::snapshot(KP_ROOT,$root.'/live',$inventory);
     CoreReleaseFiles::snapshot(KP_ROOT,$root.'/candidate',$inventory);
-    $from=CoreVersion::current();$to='1.0.1';
+    $from=CoreVersion::current();$parts=explode('.',$from);$parts[2]=(string)((int)$parts[2]+1);$to=implode('.',$parts);
     file_put_contents($root.'/candidate/VERSION',$to."\n");
     file_put_contents($root.'/candidate/assets/session12-fixture.txt','release fixture');
     file_put_contents($root.'/candidate/db/migrations/3.57.0-core.sql',"CREATE TABLE IF NOT EXISTS session12_release_fixture (id INT PRIMARY KEY);\n");
