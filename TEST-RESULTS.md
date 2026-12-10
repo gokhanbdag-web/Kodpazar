@@ -1,5 +1,7 @@
 ## Premium SaaS ön yüzü — navigasyon ve tipografi
 
+- PR #5 ilk CI çalışmasında ESLint `no-undef` Bootstrap global erişimi hatası verdi. `window.bootstrap` erişimi ve tekrarlanan hero lead CSS seçicisi düzeltildi; kalite kuralları değiştirilmedi. Yeni commit için 36 CI sonucu bekleniyor.
+
 - Ön yüz 960 px masaüstü navigasyon/hero eşiği, animasyonlu ve erişilebilir mobil menü, yerel Manrope değişken Google fontu (OFL), daha sade editoryal bölüm düzeni. Backend değiştirilmedi.
 - Tarayıcı regresyonları: 320/360/768/959/960/980/1024/1440 px, mobil menü ve Escape, font yükleme ve taşma. CI ve canlı görsel doğrulama bekleniyor.
 

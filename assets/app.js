@@ -2,7 +2,7 @@
 const siteToggle = document.querySelector('.site-menu-toggle');
 const siteNav = document.querySelector('#site-nav');
 if (siteToggle && siteNav && window.bootstrap) {
-  const collapse = bootstrap.Collapse.getOrCreateInstance(siteNav, {toggle:false});
+  const collapse = window.bootstrap.Collapse.getOrCreateInstance(siteNav, {toggle:false});
   const desktop = window.matchMedia('(min-width: 960px)');
   siteNav.addEventListener('show.bs.collapse', () => siteToggle.setAttribute('aria-label','Site menüsünü kapat'));
   siteNav.addEventListener('hide.bs.collapse', () => siteToggle.setAttribute('aria-label','Site menüsünü aç'));
