@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=V::e(($seoTitle??'')!==''?$seoTitle:($title??$brand).' · '.$brand)?></title>
 <?php if(!empty($seoDescription)):?><meta name="description" content="<?=V::e($seoDescription)?>"><?php endif;?>
-<link rel="stylesheet" href="/assets/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="<?=V::e(V::asset('bootstrap.min.css'))?>"><link rel="stylesheet" href="<?=V::e(V::asset('app.css'))?>">
 </head><body class="site-shell">
 <a class="visually-hidden-focusable btn btn-light" href="#site-main">İçeriğe geç</a>
 <header class="site-header">
@@ -13,8 +13,8 @@
 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#site-nav" aria-controls="site-nav" aria-expanded="false" aria-label="Site menüsünü aç"><span class="navbar-toggler-icon"></span></button>
 <div class="collapse navbar-collapse" id="site-nav">
 <ul class="navbar-nav ms-auto gap-lg-2"><?php foreach($site['menu']['header'] as $link):?><li class="nav-item"><a class="nav-link" href="<?=V::e(Site::link($link['target']))?>"><?=V::e($link['label'])?></a></li><?php endforeach;?></ul>
-<div class="d-flex flex-wrap gap-2 ms-lg-3 mt-3 mt-lg-0"><a class="btn btn-outline-primary" href="<?=V::e(V::url('login'))?>">Müşteri girişi</a>
-<?php if($site['paid']):?><a class="btn btn-primary" href="<?=V::e(V::url('plans-public'))?>">Paketleri incele</a><?php elseif($site['registrationOpen']):?><a class="btn btn-primary" href="<?=V::e(V::url('register'))?>">Başvur</a><?php endif;?></div>
+<div class="d-flex flex-wrap gap-2 ms-lg-3 mt-3 mt-lg-0"><?php if(!empty($signedInVisitor)):?><a class="btn btn-outline-primary" href="<?=V::e(V::url('dashboard'))?>">Yönetim paneline dön</a><?php else:?><a class="btn btn-outline-primary" href="<?=V::e(V::url('login'))?>">Müşteri girişi</a><?php endif;?>
+<?php if($site['paid']):?><a class="btn btn-primary" href="<?=V::e(V::url('plans-public'))?>">Paketleri incele</a><?php elseif($site['registrationOpen']&&empty($signedInVisitor)):?><a class="btn btn-primary" href="<?=V::e(V::url('register'))?>">Başvur</a><?php endif;?></div>
 </div></nav></header>
 <main id="site-main" class="<?=!empty($siteWide)?'container site-wide':'container site-form-wrap'?>">
 <?php if($flash):?><div class="alert alert-success" role="status"><?=V::e($flash)?></div><?php endif;?>
@@ -22,5 +22,5 @@
 <?=$body?>
 <?php if(empty($siteWide)):?></div><?php endif;?>
 </main>
-<footer class="site-footer mt-auto"><div class="container py-4"><div class="row g-4 align-items-start"><div class="col-lg-7"><strong><?=V::e($brand)?></strong><p class="text-secondary mt-2 mb-0"><?=V::e($site['settings']['footer_text'])?></p></div><div class="col-lg-5"><nav aria-label="Alt menü" class="d-flex flex-wrap gap-3 justify-content-lg-end"><?php foreach($site['menu']['footer'] as $link):?><a href="<?=V::e(Site::link($link['target']))?>"><?=V::e($link['label'])?></a><?php endforeach;?><a href="<?=V::e(V::url('personnel-login'))?>">Personel girişi</a></nav></div></div></div></footer>
-<script src="/assets/bootstrap.bundle.min.js" defer></script><script src="/assets/app.js" defer></script></body></html>
+<footer class="site-footer mt-auto"><div class="container py-4"><div class="row g-4 align-items-start"><div class="col-lg-7"><strong><?=V::e($brand)?></strong><p class="text-secondary mt-2 mb-0"><?=V::e($site['settings']['footer_text'])?></p></div><div class="col-lg-5"><nav aria-label="Alt menü" class="d-flex flex-wrap gap-3 justify-content-lg-end"><?php foreach($site['menu']['footer'] as $link):?><a href="<?=V::e(Site::link($link['target']))?>"><?=V::e($link['label'])?></a><?php endforeach;?><?php if(empty($signedInVisitor)):?><a href="<?=V::e(V::url('personnel-login'))?>">Personel girişi</a><?php endif;?></nav></div></div></div></footer>
+<script src="<?=V::e(V::asset('bootstrap.bundle.min.js'))?>" defer></script><script src="<?=V::e(V::asset('app.js'))?>" defer></script></body></html>

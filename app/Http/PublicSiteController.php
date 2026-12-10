@@ -13,7 +13,7 @@ final class PublicSiteController
         View::render($template,$data+['site'=>$site->publicData(),'siteWide'=>$wide]);
     }
 
-    public static function show(Database $db,array $config,string $route,bool $post): void
+    public static function show(Database $db,array $config,string $route,bool $post,bool $signedIn=false): void
     {
         if($post)throw new HttpError(405,'İşlem desteklenmiyor.');
         $site=new PublicSite($db,$config);
@@ -23,7 +23,7 @@ final class PublicSiteController
             $page=$site->page($slug);
             return ['title'=>$page['title'],'page'=>$page,'home'=>$slug==='home','seoTitle'=>$page['seo_title'],'seoDescription'=>$page['seo_description'],'site'=>$site->publicData($slug==='home'),'siteWide'=>true];
         });
-        View::render('site_page',$data);
+        View::render('site_page',$data+['signedInVisitor'=>$signedIn]);
     }
 
     public static function manage(Database $db,array $config,array $user,array $menu,bool $post): void
@@ -46,9 +46,9 @@ final class PublicSiteController
         View::render('site_manage',['title'=>'Web sitesi yönetimi','siteSettings'=>$site->settings(),'marketingSections'=>$marketing->sections(false),'marketingBrands'=>$marketing->brands(false),'marketingModules'=>$marketing->modules(),'pages'=>$site->pages(),'links'=>$site->links(),'targets'=>$site->targets(),'planProfiles'=>$site->audience()==='paid'?(new PublicPlanProfile($db))->rows():[]],$menu,$user);
     }
 
-    public static function plans(Database $db): void
+    public static function plans(Database $db,bool $signedIn=false): void
     {
-        self::render($db,'public_plans',['title'=>'Abonelik paketleri','plans'=>(new PublicPlans($db))->rows()],true);
+        self::render($db,'public_plans',['title'=>'Abonelik paketleri','plans'=>(new PublicPlans($db))->rows(),'signedInVisitor'=>$signedIn],true);
     }
 
     public static function link(string $target): string

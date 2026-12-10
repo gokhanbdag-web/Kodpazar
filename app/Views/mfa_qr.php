@@ -4,5 +4,5 @@
     <p class="small fw-semibold mb-1">QR kodunu tarayın veya anahtarı elle girin · 30 saniye / 6 hane / SHA-1</p>
     <code class="mfa-key" data-mfa-secret><?=V::e($mfaSetup)?></code>
 </div>
-<script src="/assets/vendor/qrcode-generator.js" defer></script>
-<script src="/assets/mfa-qr.js" defer></script>
+<script src="<?=V::e(V::asset('vendor/qrcode-generator.js'))?>" defer></script>
+<script src="<?=V::e(V::asset('mfa-qr.js'))?>" defer></script>

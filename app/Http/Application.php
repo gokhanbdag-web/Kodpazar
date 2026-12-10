@@ -4,7 +4,7 @@ namespace KodPazar\Http;
 use KodPazar\Core\{Config,Database,Mode,Auth,Security,Installer,HttpError};
 use KodPazar\Modules\Registry;
 final class Application {
-    public function run(): void {
+    public function run(bool $panel=false): void {
         header('X-Content-Type-Options: nosniff');header('X-Frame-Options: DENY');header('Referrer-Policy: same-origin');header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");header('Cache-Control: no-store');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
         if(!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')header('Strict-Transport-Security: max-age=31536000');
@@ -16,6 +16,7 @@ final class Application {
             $config=Config::read();$route=$_GET['r']??'dashboard';$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
             if(!is_string($route)||strlen($route)>200||preg_match('/[\x00-\x1f\x7f]/',$route))throw new HttpError(422,'Geçersiz rota.');
             if($config)$route=AdminLoginPath::route($config,$route,$_SERVER);
+            if($panel&&RouteUrl::isPublic($route))throw new HttpError(404,'Sayfa bulunamadı.');
             if(in_array($route,['webhook','billing-webhook'],true)||str_starts_with($route,'api/')){
                 if(!$config){http_response_code(503);header('Content-Type: application/json');echo '{"error":"Not installed"}';return;}
                 (new ApiController(new Database($config),$config))->dispatch($route,$method);
@@ -36,14 +37,17 @@ final class Application {
             }
             if(in_array($route,['site-home','site-page','site-manage'],true)&&!Mode::saas($config))throw new HttpError(404,'Sayfa bulunamadı.');
             if($route==='site-manage'&&(!$user||$user['role']!=='platform_admin'))throw new HttpError(404,'Sayfa bulunamadı.');
-            if(!$user&&!$post&&$route==='dashboard'&&!isset($_GET['r'])&&Mode::saas($config))$route='site-home';
-            if(in_array($route,['site-home','site-page'],true)){
-                if($user)throw new HttpError(404,'Sayfa bulunamadı.');
-                PublicSiteController::show($db,$config,$route,$post);return;
+            if(!$panel&&!$post&&$route==='dashboard'&&!isset($_GET['r'])){
+                if(Mode::saas($config))$route='site-home';
+                elseif($user)View::redirect('dashboard');
             }
-            if($route==='plans-public'){if(!Mode::packages($config)||$user||$post)throw new HttpError(404,'Sayfa bulunamadı.');PublicSiteController::plans($db);return;}
+            if(in_array($route,['site-home','site-page'],true)){
+                PublicSiteController::show($db,$config,$route,$post,$user!==null);return;
+            }
+            if($route==='plans-public'){if(!Mode::packages($config)||$post)throw new HttpError(404,'Sayfa bulunamadı.');PublicSiteController::plans($db,$user!==null);return;}
             if(in_array($route,['purchase','purchase-status','purchase-activate'],true)){if(!Mode::packages($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');PurchaseController::handle($db,$route,$post);return;}
             if($route==='register'){if(!Mode::saas($config)||Mode::packages($config)||$user)throw new HttpError(404,'Sayfa bulunamadı.');RegistrationController::publicPage($db,$post);return;}
+            if($user&&!$post&&in_array($route,['login','personnel-login'],true))View::redirect('dashboard');
             if(!$user){
                 $role=['login'=>'owner','personnel-login'=>'staff','admin-login'=>'platform_admin'][$route]??'owner';
                 if($post&&in_array($route,['login','personnel-login','admin-login'],true)){

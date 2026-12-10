@@ -11,7 +11,8 @@ final class View {
         return $candidate;
     }
     public static function e($v): string {return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
-    public static function url(string $route,array $params=[]): string {return '/index.php?'.http_build_query(['r'=>$route]+$params);}
+    public static function url(string $route,array $params=[]): string {return RouteUrl::url($route,$params);}
+    public static function asset(string $file): string {return AssetUrl::url($file);}
     public static function csrf(): string {return '<input type="hidden" name="_csrf" value="'.self::e(Security::csrf()).'">';}
     public static function render(string $template,array $data=[],array $menu=[],?array $user=null): void {
         if(!headers_sent())header('Content-Type: text/html; charset=UTF-8');

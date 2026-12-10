@@ -36,6 +36,8 @@ async function auditScreens(page,group,entries){
        tableScrollFailures:[...document.querySelectorAll('.table-responsive')].filter(e=>{const table=e.querySelector(':scope > .table');if(!table||!e.clientWidth||table.getBoundingClientRect().width<=e.clientWidth+1)return false;const start=e.scrollLeft;e.scrollLeft=e.scrollWidth;const moved=e.scrollLeft>0;e.scrollLeft=start;return !moved;}).map(e=>e.querySelector('tr')?.textContent.trim().slice(0,80)),
        narrowOrderInputs:[...document.querySelectorAll('[data-order-line] input[type=number]')].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().width<80).map(e=>e.name),
        tabletNavigationProblem:window.innerWidth<=991&&!!document.querySelector('.app-shell')&&(!document.querySelector('.mobile-menu')?.getClientRects().length||!!document.querySelector('.sidebar')?.getClientRects().length),
+       oversizedIcons:[...document.querySelectorAll('.kp-icon svg')].filter(e=>{const r=e.getBoundingClientRect();return r.width>32||r.height>32;}).map(e=>({width:e.getBoundingClientRect().width,height:e.getBoundingClientRect().height})),
+       unversionedAssets:[...document.querySelectorAll('link[rel=stylesheet][href^="/assets/"],script[src^="/assets/"]')].map(e=>new URL(e.href||e.src)).filter(u=>!(/^[a-f0-9]{64}$/).test(u.searchParams.get('v')??'')).map(u=>u.pathname),
        main:document.querySelectorAll('main').length,
        headings:document.querySelectorAll('h1').length,
        wrappedTopbarButtons:[...document.querySelectorAll('.topbar .btn')].filter(e=>e.getClientRects().length&&getComputedStyle(e).whiteSpace!=='nowrap').map(e=>e.textContent.trim()),
@@ -71,6 +73,8 @@ async function auditScreens(page,group,entries){
     if(result.tableScrollFailures.length)problems.push(group+' '+url+' unscrollable wide table: '+result.tableScrollFailures.join(', '));
     if(result.narrowOrderInputs.length)problems.push(group+' '+url+' '+width+'px narrow order inputs: '+result.narrowOrderInputs.join(', '));
     if(result.tabletNavigationProblem)problems.push(group+' '+url+' '+width+'px tablet navigation must be collapsed by default');
+    if(result.oversizedIcons.length)problems.push(group+' '+url+' oversized icons '+JSON.stringify(result.oversizedIcons));
+    if(result.unversionedAssets.length)problems.push(group+' '+url+' unversioned assets '+result.unversionedAssets.join(', '));
     if(result.main!==1||result.headings!==1)problems.push(group+' '+url+' invalid main/h1 structure');
     if(result.wrappedTopbarButtons.length)problems.push(group+' '+url+' topbar buttons can wrap: '+result.wrappedTopbarButtons.join(', '));
     if(result.crampedTables.length)problems.push(group+' '+url+' cramped mobile table: '+result.crampedTables.join(', '));

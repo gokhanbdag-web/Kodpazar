@@ -7,7 +7,7 @@ if(isset($site)&&!$user){require __DIR__.'/site_layout.php';return;}
 <!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?=V::e($title??'KodPazar')?> · KodPazar</title>
-<link rel="stylesheet" href="/assets/bootstrap.min.css"><link rel="stylesheet" href="/assets/app.css"></head><body>
+<link rel="stylesheet" href="<?=V::e(V::asset('bootstrap.min.css'))?>"><link rel="stylesheet" href="<?=V::e(V::asset('app.css'))?>"></head><body>
 <?php if($user):
     $activeRoute=$_GET['r']??'dashboard';
     if($user['role']==='platform_admin'&&$activeRoute==='dashboard')$activeRoute='platform';
@@ -37,6 +37,9 @@ if(isset($site)&&!$user){require __DIR__.'/site_layout.php';return;}
         <button class="btn btn-light mobile-menu" type="button" aria-label="Menü" aria-controls="main-sidebar" aria-expanded="false" data-menu><?=M::icon('menu')?></button>
         <span class="topbar-context"><?=V::e($roleLabel)?></span>
         <div class="topbar-actions ms-auto d-flex align-items-center gap-2 gap-lg-3">
+            <?php if($user['role']==='platform_admin'&&isset($menu['Platform']['site-manage'])):?>
+                <a class="btn btn-outline-secondary btn-sm" href="/" target="_blank" rel="noopener" aria-label="Siteyi ziyaret et" title="Siteyi ziyaret et" data-visit-site><?=M::icon('external')?> <span class="d-none d-sm-inline">Siteyi ziyaret et</span></a>
+            <?php endif;?>
             <?php if(isset($menu['Genel']['notifications'])):?>
                 <a class="btn btn-outline-secondary btn-sm" href="<?=V::e(V::url('notifications'))?>" aria-label="Bildirimler"><?=M::icon('bell')?> <span class="d-none d-sm-inline">Bildirimler</span> <?php if(!empty($user['notification_unread'])):?><span class="badge text-bg-primary" data-notification-unread><?=V::e($user['notification_unread'])?></span><?php endif;?></a>
             <?php endif;?>
@@ -50,4 +53,4 @@ if(isset($site)&&!$user){require __DIR__.'/site_layout.php';return;}
 <?php endif;?>
 <?php if($flash):?><div class="alert alert-success" role="status"><?=V::e($flash)?></div><?php endif;?><?=$body?>
 <?php if($user):?></div></main></div><?php else:?></div></main><?php endif;?>
-<script src="/assets/bootstrap.bundle.min.js" defer></script><script src="/assets/app.js" defer></script></body></html>
+<script src="<?=V::e(V::asset('bootstrap.bundle.min.js'))?>" defer></script><script src="<?=V::e(V::asset('app.js'))?>" defer></script></body></html>
