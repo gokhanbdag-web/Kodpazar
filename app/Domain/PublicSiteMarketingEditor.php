@@ -27,7 +27,7 @@ final class PublicSiteMarketingEditor
     {
         $remove=self::flag($input,'remove_image');
         $file=$uploads['marketing_image']??null;
-        if($file===null||($file['error']??null)===UPLOAD_ERR_NO_FILE)return $remove?['',null]:null;
+        if($file===null||(is_array($file)&&($file['error']??null)===UPLOAD_ERR_NO_FILE))return $remove?['',null]:null;
         if(!is_array($file)||($file['error']??null)!==UPLOAD_ERR_OK||!is_string($file['tmp_name']??null)||!is_uploaded_file($file['tmp_name'])||$remove)throw new HttpError(422,'Geçersiz görsel yüklemesi.');
         $bytes=file_get_contents($file['tmp_name'],false,null,0,$limit+1);
         if($bytes===false||strlen($bytes)>$limit)throw new HttpError(422,'Görsel boyutu sınırı aşıldı.');

@@ -103,7 +103,7 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 @media print{.app-shell{display:block}.sidebar,.topbar,.content button,.content form,.content a.btn{display:none!important}.content{padding:0;max-width:none}.panel{box-shadow:none;break-inside:avoid}.workspace{width:100%}body{background:white;color:black}}
 
 /* Public SaaS shell shares the panel palette, controls and typography. */
-.site-shell{min-height:100vh;display:flex;flex-direction:column;background:var(--kp-bg);overflow-wrap:anywhere}
+.site-shell{min-height:100vh;display:flex;flex-direction:column;background:#f5f7fb;overflow-wrap:anywhere}
 .site-header,.site-footer{background:#fff;border-bottom:1px solid var(--kp-border)}
 .site-footer{border-top:1px solid var(--kp-border);border-bottom:0}
 .site-brand{margin-bottom:0;max-width:100%;min-width:0}
@@ -113,7 +113,7 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 .site-wide{padding-top:3rem;padding-bottom:4rem}
 .site-form-wrap{display:grid;place-items:center;padding-top:3rem;padding-bottom:3rem;flex:1}
 .site-form{width:min(100%,560px)}
-.site-hero{background:linear-gradient(135deg,#142238,#263f82);color:#fff}
+.site-hero{background:linear-gradient(135deg,var(--kp-navy),var(--kp-blue-deep) 70%,#312e81);color:#fff}
 .site-hero .lead{color:#e1e8f9;max-width:38rem}
 .site-kicker{color:#dce6ff;font-weight:650;letter-spacing:.1em}
 .site-hero-card{background:#ffffff12;border:1px solid #ffffff36}
@@ -237,9 +237,7 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 }
 
 /* Corporate site shares the existing design tokens and Bootstrap grid. */
-.site-shell{background:#f5f7fb}
 .site-header{box-shadow:var(--kp-shadow)}
-.site-hero{background:linear-gradient(135deg,var(--kp-navy),var(--kp-blue-deep) 70%,#312e81)}
 .site-section-kicker{letter-spacing:.11em;color:var(--kp-accent)}
 .site-marketing-section{min-width:0}
 .site-marketing-section .display-6{font-size:clamp(1.5rem,3vw,2.5rem);letter-spacing:-.035em}
