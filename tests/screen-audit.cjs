@@ -40,6 +40,13 @@ async function auditScreens(page,group,entries){
        headings:document.querySelectorAll('h1').length,
        wrappedTopbarButtons:[...document.querySelectorAll('.topbar .btn')].filter(e=>e.getClientRects().length&&getComputedStyle(e).whiteSpace!=='nowrap').map(e=>e.textContent.trim()),
        crampedTables:[...document.querySelectorAll('.table-responsive > .table')].filter(t=>t.querySelector('tr > :nth-child(4)')&&t.getBoundingClientRect().width>0&&window.innerWidth<=991&&t.getBoundingClientRect().width<590).map(t=>t.querySelector('tr')?.textContent.trim().slice(0,80)),
+       unreadableOrderHeadings:window.innerWidth<=991?[...document.querySelectorAll('.order-data-table thead th')].filter(th=>{
+         if(!th.getClientRects().length)return false;
+         const style=getComputedStyle(th);
+         const range=document.createRange();range.selectNodeContents(th);
+         const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+         return style.whiteSpace!=='nowrap'||new Set(rects.map(r=>Math.round(r.top))).size>1;
+       }).map(th=>th.textContent.trim()):[],
        duplicates:[...new Set(ids.filter((id,i)=>ids.indexOf(id)!==i))],
        missingLabels:Array.from(document.querySelectorAll('label[for]')).filter(label=>!label.control).map(label=>label.htmlFor)};
     });
@@ -51,6 +58,7 @@ async function auditScreens(page,group,entries){
     if(result.main!==1||result.headings!==1)problems.push(group+' '+url+' invalid main/h1 structure');
     if(result.wrappedTopbarButtons.length)problems.push(group+' '+url+' topbar buttons can wrap: '+result.wrappedTopbarButtons.join(', '));
     if(result.crampedTables.length)problems.push(group+' '+url+' cramped mobile table: '+result.crampedTables.join(', '));
+    if(result.unreadableOrderHeadings.length)problems.push(group+' '+url+' '+width+'px unreadable order headings: '+result.unreadableOrderHeadings.join(', '));
     if(result.duplicates.length||result.missingLabels.length)problems.push(group+' '+url+' invalid ID/label association: '+JSON.stringify([result.duplicates,result.missingLabels]));
     if(dir){
      fs.mkdirSync(dir,{recursive:true});

@@ -139,7 +139,12 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 @media(max-width:991px){
   .table-responsive{position:relative;width:100%;min-width:0;max-width:100%;contain:inline-size paint;overflow-x:auto}
   .table-responsive>.table:has(tr> :nth-child(4)){min-width:38rem}
-  .table-responsive>.table th{white-space:nowrap}
+  .table-responsive>.table th{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+  /* Keep order columns readable; the wrapper, not the document, owns scrolling. */
+  .order-data-scroll>.order-data-table{min-width:48rem;table-layout:auto}
+  .order-data-table thead th{white-space:nowrap;overflow-wrap:normal;word-break:normal;hyphens:none}
+  .order-data-table td{overflow-wrap:normal;word-break:normal}
+  .order-data-table td:first-child{overflow-wrap:anywhere}
 }
 
 /* Public navigation and editable marketing sections use the shared Bootstrap grid. */
