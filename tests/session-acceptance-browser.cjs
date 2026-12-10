@@ -44,6 +44,12 @@ const m=setup.modules;
         await open('products');
         assert.ok(await page.locator('[data-workspace-list]').isVisible(),'Catalog-first workspace');
         assert.ok(await page.locator('[data-workspace-list]').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-workspace-create]'))&Node.DOCUMENT_POSITION_FOLLOWING)),'Create form follows catalog');
+        assert.ok(await page.locator('[data-workspace-list]').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-catalog-transfer]'))&Node.DOCUMENT_POSITION_FOLLOWING)),'Catalog precedes transfer');
+        for(const route of ['categories','brands','customers']){
+            await open(route);
+            assert.ok(await page.locator('[data-workspace-intro]').isVisible(),route+' workspace introduction');
+            assert.ok(await page.locator('[data-workspace-list]').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-workspace-create]'))&Node.DOCUMENT_POSITION_FOLLOWING)),route+' list precedes creation');
+        }
         await open('orders');
         assert.ok(await page.locator('[data-workspace-list]').isVisible(),'Order workspace');
         assert.ok(await page.locator('[data-workspace-status]').count()>0,'Order status presentation');

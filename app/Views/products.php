@@ -1,8 +1,8 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; $write=Permissions::allows($user,'products',true);?>
-<?=\KodPazar\Http\WorkspacePresentation::intro('box','Katalog yönetimi','Ürün kataloğunuz','Mevcut ürünlerinizi bulun, filtreleyin ve yetkili işlemleri uygulayın.',($write)?['#new-product'=>'+ Yeni ürün']:[])?>
+<?=\KodPazar\Http\WorkspacePresentation::intro('box','Katalog yönetimi','Ürün kataloğunuz','Mevcut ürünlerinizi bulun, filtreleyin ve yetkili işlemleri uygulayın.',($write)?['#new-product'=>'+ Yeni ürün','#catalog-transfer'=>'Toplu aktarım']:['#catalog-transfer'=>'Dışa aktarım'])?>
 
 
-<?php require __DIR__.'/catalog_transfer.php';?>
+
 <?php if($publication):?><section class="panel mb-3"><h2>Toplu yayın sonucu</h2><p><?=V::e($publication['queued'])?> iş kuyruğa alındı.</p><?php foreach($publication['errors'] as $error):?><p class="small text-danger"><?=V::e('Ürün #'.$error['product'].' / Mağaza #'.$error['connection'].': '.$error['message'])?></p><?php endforeach;?></section><?php endif;?>
 <section class="panel workspace-list" data-workspace-list>
     <div class="workspace-list-heading"><h2>Ürün kataloğu</h2><span class="workspace-count"><?=count($rows)?> kayıt / sayfa</span></div>
@@ -26,3 +26,4 @@
 </section>
 
 <?php if($write):?><section id="new-product" data-workspace-create class="panel mb-4 mt-4"><h2>Yeni ürün</h2><form method="post"><?=V::csrf()?><?php require __DIR__.'/product_fields.php';require __DIR__.'/targets.php';?><button class="btn btn-primary">Ürünü kaydet</button></form></section><?php endif;?>
+<?php require __DIR__.'/catalog_transfer.php';?>
