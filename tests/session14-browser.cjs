@@ -65,7 +65,7 @@ const errors=[];
     assert.equal(response.headers()['content-type'],'image/png');
     assert.ok((await response.body()).length>1000);
   }
-  for(const [category,count] of [['marketplace',8],['invoice',7]]){
+  for(const [category,count] of [['marketplace',8],['invoice',10]]){
     const logos=page.locator('[data-integration-catalog="'+category+'"] [data-marketing-brand] img');
     assert.equal(await logos.count(),count,'Seeded '+category+' artwork');
     for(const image of await logos.all()){
@@ -74,6 +74,21 @@ const errors=[];
       assert.ok(['image/png','image/jpeg','image/webp'].includes(response.headers()['content-type']));
       assert.ok((await response.body()).length>0);
     }
+  }
+  const brandDigest=require('node:crypto').createHash;
+  for(const [category,name,expected] of [
+    ['invoice','Nilvera','f99874c79cc8f7b408e72876d07e7bf5ecc772084b95100071440157a0d637b0'],
+    ['invoice','NES e-Dönüşüm','3918b7ab14a8e840499206fa80aac656f4a135760c7b0aa8438befed311db237'],
+    ['invoice','Trendyol e-Faturam','6002a42d202c73127aac41db9cb43b83d8abca9ae8cb9c4283c852c6414ea51d'],
+    ['marketplace','idefix','b77bd91b8a0e2fb4353ef6be46fdb5c930454118807159458e11ed56aa4927f7'],
+    ['invoice','Turkcell e-Şirket','0fb42a92963e46efb3da91b6748f322fbc675dd9dc0fe0c0663f7909727223d6'],
+  ]){
+    const logo=page.locator('[data-integration-catalog="'+category+'"] [data-marketing-brand]').filter({hasText:name}).locator('img');
+    assert.equal(await logo.count(),1,'Exact brand '+name);
+    const response=await guest.request.get(new URL(await logo.getAttribute('src'),origin).href);
+    assert.equal(response.status(),200);
+    assert.equal(response.headers()['content-type'],'image/png');
+    assert.equal(brandDigest('sha256').update(await response.body()).digest('hex'),expected,'Seed artwork integrity '+name);
   }
   for(const key of ['dashboard','catalog','orders']){
     const response=await guest.request.get(url('site-media','&kind=section&id=preview-'+key));
@@ -309,11 +324,7 @@ const errors=[];
     await op.setViewportSize({width:1280,height:800});
     for(const [key,route] of [['dashboard','dashboard'],['catalog','products'],['orders','orders']]){
       await open(op,route);
-      const shot=await op.screenshot({type:'jpeg',quality:62,animations:'disabled',path:path.join(captureDir,'marketing-preview-source-'+key+'.jpg')});
-      const encoded=shot.toString('base64');
-      // Temporary fixture-only transport for the three public sample assets; never production data.
-      for(let offset=0;offset<encoded.length;offset+=1024)console.log('KP_PREVIEW:'+key+':'+offset+':'+encoded.slice(offset,offset+1024));
-      console.log('KP_PREVIEW_END:'+key+':'+encoded.length);
+      await op.screenshot({type:'jpeg',quality:62,animations:'disabled',path:path.join(captureDir,'marketing-preview-source-'+key+'.jpg')});
     }
   }
   await owner.close();

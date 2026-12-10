@@ -31,6 +31,7 @@ final class Migrations
         if($this->mode===Mode::SAAS)$definitions['3.59.0-saas']=KP_ROOT.'/db/migrations/3.59.0-saas.sql';
         if($this->mode===Mode::SAAS)$definitions['3.60.0-saas']=KP_ROOT.'/db/migrations/3.60.0-saas.sql';
         if($this->mode===Mode::SAAS)$definitions['3.61.0-saas']=KP_ROOT.'/db/migrations/3.61.0-saas.sql';
+        if($this->mode===Mode::SAAS)$definitions['3.62.0-saas']=KP_ROOT.'/db/migrations/3.62.0-saas.sql';
         return $definitions;
     }
 
@@ -57,6 +58,7 @@ final class Migrations
                 if($version==='3.59.0-saas') (new \KodPazar\Domain\PublicSitePreviewSeed($this->db))->apply();
                 if($version==='3.60.0-saas') (new \KodPazar\Domain\PublicSiteMediaRefresh($this->db))->apply();
                 if($version==='3.61.0-saas') (new \KodPazar\Domain\PublicSiteBrandSeed($this->db))->apply();
+                if($version==='3.62.0-saas') (new \KodPazar\Domain\PublicSiteBrandCompletion($this->db))->apply();
                 $sql = file_get_contents($file);
                 if ($sql === false) {
                     throw new \RuntimeException('Migration file unavailable: '.$version);
