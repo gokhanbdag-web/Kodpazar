@@ -76,6 +76,8 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 .mobile-menu,.sidebar-close {display:none}
 .mfa-onboarding {max-width:680px;margin:0 auto}
 .mfa-key {display:block;overflow-wrap:anywhere;background:#f4f7ff;border:1px dashed #aabce7;border-radius:10px;padding:1rem;font-size:1rem;color:#1e3a8a}
+.mfa-qr-image {display:block;max-width:100%;width:224px;height:auto;image-rendering:pixelated;border:1px solid var(--kp-border);border-radius:10px}
+.mfa-qr-image[hidden] {display:none}
 @media(max-width:991px) {
   .app-shell {display:block}
   .sidebar {display:none;position:fixed;z-index:20;width:min(280px,calc(100% - 44px));top:0;left:0;box-shadow:0 0 0 100vmax #0f172a75}

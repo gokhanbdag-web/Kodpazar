@@ -13,6 +13,17 @@ $mode=Mode::packages($config)?'saas':(Mode::saas($config)?'saas-free':'personal'
 if(($argv[1]??'')==='snapshot'){
     echo json_encode(['tenants'=>(int)$db->one('SELECT COUNT(*) n FROM tenants')['n'],'identities'=>(int)$db->one('SELECT COUNT(*) n FROM account_identities')['n'],'intents'=>Mode::saas($config)?(int)$db->one('SELECT COUNT(*) n FROM purchase_intents')['n']:0],JSON_THROW_ON_ERROR);exit;
 }
+if(($argv[1]??'')==='premium-mfa-fixture'){
+    check14(Mode::saas($config),'SaaS MFA fixture only');
+    $email='premium-mfa-'.bin2hex(random_bytes(6)).'@example.invalid';
+    $password='PremiumMfaFixture123!';
+    $db->transaction(function()use($db,$email,$password){
+        $db->execute("INSERT INTO account_identities(tenant_id,email,role,active) VALUES(NULL,?,'platform_admin',1)",[$email]);
+        $id=$db->id();
+        $db->execute('INSERT INTO platform_admins(user_id,password_hash) VALUES(?,?)',[$id,password_hash($password,PASSWORD_DEFAULT)]);
+    });
+    echo json_encode(['email'=>$email,'password'=>$password,'adminPath'=>AdminLoginPath::url($config)],JSON_THROW_ON_ERROR);exit;
+}
 check14(($argv[1]??'')==='setup','Unknown phase');
 $tables=array_map(fn($row)=>array_values($row)[0],$db->all('SHOW TABLES'));
 foreach(['public_site_settings','public_site_pages','public_site_links','public_site_presentation','public_plan_profiles'] as $table)check14(in_array($table,$tables,true)===Mode::saas($config),'Site schema mode isolation: '.$table);
