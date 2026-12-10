@@ -36,3 +36,13 @@ Fifteen additional existing raster assets copied with exact source Git blob iden
 - EDM Bilişim: `brands/edm-bilisim.webp` — image/webp, `ca63a31375fbb8fb6a901fc068ef3263c36a9b6e`, https://github.com/sekiz/shoplens-lp/blob/f517e953980902d201de7ce4ecda6cdcbcd08344/logolar/ikas/edm-bilisim.webp
 - Turkcell e-Şirket: `brands/turkcell-esirket.png` — image/png, `f9671549d4a03e4fd86e019ed98bdf42c716577c`, https://github.com/Ovtnc/OmniCore/blob/d0d35460d76cd9de81fcc7f4b18db43948fd1058/public/brand-logos/TURKCELL_ESIRKET.png (Turkcell corporate domain favicon, not product logo)
 - BirFatura: `brands/birfatura.jpg` — image/jpeg, `8a802f14733de8d39bdd44805218bf33c577e95d`, https://github.com/erogluerdem/pazaryonetimi/blob/0cdbc059315422ced18de40da5646efd3cf9f08f/apps/web/public/images/muhasebe/birfatura.png (JPEG bytes; corrected destination extension)
+
+## Outstanding media candidates (not yet installed)
+
+These five links identify candidate source images, not approved or verified repository assets. Source access failed locally. Check their visual identity, exact MIME, image dimensions, size, source and commercial permission before seeding. Do not replace administrator edits. Temporary evidence-only workflow collects candidates as an artifact and must be removed before final acceptance.
+
+- nilvera: https://apps.ideasoft.com.tr/assets/images/applications/Nilvera-6a39480dd1814.png
+- nes: https://akaunting.com/public/assets/media/4-akaunting-inc/nesbilgi/nes-bilgi-logo.png
+- trendyol-efaturam: https://apps.ideasoft.com.tr/assets/images/applications/Trendyol%20E-Faturam-6a3a3850e00a9.png
+- idefix: https://rozasilver.com/cdn/shop/files/idefix7925.logowik.com.webp?v=1773668688&width=1500
+- turkcell-esirket: https://apps.ideasoft.com.tr/assets/images/applications/Turkcell%20E-Fatura-6a3a3d679da1e.png

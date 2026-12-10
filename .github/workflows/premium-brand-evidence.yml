@@ -1,0 +1,46 @@
+name: Premium brand source evidence (temporary)
+on:
+  push:
+    branches: [feature/premium-ui-refresh]
+    paths: ['.github/workflows/premium-brand-evidence.yml']
+permissions: {}
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Collect public raster assets for human inspection only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/kp-brand-evidence
+          fetch_brand() {
+            local name="$1" url="$2" dest="/tmp/kp-brand-evidence/$1.raw"
+            if curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --max-redirs 3 --connect-timeout 8 --max-time 25 --max-filesize 2097152 --output "$dest" "$url"; then
+              local kind
+              kind="$(file --brief --mime-type "$dest")"
+              case "$kind" in
+                image/png|image/jpeg|image/webp)
+                  printf '%s\t%s\t%s\n' "$name" "$kind" "$url" >> /tmp/kp-brand-evidence/sources.tsv
+                  sha256sum "$dest" >> /tmp/kp-brand-evidence/sha256.txt
+                  echo "Retrieved $name ($kind)"
+                  ;;
+                *) rm -f "$dest"; echo "Rejected non-raster $name ($kind)" ;;
+              esac
+            else
+              rm -f "$dest"
+              echo "Source unavailable: $name"
+            fi
+          }
+          fetch_brand 'nilvera' 'https://apps.ideasoft.com.tr/assets/images/applications/Nilvera-6a39480dd1814.png'
+          fetch_brand 'nes' 'https://akaunting.com/public/assets/media/4-akaunting-inc/nesbilgi/nes-bilgi-logo.png'
+          fetch_brand 'trendyol-efaturam' 'https://apps.ideasoft.com.tr/assets/images/applications/Trendyol%20E-Faturam-6a3a3850e00a9.png'
+          fetch_brand 'idefix' 'https://rozasilver.com/cdn/shop/files/idefix7925.logowik.com.webp?v=1773668688&width=1500'
+          fetch_brand 'turkcell-esirket' 'https://apps.ideasoft.com.tr/assets/images/applications/Turkcell%20E-Fatura-6a3a3d679da1e.png'
+          printf 'Evidence only. Inspect artwork and permissions before adding to the application.\n' > /tmp/kp-brand-evidence/README.txt
+      - name: Upload candidate artwork
+        uses: actions/upload-artifact@v4
+        with:
+          name: premium-brand-evidence
+          path: /tmp/kp-brand-evidence
+          retention-days: 7
