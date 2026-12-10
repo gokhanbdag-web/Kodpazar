@@ -334,3 +334,5 @@ PR #1 head 72d607524e2f943efe68ab1caf013d293b473b4e passed Push 48439926827 and 
 ## Premium UI Refresh 1/5
 
 Stacked on PR #2 correction 4e15f8694b9df5a61890f21f52a6667d4268f555 while its CI runs. Shared visual tokens and layout consolidated, native collapsible menu groups and local SVG icons, role context, first-login MFA onboarding (same server-side enforcement and recovery flow). Added browser assertions for menu toggle and icon presence; existing authorization route inventory unchanged. PR #3 CI, screenshot review and remaining session acceptance pending. No provider module development.
+
+- PR #2 correction 4e15f869: Push 48447003353 failed screen audit (jobs 148813170281, 148813170812, 360px orders overflow 831). Restored previously verified order table markup and original bounded responsive wrapper, removed new minimum widths and action layout overrides. Preserved strict diagnostics; fresh verification pending.

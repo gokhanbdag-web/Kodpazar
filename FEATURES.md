@@ -546,3 +546,5 @@ PR #1 `72d6075` 36/36, main birleştirme `62e9c5d` [18/18](https://github.com/go
 ## Premium UI Refresh — 1/5
 
 Başlatıldı: ortak Design System 2.0 (gece laciverti, elektrik mavi, mor vurgu, semantik durum renkleri), tek merkezli Bootstrap bileşenleri, erişilebilir yerel SVG ikonlu açılır kapanır menü grupları, rol bağlamlı sidebar/topbar, mobil drawer ve platform yöneticisi için yönlendirmeli zorunlu 2FA ekranı. Pazaryeri, kargo ve e-Fatura entegrasyon grupları yalnız mevcut Navigation tarafından izin verilen kurulu/etkin modül bağlantıları varsa gösterilir; sağlayıcı geliştirilmedi. QR, kapsamlı dashboard/ekran ve kurumsal ön yüz yeniden tasarımı sonraki çalışma ve görsel kabul kapsamında. Oturum 1 CI ve görsel kabul bekleniyor.
+
+- PR #2 ikinci denemesinde sipariş geçmişi tablosunda 360px taşması tespit edildi. 36/36 doğrulanmış PR #1 tablo ve işlem formu yapısı geri getirildi; yeni form başlıkları, panel düzeni ve paylaşılan tablo stilleri korundu. Aynı düzeltme premium dalına alındı. CI bekleniyor.
