@@ -8,12 +8,12 @@
 </head><body class="site-shell">
 <a class="visually-hidden-focusable btn btn-light" href="#site-main">İçeriğe geç</a>
 <header class="site-header">
-<nav class="navbar navbar-expand-lg container px-3 py-3" aria-label="Site menüsü">
+<nav class="navbar container px-3 py-3 site-navigation" aria-label="Site menüsü">
 <a class="brand site-brand" href="<?=V::e(V::url('site-home'))?>"><span class="brand-mark"><?=V::e(mb_strtoupper(mb_substr($brand,0,1)))?></span><span><?=V::e($brand)?><small><?=V::e($site['settings']['tagline'])?></small></span></a>
-<button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#site-nav" aria-controls="site-nav" aria-expanded="false" aria-label="Site menüsünü aç"><span class="navbar-toggler-icon"></span></button>
+<button class="navbar-toggler site-menu-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#site-nav" aria-controls="site-nav" aria-expanded="false" aria-label="Site menüsünü aç"><span class="site-menu-lines" aria-hidden="true"><span></span><span></span><span></span></span></button>
 <div class="collapse navbar-collapse" id="site-nav">
-<ul class="navbar-nav ms-auto gap-lg-2"><?php foreach($site['menu']['header'] as $link):?><li class="nav-item"><a class="nav-link" href="<?=V::e(Site::link($link['target']))?>"><?=V::e($link['label'])?></a></li><?php endforeach;?></ul>
-<div class="d-flex flex-wrap gap-2 ms-lg-3 mt-3 mt-lg-0"><?php if(!empty($signedInVisitor)):?><a class="btn btn-outline-primary" href="<?=V::e(V::url('dashboard'))?>">Yönetim paneline dön</a><?php else:?><a class="btn btn-outline-primary" href="<?=V::e(V::url('login'))?>">Müşteri girişi</a><?php endif;?>
+<ul class="navbar-nav site-nav-links"><?php foreach($site['menu']['header'] as $link):?><li class="nav-item"><a class="nav-link" href="<?=V::e(Site::link($link['target']))?>"><?=V::e($link['label'])?></a></li><?php endforeach;?></ul>
+<div class="d-flex flex-wrap gap-2 site-nav-actions"><?php if(!empty($signedInVisitor)):?><a class="btn btn-outline-primary" href="<?=V::e(V::url('dashboard'))?>">Yönetim paneline dön</a><?php else:?><a class="btn btn-outline-primary" href="<?=V::e(V::url('login'))?>">Müşteri girişi</a><?php endif;?>
 <?php if($site['paid']):?><a class="btn btn-primary" href="<?=V::e(V::url('plans-public'))?>">Paketleri incele</a><?php elseif($site['registrationOpen']&&empty($signedInVisitor)):?><a class="btn btn-primary" href="<?=V::e(V::url('register'))?>">Başvur</a><?php endif;?></div>
 </div></nav></header>
 <main id="site-main" class="<?=!empty($siteWide)?'container site-wide':'container site-form-wrap'?>">

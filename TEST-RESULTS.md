@@ -1,3 +1,8 @@
+## Premium SaaS ön yüzü — navigasyon ve tipografi
+
+- Ön yüz 960 px masaüstü navigasyon/hero eşiği, animasyonlu ve erişilebilir mobil menü, yerel Manrope değişken Google fontu (OFL), daha sade editoryal bölüm düzeni. Backend değiştirilmedi.
+- Tarayıcı regresyonları: 320/360/768/959/960/980/1024/1440 px, mobil menü ve Escape, font yükleme ve taşma. CI ve canlı görsel doğrulama bekleniyor.
+
 ## Canlı arayüz düzeltmesi — asset sürümleme ve panel giriş noktası
 
 - CSS/JS içerik özeti, SVG intrinsic boyutları, panel URL ayrımı, SaaS site ziyaret bağlantısı ve oturum açıkken yalnız yayınlanmış ön yüz için birim/tarayıcı regresyonları eklendi.

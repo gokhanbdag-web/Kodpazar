@@ -102,8 +102,11 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 
 @media print{.app-shell{display:block}.sidebar,.topbar,.content button,.content form,.content a.btn{display:none!important}.content{padding:0;max-width:none}.panel{box-shadow:none;break-inside:avoid}.workspace{width:100%}body{background:white;color:black}}
 
-/* Public SaaS shell shares the panel palette, controls and typography. */
-.site-shell{min-height:100vh;display:flex;flex-direction:column;background:#f5f7fb;overflow-wrap:anywhere}
+/* Public SaaS typography: Manrope (Google Fonts, SIL OFL), served locally. */
+@font-face{font-family:Manrope;src:url("fonts/manrope-75274da.ttf") format("truetype");font-style:normal;font-weight:200 800;font-display:swap}
+.site-shell{--bs-body-font-family:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;--bs-body-font-size:1rem;font-family:var(--bs-body-font-family);font-size:var(--bs-body-font-size);min-height:100vh;display:flex;flex-direction:column;background:#f8fafc;overflow-wrap:break-word;line-height:1.65}
+.site-shell h1,.site-shell h2,.site-shell h3{letter-spacing:-.045em;line-height:1.18}
+.site-shell .btn{font-weight:650;letter-spacing:-.015em}
 .site-header,.site-footer{background:#fff;border-bottom:1px solid var(--kp-border)}
 .site-footer{border-top:1px solid var(--kp-border);border-bottom:0}
 .site-brand{margin-bottom:0;max-width:100%;min-width:0}
@@ -113,11 +116,14 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 .site-wide{padding-top:3rem;padding-bottom:4rem}
 .site-form-wrap{display:grid;place-items:center;padding-top:3rem;padding-bottom:3rem;flex:1}
 .site-form{width:min(100%,560px)}
-.site-hero{background:linear-gradient(135deg,var(--kp-navy),var(--kp-blue-deep) 70%,#312e81);color:#fff}
+.site-hero{background:var(--kp-navy);color:#fff;border:1px solid #23334d;box-shadow:0 18px 48px #0f172a16}
+.site-hero h1{font-size:clamp(2.25rem,4.5vw,4.1rem);font-weight:800;letter-spacing:-.055em;line-height:1.12}
+.site-hero .lead{font-size:1.08rem;line-height:1.75}
 .site-hero .lead{color:#e1e8f9;max-width:38rem}
 .site-kicker{color:#dce6ff;font-weight:650;letter-spacing:.1em}
-.site-hero-card{background:#ffffff12;border:1px solid #ffffff36}
-.site-hero-item{background:#ffffff12;border:1px solid #ffffff25}
+.site-hero-card{background:#ffffff08;border:1px solid #ffffff26}
+.site-hero-item{background:transparent;border:0;border-bottom:1px solid #ffffff24;border-radius:0!important}
+.site-hero-item:last-child{border-bottom:0}
 .site-copy{line-height:1.8;max-width:100%}
 .site-copy h2{font-size:1.35rem;margin-top:1.5rem}
 .site-copy h2:first-child{margin-top:0}
@@ -149,16 +155,54 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 }
 
 /* Public navigation and editable marketing sections use the shared Bootstrap grid. */
-.site-header .navbar{gap:.65rem;min-width:0}
-.site-header .site-brand{flex:0 1 auto;gap:.65rem}
-.site-header .site-brand>span:last-child{min-width:0;overflow-wrap:anywhere}
-.site-header .navbar-toggler{flex:0 0 auto}
-@media(max-width:991px){.site-header .site-brand{flex:1 1 0;max-width:calc(100% - 4.5rem)}.site-header .navbar-collapse{min-width:0;flex-basis:100%}}
+/* Frontend-only breakpoint covers the 980px layout viewport used by many mobile desktop modes. */
+.site-navigation{gap:.75rem;min-width:0}
+.site-navigation .site-brand{flex:0 1 auto;gap:.65rem}
+.site-navigation .site-brand>span:last-child{min-width:0;overflow-wrap:anywhere}
+.site-navigation .navbar-collapse{min-width:0;flex-basis:100%}
+.site-navigation .nav-link{padding:.65rem .7rem;border-radius:.5rem;transition:color .2s,background-color .2s}
+.site-navigation .nav-link:hover,.site-navigation .nav-link:focus-visible{color:var(--kp-accent);background:#eff4ff}
+.site-nav-actions{align-items:center}
+.site-menu-toggle{flex:0 0 auto;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--kp-border);border-radius:12px;padding:0;background:#fff;color:var(--kp-ink);transition:background-color .22s,border-color .22s,box-shadow .22s}
+.site-menu-toggle:hover,.site-menu-toggle[aria-expanded="true"]{background:#eff4ff;border-color:#c1d2f3}
+.site-menu-toggle:focus-visible{outline:2px solid var(--kp-accent);outline-offset:3px;box-shadow:none}
+.site-menu-lines{width:22px;height:18px;position:relative;display:block}
+.site-menu-lines>span{position:absolute;left:0;width:22px;height:2px;border-radius:2px;background:currentColor;transition:transform .25s cubic-bezier(.2,.8,.2,1),opacity .18s}
+.site-menu-lines>span:nth-child(1){top:2px}
+.site-menu-lines>span:nth-child(2){top:8px}
+.site-menu-lines>span:nth-child(3){top:14px}
+.site-menu-toggle[aria-expanded="true"] .site-menu-lines>span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.site-menu-toggle[aria-expanded="true"] .site-menu-lines>span:nth-child(2){opacity:0;transform:scaleX(.35)}
+.site-menu-toggle[aria-expanded="true"] .site-menu-lines>span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+@media(max-width:959.98px){
+  .site-navigation .site-brand{flex:1 1 0;max-width:calc(100% - 4.5rem)}
+  .site-navigation .navbar-collapse{border-top:1px solid var(--kp-border);padding-top:.65rem}
+  .site-navigation .collapsing{transition:height .3s cubic-bezier(.2,.8,.2,1)}
+  .site-nav-links{gap:.15rem}
+  .site-nav-actions{padding:.85rem .35rem .25rem;border-top:1px solid var(--kp-border);margin-top:.5rem}
+}
+@media(min-width:960px){
+  .site-navigation,.site-wide{width:calc(100% - 3rem);max-width:1320px}
+  .site-navigation .site-menu-toggle{display:none}
+  .site-navigation .navbar-collapse{display:flex!important;height:auto!important;overflow:visible!important;flex:1 1 100%;align-items:center;justify-content:space-between;gap:1rem}
+  .site-navigation .navbar-nav{flex-direction:row;flex-wrap:wrap;gap:.2rem;min-width:0}
+  .site-nav-actions{flex:0 1 auto;justify-content:flex-end}
+  .site-hero{padding:3rem!important}
+  .site-hero .site-hero-main{flex:0 0 auto;width:58.333333%}
+  .site-hero .site-hero-main:only-child{width:100%}
+  .site-hero .site-hero-aside{flex:0 0 auto;width:41.666667%}
+  .site-marketing-section .site-marketing-half{flex:0 0 auto;width:50%}
+}
+@media(min-width:1200px){
+  .site-navigation .navbar-collapse{flex:1 1 0;justify-content:flex-end}
+  .site-navigation .site-brand{max-width:30%}
+}
+@media(prefers-reduced-motion:reduce){.site-menu-toggle,.site-menu-lines>span,.site-navigation .collapsing,.site-navigation .nav-link{transition:none}}
 .site-home-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem 1.25rem}
 .site-home-copy>h2,.site-home-copy>p,.site-home-copy>ul,.site-home-copy>ol,.site-home-copy>blockquote{grid-column:1/-1;margin-bottom:0}
 .site-home-copy>h2{font-size:clamp(1.25rem,2vw,1.75rem);margin-top:1.5rem}
 .site-home-copy>h2:first-child{margin-top:0}
-.site-home-copy>div{min-width:0;background:#f7f9fc;border:1px solid var(--kp-border);border-radius:14px;padding:1.4rem}
+.site-home-copy>div{min-width:0;background:transparent;border:0;border-top:1px solid var(--kp-border);border-radius:0;padding:1.4rem 0}
 .site-home-copy>div>h3{color:var(--kp-ink);margin:0 0 .65rem;font-size:1.12rem}
 .site-home-copy>div>p:last-child{margin-bottom:0}
 @media(min-width:768px){.site-home-copy{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -237,11 +281,12 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 /* Corporate site shares the existing design tokens and Bootstrap grid. */
 .site-header{box-shadow:var(--kp-shadow)}
 .site-section-kicker{letter-spacing:.11em;color:var(--kp-accent)}
-.site-marketing-section{min-width:0}
+.site-marketing-section{min-width:0;box-shadow:none;border:0;border-bottom:1px solid var(--kp-border);border-radius:0;background:transparent}
+.site-marketing-section:nth-of-type(2n){background:#fff;border:1px solid var(--kp-border);border-radius:var(--kp-radius)}
 .site-marketing-section .display-6{font-size:clamp(1.5rem,3vw,2.5rem);letter-spacing:-.035em}
 .site-section-copy{line-height:1.75;color:var(--kp-muted)}
 .site-section-copy h3{font-size:1.1rem;color:var(--kp-ink);margin-top:1.2rem}
-.site-brand-card{background:var(--kp-bg);min-width:0}
+.site-brand-card{background:#fff;min-width:0;box-shadow:none}
 .site-brand-logo{max-width:100%;width:9rem;height:3rem;object-fit:contain;object-position:left center}
 .site-showcase-image{width:100%;border-radius:var(--kp-radius);border:1px solid var(--kp-border);box-shadow:var(--kp-shadow)}
 .site-price-card:has(.text-primary){border-top-color:var(--kp-violet)}
