@@ -144,8 +144,6 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
      The viewport cap also covers narrow screens where intrinsic sizing expands the panel. */
   [data-order-scroll]{display:block;box-sizing:border-box;width:100%;max-width:min(100%,calc(100vw - 4.25rem));min-width:0;overflow-x:auto;contain:inline-size paint}
   [data-order-scroll]>.order-data-table{width:48rem;min-width:48rem;table-layout:auto}
-  .order-data-table thead th{white-space:nowrap;overflow-wrap:normal;word-break:normal;hyphens:none}
-  .order-data-table td{overflow-wrap:anywhere;word-break:normal}
   .order-history{width:100%;max-width:100%;min-width:0}
   .order-history>.btn{max-width:100%;white-space:normal}
 }
@@ -247,3 +245,11 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 .site-brand-logo{max-width:100%;width:9rem;height:3rem;object-fit:contain;object-position:left center}
 .site-showcase-image{width:100%;border-radius:var(--kp-radius);border:1px solid var(--kp-border);box-shadow:var(--kp-shadow)}
 .site-price-card:has(.text-primary){border-top-color:var(--kp-violet)}
+
+/* Preserve readable catalogue and order records also in compact desktop workspaces. */
+.order-data-table thead th,.catalog-data-table thead th{white-space:nowrap;overflow-wrap:normal;word-break:normal;hyphens:none}
+.order-data-table td,.catalog-data-table td{overflow-wrap:normal;word-break:normal}
+.order-data-table .workspace-status,.order-data-table .btn,.catalog-data-table .btn{white-space:nowrap;overflow-wrap:normal;word-break:normal;max-width:none}
+.catalog-data-table{min-width:38rem;table-layout:auto}
+.catalog-data-table td:nth-last-child(2){white-space:nowrap}
+@media(min-width:992px){[data-order-scroll]>.order-data-table{min-width:54rem;table-layout:auto}}

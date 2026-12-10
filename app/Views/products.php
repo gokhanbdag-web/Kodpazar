@@ -14,7 +14,7 @@
         <div class="col-12"><button class="btn btn-outline-primary">Filtrele</button> <a class="btn btn-link" href="<?=V::e(V::url('products'))?>">Temizle</a></div>
     </form>
     <?php if($write):?><form method="post"><?=V::csrf()?> <?php endif;?>
-    <div class="table-responsive"><table class="table align-middle"><thead><tr><?php if($write):?><th>Seç</th><?php endif;?><th>SKU</th><th>Ürün</th><th>Tür / durum</th><th>Satış fiyatı</th><th></th></tr></thead><tbody>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Ürün tablosu, yatay kaydırılabilir"><table class="table align-middle catalog-data-table"><thead><tr><?php if($write):?><th>Seç</th><?php endif;?><th>SKU</th><th>Ürün</th><th>Tür / durum</th><th>Satış fiyatı</th><th></th></tr></thead><tbody>
     <?php foreach($rows as $r):?><tr><?php if($write):?><td><input type="checkbox" class="form-check-input" name="ids[]" value="<?=V::e($r['id'])?>" aria-label="<?=V::e($r['sku'].' seç')?>"></td><?php endif;?><td><?=V::e($r['sku'])?></td><td><span><?=V::e($r['name'])?></span><div class="small text-secondary"><?=V::e(($r['category']??'').' · '.($r['brand']??''))?></div></td><td><?=V::e((int)$r['variant_count']>1?'Varyasyonlu':'Tek varyasyon')?> · <?=!empty($r['cost_pending'])?'Maliyet onayı bekliyor':($r['active']?'Aktif':'Arşivde')?></td><td><?=V::e($r['price'])?> TL</td><td><a class="btn btn-sm btn-outline-secondary" href="<?=V::e(V::url('product',['id'=>$r['id']]))?>">Düzenle</a></td></tr><?php endforeach;?>
     </tbody></table></div>
     <?php if(!$rows):?><div class="empty-state">Ürün bulunamadı.</div><?php endif;?>

@@ -56,6 +56,13 @@ const errors=[];
   assert.ok(await page.locator('.site-home-copy > div').count()>=10,'Expanded editable homepage');
   for(const key of ['marketplace','shipping','invoice','catalog','operations','security','preview-dashboard','preview-catalog','preview-orders','pricing','faq','cta'])assert.equal(await page.locator('[data-marketing-section="'+key+'"]').count(),1,'Marketing section '+key);
   assert.equal(await page.locator('[data-integration-catalog]').count(),3);
+  for(const key of ['dashboard','catalog','orders']){
+    const response=await guest.request.get(url('site-media','&kind=section&id=preview-'+key));
+    assert.equal(response.status(),200,'Default preview '+key);
+    assert.equal(response.headers()['content-type'],'image/jpeg');
+    assert.ok((await response.body()).length>1000,'Actual default image '+key);
+    assert.equal(await page.locator('[data-marketing-section="preview-'+key+'"] img').count(),1);
+  }
   assert.ok(await page.locator('[data-marketing-brand][data-integration-state="uninstalled"]').count()>0,'Uninstalled brands must not claim active status');
   const encoding=(await page.goto(origin+'/')).headers()['content-type'];
   assert.match(encoding,/charset=utf-8/i);
@@ -253,6 +260,18 @@ const errors=[];
   assert.equal(await op.locator('nav a[href*="site-manage"]').count(),0);
   await post(owner,op,'site-manage',{action:'settings',audience},404);
   await open(op,'site-manage',404);
+  await op.setViewportSize({width:1280,height:800});
+  for(const [route,selector] of [['products','.catalog-data-table'],['orders','.order-data-table']]){
+    await open(op,route);
+    await noOverflow(op);
+    const wrapped=await op.locator(selector+' thead th,'+selector+' .btn,'+selector+' .workspace-status').evaluateAll(nodes=>nodes.filter(node=>{
+      if(!node.getClientRects().length||!node.textContent.trim())return false;
+      const range=document.createRange();range.selectNodeContents(node);
+      const rects=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0);
+      return new Set(rects.map(rect=>Math.round(rect.top))).size>1;
+    }).map(node=>node.textContent.trim()));
+    assert.deepEqual(wrapped,[],'Compact desktop table text: '+route);
+  }
   if(paid&&process.env.KP_SCREEN_CAPTURE==='1'){
     const captureDir='/tmp/kp-screen-audit';
     fs.mkdirSync(captureDir,{recursive:true});
