@@ -185,10 +185,20 @@ foreach(['bootstrap.min.css','app.css','bootstrap.bundle.min.js','app.js','vendo
     check(\KodPazar\Http\View::asset($asset)==='/assets/'.$asset.'?v='.hash_file('sha256',KP_ROOT.'/assets/'.$asset),'content-versioned asset '.$asset);
 }
 check(rejects(fn()=>\KodPazar\Http\View::asset('../app/bootstrap.php')),'asset path traversal denied');
-check(\KodPazar\Http\View::url('dashboard')==='/panel/index.php?r=dashboard','separate panel entry');
-check(\KodPazar\Http\View::url('site-page',['slug'=>'home'])==='/index.php?r=site-page&slug=home','public entry');
+check(\KodPazar\Http\View::url('dashboard')==='/panel/?r=dashboard','separate panel entry');
+check(\KodPazar\Http\View::url('site-page',['slug'=>'home'])==='/page?slug=home','public entry');
 check(\KodPazar\Http\View::url('api/orders')==='/index.php?r=api%2Forders','API URL remains compatible');
 check(str_contains(\KodPazar\Http\MenuPresentation::icon('shield'),'width="18" height="18"'),'SVG intrinsic dimensions without CSS');
+check(\KodPazar\Http\View::url('login')==='/login','clean owner login');
+check(\KodPazar\Http\View::url('personnel-login')==='/personnel/login','clean staff login');
+check(\KodPazar\Http\View::url('plans-public')==='/plans','clean plans URL');
+check(\KodPazar\Http\View::url('site-home')==='/','clean homepage');
+check(\KodPazar\Http\RouteUrl::fromPath('/login')==='login'&&\KodPazar\Http\RouteUrl::fromPath('/personnel/login')==='personnel-login','clean routes map to original access controls');
+check(\KodPazar\Http\RouteUrl::fromPath('/not-a-route')===null,'unknown clean route rejected');
+check(\KodPazar\Http\AdminLoginPath::url(['admin_login_path'=>'/admin/login'])==='/admin','legacy default canonicalizes');
+check(\KodPazar\Http\AdminLoginPath::url(['admin_login_path'=>'/private-admin'])==='/private-admin','custom admin URL preserved');
+check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('/panel')),'panel reserved');
+check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('/plans')),'public path reserved');
 check(\KodPazar\Http\AdminLoginPath::validate('/yonetim/giris/abc/df')==='/yonetim/giris/abc/df','custom nested admin path');
 check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('/api/login')),'reserved admin path denied');
 check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('//foreign.example')),'invalid admin path denied');

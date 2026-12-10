@@ -6,6 +6,9 @@ if (siteToggle && siteNav && window.bootstrap) {
   const desktop = window.matchMedia('(min-width: 960px)');
   siteNav.addEventListener('show.bs.collapse', () => siteToggle.setAttribute('aria-label','Site menüsünü kapat'));
   siteNav.addEventListener('hide.bs.collapse', () => siteToggle.setAttribute('aria-label','Site menüsünü aç'));
+  document.addEventListener('pointerdown', event => {
+    if (!desktop.matches && siteNav.classList.contains('show') && !siteNav.contains(event.target) && !siteToggle.contains(event.target)) collapse.hide();
+  });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !desktop.matches && siteNav.classList.contains('show')) {
       collapse.hide(); siteToggle.focus();

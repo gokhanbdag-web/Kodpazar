@@ -15,7 +15,12 @@ final class Application {
             $maintenance=\KodPazar\Core\Maintenance::enter();
             $config=Config::read();$route=$_GET['r']??'dashboard';$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
             if(!is_string($route)||strlen($route)>200||preg_match('/[\x00-\x1f\x7f]/',$route))throw new HttpError(422,'Geçersiz rota.');
-            if($config)$route=AdminLoginPath::route($config,$route,$_SERVER);
+            if($config){
+                $route=AdminLoginPath::route($config,$route,$_SERVER);
+                if($route==='admin-login'&&in_array($method,['GET','HEAD'],true)&&parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH)!==AdminLoginPath::url($config)){
+                    header('Location: '.AdminLoginPath::url($config),true,302);return;
+                }
+            }
             if($panel&&RouteUrl::isPublic($route))throw new HttpError(404,'Sayfa bulunamadı.');
             if(in_array($route,['webhook','billing-webhook'],true)||str_starts_with($route,'api/')){
                 if(!$config){http_response_code(503);header('Content-Type: application/json');echo '{"error":"Not installed"}';return;}

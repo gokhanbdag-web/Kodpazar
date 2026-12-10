@@ -1,0 +1,5 @@
+# Standard front controller for clean browser routes (Apache / OpenLiteSpeed).
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]
