@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
+const fs=require('node:fs');
+const path=require('node:path');
 const {chromium}=require('playwright');
 const {auditScreens,auditMenu}=require('./screen-audit.cjs');
 const mode=process.argv[2];
@@ -86,6 +88,58 @@ const errors=[];
   assert.equal(await page.locator('[data-marketing-section="marketplace"] script').count(),0);
   await open(ap,'site-manage');await post(admin,ap,'site-manage',{...marketing,action:'section-save'},409);
   await open(ap,'site-manage');await post(admin,ap,'site-manage',{...marketing,action:'section-save',audience:other},409);
+  await open(ap,'site-manage');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKxkAAAAASUVORK5CYII=','base64');
+  const upload=async(fields,buffer=png,mimeType='image/png',expected=303)=>{
+    const response=await admin.request.post(url('site-manage'),{multipart:{...fields,_csrf:await csrf(ap),marketing_image:{name:'fixture.png',mimeType,buffer}},maxRedirects:0});
+    assert.equal(response.status(),expected,'Marketing upload '+fields.action+' '+(await response.text()).slice(0,150));
+  };
+  phase('marketing-state-active');
+  const brand={action:'brand-save',audience,id:'0',revision:'0',category:'marketplace',name:'CI marketing fixture',module_id:'marketing-ci-state',position:'1',visible:'1',remove_image:'0'};
+  await post(admin,ap,'site-manage',{...brand,category:'invoice'},422);
+  await open(ap,'site-manage');
+  await upload(brand,Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),'image/svg+xml',422);
+  await open(ap,'site-manage');await upload(brand);
+  await open(page,'site-home');
+  const brandCard=page.locator('[data-marketing-brand]').filter({hasText:'CI marketing fixture'});
+  const brandId=await brandCard.getAttribute('data-marketing-brand');
+  assert.equal(await brandCard.getAttribute('data-integration-state'),'installed-active');
+  const imageUrl=url('site-media','&kind=brand&id='+brandId);
+  let media=await guest.request.get(imageUrl);assert.equal(media.status(),200);assert.equal(media.headers()['content-type'],'image/png');assert.deepEqual(await media.body(),png);
+  assert.equal((await guest.request.get(url('site-media','&kind=brand&id='+fixture.otherBrandId))).status(),404);
+  for(const [state,expected] of [['inactive','inactive'],['blocked','dependency-blocked'],['uninstalled','uninstalled']]){
+    phase('marketing-state-'+state);await open(page,'site-home');assert.equal(await brandCard.getAttribute('data-integration-state'),expected);
+  }
+  phase('marketing-state-cleanup');
+  await open(ap,'site-manage');
+  const brandForm=ap.locator('[data-marketing-brand-form="'+brandId+'"]');
+  const brandEdit=await readForm(brandForm);delete brandEdit.marketing_image;
+  await post(admin,ap,'site-manage',{...brandEdit,action:'brand-save',visible:'0'});
+  await open(page,'site-home');assert.equal(await brandCard.count(),0);
+  assert.equal((await guest.request.get(imageUrl)).status(),404);
+  await open(ap,'site-manage');await post(admin,ap,'site-manage',{...brandEdit,action:'brand-save'},409);
+  await open(ap,'site-manage');
+  const brandHidden=await readForm(brandForm);delete brandHidden.marketing_image;
+  await post(admin,ap,'site-manage',{...brandHidden,action:'brand-save',visible:'1',remove_image:'1'});
+  await open(page,'site-home');assert.equal(await brandCard.count(),1);assert.equal(await brandCard.locator('img').count(),0);
+  assert.equal((await guest.request.get(imageUrl)).status(),404);
+  await open(ap,'site-manage');const brandDelete=await readForm(brandForm);delete brandDelete.marketing_image;
+  await post(admin,ap,'site-manage',{...brandDelete,action:'brand-delete'});
+  await open(page,'site-home');assert.equal(await brandCard.count(),0);
+  await open(ap,'site-manage');
+  const sectionForm=ap.locator('[data-marketing-section-form="preview-dashboard"]');
+  const sectionEdit=await readForm(sectionForm);delete sectionEdit.marketing_image;
+  await upload({...sectionEdit,action:'section-save'});
+  const sectionImage=url('site-media','&kind=section&id=preview-dashboard');
+  media=await guest.request.get(sectionImage);assert.equal(media.status(),200);assert.deepEqual(await media.body(),png);
+  await open(page,'site-home');assert.equal(await page.locator('[data-marketing-section="preview-dashboard"] img').count(),1);
+  await open(ap,'site-manage');const sectionUploaded=await readForm(sectionForm);delete sectionUploaded.marketing_image;
+  await post(admin,ap,'site-manage',{...sectionUploaded,action:'section-save',visible:'0'});
+  assert.equal((await guest.request.get(sectionImage)).status(),404);
+  await open(page,'site-home');assert.equal(await page.locator('[data-marketing-section="preview-dashboard"]').count(),0);
+  await open(ap,'site-manage');const sectionHidden=await readForm(sectionForm);delete sectionHidden.marketing_image;
+  await post(admin,ap,'site-manage',{...sectionHidden,action:'section-save',visible:'1',remove_image:'1'});
+  assert.equal((await guest.request.get(sectionImage)).status(),404);
   await open(ap,'site-manage');
   const settings=await readForm(ap.locator('[data-site-settings]'));
   const changed={...settings,brand:'Site14 '+audience,tagline:'Site14 tagline',footer_text:'Site14 footer',highlights_title:'Site14 highlights',highlights:'First fixture\nSecond fixture'};
@@ -198,7 +252,21 @@ const errors=[];
   await login(op,paid?'tenant@example.invalid':'free@example.invalid',paid?'BrowserPassword123!':'FreePassword123!');
   assert.equal(await op.locator('nav a[href*="site-manage"]').count(),0);
   await post(owner,op,'site-manage',{action:'settings',audience},404);
-  await open(op,'site-manage',404);await owner.close();
+  await open(op,'site-manage',404);
+  if(paid&&process.env.KP_SCREEN_CAPTURE==='1'){
+    const captureDir='/tmp/kp-screen-audit';
+    fs.mkdirSync(captureDir,{recursive:true});
+    await op.setViewportSize({width:1280,height:800});
+    for(const [key,route] of [['dashboard','dashboard'],['catalog','products'],['orders','orders']]){
+      await open(op,route);
+      const shot=await op.screenshot({type:'jpeg',quality:62,animations:'disabled',path:path.join(captureDir,'marketing-preview-source-'+key+'.jpg')});
+      const encoded=shot.toString('base64');
+      // Temporary fixture-only transport for the three public sample assets; never production data.
+      for(let offset=0;offset<encoded.length;offset+=1024)console.log('KP_PREVIEW:'+key+':'+offset+':'+encoded.slice(offset,offset+1024));
+      console.log('KP_PREVIEW_END:'+key+':'+encoded.length);
+    }
+  }
+  await owner.close();
   if(paid){
     await open(ap,'site-manage');
     const profile=await readForm(ap.locator('[data-site-plan-form="'+fixture.plans.both+'"]'));
@@ -253,6 +321,16 @@ const errors=[];
   await post(admin,ap,'package-mode',{expected:paid?'0':'1',enabled:paid?'1':'0',confirmed:'1'});
   await open(page,'site-page',404,otherLink);
   await open(page,'site-home');assert.match(await page.locator('.site-brand').innerText(),new RegExp('Site14 '+audience));
+  if(process.env.KP_SCREEN_CAPTURE==='1'){
+    const captureDir='/tmp/kp-screen-audit';fs.mkdirSync(captureDir,{recursive:true});
+    for(const width of [360,768,1440]){
+      await page.setViewportSize({width,height:900});await open(page,'site-home');await noOverflow(page);
+      for(const section of await page.locator('[data-marketing-section]').all()){
+        const key=await section.getAttribute('data-marketing-section');
+        await section.screenshot({animations:'disabled',path:path.join(captureDir,'marketing-'+mode+'-'+key+'-'+width+'.png')});
+      }
+    }
+  }
   await auditScreens(page,'guest-'+mode,[{url:url('site-home')},{url:url('site-page','&slug=home')},{url:url('site-page','&slug=session14-help'),status:404},{url:url('login')},{url:url('personnel-login')},{url:url('personnel-activate')},{url:url('password-reset')},...(paid?[{url:url('plans-public')},{url:url('purchase')},{url:url('purchase-activate')}]:[{url:url('register')}]),{url:url('site-manage'),status:404}]);
   await open(ap,'platform');
   assert.equal(await ap.locator('#main-sidebar a[aria-current="page"]').count(),1);
