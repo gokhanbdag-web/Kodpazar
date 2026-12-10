@@ -20,6 +20,11 @@ if(!Mode::saas($config)){
     try{new PublicSite($db,$config);throw new RuntimeException('Personal site service allowed');}catch(HttpError $e){check14($e->status===404,'Personal site service status');}
     echo json_encode(['mode'=>$mode]);exit;
 }
+$siteDefaults=new PublicSite($db,$config);
+check14(str_contains($siteDefaults->page('home')['body'],'İşletmenizin kontrolü tek bir yerde'),'UTF-8 default homepage content');
+check14(str_contains($siteDefaults->settings()['tagline'],'İşletmenizin'),'UTF-8 default tagline');
+$charset=$db->one("SELECT CHARACTER_SET_NAME AS cs FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='public_site_pages' AND COLUMN_NAME='body'");
+check14($charset['cs']==='utf8mb4','Public site text charset');
 $admin=$db->one("SELECT id,email,tenant_id,role FROM account_identities WHERE role='platform_admin' AND active=1 ORDER BY id LIMIT 1");
 check14($admin!==null,'Admin missing');
 $code=bin2hex(random_bytes(10));

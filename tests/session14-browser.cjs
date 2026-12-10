@@ -50,6 +50,17 @@ const errors=[];
     return;
   }
   assert.equal(await page.locator('[data-site-home]').count(),1,'SaaS root must be public');
+  assert.match(await page.locator('[data-site-content]').innerText(),/İşletmenizin kontrolü tek bir yerde/);
+  assert.ok(await page.locator('.site-home-copy > div').count()>=10,'Expanded editable homepage');
+  const encoding=(await page.goto(origin+'/')).headers()['content-type'];
+  assert.match(encoding,/charset=utf-8/i);
+  for(const width of [320,360,768]){
+    await page.setViewportSize({width,height:900});
+    const bounds=await page.evaluate(()=>{const b=document.querySelector('.site-brand').getBoundingClientRect(),t=document.querySelector('.navbar-toggler').getBoundingClientRect();return {left:b.left,right:innerWidth-t.right,gap:t.left-b.right};});
+    assert.ok(bounds.left>=12&&bounds.right>=12&&bounds.gap>=4,'Mobile header gutters: '+JSON.stringify(bounds));
+    await noOverflow(page);
+  }
+  await page.setViewportSize({width:1440,height:900});
   const audience=fixture.audience,other=fixture.other,paid=audience==='paid';
   const otherLink='&slug=other-mode-fixture';
   await open(page,'site-page',404,otherLink);

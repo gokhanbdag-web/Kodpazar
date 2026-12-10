@@ -14,6 +14,7 @@ final class View {
     public static function url(string $route,array $params=[]): string {return '/index.php?'.http_build_query(['r'=>$route]+$params);}
     public static function csrf(): string {return '<input type="hidden" name="_csrf" value="'.self::e(Security::csrf()).'">';}
     public static function render(string $template,array $data=[],array $menu=[],?array $user=null): void {
+        if(!headers_sent())header('Content-Type: text/html; charset=UTF-8');
         self::$fieldIds=[];
         extract($data,EXTR_SKIP);$flash=$_SESSION['flash']??null;unset($_SESSION['flash']);
         ob_start();require KP_ROOT.'/app/Views/'.$template.'.php';$body=ob_get_clean();require KP_ROOT.'/app/Views/layout.php';
