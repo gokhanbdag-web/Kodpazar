@@ -10,7 +10,7 @@
     <p class="text-secondary small">Ödeme tarihi bazında, maliyet ve vergi kaydı bulunan siparişler. İadeler kayıt tarihine göre düşülür. Katkı tutarı muhasebe net kârı değildir.</p>
     <div class="row g-3">
         <?php foreach(['gross'=>'KDV dahil satış','vat'=>'Satış KDV','cost'=>'Ürün maliyeti','commission'=>'Komisyon','shipping'=>'Kargo maliyeti','other'=>'Diğer maliyet','refund'=>'İadeler','return_vat'=>'İade KDV düzeltmesi','recovered_cost'=>'Stoğa dönen maliyet','contribution'=>'Tahmini katkı'] as $key=>$label):?>
-        <div class="col-6 col-xl-3"><div class="border rounded p-3">
+        <div class="col-6 col-xl-3"><div class="workspace-financial-metric border rounded p-3 h-100">
             <div class="text-secondary small"><?=V::e($label)?></div>
             <strong><?=number_format((float)$finance[$key],2,',','.')?> TL</strong>
         </div></div>

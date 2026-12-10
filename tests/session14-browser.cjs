@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
+const fs=require('node:fs');
+const path=require('node:path');
 const {chromium}=require('playwright');
 const {auditScreens,auditMenu}=require('./screen-audit.cjs');
 const mode=process.argv[2];
@@ -36,7 +38,7 @@ const errors=[];
   assert.equal((await page.goto(origin+'/')).status(),200);
   if(mode==='personal'){
     assert.equal(await page.locator('.site-shell').count(),0);
-    for(const route of ['site-home','site-page','site-manage','plans-public','register','purchase'])await open(page,route,404);
+    for(const route of ['site-home','site-page','site-manage','site-media','plans-public','register','purchase'])await open(page,route,404);
     await open(page,'login');
     await post(guest,page,'site-manage',{action:'page-save',audience:'paid'},404);
     await auditScreens(page,'guest-'+mode,[{url:url('login')},{url:url('personnel-login')},{url:url('personnel-activate')},{url:url('password-reset')},{url:url('site-manage'),status:404}]);
@@ -52,6 +54,50 @@ const errors=[];
   assert.equal(await page.locator('[data-site-home]').count(),1,'SaaS root must be public');
   assert.match(await page.locator('[data-site-content]').innerText(),/İşletmenizin kontrolü tek bir yerde/);
   assert.ok(await page.locator('.site-home-copy > div').count()>=10,'Expanded editable homepage');
+  for(const key of ['marketplace','shipping','invoice','catalog','operations','security','preview-dashboard','preview-catalog','preview-orders','pricing','faq','cta'])assert.equal(await page.locator('[data-marketing-section="'+key+'"]').count(),1,'Marketing section '+key);
+  assert.equal(await page.locator('[data-integration-catalog]').count(),3);
+  const seededShipping=page.locator('[data-integration-catalog="shipping"] [data-marketing-brand] img');
+  assert.equal(await seededShipping.count(),10,'Sourced shipping logos');
+  for(const image of await seededShipping.all()){
+    const source=await image.getAttribute('src');
+    const response=await guest.request.get(new URL(source,origin).href);
+    assert.equal(response.status(),200);
+    assert.equal(response.headers()['content-type'],'image/png');
+    assert.ok((await response.body()).length>1000);
+  }
+  for(const [category,count] of [['marketplace',8],['invoice',10]]){
+    const logos=page.locator('[data-integration-catalog="'+category+'"] [data-marketing-brand] img');
+    assert.equal(await logos.count(),count,'Seeded '+category+' artwork');
+    for(const image of await logos.all()){
+      const response=await guest.request.get(new URL(await image.getAttribute('src'),origin).href);
+      assert.equal(response.status(),200);
+      assert.ok(['image/png','image/jpeg','image/webp'].includes(response.headers()['content-type']));
+      assert.ok((await response.body()).length>0);
+    }
+  }
+  const brandDigest=require('node:crypto').createHash;
+  for(const [category,name,expected] of [
+    ['invoice','Nilvera','f99874c79cc8f7b408e72876d07e7bf5ecc772084b95100071440157a0d637b0'],
+    ['invoice','NES e-Dönüşüm','3918b7ab14a8e840499206fa80aac656f4a135760c7b0aa8438befed311db237'],
+    ['invoice','Trendyol e-Faturam','6002a42d202c73127aac41db9cb43b83d8abca9ae8cb9c4283c852c6414ea51d'],
+    ['marketplace','idefix','b77bd91b8a0e2fb4353ef6be46fdb5c930454118807159458e11ed56aa4927f7'],
+    ['invoice','Turkcell e-Şirket','0fb42a92963e46efb3da91b6748f322fbc675dd9dc0fe0c0663f7909727223d6'],
+  ]){
+    const logo=page.locator('[data-integration-catalog="'+category+'"] [data-marketing-brand]').filter({hasText:name}).locator('img');
+    assert.equal(await logo.count(),1,'Exact brand '+name);
+    const response=await guest.request.get(new URL(await logo.getAttribute('src'),origin).href);
+    assert.equal(response.status(),200);
+    assert.equal(response.headers()['content-type'],'image/png');
+    assert.equal(brandDigest('sha256').update(await response.body()).digest('hex'),expected,'Seed artwork integrity '+name);
+  }
+  for(const key of ['dashboard','catalog','orders']){
+    const response=await guest.request.get(url('site-media','&kind=section&id=preview-'+key));
+    assert.equal(response.status(),200,'Default preview '+key);
+    assert.equal(response.headers()['content-type'],'image/jpeg');
+    assert.ok((await response.body()).length>1000,'Actual default image '+key);
+    assert.equal(await page.locator('[data-marketing-section="preview-'+key+'"] img').count(),1);
+  }
+  assert.ok(await page.locator('[data-marketing-brand][data-integration-state="uninstalled"]').count()>0,'Uninstalled brands must not claim active status');
   const encoding=(await page.goto(origin+'/')).headers()['content-type'];
   assert.match(encoding,/charset=utf-8/i);
   for(const width of [320,360,768]){
@@ -59,6 +105,18 @@ const errors=[];
     const bounds=await page.evaluate(()=>{const b=document.querySelector('.site-brand').getBoundingClientRect(),t=document.querySelector('.navbar-toggler').getBoundingClientRect();return {left:b.left,right:innerWidth-t.right,gap:t.left-b.right};});
     assert.ok(bounds.left>=12&&bounds.right>=12&&bounds.gap>=4,'Mobile header gutters: '+JSON.stringify(bounds));
     await noOverflow(page);
+  }
+  if(process.env.KP_SCREEN_CAPTURE==='1'){
+    const captureDir='/tmp/kp-screen-audit';fs.mkdirSync(captureDir,{recursive:true});
+    for(const width of [360,768,1440]){
+      await page.setViewportSize({width,height:900});await open(page,'site-home');await noOverflow(page);
+      for(const section of await page.locator('[data-marketing-section]').all()){
+        await section.scrollIntoViewIfNeeded();
+        for(const image of await section.locator('img').all())await image.evaluate(img=>img.decode());
+        const key=await section.getAttribute('data-marketing-section');
+        await section.screenshot({animations:'disabled',path:path.join(captureDir,'marketing-'+mode+'-'+key+'-'+width+'.png')});
+      }
+    }
   }
   await page.setViewportSize({width:1440,height:900});
   const audience=fixture.audience,other=fixture.other,paid=audience==='paid';
@@ -76,6 +134,66 @@ const errors=[];
   assert.equal(await ap.locator('nav a[href*="site-manage"]').count(),1);
   await open(ap,'site-manage');
   const readForm=async(locator)=>locator.evaluate(form=>Object.fromEntries(new FormData(form)));
+  const marketing=await readForm(ap.locator('[data-marketing-section-form="marketplace"]'));
+  delete marketing.marketing_image;
+  await post(admin,ap,'site-manage',{...marketing,action:'section-save',title:'Session14 marketplace',body:'<p>Editable marketplace section</p><script>window.kpXss=1</script>'});
+  await open(page,'site-home');assert.match(await page.locator('[data-marketing-section="marketplace"]').innerText(),/Editable marketplace section/);
+  assert.equal(await page.locator('[data-marketing-section="marketplace"] script').count(),0);
+  await open(ap,'site-manage');await post(admin,ap,'site-manage',{...marketing,action:'section-save'},409);
+  await open(ap,'site-manage');await post(admin,ap,'site-manage',{...marketing,action:'section-save',audience:other},409);
+  await open(ap,'site-manage');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKxkAAAAASUVORK5CYII=','base64');
+  const upload=async(fields,buffer=png,mimeType='image/png',expected=303)=>{
+    const response=await admin.request.post(url('site-manage'),{multipart:{...fields,_csrf:await csrf(ap),marketing_image:{name:'fixture.png',mimeType,buffer}},maxRedirects:0});
+    assert.equal(response.status(),expected,'Marketing upload '+fields.action+' '+(await response.text()).slice(0,150));
+  };
+  phase('marketing-state-active');
+  const brand={action:'brand-save',audience,id:'0',revision:'0',category:'marketplace',name:'CI marketing fixture',module_id:'marketing-ci-state',position:'1',visible:'1',remove_image:'0'};
+  await post(admin,ap,'site-manage',{...brand,category:'invoice'},422);
+  await open(ap,'site-manage');
+  await upload(brand,Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'),'image/svg+xml',422);
+  await open(ap,'site-manage');await upload(brand);
+  await open(page,'site-home');
+  const brandCard=page.locator('[data-marketing-brand]').filter({hasText:'CI marketing fixture'});
+  const brandId=await brandCard.getAttribute('data-marketing-brand');
+  assert.equal(await brandCard.getAttribute('data-integration-state'),'installed-active');
+  const imageUrl=url('site-media','&kind=brand&id='+brandId);
+  let media=await guest.request.get(imageUrl);assert.equal(media.status(),200);assert.equal(media.headers()['content-type'],'image/png');assert.deepEqual(await media.body(),png);
+  assert.equal((await guest.request.get(url('site-media','&kind=brand&id='+fixture.otherBrandId))).status(),404);
+  for(const [state,expected] of [['inactive','inactive'],['blocked','dependency-blocked'],['uninstalled','uninstalled']]){
+    phase('marketing-state-'+state);await open(page,'site-home');assert.equal(await brandCard.getAttribute('data-integration-state'),expected);
+  }
+  phase('marketing-state-cleanup');
+  await open(ap,'site-manage');
+  const brandForm=ap.locator('[data-marketing-brand-form="'+brandId+'"]');
+  const brandEdit=await readForm(brandForm);delete brandEdit.marketing_image;
+  await post(admin,ap,'site-manage',{...brandEdit,action:'brand-save',visible:'0'});
+  await open(page,'site-home');assert.equal(await brandCard.count(),0);
+  assert.equal((await guest.request.get(imageUrl)).status(),404);
+  await open(ap,'site-manage');await post(admin,ap,'site-manage',{...brandEdit,action:'brand-save'},409);
+  await open(ap,'site-manage');
+  const brandHidden=await readForm(brandForm);delete brandHidden.marketing_image;
+  await post(admin,ap,'site-manage',{...brandHidden,action:'brand-save',visible:'1',remove_image:'1'});
+  await open(page,'site-home');assert.equal(await brandCard.count(),1);assert.equal(await brandCard.locator('img').count(),0);
+  assert.equal((await guest.request.get(imageUrl)).status(),404);
+  await open(ap,'site-manage');const brandDelete=await readForm(brandForm);delete brandDelete.marketing_image;
+  await post(admin,ap,'site-manage',{...brandDelete,action:'brand-delete'});
+  await open(page,'site-home');assert.equal(await brandCard.count(),0);
+  await open(ap,'site-manage');
+  const sectionForm=ap.locator('[data-marketing-section-form="preview-dashboard"]');
+  const sectionEdit=await readForm(sectionForm);delete sectionEdit.marketing_image;
+  await upload({...sectionEdit,action:'section-save'});
+  const sectionImage=url('site-media','&kind=section&id=preview-dashboard');
+  media=await guest.request.get(sectionImage);assert.equal(media.status(),200);assert.deepEqual(await media.body(),png);
+  await open(page,'site-home');assert.equal(await page.locator('[data-marketing-section="preview-dashboard"] img').count(),1);
+  await open(ap,'site-manage');const sectionUploaded=await readForm(sectionForm);delete sectionUploaded.marketing_image;
+  await post(admin,ap,'site-manage',{...sectionUploaded,action:'section-save',visible:'0'});
+  assert.equal((await guest.request.get(sectionImage)).status(),404);
+  await open(page,'site-home');assert.equal(await page.locator('[data-marketing-section="preview-dashboard"]').count(),0);
+  await open(ap,'site-manage');const sectionHidden=await readForm(sectionForm);delete sectionHidden.marketing_image;
+  await post(admin,ap,'site-manage',{...sectionHidden,action:'section-save',visible:'1',remove_image:'1'});
+  assert.equal((await guest.request.get(sectionImage)).status(),404);
+  await open(ap,'site-manage');
   const settings=await readForm(ap.locator('[data-site-settings]'));
   const changed={...settings,brand:'Site14 '+audience,tagline:'Site14 tagline',footer_text:'Site14 footer',highlights_title:'Site14 highlights',highlights:'First fixture\nSecond fixture'};
   if(paid){changed.pricing_title='Site14 pricing';changed.pricing_summary='Site14 current terms';}
@@ -187,7 +305,29 @@ const errors=[];
   await login(op,paid?'tenant@example.invalid':'free@example.invalid',paid?'BrowserPassword123!':'FreePassword123!');
   assert.equal(await op.locator('nav a[href*="site-manage"]').count(),0);
   await post(owner,op,'site-manage',{action:'settings',audience},404);
-  await open(op,'site-manage',404);await owner.close();
+  await open(op,'site-manage',404);
+  await op.setViewportSize({width:1280,height:800});
+  for(const [route,selector] of [['products','.catalog-data-table'],['orders','.order-data-table']]){
+    await open(op,route);
+    await noOverflow(op);
+    const wrapped=await op.locator(selector+' thead th,'+selector+' .btn,'+selector+' .workspace-status').evaluateAll(nodes=>nodes.filter(node=>{
+      if(!node.getClientRects().length||!node.textContent.trim())return false;
+      const range=document.createRange();range.selectNodeContents(node);
+      const rects=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0);
+      return new Set(rects.map(rect=>Math.round(rect.top))).size>1;
+    }).map(node=>node.textContent.trim()));
+    assert.deepEqual(wrapped,[],'Compact desktop table text: '+route);
+  }
+  if(paid&&process.env.KP_SCREEN_CAPTURE==='1'){
+    const captureDir='/tmp/kp-screen-audit';
+    fs.mkdirSync(captureDir,{recursive:true});
+    await op.setViewportSize({width:1280,height:800});
+    for(const [key,route] of [['dashboard','dashboard'],['catalog','products'],['orders','orders']]){
+      await open(op,route);
+      await op.screenshot({type:'jpeg',quality:62,animations:'disabled',path:path.join(captureDir,'marketing-preview-source-'+key+'.jpg')});
+    }
+  }
+  await owner.close();
   if(paid){
     await open(ap,'site-manage');
     const profile=await readForm(ap.locator('[data-site-plan-form="'+fixture.plans.both+'"]'));
@@ -249,6 +389,47 @@ const errors=[];
   if(paid){await open(ap,'plans');const formIds=await ap.locator('input[name=annual_price]').evaluateAll(nodes=>nodes.map(node=>node.id));assert.ok(formIds.length>1);assert.equal(formIds.length,new Set(formIds).size);}
   await auditMenu(ap,'platform-'+mode,[{url:url('session15-not-found'),status:404}]);
   assert.ok(await ap.locator('#main-sidebar nav a').count()>0,'Platform error preserves authorized navigation');
+  const fresh=phase('premium-mfa-fixture');
+  const mctx=await browser.newContext({viewport:{width:360,height:900}});
+  const mp=await mctx.newPage();mp.on('pageerror',e=>errors.push(e.message));
+  const outside=[];
+  mp.on('request',request=>{if(!request.url().startsWith(origin+'/')&&!request.url().startsWith('data:'))outside.push(request.url());});
+  assert.equal((await mp.goto(origin+fresh.adminPath)).status(),200);
+  await mp.locator('input[name=email]').fill(fresh.email);
+  await mp.locator('input[name=password]').fill(fresh.password);
+  await Promise.all([mp.waitForURL('**/index.php?r=profile'),mp.getByRole('button',{name:'Giriş yap',exact:true}).click()]);
+  assert.equal(await mp.locator('#main-sidebar nav a').count(),0,'Mandatory MFA hides privileged navigation');
+  assert.ok(await mp.locator('[data-mfa-onboarding]').isVisible());
+  await Promise.all([mp.waitForNavigation(),mp.getByRole('button',{name:'Kurulumu başlat',exact:true}).click()]);
+  const qr=mp.locator('[data-mfa-image]');
+  await qr.waitFor({state:'visible'});
+  assert.match(await qr.getAttribute('src'),/^data:image\/gif;base64,/);
+  assert.ok(await qr.evaluate(img=>img.complete&&img.naturalWidth>0),'Local QR image loaded');
+  const secret=await mp.locator('[data-mfa-secret]').innerText();
+  assert.match(secret,/^[A-Z2-7]{32}$/);
+  await noOverflow(mp);
+  const crypto=require('node:crypto');
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bits=[...secret].map(c=>alphabet.indexOf(c).toString(2).padStart(5,'0')).join('');
+  const key=Buffer.from(bits.match(/.{8}/g).map(b=>parseInt(b,2)));
+  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const hash=crypto.createHmac('sha1',key).update(counter).digest();
+  const offset=hash[hash.length-1]&15;
+  const code=String((hash.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0');
+  await mp.locator('input[name=current_password]').fill(fresh.password);
+  await mp.locator('input[name=mfa_code]').fill(code);
+  await Promise.all([mp.waitForNavigation(),mp.getByRole('button',{name:'Etkinleştir',exact:true}).click()]);
+  assert.match(await mp.locator('h1').innerText(),/Kurtarma kodları/);
+  assert.equal(await mp.locator('.auth-panel code').count(),10);
+  const recovery=await mp.locator('.auth-panel code').first().innerText();
+  await mp.getByRole('link',{name:'Yeniden giriş yap'}).click();
+  await mp.locator('input[name=email]').fill(fresh.email);
+  await mp.locator('input[name=password]').fill(fresh.password);
+  await mp.locator('input[name=mfa_code]').fill(recovery);
+  await Promise.all([mp.waitForURL('**/index.php?r=dashboard'),mp.getByRole('button',{name:'Giriş yap',exact:true}).click()]);
+  assert.ok(await mp.locator('#main-sidebar nav a').count()>0,'Verified admin menu restored');
+  assert.deepEqual(outside,[],'MFA QR never requests a third-party resource');
+  await mctx.close();
   assert.deepEqual(errors,[]);
   console.log('PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: '+mode);
  }finally{await browser.close();}

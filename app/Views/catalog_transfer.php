@@ -1,5 +1,5 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; ?>
-<section class="panel mb-4">
+<section class="panel mt-4 mb-4" id="catalog-transfer" data-catalog-transfer>
     <div class="d-flex justify-content-between align-items-center gap-2">
         <h2>Toplu ürün aktarımı</h2>
         <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary btn-sm" href="<?=V::e(V::url('products',['export'=>'csv']))?>">Ürün CSV</a><a class="btn btn-outline-primary btn-sm" href="<?=V::e(V::url('products',['export'=>'xlsx']))?>">Ürün Excel</a><a class="btn btn-outline-secondary btn-sm" href="<?=V::e(V::url('products',['export'=>'csv','kind'=>'variants']))?>">Varyasyon CSV</a><a class="btn btn-outline-primary btn-sm" href="<?=V::e(V::url('products',['export'=>'xlsx','kind'=>'variants']))?>">Varyasyon Excel</a><a class="btn btn-outline-primary btn-sm" href="<?=V::e(V::url('products',['export'=>'xlsx','kind'=>'central-variants']))?>">Merkezi varyasyon Excel</a><a class="btn btn-outline-secondary btn-sm" href="<?=V::e(V::url('products',['export'=>'csv','kind'=>'central-variants']))?>">Merkezi varyasyon CSV</a></div>

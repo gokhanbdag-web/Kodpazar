@@ -1,5 +1,6 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; ?>
 <?php $write=Permissions::allows($user,'attributes',true); ?>
+<?=\KodPazar\Http\WorkspacePresentation::intro('box','Katalog yönetimi','Nitelikler ve varyasyonlar','Ürün seçenekleri, nitelik değerleri ve kategori kurallarını yönetin.')?>
 <div class="row g-3">
     <div class="col-lg-5">
         <?php if($write):?><section class="panel mb-3">
@@ -26,7 +27,7 @@
     <div class="col-lg-7"><section class="panel">
         <h2>Nitelikler ve değerler</h2>
         <?php if(!$attributes):?><div class="empty-state">Henüz nitelik yok.</div><?php endif;?>
-        <?php foreach($attributes as $attribute):?><div class="border rounded p-3 mb-3">
+        <?php foreach($attributes as $attribute):?><div class="workspace-record border rounded p-3 mb-3">
             <div class="d-flex align-items-center justify-content-between gap-2"><h3 class="h6 mb-0"><?=V::e($attribute['name'])?></h3><span class="badge text-bg-light"><?=$attribute['variation']?'Varyasyon':'Ürün özelliği'?></span></div>
             <?php if($write):?><form method="post" class="mt-3"><?=V::csrf()?><input type="hidden" name="action" value="rename"><input type="hidden" name="kind" value="attribute"><input type="hidden" name="id" value="<?=V::e($attribute['id'])?>"><?=V::field('name','Nitelik adı','text',$attribute['name'])?><button class="btn btn-outline-secondary btn-sm">Yeniden adlandır</button></form><?php endif;?>
             <div class="d-flex flex-wrap gap-2 my-3"><?php foreach($attribute['values'] as $value):?><span class="border rounded px-2 py-1 d-inline-flex align-items-center gap-2"><?=V::e($value['name'])?>

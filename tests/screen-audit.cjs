@@ -40,6 +40,29 @@ async function auditScreens(page,group,entries){
        headings:document.querySelectorAll('h1').length,
        wrappedTopbarButtons:[...document.querySelectorAll('.topbar .btn')].filter(e=>e.getClientRects().length&&getComputedStyle(e).whiteSpace!=='nowrap').map(e=>e.textContent.trim()),
        crampedTables:[...document.querySelectorAll('.table-responsive > .table')].filter(t=>t.querySelector('tr > :nth-child(4)')&&t.getBoundingClientRect().width>0&&window.innerWidth<=991&&t.getBoundingClientRect().width<590).map(t=>t.querySelector('tr')?.textContent.trim().slice(0,80)),
+       overflowingPlatformMetrics:[...document.querySelectorAll('[data-platform-dashboard] .workspace-financial-metric')].filter(metric=>{
+         if(!metric.getClientRects().length)return false;
+         const panel=metric.closest('.panel');
+         const bounds=metric.getBoundingClientRect();
+         const next=metric.nextElementSibling;
+         return (panel&&bounds.bottom>panel.getBoundingClientRect().bottom+1)||(next&&next.getClientRects().length>0&&bounds.bottom>next.getBoundingClientRect().top+1);
+       }).map(metric=>metric.querySelector('.metric-label')?.textContent.trim()??'metric'),
+       wrappedPlatformStates:window.innerWidth<=991?[...document.querySelectorAll('[data-platform-scroll] [data-platform-state]')].filter(e=>e.getClientRects().length&&getComputedStyle(e).whiteSpace!=='nowrap').map(e=>e.textContent.trim()):[],
+       oversizedOrderScroll:window.innerWidth<=991?[...document.querySelectorAll('[data-order-scroll]')].filter(e=>e.getClientRects().length&&(e.getBoundingClientRect().right>root.clientWidth+1||e.getBoundingClientRect().width>e.parentElement.clientWidth+1)).map(e=>Math.round(e.getBoundingClientRect().width)):[],
+       unreadableOrderHeadings:window.innerWidth<=991?[...document.querySelectorAll('.order-data-table thead th')].filter(th=>{
+         if(!th.getClientRects().length)return false;
+         const style=getComputedStyle(th);
+         const range=document.createRange();range.selectNodeContents(th);
+         const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+         return style.whiteSpace!=='nowrap'||new Set(rects.map(r=>Math.round(r.top))).size>1;
+       }).map(th=>th.textContent.trim()):[],
+       unreadableRecordActions:[...document.querySelectorAll('[data-record-actions] .btn')].filter(button=>{
+         if(!button.getClientRects().length)return false;
+         const bounds=button.getBoundingClientRect();
+         const range=document.createRange();range.selectNodeContents(button);
+         const rects=[...range.getClientRects()].filter(rect=>rect.width>0&&rect.height>0);
+         return new Set(rects.map(rect=>Math.round(rect.top))).size>1||rects.some(rect=>rect.left<bounds.left-1||rect.right>bounds.right+1);
+       }).map(button=>button.textContent.trim()),
        duplicates:[...new Set(ids.filter((id,i)=>ids.indexOf(id)!==i))],
        missingLabels:Array.from(document.querySelectorAll('label[for]')).filter(label=>!label.control).map(label=>label.htmlFor)};
     });
@@ -51,6 +74,11 @@ async function auditScreens(page,group,entries){
     if(result.main!==1||result.headings!==1)problems.push(group+' '+url+' invalid main/h1 structure');
     if(result.wrappedTopbarButtons.length)problems.push(group+' '+url+' topbar buttons can wrap: '+result.wrappedTopbarButtons.join(', '));
     if(result.crampedTables.length)problems.push(group+' '+url+' cramped mobile table: '+result.crampedTables.join(', '));
+    if(result.overflowingPlatformMetrics.length)problems.push(group+' '+url+' '+width+'px platform metric exceeds its panel or overlaps following content: '+result.overflowingPlatformMetrics.join(', '));
+    if(result.wrappedPlatformStates.length)problems.push(group+' '+url+' '+width+'px wrapped platform states: '+result.wrappedPlatformStates.join(', '));
+    if(result.oversizedOrderScroll.length)problems.push(group+' '+url+' '+width+'px oversized order scroll viewport: '+result.oversizedOrderScroll.join(', '));
+    if(result.unreadableOrderHeadings.length)problems.push(group+' '+url+' '+width+'px unreadable order headings: '+result.unreadableOrderHeadings.join(', '));
+    if(result.unreadableRecordActions.length)problems.push(group+' '+url+' '+width+'px unreadable record actions: '+result.unreadableRecordActions.join(', '));
     if(result.duplicates.length||result.missingLabels.length)problems.push(group+' '+url+' invalid ID/label association: '+JSON.stringify([result.duplicates,result.missingLabels]));
     if(dir){
      fs.mkdirSync(dir,{recursive:true});

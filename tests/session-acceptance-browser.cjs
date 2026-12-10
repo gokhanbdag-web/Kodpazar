@@ -32,6 +32,32 @@ const m=setup.modules;
         await page.locator('[name=password]').fill({personal:'ChangedPassword123!',saas:'BrowserPassword123!','saas-free':'FreePassword123!'}[mode]);
         await Promise.all([page.waitForURL(u=>['dashboard','profile'].includes(u.searchParams.get('r'))),page.getByRole('button',{name:'Giriş yap'}).click()]);
         await open('dashboard');
+        const navGroups=page.locator('#main-sidebar nav details.nav-group');
+        assert.ok(await navGroups.count()>0,'Premium menu groups');
+        const firstGroup=navGroups.first();
+        await firstGroup.locator('summary').click();
+        assert.equal(await firstGroup.getAttribute('open'),null,'Accordion closes');
+        await firstGroup.locator('summary').click();
+        assert.notEqual(await firstGroup.getAttribute('open'),null,'Accordion opens');
+        assert.ok(await page.locator('#main-sidebar nav a .kp-icon svg').count()>0,'Local menu icons');
+        assert.ok(await page.locator('[data-workspace-intro]').isVisible(),'Company workspace introduction');
+        await open('products');
+        assert.ok(await page.locator('[data-workspace-list]').isVisible(),'Catalog-first workspace');
+        assert.ok(await page.locator('[data-workspace-list]').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-workspace-create]'))&Node.DOCUMENT_POSITION_FOLLOWING)),'Create form follows catalog');
+        assert.ok(await page.locator('[data-workspace-list]').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-catalog-transfer]'))&Node.DOCUMENT_POSITION_FOLLOWING)),'Catalog precedes transfer');
+        for(const route of ['categories','brands','customers']){
+            await open(route);
+            assert.ok(await page.locator('[data-workspace-intro]').isVisible(),route+' workspace introduction');
+            assert.ok(await page.locator('[data-workspace-list]').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('[data-workspace-create]'))&Node.DOCUMENT_POSITION_FOLLOWING)),route+' list precedes creation');
+        }
+        await open('orders');
+        assert.ok(await page.locator('[data-workspace-list]').isVisible(),'Order workspace');
+        assert.ok(await page.locator('[data-workspace-status]').count()>0,'Order status presentation');
+        for(const route of ['brands','categories']){
+            await open(route);
+            assert.ok(await page.locator('[data-record-actions] .btn').count()>0,'Writable catalog action coverage '+route);
+        }
+        await open('dashboard');
         await auditMenu(page,'owner-'+mode,[{url:url('product','&id='+setup.product)},{url:url('order-detail','&id='+setup.order)},{url:url('session15-not-found'),status:404}]);
         await open('dashboard');
         assert.equal(Number(await page.locator('[data-chart-total=total]').innerText()),phase('dashboard').gross,'actual sales chart matches DB');
@@ -64,6 +90,11 @@ const m=setup.modules;
         await open('order-detail','&id='+setup.order);
         assert.equal(await page.locator('[data-shipment-coverage]').count(),1,'Order coverage shown');
         await open(invoice);
+        for(const [route,type] of [[market,'marketplace'],[invoice,'invoice'],[carrier,'shipping']]){
+            await open(route);
+            assert.ok(await page.locator('[data-integration-overview][data-integration-type="'+type+'"]').isVisible(),'Typed integration workspace: '+type);
+            for(const anchor of ['integration-connections','integration-operations','integration-create'])assert.equal(await page.locator('#'+anchor).count(),1,'Unique integration anchor: '+anchor);
+        }
         await post(invoice,{action:'fulfill',connection_id:String(m['accept-invoice']),order_id:String(setup.order),kind:'e_invoice'});
         let s=drain();assert.equal(s.invoice.status,'completed');assert.equal(s.stock,6);
         await open(invoice,exchange);
@@ -343,6 +374,12 @@ const m=setup.modules;
             assert.match(await staffPage.locator('[data-readonly-product]').innerText(),/Alış fiyatı/);
             const readCsrf=await staffPage.locator('input[name=_csrf]').first().getAttribute('value');
             assert.equal((await staffContext.request.post(productUrl,{form:{_csrf:readCsrf,action:'update',id:String(setup.product),name:'Denied change'},maxRedirects:0})).status(),403);
+            for(const route of ['brands','categories']){
+                assert.equal((await staffPage.goto(url(route))).status(),200);
+                assert.ok(await staffPage.locator('[data-readonly-catalog]').count()>0,'Read-only records '+route);
+                assert.equal(await staffPage.locator('.content form[method=post],.content [data-workspace-create],.content [data-record-actions]').count(),0,'Read-only catalog must not expose mutation controls '+route);
+                assert.equal((await staffContext.request.post(url(route),{form:{_csrf:readCsrf,action:'rename',id:'1',name:'Denied change'},maxRedirects:0})).status(),403,'Server-side catalog denial '+route);
+            }
             await auditMenu(staffPage,'staff-'+mode,[{url:productUrl},{url:url('staff'),status:403}]);
         }finally{await staffContext.close();}
         phase('maintenance-on');

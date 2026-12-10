@@ -1,5 +1,5 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
-<section class="panel mt-4"><h2>Abonelik kuponları</h2>
+<section class="panel mt-4" id="billing-coupons"><h2>Abonelik kuponları</h2>
 <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="coupon-create">
 <div class="row g-2"><div class="col-md-3"><?=V::field('code','Kod')?></div><div class="col-md-3"><?=V::field('percent','İndirim %','number')?></div><div class="col-md-3"><?=V::field('max_uses','Toplam kullanım (boş: sınırsız)','number','',false)?></div><div class="col-md-3"><?=V::field('expiry','Son gün','date','',false)?></div></div>
 <button class="btn btn-primary">Kupon oluştur</button></form>
