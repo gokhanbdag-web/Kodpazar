@@ -1,4 +1,6 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
+<?php if($user['role']==='platform_admin'&&!$mfaEnabled):require __DIR__.'/mfa_onboarding.php';return;endif;?>
+
 <section class="panel">
     <h2>Parola değiştir</h2>
     <form method="post">
