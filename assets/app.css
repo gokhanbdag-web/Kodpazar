@@ -209,3 +209,6 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
   .workspace-metric {padding:.8rem}
 }
 @media print {.workspace-intro{background:#fff;color:#142338;box-shadow:none;border:1px solid #ddd}.workspace-intro h2,.workspace-intro p,.workspace-intro .workspace-kicker{color:#142338}.workspace-intro-actions{display:none}}
+
+.workspace-record {min-width:0;background:#fff;border-color:var(--kp-border)!important}
+.workspace-chart .sales-chart {background:linear-gradient(#f8faff,#fff);border-radius:10px;display:block}

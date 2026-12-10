@@ -80,6 +80,11 @@ const m=setup.modules;
         await open('order-detail','&id='+setup.order);
         assert.equal(await page.locator('[data-shipment-coverage]').count(),1,'Order coverage shown');
         await open(invoice);
+        for(const [route,type] of [[market,'marketplace'],[invoice,'invoice'],[carrier,'shipping']]){
+            await open(route);
+            assert.ok(await page.locator('[data-integration-overview][data-integration-type="'+type+'"]').isVisible(),'Typed integration workspace: '+type);
+            for(const anchor of ['integration-connections','integration-operations','integration-create'])assert.equal(await page.locator('#'+anchor).count(),1,'Unique integration anchor: '+anchor);
+        }
         await post(invoice,{action:'fulfill',connection_id:String(m['accept-invoice']),order_id:String(setup.order),kind:'e_invoice'});
         let s=drain();assert.equal(s.invoice.status,'completed');assert.equal(s.stock,6);
         await open(invoice,exchange);

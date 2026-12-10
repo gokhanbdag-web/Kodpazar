@@ -1,4 +1,6 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Domain\CompanyProfile; ?>
+<?=\KodPazar\Http\WorkspacePresentation::intro('store','Firma ayarları','Firma profili','Ticari kimlik, adres ve iletişim bilgilerini güncelleyin.')?>
+
 <section class="panel">
     <h2>Firma kimliği ve iletişim bilgileri</h2>
     <form method="post">
