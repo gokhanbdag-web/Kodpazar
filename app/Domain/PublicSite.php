@@ -54,12 +54,12 @@ final class PublicSite
         return $targets;
     }
 
-    public function publicData(): array
+    public function publicData(bool $marketing=false): array
     {
-        return $this->db->transaction(fn()=>$this->snapshot());
+        return $this->db->transaction(fn()=>$this->snapshot($marketing));
     }
 
-    private function snapshot(): array
+    private function snapshot(bool $marketing): array
     {
         $settings=$this->settings();
         $targets=$this->targets(true);
@@ -68,6 +68,6 @@ final class PublicSite
             if(!$row['enabled']||!isset($targets[$row['target']]))continue;
             $menu[$row['placement']][]=$row;
         }
-        return ['settings'=>$settings,'menu'=>$menu,'paid'=>$this->audience==='paid','registrationOpen'=>isset($targets['register'])];
+        return ['settings'=>$settings,'menu'=>$menu,'paid'=>$this->audience==='paid','registrationOpen'=>isset($targets['register']),'marketing'=>$marketing?(new PublicSiteMarketing($this->db,$this))->data():[]];
     }
 }

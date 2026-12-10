@@ -36,7 +36,7 @@ const errors=[];
   assert.equal((await page.goto(origin+'/')).status(),200);
   if(mode==='personal'){
     assert.equal(await page.locator('.site-shell').count(),0);
-    for(const route of ['site-home','site-page','site-manage','plans-public','register','purchase'])await open(page,route,404);
+    for(const route of ['site-home','site-page','site-manage','site-media','plans-public','register','purchase'])await open(page,route,404);
     await open(page,'login');
     await post(guest,page,'site-manage',{action:'page-save',audience:'paid'},404);
     await auditScreens(page,'guest-'+mode,[{url:url('login')},{url:url('personnel-login')},{url:url('personnel-activate')},{url:url('password-reset')},{url:url('site-manage'),status:404}]);
@@ -52,6 +52,9 @@ const errors=[];
   assert.equal(await page.locator('[data-site-home]').count(),1,'SaaS root must be public');
   assert.match(await page.locator('[data-site-content]').innerText(),/İşletmenizin kontrolü tek bir yerde/);
   assert.ok(await page.locator('.site-home-copy > div').count()>=10,'Expanded editable homepage');
+  for(const key of ['marketplace','shipping','invoice','catalog','operations','security','preview-dashboard','preview-catalog','preview-orders','pricing','faq','cta'])assert.equal(await page.locator('[data-marketing-section="'+key+'"]').count(),1,'Marketing section '+key);
+  assert.equal(await page.locator('[data-integration-catalog]').count(),3);
+  assert.ok(await page.locator('[data-marketing-brand][data-integration-state="uninstalled"]').count()>0,'Uninstalled brands must not claim active status');
   const encoding=(await page.goto(origin+'/')).headers()['content-type'];
   assert.match(encoding,/charset=utf-8/i);
   for(const width of [320,360,768]){
@@ -76,6 +79,14 @@ const errors=[];
   assert.equal(await ap.locator('nav a[href*="site-manage"]').count(),1);
   await open(ap,'site-manage');
   const readForm=async(locator)=>locator.evaluate(form=>Object.fromEntries(new FormData(form)));
+  const marketing=await readForm(ap.locator('[data-marketing-section-form="marketplace"]'));
+  delete marketing.marketing_image;
+  await post(admin,ap,'site-manage',{...marketing,action:'section-save',title:'Session14 marketplace',body:'<p>Editable marketplace section</p><script>window.kpXss=1</script>'});
+  await open(page,'site-home');assert.match(await page.locator('[data-marketing-section="marketplace"]').innerText(),/Editable marketplace section/);
+  assert.equal(await page.locator('[data-marketing-section="marketplace"] script').count(),0);
+  await open(ap,'site-manage');await post(admin,ap,'site-manage',{...marketing,action:'section-save'},409);
+  await open(ap,'site-manage');await post(admin,ap,'site-manage',{...marketing,action:'section-save',audience:other},409);
+  await open(ap,'site-manage');
   const settings=await readForm(ap.locator('[data-site-settings]'));
   const changed={...settings,brand:'Site14 '+audience,tagline:'Site14 tagline',footer_text:'Site14 footer',highlights_title:'Site14 highlights',highlights:'First fixture\nSecond fixture'};
   if(paid){changed.pricing_title='Site14 pricing';changed.pricing_summary='Site14 current terms';}

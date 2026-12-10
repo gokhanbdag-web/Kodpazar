@@ -28,12 +28,12 @@ final class PublicSiteEditor
         return (int)$input[$key];
     }
 
-    public function save(array $input): void
+    public function save(array $input,array $uploads=[]): void
     {
         $audience=$this->site->audience();
         if(($input['audience']??null)!==$audience)throw new HttpError(409,'Site modu değişti. Sayfayı yenileyin.');
         $action=self::text($input,'action',30);
-        $this->db->transaction(function()use($input,$audience,$action){
+        $this->db->transaction(function()use($input,$uploads,$audience,$action){
             if(!$this->db->one("SELECT id FROM account_identities WHERE id=? AND role='platform_admin' AND tenant_id IS NULL AND active=1 FOR UPDATE",[$this->actor['id']??0]))throw new HttpError(403,'Platform yönetici yetkisi gerekli.');
             // One revision and row lock per audience protect menu and page relationships.
             $this->db->one('SELECT audience FROM public_site_settings WHERE audience=? FOR UPDATE',[$audience]);
@@ -48,6 +48,8 @@ final class PublicSiteEditor
                 $this->page($input,$audience,$action);
             }elseif(in_array($action,['link-save','link-delete'],true)){
                 $this->link($input,$audience,$action);
+            }elseif(in_array($action,['section-save','brand-save','brand-delete'],true)){
+                (new PublicSiteMarketingEditor($this->db,$this->site))->save($input,$uploads,$action);
             }else throw new HttpError(405,'İşlem desteklenmiyor.');
             Audit::record($this->db,$this->actor,'platform.site.'.$action,$audience);
         });

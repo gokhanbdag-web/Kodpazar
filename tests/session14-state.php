@@ -26,7 +26,7 @@ if(($argv[1]??'')==='premium-mfa-fixture'){
 }
 check14(($argv[1]??'')==='setup','Unknown phase');
 $tables=array_map(fn($row)=>array_values($row)[0],$db->all('SHOW TABLES'));
-foreach(['public_site_settings','public_site_pages','public_site_links','public_site_presentation','public_plan_profiles'] as $table)check14(in_array($table,$tables,true)===Mode::saas($config),'Site schema mode isolation: '.$table);
+foreach(['public_site_settings','public_site_pages','public_site_links','public_site_presentation','public_plan_profiles','public_site_sections','public_site_brands'] as $table)check14(in_array($table,$tables,true)===Mode::saas($config),'Site schema mode isolation: '.$table);
 if(!Mode::saas($config)){
     try{new PublicSite($db,$config);throw new RuntimeException('Personal site service allowed');}catch(HttpError $e){check14($e->status===404,'Personal site service status');}
     echo json_encode(['mode'=>$mode]);exit;

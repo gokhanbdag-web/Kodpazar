@@ -30,6 +30,10 @@ final class Application {
             if($route==='saas-finance'){if(!Mode::packages($config))throw new HttpError(404,'Sayfa bulunamadı.');if(!$user||$user['role']!=='platform_admin')throw new HttpError(403,'Platform yönetici yetkisi gerekli.');}
             if($route==='personnel-activate'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');StaffActivationController::handle($db,$post);return;}
             if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}
+            if($route==='site-media'){
+                if(!Mode::saas($config)||$post||!is_string($_GET['kind']??null)||!is_string($_GET['id']??null))throw new HttpError(404,'Görsel bulunamadı.');
+                (new \KodPazar\Domain\PublicSiteMarketing($db,new \KodPazar\Domain\PublicSite($db,$config)))->send($_GET['kind'],$_GET['id']);return;
+            }
             if(in_array($route,['site-home','site-page','site-manage'],true)&&!Mode::saas($config))throw new HttpError(404,'Sayfa bulunamadı.');
             if($route==='site-manage'&&(!$user||$user['role']!=='platform_admin'))throw new HttpError(404,'Sayfa bulunamadı.');
             if(!$user&&!$post&&$route==='dashboard'&&!isset($_GET['r'])&&Mode::saas($config))$route='site-home';

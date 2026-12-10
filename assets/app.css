@@ -235,3 +235,17 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
   [data-platform-scroll]{display:block;box-sizing:border-box;width:100%;max-width:min(100%,calc(100vw - 4.25rem));min-width:0;overflow-x:auto;contain:inline-size paint}
   [data-platform-scroll]>.table{width:48rem;min-width:48rem;table-layout:auto}
 }
+
+/* Corporate site shares the existing design tokens and Bootstrap grid. */
+.site-shell{background:#f5f7fb}
+.site-header{box-shadow:var(--kp-shadow)}
+.site-hero{background:linear-gradient(135deg,var(--kp-navy),var(--kp-blue-deep) 70%,#312e81)}
+.site-section-kicker{letter-spacing:.11em;color:var(--kp-accent)}
+.site-marketing-section{min-width:0}
+.site-marketing-section .display-6{font-size:clamp(1.5rem,3vw,2.5rem);letter-spacing:-.035em}
+.site-section-copy{line-height:1.75;color:var(--kp-muted)}
+.site-section-copy h3{font-size:1.1rem;color:var(--kp-ink);margin-top:1.2rem}
+.site-brand-card{background:var(--kp-bg);min-width:0}
+.site-brand-logo{max-width:100%;width:9rem;height:3rem;object-fit:contain;object-position:left center}
+.site-showcase-image{width:100%;border-radius:var(--kp-radius);border:1px solid var(--kp-border);box-shadow:var(--kp-shadow)}
+.site-price-card:has(.text-primary){border-top-color:var(--kp-violet)}
