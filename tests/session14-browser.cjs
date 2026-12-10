@@ -82,6 +82,17 @@ const errors=[];
   assert.equal((await publicLogin.goto(origin+'/login?r=admin-login')).status(),404);
   assert.equal((await publicLogin.goto(origin+'/invalid-public-route')).status(),404);
   await publicLogin.close();
+  assert.equal(await page.locator('.site-hero-visual img').count(),1,'Hero uses the published dashboard image');
+  const heroImage=page.locator('.site-hero-visual img');
+  assert.match(await heroImage.getAttribute('src'),/id=preview-dashboard/);
+  assert.ok(await heroImage.evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),'Published hero visual loads');
+  const publicDesign=await page.evaluate(()=>({background:getComputedStyle(document.body).backgroundColor,accent:getComputedStyle(document.body).getPropertyValue('--kp-accent').trim(),hero:getComputedStyle(document.querySelector('.site-hero')).backgroundColor}));
+  assert.deepEqual(publicDesign,{background:'rgb(255, 255, 255)',accent:'#17634d',hero:'rgba(0, 0, 0, 0)'},'Public editorial palette');
+  const typography=await page.locator('.site-hero h1').evaluate(el=>{const s=getComputedStyle(el);return {tracking:parseFloat(s.letterSpacing)/parseFloat(s.fontSize),word:parseFloat(s.wordSpacing)};});
+  assert.ok(typography.tracking>-.04&&typography.word>0,'Editorial heading retains readable word spacing');
+  assert.equal(await page.locator('.site-section-integrations').count(),3,'Dedicated integration layouts');
+  assert.equal(await page.locator('.site-section-preview').count(),3,'Dedicated product showcases');
+  assert.equal(await page.locator('.site-section-cta').count(),1,'Dedicated closing CTA');
   assert.ok(await page.locator('.site-home-copy > div').count()>=10,'Expanded editable homepage');
   for(const key of ['marketplace','shipping','invoice','catalog','operations','security','preview-dashboard','preview-catalog','preview-orders','pricing','faq','cta'])assert.equal(await page.locator('[data-marketing-section="'+key+'"]').count(),1,'Marketing section '+key);
   assert.equal(await page.locator('[data-integration-catalog]').count(),3);
@@ -135,6 +146,12 @@ const errors=[];
     assert.ok(bounds.left>=12&&bounds.right>=12&&bounds.gap>=4,'Mobile header gutters: '+JSON.stringify(bounds));
     await noOverflow(page);
   }
+  await page.setViewportSize({width:360,height:900});
+  const heroPrimary=page.locator('.site-hero-actions .btn');
+  if(await heroPrimary.count()){
+    const primaryBounds=await heroPrimary.boundingBox(),secondaryBounds=await page.locator('.site-hero-actions .site-text-action').boundingBox();
+    assert.ok(primaryBounds&&secondaryBounds&&Math.abs((primaryBounds.y+primaryBounds.height/2)-(secondaryBounds.y+secondaryBounds.height/2))<3,'Mobile hero actions share one compact row at 360px');
+  }
   const publicToggle=page.locator('.site-menu-toggle'),publicNav=page.locator('#site-nav');
   await page.setViewportSize({width:360,height:900});
   assert.equal(await publicToggle.isVisible(),true);
@@ -173,6 +190,10 @@ const errors=[];
     const captureDir='/tmp/kp-screen-audit';fs.mkdirSync(captureDir,{recursive:true});
     for(const width of [360,768,1440]){
       await page.setViewportSize({width,height:900});await open(page,'site-home');await noOverflow(page);
+      await page.evaluate(()=>document.fonts.ready);
+      await page.locator('.site-hero-visual img').evaluate(img=>img.decode());
+      await page.screenshot({animations:'disabled',path:path.join(captureDir,'public-home-'+mode+'-'+width+'.png')});
+      await page.locator('[data-site-home]').screenshot({animations:'disabled',path:path.join(captureDir,'public-hero-'+mode+'-'+width+'.png')});
       for(const section of await page.locator('[data-marketing-section]').all()){
         await section.scrollIntoViewIfNeeded();
         for(const image of await section.locator('img').all())await image.evaluate(img=>img.decode());
