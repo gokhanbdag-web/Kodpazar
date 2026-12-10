@@ -56,6 +56,15 @@ const errors=[];
   assert.ok(await page.locator('.site-home-copy > div').count()>=10,'Expanded editable homepage');
   for(const key of ['marketplace','shipping','invoice','catalog','operations','security','preview-dashboard','preview-catalog','preview-orders','pricing','faq','cta'])assert.equal(await page.locator('[data-marketing-section="'+key+'"]').count(),1,'Marketing section '+key);
   assert.equal(await page.locator('[data-integration-catalog]').count(),3);
+  const seededShipping=page.locator('[data-integration-catalog="shipping"] [data-marketing-brand] img');
+  assert.equal(await seededShipping.count(),10,'Sourced shipping logos');
+  for(const image of await seededShipping.all()){
+    const source=await image.getAttribute('src');
+    const response=await guest.request.get(new URL(source,origin).href);
+    assert.equal(response.status(),200);
+    assert.equal(response.headers()['content-type'],'image/png');
+    assert.ok((await response.body()).length>1000);
+  }
   for(const key of ['dashboard','catalog','orders']){
     const response=await guest.request.get(url('site-media','&kind=section&id=preview-'+key));
     assert.equal(response.status(),200,'Default preview '+key);
