@@ -40,6 +40,7 @@ async function auditScreens(page,group,entries){
        headings:document.querySelectorAll('h1').length,
        wrappedTopbarButtons:[...document.querySelectorAll('.topbar .btn')].filter(e=>e.getClientRects().length&&getComputedStyle(e).whiteSpace!=='nowrap').map(e=>e.textContent.trim()),
        crampedTables:[...document.querySelectorAll('.table-responsive > .table')].filter(t=>t.querySelector('tr > :nth-child(4)')&&t.getBoundingClientRect().width>0&&window.innerWidth<=991&&t.getBoundingClientRect().width<590).map(t=>t.querySelector('tr')?.textContent.trim().slice(0,80)),
+       wrappedPlatformStates:window.innerWidth<=991?[...document.querySelectorAll('[data-platform-scroll] [data-platform-state]')].filter(e=>e.getClientRects().length&&getComputedStyle(e).whiteSpace!=='nowrap').map(e=>e.textContent.trim()):[],
        oversizedOrderScroll:window.innerWidth<=991?[...document.querySelectorAll('[data-order-scroll]')].filter(e=>e.getClientRects().length&&(e.getBoundingClientRect().right>root.clientWidth+1||e.getBoundingClientRect().width>e.parentElement.clientWidth+1)).map(e=>Math.round(e.getBoundingClientRect().width)):[],
        unreadableOrderHeadings:window.innerWidth<=991?[...document.querySelectorAll('.order-data-table thead th')].filter(th=>{
          if(!th.getClientRects().length)return false;
@@ -59,6 +60,7 @@ async function auditScreens(page,group,entries){
     if(result.main!==1||result.headings!==1)problems.push(group+' '+url+' invalid main/h1 structure');
     if(result.wrappedTopbarButtons.length)problems.push(group+' '+url+' topbar buttons can wrap: '+result.wrappedTopbarButtons.join(', '));
     if(result.crampedTables.length)problems.push(group+' '+url+' cramped mobile table: '+result.crampedTables.join(', '));
+    if(result.wrappedPlatformStates.length)problems.push(group+' '+url+' '+width+'px wrapped platform states: '+result.wrappedPlatformStates.join(', '));
     if(result.oversizedOrderScroll.length)problems.push(group+' '+url+' '+width+'px oversized order scroll viewport: '+result.oversizedOrderScroll.join(', '));
     if(result.unreadableOrderHeadings.length)problems.push(group+' '+url+' '+width+'px unreadable order headings: '+result.unreadableOrderHeadings.join(', '));
     if(result.duplicates.length||result.missingLabels.length)problems.push(group+' '+url+' invalid ID/label association: '+JSON.stringify([result.duplicates,result.missingLabels]));

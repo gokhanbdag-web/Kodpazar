@@ -19,7 +19,7 @@ final class PlatformPresentation
         return '<div class="workspace-financial-metric border rounded p-3 h-100"><div class="metric-top"><span class="metric-label">'.View::e($label).'</span><span class="metric-icon">'.MenuPresentation::icon($icon).'</span></div><strong class="d-block mt-2">'.View::e($value).'</strong></div>';
     }
 
-    public static function status(string $code,string $label): string
+    public static function status(string $code,?string $label=null): string
     {
         $tone=match($code){
             'active','approved','confirmed','paid','activated','open'=>'positive',
@@ -27,6 +27,7 @@ final class PlatformPresentation
             'pending','trial','paid_unactivated'=>'pending',
             default=>'neutral',
         };
+        $label=$label??(['active'=>'Aktif','approved'=>'Onaylandı','confirmed'=>'Onaylandı','paid'=>'Ödendi','activated'=>'Etkinleştirildi','open'=>'Açık','closed'=>'Kapalı','cancelled'=>'İptal','rejected'=>'Reddedildi','failed'=>'Başarısız','expired'=>'Süresi doldu','suspended'=>'Askıda','pending'=>'Bekliyor','trial'=>'Deneme','paid_unactivated'=>'Aktivasyon bekliyor'][$code]??$code);
         return '<span class="workspace-status workspace-status--'.$tone.'" data-platform-state="'.View::e($code).'">'.View::e($label).'</span>';
     }
 
