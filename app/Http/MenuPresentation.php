@@ -18,6 +18,7 @@ final class MenuPresentation
         'plug'=>'<path d="M8 3v6m8-6v6M6 9h12v2a6 6 0 0 1-6 6v4"/>',
         'chevron'=>'<path d="m9 6 6 6-6 6"/>',
         'bell'=>'<path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zm5 3h4"/>',
+        'external'=>'<path d="M13 5h6v6m0-6-9 9 M19 13v6H5V5h6"/>',
         'menu'=>'<path d="M4 6h16M4 12h16M4 18h16"/>',
         'shield'=>'<path d="m12 3 8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z M9 12l2 2 4-4"/>',
         'list'=>'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
@@ -26,7 +27,7 @@ final class MenuPresentation
 
     public static function icon(string $name): string
     {
-        return '<span class="kp-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">'.(self::ICONS[$name]??self::ICONS['list']).'</svg></span>';
+        return '<span class="kp-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">'.(self::ICONS[$name]??self::ICONS['list']).'</svg></span>';
     }
 
     /** Regroup only existing authorized platform links; never introduce routes here. */

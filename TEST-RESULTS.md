@@ -1,3 +1,8 @@
+## Canlı arayüz düzeltmesi — asset sürümleme ve panel giriş noktası
+
+- CSS/JS içerik özeti, SVG intrinsic boyutları, panel URL ayrımı, SaaS site ziyaret bağlantısı ve oturum açıkken yalnız yayınlanmış ön yüz için birim/tarayıcı regresyonları eklendi.
+- CI doğrulaması bu commit için bekleniyor. Önceki Premium UI 36/36 sonucu yeni değişiklikler için kabul sayılmaz. Canlı dağıtım henüz yapılmadı.
+
 ## Core genişletme turu — 7 Aralık 2026
 
 | Commit | CI | Doğrulama |

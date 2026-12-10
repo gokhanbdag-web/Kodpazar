@@ -181,6 +181,14 @@ check(\KodPazar\Core\Permissions::invoice(['role'=>'staff','permissions'=>['retu
 check(!\KodPazar\Modules\WarehouseActionScope::allows(['resource_scope'=>'warehouse'],['mode'=>'store','ids'=>[1]]),'warehouse action requires warehouse scope');
 
 check(!\KodPazar\Core\Permissions::allows(['role'=>'staff'],'orders',true),'unassigned staff has no operational grants');
+foreach(['bootstrap.min.css','app.css','bootstrap.bundle.min.js','app.js','vendor/qrcode-generator.js','mfa-qr.js'] as $asset){
+    check(\KodPazar\Http\View::asset($asset)==='/assets/'.$asset.'?v='.hash_file('sha256',KP_ROOT.'/assets/'.$asset),'content-versioned asset '.$asset);
+}
+check(rejects(fn()=>\KodPazar\Http\View::asset('../app/bootstrap.php')),'asset path traversal denied');
+check(\KodPazar\Http\View::url('dashboard')==='/panel/index.php?r=dashboard','separate panel entry');
+check(\KodPazar\Http\View::url('site-page',['slug'=>'home'])==='/index.php?r=site-page&slug=home','public entry');
+check(\KodPazar\Http\View::url('api/orders')==='/index.php?r=api%2Forders','API URL remains compatible');
+check(str_contains(\KodPazar\Http\MenuPresentation::icon('shield'),'width="18" height="18"'),'SVG intrinsic dimensions without CSS');
 check(\KodPazar\Http\AdminLoginPath::validate('/yonetim/giris/abc/df')==='/yonetim/giris/abc/df','custom nested admin path');
 check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('/api/login')),'reserved admin path denied');
 check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('//foreign.example')),'invalid admin path denied');

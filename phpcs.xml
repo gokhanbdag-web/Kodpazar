@@ -4,6 +4,7 @@
     <file>app</file>
     <file>bin</file>
     <file>index.php</file>
+    <file>panel/index.php</file>
     <arg name="extensions" value="php"/>
     <rule ref="Generic.Files.ByteOrderMark"/>
     <!-- PHP 8 supports <?= independently of short_open_tag; retain the actual short-tag prohibition. -->

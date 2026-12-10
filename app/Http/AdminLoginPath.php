@@ -32,7 +32,7 @@ final class AdminLoginPath
             if(isset($_GET['r']))throw new HttpError(404,'Sayfa bulunamadı.');
             return 'admin-login';
         }
-        if($route==='admin-login'||!in_array($path,['/','/index.php'],true))throw new HttpError(404,'Sayfa bulunamadı.');
+        if($route==='admin-login'||!in_array($path,['/','/index.php','/panel/','/panel/index.php'],true))throw new HttpError(404,'Sayfa bulunamadı.');
         return $route;
     }
 }
