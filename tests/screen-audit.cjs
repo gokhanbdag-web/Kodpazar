@@ -32,6 +32,8 @@ async function auditScreens(page,group,entries){
      const root=document.documentElement;
      const ids=Array.from(document.querySelectorAll('[id]'),e=>e.id);
      return {width:root.clientWidth,scrollWidth:root.scrollWidth,
+       overflowingElements:root.scrollWidth>root.clientWidth+1?[...document.querySelectorAll('main *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>root.clientWidth+1&&!e.closest('.table-responsive');}).slice(0,12).map(e=>({tag:e.tagName,classes:e.getAttribute('class'),right:Math.round(e.getBoundingClientRect().right)})):[],
+       tableScrollFailures:[...document.querySelectorAll('.table-responsive')].filter(e=>{const table=e.querySelector(':scope > .table');if(!table||!e.clientWidth||table.getBoundingClientRect().width<=e.clientWidth+1)return false;const start=e.scrollLeft;e.scrollLeft=e.scrollWidth;const moved=e.scrollLeft>0;e.scrollLeft=start;return !moved;}).map(e=>e.querySelector('tr')?.textContent.trim().slice(0,80)),
        main:document.querySelectorAll('main').length,
        headings:document.querySelectorAll('h1').length,
        wrappedTopbarButtons:[...document.querySelectorAll('.topbar .btn')].filter(e=>e.getClientRects().length&&getComputedStyle(e).whiteSpace!=='nowrap').map(e=>e.textContent.trim()),
@@ -40,7 +42,8 @@ async function auditScreens(page,group,entries){
        missingLabels:Array.from(document.querySelectorAll('label[for]')).filter(label=>!label.control).map(label=>label.htmlFor)};
     });
     report.push({url,label,status,viewport:width,...result});
-    if(result.scrollWidth>result.width+1)problems.push(group+' '+url+' '+width+'px overflow '+result.scrollWidth);
+    if(result.scrollWidth>result.width+1)problems.push(group+' '+url+' '+width+'px overflow '+result.scrollWidth+' '+JSON.stringify(result.overflowingElements));
+    if(result.tableScrollFailures.length)problems.push(group+' '+url+' unscrollable wide table: '+result.tableScrollFailures.join(', '));
     if(result.main!==1||result.headings!==1)problems.push(group+' '+url+' invalid main/h1 structure');
     if(result.wrappedTopbarButtons.length)problems.push(group+' '+url+' topbar buttons can wrap: '+result.wrappedTopbarButtons.join(', '));
     if(result.crampedTables.length)problems.push(group+' '+url+' cramped mobile table: '+result.crampedTables.join(', '));

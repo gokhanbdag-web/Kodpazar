@@ -39,6 +39,7 @@
 
 /* Preserve readable operational tables inside their own scroll area, not the page. */
 @media(max-width:991px){
+  .table-responsive{position:relative;width:100%;min-width:0;max-width:100%;contain:inline-size paint;overflow-x:auto}
   .table-responsive>.table:has(tr> :nth-child(4)){min-width:38rem}
   .table-responsive>.table th{white-space:nowrap}
 }
