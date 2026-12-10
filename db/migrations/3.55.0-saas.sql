@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS public_site_settings (
     tagline VARCHAR(180) NOT NULL,
     footer_text VARCHAR(500) NOT NULL,
     revision BIGINT UNSIGNED NOT NULL DEFAULT 1
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS public_site_pages (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     audience ENUM('free','paid') NOT NULL,
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS public_site_pages (
     revision BIGINT UNSIGNED NOT NULL DEFAULT 1,
     UNIQUE(audience,slug),
     FOREIGN KEY(audience) REFERENCES public_site_settings(audience)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS public_site_links (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     audience ENUM('free','paid') NOT NULL,
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS public_site_links (
     INDEX(audience,placement,position,id),
     UNIQUE(audience,placement,target),
     FOREIGN KEY(audience) REFERENCES public_site_settings(audience)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 INSERT IGNORE INTO public_site_settings(audience,brand,tagline,footer_text) VALUES
 ('free','KodPazar','İşletmenizin operasyon merkezi','Ücretsiz üyelik, e-posta doğrulaması ve yönetici onayı ile başlar.'),
 ('paid','KodPazar','İşletmenizin operasyon merkezi','Paketinizi seçin ve doğrulanmış ödeme sonrasında hesabınızı etkinleştirin.');

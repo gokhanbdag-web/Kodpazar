@@ -8,4 +8,4 @@
 </div><?php if($highlights):?><div class="col-lg-5"><div class="site-hero-card p-4 rounded-4"><p class="fw-semibold mb-3"><?=V::e($site['settings']['highlights_title'])?></p><div class="d-grid gap-2"><?php foreach($highlights as $label):?><div class="site-hero-item rounded-3 p-3"><?=V::e($label)?></div><?php endforeach;?></div></div></div><?php endif;?></div>
 </section>
 <?php else:?><header class="mb-4" data-site-page><p class="eyebrow"><?=V::e($site['settings']['brand'])?></p><h1 class="display-5 fw-bold"><?=V::e($page['title'])?></h1><p class="lead text-secondary"><?=V::e($page['summary'])?></p></header><?php endif;?>
-<article class="panel site-copy p-4 p-lg-5" data-site-content><?=$page['body']?></article>
+<article class="panel site-copy p-4 p-lg-5<?=$home?' site-home-copy':''?>" data-site-content><?=$page['body']?></article>

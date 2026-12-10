@@ -8,7 +8,7 @@
 </head><body class="site-shell">
 <a class="visually-hidden-focusable btn btn-light" href="#site-main">İçeriğe geç</a>
 <header class="site-header">
-<nav class="navbar navbar-expand-lg container py-3" aria-label="Site menüsü">
+<nav class="navbar navbar-expand-lg container px-3 py-3" aria-label="Site menüsü">
 <a class="brand site-brand" href="<?=V::e(V::url('site-home'))?>"><span class="brand-mark"><?=V::e(mb_strtoupper(mb_substr($brand,0,1)))?></span><span><?=V::e($brand)?><small><?=V::e($site['settings']['tagline'])?></small></span></a>
 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#site-nav" aria-controls="site-nav" aria-expanded="false" aria-label="Site menüsünü aç"><span class="navbar-toggler-icon"></span></button>
 <div class="collapse navbar-collapse" id="site-nav">

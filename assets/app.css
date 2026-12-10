@@ -43,3 +43,26 @@
   .table-responsive>.table:has(tr> :nth-child(4)){min-width:38rem}
   .table-responsive>.table th{white-space:nowrap}
 }
+
+/* Public navigation and editable marketing sections use the shared Bootstrap grid. */
+.site-header .navbar{gap:.65rem;min-width:0}
+.site-header .site-brand{flex:0 1 auto;gap:.65rem}
+.site-header .site-brand>span:last-child{min-width:0;overflow-wrap:anywhere}
+.site-header .navbar-toggler{flex:0 0 auto}
+@media(max-width:991px){.site-header .site-brand{flex:1 1 0;max-width:calc(100% - 4.5rem)}.site-header .navbar-collapse{min-width:0;flex-basis:100%}}
+.site-home-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem 1.25rem}
+.site-home-copy>h2,.site-home-copy>p,.site-home-copy>ul,.site-home-copy>ol,.site-home-copy>blockquote{grid-column:1/-1;margin-bottom:0}
+.site-home-copy>h2{font-size:clamp(1.25rem,2vw,1.75rem);margin-top:1.5rem}
+.site-home-copy>h2:first-child{margin-top:0}
+.site-home-copy>div{min-width:0;background:#f7f9fc;border:1px solid var(--kp-border);border-radius:14px;padding:1.4rem}
+.site-home-copy>div>h3{color:var(--kp-ink);margin:0 0 .65rem;font-size:1.12rem}
+.site-home-copy>div>p:last-child{margin-bottom:0}
+@media(min-width:768px){.site-home-copy{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Order entry and list: keep controls readable without moving the page horizontally. */
+.order-entry .order-lines{background:#f7f9fc;border:1px solid var(--kp-border);border-radius:12px;padding:.75rem 1rem}
+.order-lines>[data-order-line]{margin-inline:0}
+.order-lines>[data-order-line]:last-child{border-bottom:0!important}
+.order-section>summary{font-weight:650;cursor:pointer}
+.order-section[open]>summary{margin-bottom:1rem}
+.order-history .table td{padding-block:.65rem;vertical-align:middle}
+.order-history .table tbody tr:hover{--bs-table-bg:#f7f9fc}

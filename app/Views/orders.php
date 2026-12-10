@@ -1,17 +1,17 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; ?>
 <?php if(Permissions::allows($user,'orders',true)&&$variants&&$warehouses):?>
-<section class="panel mb-4">
-    <h2>Yeni sipariş</h2>
+<section class="panel order-entry mb-4">
+    <div class="mb-3"><p class="eyebrow">Sipariş işlemleri</p><h2 class="mb-1">Yeni sipariş</h2><p class="text-secondary mb-0">Ürün kalemlerini, ödeme durumunu ve teslimat bilgilerini kaydedin.</p></div>
     <form method="post" data-order-form>
         <?=V::csrf()?><input type="hidden" name="action" value="create">
         <div class="row g-3">
             <div class="col-md-6"><?=V::field('external_id','Sipariş numarası')?></div>
             <div class="col-md-6"><?=V::options('status','Ödeme durumu',[['id'=>'pending','name'=>'Bekliyor / stok rezerve et'],['id'=>'paid','name'=>'Ödendi / stok düş']])?></div><div class="col-md-6"><?=V::field('reservation_minutes','Rezervasyon süresi (dakika, isteğe bağlı)','number','',false)?><p class="small text-secondary">Yalnız bekleyen siparişler, 5–10080 dakika. Süre dolduğunda çalışan worker yerel siparişi iptal eder. Boş bırakılırsa süresiz.</p></div>
         </div>
-        <div data-order-lines><?php $lineIndex=0;require __DIR__.'/order_line.php';?></div>
+        <h3 class="h6 mt-3 mb-2">Sipariş kalemleri</h3><div class="order-lines" data-order-lines><?php $lineIndex=0;require __DIR__.'/order_line.php';?></div>
         <template data-line-template><?php $lineIndex='__INDEX__';require __DIR__.'/order_line.php';?></template>
         <button type="button" class="btn btn-outline-primary btn-sm my-3" data-add-line>Kalem ekle</button>
-        <details class="border rounded p-3 mb-3" open>
+        <details class="order-section border rounded p-3 mb-3" open>
             <summary>Müşteri ve fatura bilgileri</summary>
             <?php if($customerOptions):?><div class="mt-3"><?=V::options('customer_address_id','Kayıtlı müşteri / adres',$customerOptions,null,true)?><p class="small text-secondary">Seçildiğinde defterdeki müşteri ve adres bilgileri aşağıdaki elle girilen bilgilerin yerine kullanılır.</p></div><?php endif;?>
             <div class="row g-2 mt-2">
@@ -20,7 +20,7 @@
                 <?php endforeach;?>
             </div>
         </details>
-        <details class="border rounded p-3 mb-3">
+        <details class="order-section border rounded p-3 mb-3">
             <summary>Gönderi ve maliyet bilgileri</summary>
             <div class="row g-2 mt-2">
                 <?php foreach(['shipping_address'=>'Teslimat adresi','shipping_city'=>'İl','shipping_district'=>'İlçe','shipping_postcode'=>'Posta kodu','shipping_country'=>'Ülke kodu','shipping_desi'=>'Desi','shipping_weight'=>'Ağırlık (kg)','discount'=>'Sipariş indirimi (KDV dahil TL)','commission'=>'Komisyon (TL)','shipping_cost'=>'Kargo maliyeti (TL)','other_cost'=>'Diğer maliyet (TL)'] as $key=>$label):if(in_array($key,['commission','shipping_cost','other_cost'],true)&&!Permissions::cost($user))continue;?>
@@ -32,8 +32,8 @@
     </form>
 </section>
 <?php endif;?>
-<section class="panel">
-    <h2>Sipariş geçmişi</h2>
+<section class="panel order-history">
+    <div class="mb-3"><p class="eyebrow">Operasyon</p><h2 class="mb-1">Sipariş geçmişi</h2><p class="text-secondary mb-0">Siparişleri filtreleyin, durumlarını izleyin ve ayrıntılarına ulaşın.</p></div>
     <?php if($bulkResult):?><div class="border rounded p-3 mb-3"><strong><?=V::e($bulkResult['updated'])?> sipariş hedef durumda.</strong><?php foreach($bulkResult['errors'] as $error):?><div class="small text-danger"><?=V::e('Sipariş #'.$error['order'].': '.$error['message'])?></div><?php endforeach;?></div><?php endif;?>
     <form method="get" class="row g-2 align-items-end mb-3"><input type="hidden" name="r" value="orders"><div class="col-md-4"><?=V::field('q','Numara veya müşteri','text',$_GET['q']??'',false)?></div><div class="col-md-3"><?=V::options('status','Ödeme',[['id'=>'pending','name'=>'Bekliyor'],['id'=>'paid','name'=>'Ödendi'],['id'=>'cancelled','name'=>'İptal']],$_GET['status']??null,true)?></div><div class="col-md-3"><?=V::options('stage','Operasyon',array_map(fn($k,$v)=>['id'=>$k,'name'=>$v],array_keys(\KodPazar\Domain\OrderOperations::STAGES),array_values(\KodPazar\Domain\OrderOperations::STAGES)),$_GET['stage']??null,true)?></div><div class="col-md-2 mb-3"><button class="btn btn-outline-primary">Filtrele</button></div></form>
     <a class="btn btn-outline-secondary btn-sm mb-3" href="<?=V::e(V::url('orders',['export'=>'xlsx','q'=>$_GET['q']??'','status'=>$_GET['status']??'','stage'=>$_GET['stage']??'','before'=>$_GET['before']??'']))?>Bu sayfayı Excel indir</a>
