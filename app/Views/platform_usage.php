@@ -1,5 +1,5 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Domain\SaasMetrics; ?>
-<section class="panel">
+<section class="panel workspace-list">
     <h2>Firma bazlı paket kullanımı</h2>
     <p class="small text-secondary">50 firma / sayfa. Mevcut kayıtlar gösterilir; limit azaltıldığında kayıtlar silinmez. Tanımsız paket, sınırsız paket anlamına gelmez.</p>
     <div class="table-responsive"><table class="table" data-saas-usage><thead><tr><th>Firma</th><th>Paket / durum</th><?php foreach(SaasMetrics::LABELS as $label):?><th><?=V::e($label)?></th><?php endforeach;?></tr></thead><tbody>

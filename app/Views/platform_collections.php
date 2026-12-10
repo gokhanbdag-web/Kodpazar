@@ -1,5 +1,5 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Domain\SaasMetrics; ?>
-<section class="panel mb-4">
+<section class="panel mb-4 workspace-chart">
     <h2>Onaylı abonelik tahsilatları</h2>
     <p class="small text-secondary">Son 12 takvim ayı; doğrulanmış ödeme tarihine göre (aktivasyon bekleyen ödemeler dahil). Sipariş cirosu değildir. İçinde bulunulan ay henüz tamamlanmamıştır.</p>
     <?php $max=max(1,...array_map(static fn($r)=>(float)$r['amount'],$collections));?>
