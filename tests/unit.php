@@ -1,0 +1,202 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
+require dirname(__DIR__).'/app/bootstrap.php';
+use KodPazar\Core\{Mode,Security};use KodPazar\Http\{Navigation,View};use KodPazar\Modules\Manifest;use KodPazar\Domain\Catalog;
+$count=0;
+function check(bool $condition,string $message): void {global $count;if(!$condition)throw new RuntimeException($message);$count++;echo "PASS $message\n";}
+function rejects(callable $call): bool {try{$call();return false;}catch(Throwable $e){return true;}}
+$owner=['role'=>'owner','tenant_id'=>1,'email'=>'test@example.invalid'];$platform=['role'=>'platform_admin','tenant_id'=>null];
+check(Mode::validate('personal')==='personal','personal mode');check(Mode::validate('saas')==='saas','SaaS mode');check(rejects(fn()=>Mode::validate('other')),'invalid mode rejected');
+$personal=Navigation::build($owner,false);$serialized=json_encode($personal);check(!str_contains($serialized,'subscription')&&!str_contains($serialized,'plans')&&!str_contains($serialized,'platform'),'personal navigation excludes SaaS');
+check(isset($personal['Yönetim']['packages']),'personal owner can install');check(Navigation::build($platform,false)===[],'platform navigation unavailable in personal mode');
+$tenant=Navigation::build($owner,true);check(!isset($tenant['Yönetim']['packages'])&&isset($tenant['Hesabım']['subscription']),'SaaS tenant cannot install code');check(isset(Navigation::build($platform,true)['Platform']['packages']),'platform admin can install');
+$module=['id'=>'fixture-module','name'=>'Test Fixture','type'=>'marketplace'];$with=Navigation::build($owner,false,[$module]);check(isset($with['Pazaryerleri']['integration:fixture-module']),'new module contributes navigation');check(!isset($personal['Pazaryerleri']),'empty module category absent');check(!isset(Navigation::build(['role'=>'staff'],false,[$module])['Pazaryerleri']),'staff cannot see owner integration settings');
+$key=base64_encode(random_bytes(32));$cipher=Security::encrypt('secret-token',$key);check(Security::decrypt($cipher,$key)==='secret-token'&&$cipher!=='secret-token','secret encryption round trip');check(rejects(fn()=>Security::decrypt($cipher,base64_encode(random_bytes(32)))),'wrong key rejected');
+$manifest=['id'=>'fixture-module','name'=>'Test Fixture','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product'],'fields'=>['token'=>['label'=>'API key']]];
+check(Manifest::validate($manifest)['id']==='fixture-module','valid manifest');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['id'=>'../escape']))),'unsafe module id rejected');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['core_min'=>'99.0.0']))),'incompatible module rejected');check(rejects(fn()=>Manifest::validate(array_replace($manifest,['entrypoint'=>'../adapter.php']))),'unsafe entrypoint rejected');
+foreach(['../escape','/absolute','a/../../b','a\\b','C:/bad',"a\0b"] as $path)check(!Manifest::safePath($path),'unsafe archive path rejected '.json_encode($path));
+check(Manifest::safePath('src/Adapter.php'),'safe archive path');
+$invoicePagination=array_replace($manifest,['type'=>'invoice','capabilities'=>['import_documents'],'auto_pagination'=>['import_documents']]);
+check(Manifest::validate($invoicePagination)['auto_pagination']===['import_documents'],'invoice pagination supported');
+check(rejects(fn()=>Manifest::validate(array_replace($invoicePagination,['type'=>'marketplace']))),'cross-type pagination denied');
+check(rejects(fn()=>\KodPazar\Modules\ImportPagination::cursor("bad\ncursor")),'control characters in cursor denied');check(Catalog::money('1250.25')==='1250.25','decimal money accepted');check(rejects(fn()=>Catalog::money('-1'))&&rejects(fn()=>Catalog::money('1.234')),'invalid money rejected');check(View::e('<script>')==='&lt;script&gt;','HTML escaping');
+check(\KodPazar\Domain\ChannelPricing::calculate('100','0','20','10','20')==='176.48','channel pricing rounds upward');
+check(rejects(fn()=>\KodPazar\Domain\ChannelPricing::calculate('100','0','20','80','30')),'impossible channel margin rejected');
+check(\KodPazar\Core\Totp::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',1)==='287082','RFC TOTP vector');
+check(\KodPazar\Core\Totp::match('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ','287082',59,1)===null,'TOTP replay denied');
+$_SESSION=[];ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[],'days'=>30,'route'=>'dashboard'],$personal,$owner);$html=ob_get_clean();check(!str_contains($html,'Etkin entegrasyonlar')&&!str_contains($html,'Abonelik'),'empty dashboard omits modules and SaaS');
+ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[['id'=>'fixture-module','name'=>'Test Fixture','type'=>'marketplace','accounts'=>1,'jobs'=>2,'errors'=>0]],'days'=>30,'route'=>'dashboard'],$with,$owner);$html=ob_get_clean();check(str_contains($html,'Test Fixture')&&str_contains($html,'Etkin entegrasyonlar'),'new module dashboard contribution');
+$restricted=['role'=>'staff','permissions'=>['orders.read']];
+check(\KodPazar\Core\Permissions::allows($restricted,'orders',false),'custom role read permission');
+check(!\KodPazar\Core\Permissions::allows($restricted,'orders',true),'custom role cannot mutate');
+check(!\KodPazar\Core\Permissions::allows($restricted,'products',false),'custom role cannot view ungranted route');
+check(!isset(Navigation::build($restricted,false)['Katalog']),'restricted menu omits unauthorized category');
+check(\KodPazar\Domain\Money::includedVat(12000,2000)===2000,'VAT inclusive integer calculation');
+check(rejects(fn()=>\KodPazar\Modules\MetricRegistry::validate([['key'=>'unsafe','label'=>'X','aggregate'=>'sql','format'=>'money']])),'arbitrary metric query rejected');
+check(\KodPazar\Domain\FinancialReports::csvCell('=1+1')==="'=1+1",'CSV formula injection neutralized');
+
+
+foreach(['TenantController','TenantContext','CatalogController','InventoryController','OrderController','TenantAdminController','IntegrationController','ReportsController'] as $controller){
+    $name='KodPazar\\Http\\'.$controller;
+    $reflection=new ReflectionClass($name);
+    check(basename($reflection->getFileName())===$controller.'.php','controller file identity: '.$controller);
+    check(count(file($reflection->getFileName()))<=200,'controller size: '.$controller);
+}
+
+$reportPeriod=\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2026-01-01','to'=>'2026-01-03']);
+check($reportPeriod->days===3&&$reportPeriod->end==='2026-01-04 00:00:00','inclusive reporting dates');
+check(rejects(fn()=>\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2026-02-30','to'=>'2026-03-01'])),'invalid report date denied');
+check(rejects(fn()=>\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2026-02-03','to'=>'2026-02-01'])),'reversed report dates denied');
+check(\KodPazar\Domain\AmountAllocation::distribute(301,[1000,2000])===[100,201],'exact discount allocation');
+check(\KodPazar\Domain\AmountAllocation::share(99999999999999,99999999999999,99999999999999)===99999999999999,'large amount allocation without overflow');
+$markup=\KodPazar\Domain\DescriptionMarkup::sanitize('<p onclick="evil()">Türkçe <b>kalın</b><script>alert(1)</script><img src=x onerror=evil()><svg><script>evil()</script></svg></p>');
+check($markup==='<p>Türkçe <b>kalın</b></p>','description allowlist strips active content and attributes');
+check(\KodPazar\Domain\DescriptionMarkup::sanitize($markup)===$markup,'rich description sanitization idempotent');
+$dep=\KodPazar\Modules\Dependencies::validate('child-module',['base-module'=>['min'=>'1.0.0','max_exclusive'=>'2.0.0']]);
+check(\KodPazar\Modules\Dependencies::matches('1.9.0',$dep['base-module'])&&!\KodPazar\Modules\Dependencies::matches('2.0.0',$dep['base-module']),'dependency version bounds');
+check(rejects(fn()=>\KodPazar\Modules\Dependencies::validate('base-module',['base-module'=>['min'=>'1.0.0']])),'self dependency denied');
+$base=['id'=>'base-module','version'=>'1.0.0','manifest'=>'{}'];
+$child=['id'=>'child-module','version'=>'1.0.0','manifest'=>json_encode(['dependencies'=>$dep])];
+check(count(\KodPazar\Modules\Dependencies::filter([$base,$child]))===2,'active dependency resolved');
+check(\KodPazar\Modules\Dependencies::filter([$child])===[],'missing entitlement hides child');
+$base['manifest']=json_encode(['dependencies'=>['child-module'=>['min'=>'1.0.0']]]);
+check(\KodPazar\Modules\Dependencies::filter([$base,$child])===[],'cyclic modules fail closed');
+$cipherDir=sys_get_temp_dir().'/kp-cipher-'.bin2hex(random_bytes(8));mkdir($cipherDir,0700);
+try{
+    $bytes=random_bytes(1048593);file_put_contents($cipherDir.'/plain',$bytes);$backupKey=bin2hex(random_bytes(32));
+    \KodPazar\Core\BackupCipher::seal($cipherDir.'/plain',$cipherDir.'/encrypted',$backupKey);
+    \KodPazar\Core\BackupCipher::open($cipherDir.'/encrypted',$cipherDir.'/restored',$backupKey);
+    check(file_get_contents($cipherDir.'/restored')===$bytes,'encrypted multi-block backup round trip');
+    check(rejects(fn()=>\KodPazar\Core\BackupCipher::open($cipherDir.'/encrypted',$cipherDir.'/wrong',bin2hex(random_bytes(32))))&&!is_file($cipherDir.'/wrong'),'wrong key rejected without plaintext');
+    $bad=file_get_contents($cipherDir.'/encrypted');$bad[100]=chr(ord($bad[100])^1);file_put_contents($cipherDir.'/tampered',$bad);
+    check(rejects(fn()=>\KodPazar\Core\BackupCipher::open($cipherDir.'/tampered',$cipherDir.'/bad',$backupKey))&&!is_file($cipherDir.'/bad'),'tampered backup denied');
+    file_put_contents($cipherDir.'/truncated',substr($bad,0,-50));
+    check(rejects(fn()=>\KodPazar\Core\BackupCipher::open($cipherDir.'/truncated',$cipherDir.'/short',$backupKey)),'truncated backup denied');
+}finally{\KodPazar\Core\BackupFiles::clean($cipherDir);}
+foreach(['http://example.com','https://127.0.0.1','https://user@example.com','https://example.com:444','https://example.com/?secret=x','https://localhost','https://test.internal'] as $url)check(rejects(fn()=>\KodPazar\Core\WebhookEndpoint::validate($url)),'unsafe webhook URL denied');
+foreach(['127.0.0.1','10.0.0.1','169.254.169.254','100.64.0.1','198.18.0.1','224.1.2.3','::1'] as $ip)check(!\KodPazar\Core\WebhookEndpoint::publicIp($ip),'non-public webhook IP denied');
+check(\KodPazar\Core\WebhookEndpoint::publicIp('8.8.8.8'),'public webhook IP accepted');
+check(rejects(fn()=>\KodPazar\Core\WebhookEndpoint::resolve('example.com',fn()=>['8.8.8.8','10.0.0.1'])),'mixed public/private DNS rejected');
+$diff=\KodPazar\Core\AuditChanges::diff('product',['price'=>'10.00','name'=>'A','description'=>'private before'],['price'=>'12.00','name'=>'A','description'=>'private after','token'=>'secret']);
+check($diff===['price'=>['before'=>'10.00','after'=>'12.00'],'description'=>['redacted'=>true]],'audit diff allowlist and redaction');
+check(\KodPazar\Core\AuditChanges::diff('category',['parent_id'=>1],['parent_id'=>'1'])===[],'audit ignores equivalent identifiers');
+check(\KodPazar\Core\AuditChanges::diff('company',['email'=>'old@example.invalid'],['email'=>'new@example.invalid'])===['email'=>['redacted'=>true]],'company audit never stores contact values');
+check(\KodPazar\Core\AuditChanges::diff('warehouse',['priority'=>100,'phone'=>'old'],['priority'=>10,'phone'=>'new'])===['priority'=>['before'=>'100','after'=>'10'],'phone'=>['redacted'=>true]],'warehouse audit redacts contact data');
+check(\KodPazar\Core\AuditChanges::diff('variant',['price'=>'10.00','barcode'=>'123'],['price'=>'11.00','barcode'=>'456'])===['price'=>['before'=>'10.00','after'=>'11.00'],'barcode'=>['redacted'=>true]],'variant audit allowlist');
+echo "$count checks passed\n";
+
+$apiInput=\KodPazar\Http\ApiMutationInput::validate('products',['category_id'=>'2','brand_id'=>null,'specs'=>['weight'=>'1.5']]);
+check($apiInput['category_id']===2&&$apiInput['brand_id']===null,'API catalog nullable integer fields');
+foreach([['category_id'=>true],['price'=>[]],['active'=>1],['specs'=>['weight'=>false]],['specs'=>['unknown'=>1]]] as $badInput){
+    check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('products',$badInput)),'API invalid catalog type rejected');
+}
+check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('returns',['quantity'=>true])),'API boolean return quantity rejected');
+check(rejects(fn()=>\KodPazar\Http\ApiMutationInput::validate('variants',['attributes'=>['Size'=>true]])),'API invalid variant label rejected');
+
+$calendarPeriod=new \KodPazar\Domain\ReportPeriod('2026-01-01 12:00:00','2026-01-04 00:00:00',3);
+$calendar=\KodPazar\Domain\ReportSeries::calendar($calendarPeriod,[['day'=>'2026-01-01','total'=>'10.00','orders'=>1],['day'=>'2026-01-03','total'=>'30.00','orders'=>2]],[['day'=>'2026-01-02','refund'=>'5.00','quantity'=>1]]);
+check(count($calendar)===3&&$calendar[1]['orders']===0&&$calendar[1]['refund']==='5.00'&&$calendar[2]['orders']===2,'report calendar includes quiet and return-only days with exclusive end');
+$openApi=json_decode(file_get_contents(KP_ROOT.'/openapi.json'),true,512,JSON_THROW_ON_ERROR);
+$documented=$openApi['paths']['/index.php'];
+foreach(\KodPazar\Http\ApiResources::METHODS as $resource=>$verbs){
+    foreach(['GET','POST','PATCH','DELETE'] as $verb){
+        $operation=$documented[strtolower($verb)];
+        $route='api/v1/'.$resource;
+        $hasMethod=in_array($verb,$verbs,true);
+        check(in_array($route,$operation['parameters'][0]['schema']['enum'],true)===$hasMethod,'OpenAPI route/method parity '.$resource.' '.$verb);
+        if($hasMethod){
+            $schemaRef=$operation['x-resource-schemas'][$route];
+            $schemaName=substr($schemaRef,strlen('#/components/schemas/'));
+            check(isset($openApi['components']['schemas'][$schemaName]),'OpenAPI schema exists '.$resource.' '.$verb);
+            check(in_array($resource.'.'.($verb==='GET'?'read':'write'),\KodPazar\Core\ApiTokens::SCOPES,true),'OpenAPI token scope exists '.$resource.' '.$verb);
+        }
+    }
+}
+
+$customerDiff=\KodPazar\Core\AuditChanges::diff('customer',['active'=>1,'customer_name'=>'Private name','customer_email'=>'old@example.invalid'],['active'=>0,'customer_name'=>'Other name','customer_email'=>'new@example.invalid']);
+check($customerDiff===['active'=>['before'=>'1','after'=>'0'],'customer_name'=>['redacted'=>true],'customer_email'=>['redacted'=>true]],'customer audit stores only status and redacted field markers');
+$addressDiff=\KodPazar\Core\AuditChanges::diff('customer_address',['shipping_address'=>'Private address','shipping_city'=>'Old city'],['shipping_address'=>'Other address','shipping_city'=>'New city']);
+check($addressDiff===['shipping_address'=>['redacted'=>true],'shipping_city'=>['redacted'=>true]],'customer address audit never stores address values');
+
+check(!Mode::packages(['mode'=>'personal']),'personal has no packages');
+check(Mode::packages(['mode'=>'saas']),'legacy SaaS retains packages');
+check(!Mode::packages(['mode'=>'saas','packages_enabled'=>false]),'free SaaS has no packages');
+check(!isset(Navigation::build($owner,true,[],false)['Hesabım']['subscription']),'free tenant subscription hidden');
+check(!isset(Navigation::build($platform,true,[],false)['Platform']['plans']),'free platform plans hidden');
+
+$pageModule=['id'=>'page-fixture','name'=>'Page fixture','type'=>'marketplace','manifest'=>json_encode(['pages'=>[['id'=>'lookup','label'=>'Lookup']]])];
+$pageStaff=['role'=>'staff','module_pages'=>['page-fixture'=>0]];
+check(isset(Navigation::build($pageStaff,false,[$pageModule])['Pazaryerleri']['module-page:page-fixture:lookup']),'granted module page navigation');
+check(!isset(Navigation::build($pageStaff,false,[$pageModule])['Pazaryerleri']['integration:page-fixture']),'staff integration settings hidden');
+check(!\KodPazar\Core\Permissions::allows($pageStaff,'module-page:page-fixture:lookup',true),'staff read-only grant');
+
+$pageScopedStaff=['role'=>'staff','module_pages'=>['page-fixture'=>1],'module_page_restrictions'=>['page-fixture'=>['lookup']]];
+check(\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixture:lookup',true),'selected page operation allowed');
+check(!\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixture:other'),'unselected page denied');
+$pageScopedStaff['module_page_restrictions']['page-fixture']=[];
+check(!\KodPazar\Core\Permissions::allows($pageScopedStaff,'module-page:page-fixture:lookup'),'empty page allowlist denies');
+
+check(\KodPazar\Domain\ShippingTariffs::desi('3.1')==='3.10','desi normalized exactly');
+check(rejects(fn()=>\KodPazar\Domain\ShippingTariffs::desi('0')),'zero desi rejected');
+check(rejects(fn()=>\KodPazar\Domain\ShippingTariffs::desi('3.001')),'excess desi precision rejected');
+
+$comparisonPeriod=new \KodPazar\Domain\ReportPeriod('2026-01-03 12:00:00','2026-01-05 12:00:00',2);
+$aligned=\KodPazar\Domain\ReportSeries::comparison($comparisonPeriod,[['day'=>'2026-01-04','total'=>'45.00','orders'=>3]],[['day'=>'2026-01-01','total'=>'10.00','orders'=>1]]);
+check(count($aligned)===3&&$aligned[0]['day']==='2026-01-03'&&$aligned[0]['previous_day']==='2026-01-01'&&$aligned[0]['previous_gross']==='10.00','comparison aligns partial calendar days');
+check($aligned[1]['gross']==='45.00'&&$aligned[1]['orders']===3&&$aligned[1]['previous_orders']===0&&$aligned[2]['gross']==='0.00','comparison fills quiet days');
+
+$returnAligned=\KodPazar\Domain\ReportSeries::comparison($comparisonPeriod,[],[],[['day'=>'2026-01-04','refund'=>'17.50','quantity'=>2]],[['day'=>'2026-01-01','refund'=>'9.25','quantity'=>1]]);
+check($returnAligned[0]['previous_refund']==='9.25'&&$returnAligned[0]['previous_returned_quantity']===1&&$returnAligned[0]['refund']==='0.00','prior return aligned without current sales');
+check($returnAligned[1]['refund']==='17.50'&&$returnAligned[1]['returned_quantity']===2&&$returnAligned[1]['previous_refund']==='0.00'&&$returnAligned[2]['returned_quantity']===0,'return comparison preserves zero and nonzero days');
+
+check(\KodPazar\Core\AuditChanges::diff('inventory_policy',['minimum_stock'=>2,'safety_stock'=>1],['minimum_stock'=>'2','safety_stock'=>4,'secret'=>'hidden'])===['safety_stock'=>['before'=>'1','after'=>'4']],'inventory policy audit only changed allowlisted values');
+check(\KodPazar\Core\AuditChanges::diff('channel_stock_cap',['maximum'=>0],[])===['maximum'=>['before'=>'0','after'=>null]],'zero cap distinct from missing rule');
+
+check(\KodPazar\Core\AuditChanges::diff('inbound_order_policy',['policy'=>'auto','warehouse_id'=>3],['policy'=>'review','warehouse_id'=>null,'token'=>'secret'])===['policy'=>['before'=>'auto','after'=>'review'],'warehouse_id'=>['before'=>'3','after'=>null]],'inbound order policy audit redacts unrelated fields');
+
+check(\KodPazar\Core\AuditChanges::diff('stock_transfer',['quantity'=>5],['quantity'=>2])===['quantity'=>['before'=>'5','after'=>'2']],'stock transfer audit quantity');
+check(\KodPazar\Core\AuditChanges::diff('stock_reservation',['reserved'=>1],['reserved'=>0,'quantity'=>9])===['reserved'=>['before'=>'1','after'=>'0']],'manual reservation audit allowlist');
+
+check(\KodPazar\Core\AuditChanges::diff('damage_quarantine',['damaged_quantity'=>0],['damaged_quantity'=>1])===['damaged_quantity'=>['before'=>'0','after'=>'1']],'damaged quantity audit allowlist');
+check(\KodPazar\Core\AuditChanges::diff('timed_reservation_expiry',['active'=>1],['active'=>0,'secret'=>'ignored'])===['active'=>['before'=>'1','after'=>'0']],'system timed expiration audit allowlist');
+
+check(\KodPazar\Core\AuditChanges::diff('return_request',['status'=>'approved'],['status'=>'received','description'=>'private note'])===['status'=>['before'=>'approved','after'=>'received']],'return request audit excludes free text');
+check(\KodPazar\Core\AuditChanges::diff('order_refund',[],['refund_amount'=>'2.00','reference'=>'private'])===['refund_amount'=>['before'=>null,'after'=>'2.00']],'refund audit excludes external reference');
+
+check(\KodPazar\Core\AuditChanges::diff('order_stage',['stage'=>'new'],['stage'=>'preparing','customer_name'=>'private'])===['stage'=>['before'=>'new','after'=>'preparing']],'order operation audit excludes personal data');
+
+check(\KodPazar\Core\AuditChanges::diff('order_payment',['status'=>'pending'],['status'=>'paid','origin'=>'panel','customer_name'=>'private'])===['status'=>['before'=>'pending','after'=>'paid'],'origin'=>['before'=>null,'after'=>'panel']],'payment audit allowlist');
+
+check(\KodPazar\Core\StaffResourceScope::filter([['warehouse_id'=>1],['warehouse_id'=>2]],[1])===[['warehouse_id'=>1]],'warehouse resource filtering');
+check(!\KodPazar\Core\StaffResourceScope::route(['resource_scope'=>['mode'=>'store','ids'=>[]]],'reports',false),'scoped staff denied aggregate report');
+
+check(!\KodPazar\Core\Permissions::financial(['role'=>'staff','permissions'=>['cost.read']]),'profit requires explicit permission');
+check(\KodPazar\Core\Permissions::financial(['role'=>'staff','permissions'=>['cost.read','profit.read']]),'explicit financial read permissions');
+
+check(\KodPazar\Core\StaffResourceScope::route(['resource_scope'=>['mode'=>'combined','ids'=>[1],'store_ids'=>[2]]],'returns',true),'combined return route eligible');
+
+check(!\KodPazar\Core\Permissions::invoice(['role'=>'staff'],true),'invoice revision explicit permission');
+check(\KodPazar\Core\Permissions::invoice(['role'=>'staff','permissions'=>['return_invoice.revise']],true),'delegated invoice revision permission');
+check(!\KodPazar\Modules\WarehouseActionScope::allows(['resource_scope'=>'warehouse'],['mode'=>'store','ids'=>[1]]),'warehouse action requires warehouse scope');
+
+check(!\KodPazar\Core\Permissions::allows(['role'=>'staff'],'orders',true),'unassigned staff has no operational grants');
+check(\KodPazar\Http\AdminLoginPath::validate('/yonetim/giris/abc/df')==='/yonetim/giris/abc/df','custom nested admin path');
+check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('/api/login')),'reserved admin path denied');
+check(rejects(fn()=>\KodPazar\Http\AdminLoginPath::validate('//foreign.example')),'invalid admin path denied');
+
+check(\KodPazar\Modules\AuthorizedDispatch::sameManifest(['b'=>['y'=>2,'x'=>1],'a'=>[1,2]],['a'=>[1,2],'b'=>['x'=>1,'y'=>2]]),'manifest object order independent');
+check(!\KodPazar\Modules\AuthorizedDispatch::sameManifest(['a'=>[1,2]],['a'=>[2,1]]),'manifest list order preserved');
+check(!\KodPazar\Modules\AuthorizedDispatch::sameManifest(['a'=>1],['a'=>'1']),'manifest scalar types preserved');
+check(!\KodPazar\Modules\Actions::systemOperation('removed_custom_action'),'unknown legacy actions fail closed');
+
+check(rejects(fn()=>\KodPazar\Modules\ImportPagination::cursor("bad\n")),'cursor control characters rejected');
+check(\KodPazar\Modules\ImportPagination::cursor('opaque-cursor')==='opaque-cursor','opaque cursor preserved');
+
+// Session 15: repeated form fields must retain distinct label/control associations.
+$firstField=\KodPazar\Http\View::field('session15_repeat','First');
+$secondField=\KodPazar\Http\View::field('session15_repeat','Second');
+$thirdField=\KodPazar\Http\View::options('session15_repeat','Third',[]);
+check(str_contains($firstField,'for="session15_repeat"')&&str_contains($firstField,'id="session15_repeat"'),'first field ID remains stable');
+check(str_contains($secondField,'for="session15_repeat--kp-2"')&&str_contains($secondField,'id="session15_repeat--kp-2"')&&str_contains($secondField,'name="session15_repeat"'),'second field has unique label target, unchanged name');
+check(str_contains($thirdField,'for="session15_repeat--kp-3"')&&str_contains($thirdField,'id="session15_repeat--kp-3"'),'select shares field ID allocator');

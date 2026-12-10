@@ -1,0 +1,145 @@
+# Core modül sözleşmesi (geliştirme sürümü)
+
+Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık bildirimi ve sürüm aralığı kontrolü desteklenir. Bağlantıya özel şifreli modül state migration sözleşmesi aşağıdadır. Manifest ile dinamik işlem formu ve dashboard ölçütü bildirme desteklenir; bildirimli özel sayfa sözleşmesi desteklenir.
+
+```json
+{
+  "id": "example-module",
+  "name": "Örnek modül",
+  "type": "marketplace",
+  "version": "1.0.0",
+  "core_min": "1.0.0",
+  "php_min": "8.0",
+  "entrypoint": "adapter.php",
+  "capabilities": ["publish_product"],
+  "fields": {"api_key": {"label": "API anahtarı", "secret": true, "required": true}}
+}
+```
+
+`type`: `marketplace`, `invoice`, `shipping`. Kimlik küçük ASCII harf, sayı, tire içermeli ve harfle başlamalı. Entegrasyon ayar alanları manifestten üretilir. Core, kurulu ve etkin modülleri sorgulayıp menü, bağlantı ekranı, ürün yayınlama hedefleri ve genel dashboard istatistiklerini otomatik oluşturur.
+
+`adapter.php` dosyası `KodPazar\Modules\Adapter` arayüzünü uygulayan bir nesne döndürmelidir. Arayüz:
+
+```php
+public function execute(string $operation, array $credentials, array $payload, string $idempotencyKey): array;
+```
+
+- `publish_product`: `product`, `variants` (kullanılabilir stok), `price_override`, `mappings` ve `product_id` alanları. Dönüş: `status` (`submitted`, `published`, `pending`, `rejected`) ve isteğe bağlı `external_id`.
+- `create_document`: `record_id`, `order_id`, `kind`, `order`, `items`. Dönüş: `status` (`submitted`, `completed`, `pending`, `rejected`), `external_id`. Aşağıdaki sipariş veri sözleşmesi müşteri ve vergi alanlarını açıklar; gerçek fatura kesme için yasal/sağlayıcı doğrulaması gereklidir.
+- `create_shipment`: `record_id`, `order_id`, `order`, `items`, `kind`. Dönüş: `status`, `external_id`, `tracking_number`. Alıcı adresi/desi alanları aşağıdaki sipariş veri sözleşmesinde yer alır.
+
+Başarısız veya belirsiz dış işlemde exception atın. Gerçek API çağrıları için idempotency anahtarını kullanın veya sağlayıcının sorgulama/uzlaştırma kurallarına uygun güvenli mekanizma geliştirin. Üretimde sahte başarılı sonuç döndürmeyin. Test adaptörü yalnız test dosyasında oluşturulur ve dağıtımda kurulu değildir. Core veritabanına doğrudan müdahale etmeyin.
+
+## Stok ve fiyat değişiklikleri
+
+Modül manifestinde `sync_stock` ve/veya `sync_price` yeteneği bildirilirse etkin ve yayında olan ilgili mağaza listeleri için Core otomatik iş oluşturur. Payload, güncel `product`, `variants`, `external_id`, `price_override`, `product_id` ve `mappings` alanlarını içerir. Adaptör yalnızca uzak güncellemenin tamamlandığı doğrulanınca `{"status":"completed"}` döndürür. Belirsiz sonuçlar incelemeye alınır; kör yeniden deneme yapılmaz. Modül ve bağlantı yeniden etkinleştirildiğinde yayımlanmış listeler için yeni senkronizasyon işleri oluşturulur. Paket değişiklikleri sonrasındaki yeniden senkronizasyon henüz tamamlanmadı.
+
+## Sipariş veri sözleşmesi
+
+Belge ve gönderi işleri artık `details` (müşteri, vergi bilgileri, fatura/teslimat adresi, ölçüler, maliyet alanları) ve her `items` satırında `warehouse_id`, `vat_rate`, `vat_total` içerir. Satış birim fiyatları KDV dahildir. Eksik zorunlu adres veya müşteri alanları olan siparişler iş kuyruğuna alınmaz. Mükellef sorgulama ve sağlayıcıya özgü yasal belge doğrulaması henüz tamamlanmamıştır.
+
+## Dinamik modül raporları
+
+Manifestte isteğe bağlı `reports` listesi: örneğin `[{"key":"sent_count","label":"Gönderiler","aggregate":"sum","format":"number"}]`. Ölçüt türü `sum` (seçili dönemde toplam) veya `latest` (her etkin bağlantının en son değeri, ardından toplam); format `number` veya `money`. Adaptör sonucu `metrics` nesnesiyle bildirilir: `{"status":"completed","metrics":{"sent_count":1}}`. Ondalık değerler string olmalıdır. Bilinmeyen ölçüt veya geçersiz veri kabul edilmez. Core yalnız kurulu, aktif ve yetkili modüllerin kayıtlı ölçütlerini görüntüler, keyfi SQL veya HTML çalıştırmaz. Yeni modüller kullanıcı düzenine otomatik eklenir.
+
+## Güvenli yeniden deneme
+
+Adaptör yalnız isteğin uzak sisteme ulaşmadığından emin olduğunda veya sağlayıcı aynı idempotency anahtarıyla güvenli tekrarı garanti ettiğinde `KodPazar\\Modules\\SafeRetry` atabilir. Core aynı iş anahtarıyla en fazla beş deneme yapar. Diğer hatalar ve belirsiz işlemler incelemeye alınır. Modül sürüm geri alma sadece pasif modülde, kayıtlı ve yerel paketi bulunan sürümlere yapılır. Modül state sürümü değişirse migration/rollback sözleşmesi uygulanır.
+
+## Dinamik modül işlemleri
+
+`actions` manifest listesi örneği: `[{"operation":"lookup_remote","label":"Sorgula","fields":{"query":{"label":"Kimlik","type":"text"}}}]`. İşlem adı capabilities içinde bulunmalıdır; Core'a ayrılmış adlar yeniden tanımlanamaz. Alan türleri text, number, date; required varsayılan true. Core formu yalnız yetkili, aktif modülde üretir. Sonuç `{"status":"completed","data":{"Durum":"Başarılı"}}` gibi, yalnız gösterilmesi güvenli skaler değerler içermelidir; kimlik doğrulama bilgilerini veya kişisel verileri data içinde döndürmeyin. `test_connection` yeteneği varsa hesap başına test butonu görünür. Test işi gerçekten adapter çalıştırır, sahte başarı yoktur.
+
+## Webhook ve REST API
+
+`webhook_event` yeteneği bildiren adaptör `WebhookAdapter` arayüzünü uygulamalıdır. `verifyWebhook($credentials,$headers,$rawBody)` sağlayıcının gerçek imzasını, hesap kapsamını ve tekrar saldırısı kurallarını doğrular; geçersizde null, başarılıysa event_id ve payload döndürür. Core aynı bağlantı/olay kimliğini yalnız bir kez kuyruğa alır. URL `index.php?r=webhook&connection_id=...`. Ürün/sipariş/stok REST uçları `index.php?r=api/v1/products`, `api/v1/orders`, `api/v1/stock`; Authorization: Bearer kp_... başlığı, sahip tarafından üretilen kapsamlı firma tokeni gerekir. GET için after ile 100 kayıt sayfalama, ürün/sipariş POST için JSON. Token yalnız oluşturulurken gösterilir.
+
+## Ürün görselleri
+
+Yayınlama payload'ındaki `images` alanı sıralı ürün/varyasyon görsel kayıtları içerir: id, variant_id, mime, bytes, position, local_path. İmzalı adaptör bu özel dosyayı okuyup sağlayıcının yükleme API'sini kullanabilir. Dosya yolunu uzak sisteme veya loglara göndermez. Herkese açık URL zorunlu olan sağlayıcılarda ayrı güvenli aktarım stratejisi gerekecektir.
+
+## Gelen ürün ve siparişler
+
+`import_products` ve `import_orders` yetenekleri Core'da özel işlemlerdir. Payload: `cursor` (ilk çağrı boş). Yanıt: `status=completed`, en fazla 100 `records`, isteğe bağlı `next_cursor`. Ürün kaydı: external_id, sku, name, price, cost (isteğe bağlı), barcode, description. Sipariş: external_id, status (pending veya paid), lines [{sku, quantity, price, vat_rate}], details (OrderData sözleşmesi). Core kayıtları inceleme kuyruğuna alır; açık onay olmadan mevcut SKU veya stok değişmez. Sipariş kaynak kimliği bağlantıya özeldir. Aynı kayıt ikinci kez uygulanmaz. Aşağıdaki durum uzlaştırması ve varyasyon sözleşmesi desteklenir; gerçek sağlayıcı testi ayrıca gereklidir.
+
+## Belge ve gönderi yaşam döngüsü
+
+`document_status`, `cancel_document`, `shipment_status`, `cancel_shipment` Core'a ayrılmış yeteneklerdir. Payload `record_id`, `order_id`, `external_id` içerir. Yanıt yalnız doğrulanmış uzak durumu bildirmelidir: submitted, pending, completed, rejected, cancelled; gönderiler için ayrıca in_transit, delivered, returned ve isteğe bağlı tracking_number. Core iptal isteğini gerçek iptal saymaz; adapter sonucu bekler. Belge/gönderi oluşturma payload'ında `seller` firma profili de bulunur. Gerçek yasal işlem veya dosya üretimi modülün sorumluluğundadır.
+
+### Sipariş durum uzlaştırması ve varyasyonlar
+
+Ürün içe alımında isteğe bağlı `variants` (sku, barcode, price, attributes nesnesi) listesi kabul edilir. Mevcut ürüne bağlamada her SKU açıkça eşleşmelidir; yerel ürün üzerine yazılmaz. Daha önce aktarılmış siparişin güncel durumu, kaynak kimliği ve tüm SKU/adet/fiyat/KDV satırları eşleşirse bekleyen sipariş otomatik ödenir veya iptal edilir. Ödenmiş siparişin kanal iptali, para iadesi ve fiziksel ürün durumu bilinmediğinden incelemeye alınır; otomatik stok dönüşü yoktur. Adaptör doğrulanmış güncel durumu bildirmelidir.
+
+## Modül veri saklama ve migration
+
+Manifest `state_version` pozitif tam sayı ile bağlantıya özel şifreli JSON state kullanır. Worker `module_state` payload alanında mevcut state'i verir; başarılı sonuçta `module_state` nesnesi döndürülürse aynı iş transaction'ında saklanır (256 KiB sınırı). Kimlik bilgileri ayrı şifreli bağlantı alanlarındadır. Sürüm yükleme/geri alma sırasında hedef paketin `StateMigrationAdapter::migrateState(array $state,int $fromVersion,int $toVersion):array` işlevi tüm bağlantıların state'ini atomik dönüştürür. Bu saf dönüşüm uzak API veya SQL çağırmamalıdır. Desteklenmeyen geri alma veya dönüşüm hatası eski sürümü/veriyi korur. Kaldırma bağlantı state'ini korur; yeni kurulum farklı şemayla gelirse aynı sözleşme geçerlidir. İmzalı PHP modülleri güvenilir olmalıdır; bu sözleşme PHP sandbox değildir.
+
+### Sağlayıcı dosyaları
+
+Belge veya gönderi oluşturma/durum/iptal sonucunda isteğe bağlı `files` nesnesi: belge için `pdf`, `ubl`; gönderi için `label_pdf`, `label_png`. Değerler Base64 kodlu gerçek sağlayıcı dosyalarıdır (dosya başına 2 MiB). Core dosya türünü ve sınırları kontrol eder, UBL'de DTD/entity reddeder, SHA-256 ile tekrarları önler ve yalnız etkin bağlantı sahibi firmanın yetkili ekranından indirmeye izin verir. UBL kontrolü yapısaldır, yasal imza veya GİB onayı yerine geçmez. Core belge ya da barkod uydurmaz.
+
+## SaaS ödeme bildirimi (yalnız SaaS)
+
+Bu sözleşme herhangi bir gerçek ödeme kuruluşu adaptörü değildir. Güvenilir ödeme köprüsü, gerçek tahsilatı doğruladıktan sonra `index.php?r=billing-webhook` adresine JSON `event_id`, `payment_id` (integer), `reference`, `currency` (`TRY`), `status` (`paid`), `amount` (decimal string) gönderir. `X-KP-Timestamp` Unix saniyesi ve `X-KP-Signature` küçük harf hex HMAC-SHA256, mesaj `timestamp + '.' + rawBody`, anahtar `KODPAZAR_BILLING_WEBHOOK_KEY` 64 hex karakterinin binary karşılığı. Beş dakika tolerans, aynı olay ve tutar doğrulaması, idempotent yenileme. Anahtar yalnız sunucularda saklanır. Ödeme köprüsü kuruluşun imza doğrulamasını ve gerçek ödeme durumunu bağımsız yapmalıdır; istemci bu anahtara erişemez. Sağlayıcı seçilmeden gerçek checkout/tahsilat yoktur. Platform yöneticisi kesilmiş gerçek fatura PDF'ini doğrulanmış ödemeye ekler; Core yasal fatura uydurmaz.
+
+## Domain olayları
+
+Manifest `events` listesi ile `catalog.created`, `catalog.updated`, `catalog.variant_added`, `catalog.variant_updated`, `stock.changed`, `stock.reserved`, `order.created`, `order.paid`, `order.cancelled`, `order.returned` olaylarına abone olunabilir. `domain_event` yeteneği zorunludur. İş payload'ı `event_id`, `event_type`, `data` içerir; kullanıcı kişisel bilgileri veya API parolası gönderilmez. Olay ve etkin bağlantılara teslim işleri kaynak değişiklikle aynı transaction'da kaydedilir. Adaptör doğrulanmış işlem için `status=completed` döndürür, yeniden denemelerde idempotency anahtarını kullanır. Kapalı bağlantılara eski olaylar otomatik replay edilmez; stok/fiyat resync ayrı sözleşmedir.
+
+## Merkezi nitelikler
+
+Yayınlama ve senkronizasyon payload'ında product_attributes alanı nitelik ve değer ID/ad çiftlerini, variants[].attribute_values alanı merkezi nitelik ID → değer ID eşlemelerini taşır. variants[].attributes eski etiket JSON sözleşmesini korur. mappings içinde category, brand yanında attribute ve attribute_value türleri kullanılabilir. Kategori kuralı gerekli nitelikleri yayın öncesinde doğrular. Eski serbest JSON değerleri silinmez; merkezi eşleştirme yapılmadıkça ID içermez. Sağlayıcıya özel zorunlu alanlar ve uzak nitelik keşfi modülün sorumluluğundadır.
+
+## Katalog ve depo politikaları
+
+Ürün payload'ındaki specs alanı vat_rate, weight, length_cm, width_cm, height_cm ve desi içerir. Varyasyon available, her depodaki rezervasyon ve güvenlik stoğu düşülerek hesaplanır. Sipariş satırında warehouse_id=0 ise öncelik sırasına göre yeterli fiziksel stoku bulunan depo seçilir. Satır maliyeti varyasyon override veya ürün maliyetinden, vergi oranı girilmemişse ürün ayarından anlık kaydedilir. Otomatik seçim tek sipariş kalemini bölmez.
+
+## Bildirimli modül sayfaları ve zamanlanmış sorgular
+
+Manifest `pages`: `[{"id":"lookup","label":"Sorgulama","actions":["lookup_remote"],"reports":["published_count"]}]`. Core yalnız aktif ve yetkili modül için ayrı `module-page:modul-id:lookup` menüsü ve rotası üretir. İzinli deklaratif işlem ve metriklerden oluşur, keyfi PHP/HTML rota kodu çalıştırmaz. Sum metrikleri günlük grafiğe dönüşür. Owner yetkisi gereklidir. Bağlantı bazında `test_connection`, `import_products`, `import_orders` sorguları 5–10080 dakika aralıkla zamanlanabilir; `bin/worker.php` tick çağırır. Çalışmakta veya incelemede olan aynı iş tekrar kuyruğa alınmaz. Bu mekanizma gerçek sağlayıcının tam sayfalamasını veya otomatik içe alma onayını henüz yapmaz.
+
+## Uzak listeleme ve iade kargosu
+
+Marketplace yetenekleri `listing_status`, `update_product`, `unpublish_product`, `republish_product`: record external_id/product_id ile işlem. Doğrulanmış durum published, unpublished, pending, submitted, rejected. Yayınlama ve güncelleme payload'ında `channel_overrides` title, description, variant_prices bulunur; boş değer merkezi kayda döner. `create_return_shipment`, `return_shipment_status`, `cancel_return_shipment` kargo yetenekleri ayrı iade kaydı üzerinde çalışır. İlk işlemde onaylı return_request, recipient_warehouse, sipariş/müşteri/kalem payload'ları vardır. Sağlayıcı external_id ve tracking_number döndürür; PDF/PNG etiketler files sözleşmesini kullanabilir. Kargo teslimi iade talebini veya satılabilir stoku otomatik tamamlamaz; fiziksel kontrol ve doğrulanmış iade gerekir.
+
+## Fulfillment routing
+
+A paid order can trigger the enabled source-specific/default shipment or explicitly configured dispatch rule. An invoice_review rule creates an operator task rather than guessing taxpayer eligibility. Bulk operations queue each order independently; remote confirmation remains the adapter's responsibility. Existing invoice records prevent issuing an alternate invoice type for the same order.
+
+Order details may carry `discount` (gross order discount in TRY); `items[].discount` in fulfillment payload is the allocated gross line discount, not unit discount. `order.total` and `items[].vat_total` already reflect discounts. Historical orders without allocation use zero discount.
+
+When a persistent channel price rule is enabled, publication/update/price sync payloads contain computed channel_overrides.variant_prices and a null price_override. The adapter must prefer the per-variant override. Stock caps reduce variants[].available without changing physical inventory; caps are shared-stock ceilings, not exclusive reserves.
+
+Invoice adapters may declare `taxpayer_lookup`. Payload contains task_id, order_id, tax_number. Return `status: completed`, `taxpayer_status: registered | not_registered | unknown`, and provider `reference` (mandatory for conclusive result). A verified registered result selects e_invoice, not_registered selects e_archive only for an explicitly enabled auto-lookup rule still active for the order and connection. Unknown or failed results leave an operator review. Never infer status from the identifier's format. The adapter is responsible for the actual authorized query and legal compliance.
+
+## Modül bağımlılıkları
+
+`dependencies`: `{"base-module":{"min":"1.0.0","max_exclusive":"2.0.0"}}`. Maksimum isteğe bağlıdır. Bağımlılık önce kurulmalı, uyumlu sürümde olmalı ve global/tenant düzeyinde etkin, SaaS planında yetkili olmalıdır. Döngüler ve uyumsuz yükleme/geri alma reddedilir. Etkin bağımlı modül kapatılmadan gereken modül kapatılamaz. Kaldırma için kurulu bağımlılar önce kaldırılmalıdır. Yetki değişikliği sırasında eksik bağımlılığı olan modül gizlenir ve çalıştırılmaz. Otomatik ağdan paket yükleme yoktur.
+
+## Partial shipping and labels
+
+Shipping adapters may declare `create_partial_shipment`, `partial_shipment_status`, `cancel_partial_shipment`. The create payload includes original order/details, selected `items` with `shipment_quantity` and original `ordered_quantity`, and `package.desi`/`package.weight`. Original financial amounts are not parcel amounts. The adapter must ship only `shipment_quantity`. Each package has its own remote identity and status; confirmed cancellation frees the quantity for another package without changing physical stock. Provider files may contain `label_zpl` (base64 printable ZPL, downloaded only), `label_pdf` or `label_png`.
+
+## Marketplace reference and operational records
+
+Capabilities `discover_categories`, `discover_brands`, `import_questions`, `import_campaigns`, `import_returns`, `import_settlements` return `status=completed`, `records` (max 100), optional `next_cursor`. Each record has `external_id`; category/brand: `name`, category optional `parent_external_id`; question: `question`, optional `answer`, `product_external_id`, status open/answered/closed; campaign: name, start/end dates, status scheduled/active/ended/cancelled, optional description; return: order_external_id, sku, quantity, normalized reason, status requested/approved/rejected/received/refunded/cancelled, optional refund_amount/refund_reference; settlement: order_external_id, expected_amount, due_date, status expected/partial/settled, receipts [{reference,amount,paid_on}]. `answer_question` accepts external_id/answer and returns completed, question_status=answered, external_id. Only authenticated authoritative provider data may be returned. Local financial and return application is separately reviewed; remote status alone never causes stock receipt or refund.
+
+Inbound import policies are optional per tenant/connection. Product policies are review, match, create_or_match; order policies review or auto with an explicit warehouse. The default is review. Automatic application uses the same validated local import transaction; unresolved SKU, limits and stock errors leave the staged record pending. Existing central product data is not overwritten.
+
+## Core import continuation (optional)
+Declare `auto_pagination` as a list of supported import/discovery capabilities. A confirmed page returns `status: completed`, `records`, and optional opaque `next_cursor` (max 500 bytes, no control characters). Empty cursor terminates. Core stages the page and enqueues the next page atomically; no adapter loop or network scheduling is required. Up to 50 pages, repeated cursors fail to review; continuation retains the original actor grant and module version where present. Previously installed adapters without opt-in keep manual pagination. The cursor is scoped to one account and operation; adapters must not include secrets or personal information in cursors.
+
+## Shipping observations and tracking
+For existing full/partial/return shipping operations, `shipping_observation` may include `external_id` matching the confirmed shipment, optional `charge` {kind: estimate|billed, gross_amount: decimal string, currency: TRY, invoice_reference and billed_on required only for billed}, optional `delivered_at` ISO 8601 with offset, and `events` (max 100) [{reference, occurred_at: ISO 8601 with offset, status, description?}]. Event reference is stable per shipment, changed content requires review, timestamps stored UTC. Events are historical observations, not permission to alter stock or order status. Accounting accepts only confirmed billed charges through the existing owner workflow. Never fabricate tracking, charge, or delivery data.
+
+### Shipping quote
+Optional capability `shipping_quote` (shipping only). Owner-authorized read-only job receives origin_city, origin_district, destination_city, destination_district, desi and weight (decimal strings, kg). Result `status: completed`, `quote: {reference, gross_amount, currency: TRY, valid_until}` with offset-aware ISO timestamp in the future (max 30 days). Price includes tax; this is a quote, not a booked charge. Do not create a shipment or payment. Failed/expired quotes are reviewed and may be retried as read-only operations.
+
+### Completed return document reconciliation
+For a completed create_return_document (including its status poll), return the verified UBL artifact and return_document with document_number, original_document_number, original_reference (the original document external ID from the request), issued_on (YYYY-MM-DD), gross_amount (decimal string matching the recorded refund), and currency TRY. A mismatch or ambiguous original requires review; the Core never initiates another refund. Carrier delivery times are reported separately from polling observations; conflicting timestamps are excluded.
+
+Module lifecycle mutations share an installation-wide exclusive lock; a concurrent mutation fails without changing module state. Automatic pagination is type-specific: import_documents requires an invoice module, other supported imports require a marketplace module. Cursor strings must not contain control characters.
+
+A tracking event with status handed_over means explicit verified physical carrier custody. Do not translate an ambiguous created/in_transit timestamp into handed_over. The Core reports custody-to-delivery duration separately; duplicate identical times count once, missing or conflicting timestamps are not fabricated. The duration is not a contractual on-time percentage without an agreed SLA target.
+
+Panel-initiated marketplace imports, discovery and customer replies retain the owner authorization revision and manifest version. A queued reply without a current principal is rejected before dispatch. System jobs also recheck and lock current tenant, connection, module and entitlement state during dispatch. A verified not-applied document exchange may be explicitly requeued; a rejected provider reference or ambiguous response is not automatically retried.

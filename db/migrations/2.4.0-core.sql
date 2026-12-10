@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS password_resets (
+ user_id BIGINT UNSIGNED PRIMARY KEY,
+ token_hash CHAR(64) NOT NULL UNIQUE,
+ credential_stamp CHAR(64) NOT NULL,
+ expires_at DATETIME NOT NULL,
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS staff_privacy_erasure (
+ user_id BIGINT UNSIGNED PRIMARY KEY,
+ tenant_id BIGINT UNSIGNED NOT NULL,
+ erased_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(user_id) REFERENCES account_identities(id),
+ FOREIGN KEY(tenant_id) REFERENCES tenants(id)
+) ENGINE=InnoDB;

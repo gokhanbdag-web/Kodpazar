@@ -1,0 +1,96 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Core;
+
+final class InstallationBackup
+{
+    private static function stage(): string
+    {
+        $path=Config::directory().'/backup-stage-'.bin2hex(random_bytes(16));
+        if(!mkdir($path,0700))throw new \RuntimeException('Backup staging failed.');
+        return $path;
+    }
+
+    public function create(string $name,string $key): string
+    {
+        $lock=Maintenance::exclusive();
+        try{return $this->createLocked($name,$key);}
+        finally{fclose($lock);}
+    }
+
+    /** Internal to a CLI operation holding the exclusive maintenance lock. */
+    public function createLocked(string $name,string $key): string
+    {
+        if(PHP_SAPI!=='cli'||!Maintenance::enabled())throw new \RuntimeException('Exclusive maintenance required.');
+        BackupCipher::key($key);
+        if(!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$name))throw new \InvalidArgumentException('Invalid backup name.');
+        $stage=null;$zip=null;
+        try{
+            $config=Config::read();if(!$config)throw new \RuntimeException('Not installed.');
+            $db=new Database($config);
+            if((new Migrations($db,$config['mode']))->pending())throw new \RuntimeException('Run migrations before creating backup.');
+            $root=Config::directory();$dir=$root.'/backups';
+            if(is_link($dir)||!is_dir($dir)&&!mkdir($dir,0700))throw new \RuntimeException('Backup directory unavailable.');
+            $target=$dir.'/'.$name.'.kpb';
+            if(file_exists($target))throw new \RuntimeException('Backup already exists.');
+            $stage=self::stage();$plain=$stage.'/archive.zip';$zip=new \ZipArchive();
+            if($zip->open($plain,\ZipArchive::CREATE|\ZipArchive::EXCL)!==true)throw new \RuntimeException('Cannot create backup ZIP.');
+            if(!$zip->addFromString('installation.json',json_encode(['format'=>2,'core_version'=>CoreVersion::current(),'mode'=>$config['mode'],'key'=>$config['key'],'packages_enabled'=>$config['packages_enabled']??true,'admin_login_path'=>$config['admin_login_path']??'/admin/login'],JSON_THROW_ON_ERROR)))throw new \RuntimeException('Backup metadata archive failed.');
+            (new BackupDatabase($db))->dump($zip,$stage);
+            BackupFiles::add($zip,$root);
+            if(!$zip->close())throw new \RuntimeException('Cannot finalize backup ZIP.');
+            $zip=null;chmod($plain,0600);
+            BackupCipher::seal($plain,$target,$key);
+            return $target;
+        }finally{
+            if($zip!==null)@$zip->close();
+            if($stage!==null)BackupFiles::clean($stage);
+        }
+    }
+
+    /** Restore only into a fresh database and a fresh private storage directory. */
+    public function restore(string $archive,array $target,string $key): void
+    {
+        BackupCipher::key($key);
+        $lock=Maintenance::exclusive();$stage=null;$zip=null;
+        try{
+            $root=Config::directory();
+            $allowed=['maintenance.flag','maintenance.lock'];
+            foreach(new \FilesystemIterator($root,\FilesystemIterator::SKIP_DOTS) as $entry)
+                if(!in_array($entry->getFilename(),$allowed,true))throw new \RuntimeException('Restore target private storage must be empty.');
+            $target=array_intersect_key($target,array_flip(['host','port','database','username','password']));
+            foreach(['host','database','username','password'] as $field)if(!isset($target[$field]))throw new \InvalidArgumentException('Missing target database configuration.');
+            $db=new Database($target);
+            if($db->all('SHOW FULL TABLES'))throw new \RuntimeException('Restore target database must be empty.');
+            $stage=self::stage();$plain=$stage.'/archive.zip';
+            BackupCipher::open($archive,$plain,$key);
+            $zip=new \ZipArchive();
+            if($zip->open($plain,\ZipArchive::RDONLY)!==true)throw new \RuntimeException('Invalid backup ZIP.');
+            $meta=json_decode((string)$zip->getFromName('installation.json'),true,512,JSON_THROW_ON_ERROR);
+            if(!in_array($meta['format']??null,[1,2],true))throw new \RuntimeException('Unsupported backup format.');
+            if($meta['format']===2&&($meta['core_version']??null)!==CoreVersion::current())throw new \RuntimeException('Restore with the matching Core release.');
+            Mode::validate($meta['mode']);
+            if(!is_string($meta['key']??null)||strlen((string)base64_decode($meta['key'],true))!==32)throw new \RuntimeException('Invalid installation key.');
+            $restoreMarker=$root.'/restore-incomplete.flag';
+            if(file_put_contents($restoreMarker,'Restore in progress',LOCK_EX)===false)throw new \RuntimeException('Restore marker unavailable.');
+            chmod($restoreMarker,0600);
+            (new BackupDatabase($db))->restore($zip);
+            BackupFiles::restore($zip,$root);
+            $target['mode']=$meta['mode'];$target['key']=$meta['key'];
+            if(Mode::saas($target)){$target['packages_enabled']=(bool)($meta['packages_enabled']??true);$target['admin_login_path']=\KodPazar\Http\AdminLoginPath::validate($meta['admin_login_path']??'/admin/login');}
+            if((new Migrations($db,$target['mode']))->pending())throw new \RuntimeException('Restore with the matching Core version before migration.');
+            // A restored snapshot must not resurrect previously issued browser sessions or recovery links.
+            $db->transaction(function()use($db){
+                foreach(['user_sessions','personnel_sessions','admin_sessions'] as $table)$db->execute("UPDATE $table SET revoked_at=NOW() WHERE revoked_at IS NULL");
+                foreach(['password_resets','personnel_password_resets'] as $table)$db->execute("DELETE FROM $table");
+                $db->execute('UPDATE staff_invitations SET expires_at=NOW()');
+            });
+            Config::write($target);
+            if(!unlink($restoreMarker))throw new \RuntimeException('Restore marker could not be cleared.');
+        }finally{
+            if($zip!==null)@$zip->close();
+            if($stage!==null)BackupFiles::clean($stage);
+            fclose($lock);
+        }
+    }
+}

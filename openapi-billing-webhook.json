@@ -1,0 +1,256 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KodPazar paid SaaS billing webhook",
+    "version": "1.0.0",
+    "description": "Only available in paid SaaS with configured billing key. Verify HMAC-SHA256 of timestamp + dot + exact raw body using decoded hex key; timestamp tolerance 300 seconds, body limit 16 KiB."
+  },
+  "servers": [
+    {
+      "url": "."
+    }
+  ],
+  "paths": {
+    "/index.php": {
+      "post": {
+        "operationId": "receiveBillingWebhook",
+        "parameters": [
+          {
+            "name": "r",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "billing-webhook"
+            }
+          },
+          {
+            "name": "X-KP-Timestamp",
+            "in": "header",
+            "required": true,
+            "description": "Unix seconds; verify freshness.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{10}$"
+            }
+          },
+          {
+            "name": "X-KP-Signature",
+            "in": "header",
+            "required": true,
+            "description": "HMAC-SHA256 of timestamp + dot + exact raw body.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified receipt applied or exact replay accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "accepted"
+                  ],
+                  "properties": {
+                    "accepted": {
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid signature, freshness or body size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Billing disabled or unavailable in current mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method unsupported",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting or unapplicable payment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid billing data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Maintenance or migration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "additionalProperties": false
+      },
+      "BillingEvent": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "reference",
+          "currency",
+          "status",
+          "amount",
+          "plan_id",
+          "months"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "currency": {
+            "const": "TRY"
+          },
+          "status": {
+            "enum": [
+              "paid",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]{1,12}(\\.[0-9]{1,2})?$"
+          },
+          "plan_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "months": {
+            "enum": [
+              1,
+              12
+            ]
+          },
+          "intent_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "payment_id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "intent_id"
+            ],
+            "not": {
+              "required": [
+                "payment_id"
+              ]
+            }
+          },
+          {
+            "required": [
+              "payment_id"
+            ],
+            "not": {
+              "required": [
+                "intent_id"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

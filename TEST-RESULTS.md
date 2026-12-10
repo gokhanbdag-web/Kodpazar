@@ -1,0 +1,326 @@
+## Core genişletme turu — 7 Aralık 2026
+
+| Commit | CI | Doğrulama |
+|---|---|---|
+| cf4ba56 | [Çalışma](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47863159706) | Başarılı: merkezi nitelik ve otomatik varyasyon |
+| 2909fdf | [Çalışma](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47863768393) | MySQL geçti; tarayıcı ürün adı seçici regresyonu |
+| 8d376f1 | [Çalışma](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47864332938) | MySQL geçti; aynı tarayıcı regresyonu |
+| 1116e8e | [Çalışma](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47864974545) | Başarılı: önceki regresyon düzeltildi; finans, bildirim, sipariş ve iade |
+| a983d84 | [Çalışma](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47865529915) | Başarısız: eksik manifest alanı menü birim testinde hata verdi |
+| 8dbd34b | [Çalışma](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47866222666) | Başarılı: manifest hatası düzeltildi, dinamik modül sayfaları/zamanlama, kanal içeriği ve iade kargo dahil |
+| 51e6d81 | [Çalışma](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47867175186) | Bu kayıt hazırlanırken devam ediyor: genişletilmiş API, hız sınırlama, sistem durumu |
+
+Sonraki commit HTTP liste uçları ve kategori CRUD regresyonlarını içerir; son head CI sonucu ayrı kontrol edilmelidir. Her grup için kalan iş listesi FEATURES.md'de açıkça belirtilmiştir. Tam Core kabulü yapılmamıştır.
+
+- ed5a41b: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47867634542), dört matris ve genişletilmiş HTTP testleri. Sonraki katalog/stok commit ayrı doğrulanır.
+
+- c4d79f9: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47869228733), dört matris (katalog/stok toplu işlemleri). MFA ve yönlendirme commitleri ayrı kontrol edilir.
+
+- 9507080: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47870095122), dört matris; 2FA ve belge/kargo yönlendirme dahil. Sonraki rapor ve katalog commitleri ayrı doğrulanır.
+
+- aa3f6ff: [CI başarısız](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47870567445), 3/4 MySQL matrisi aynı saniyede oluşan ödeme kaydının dönem karşılaştırmasında dışarıda kalması nedeniyle başarısız. Bitiş sınırı düzeltildi; yeni head ile doğrulama gerekir.
+
+- b0ca5f0: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47871468224), dört matris. 08c80f9 controller çıkarımında fazla kapanış parantezi nedeniyle PHP lint başarısız; 241b890 ile düzeltildi. Sonraki raporlama ve oturum değişiklikleri ayrı doğrulanır.
+
+- 241b890: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47873860581), dört matris, controller ayrımı ve rapor tarihleri. e76df37: [CI başarısız](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47874330605), eski test oturum kaydı üretmediğinden reddedildi; fixture düzeltildi, güvenlik kuralı korunuyor. Son head ayrı doğrulanır.
+
+- 6213b20: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47874986808), dört matris; oturum, personel parola sıfırlama ve yerel sipariş rezervasyon süreleri.
+
+- 60df583: [PR CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47883163057), [push CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47883151522), dört + dört matris; yıllık ödeme, duyuru ve destek önceliği dahil.
+
+- 78c287a: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47913941544), dört matris; bakım ve denetim saklama.
+- 4af3563: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47914306054), dört matris; modül bağımlılıkları. Yedekleme commit'i ayrı doğrulanır.
+
+- 805236c: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47915115585), dört matris; şifreli yedek ve yeni hedefe geri yükleme.
+- db1c060: [CI başarılı](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47915781002), dört matris; parçalı gönderi ve etiketler.
+
+- 9a2b728: [CI başarısız](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47916695147), dört matris uzak iade testinden önce stokun tükenmesi nedeniyle durdu. Yeni fixture stok sayımı ve yetersiz stokta inceleme testi eklendi; yeni head ayrı doğrulanır.
+
+- `f1827c0`: PR CI 47917517620 dört matris başarılı; stok yetersizliği geri alma, uzak kayıt ve otomatik içe alma testleri dahil.
+
+- `4c405a722021aade66009d7b9087ac891f2bc1f0`: PR run 47920191053 ve push run 47920172391, PHP 8.0/8.3 × personal/SaaS toplam 8 iş başarılı. Sonraki denetim karşılaştırması commit'i ayrı doğrulanmalıdır.
+
+- 07c34ce: [PR CI başarısız](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47922271339), 4/4 MySQL matrisinde kategori değişiklik karşılaştırması. JSON nesne anahtarlarının MySQL tarafından yeniden sıralanabilmesi nedeniyle testler önce/sonra alanlarını ayrı ve strict karşılaştıracak şekilde düzeltildi; değer veya firma güvenliği kontrolü gevşetilmedi. Rol ve kategori regresyonları yeni head ile doğrulanmalıdır.
+
+- 9437915: PR 47922950415 MySQL kabulünde warehouse audit tenant isolation başarısız; diğer firmanın kendi meşru depo denetim kayıtları olabileceği dikkate alınarak hedef kaydın izolasyonu ve yabancı yazma reddi doğrulanır. Yeni CI gerekli.
+
+- `0f0bd638063a78e0cdc51ae2effaaf5c1f7eecb1`: GitHub Actions Core checks, push run [47923261971](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47923261971) and PR run [47923269638](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47923269638), all four PHP 8.0/8.3 × personal/SaaS jobs successful in each (8/8). Subsequent changes require separate CI verification.
+
+- `b5bafe63add1e9fd8071f26fb04e449682a832de`: Push [47930361435](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47930361435) ve PR [47930375469](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47930375469) Core checks, 8/8 matrix jobs passed. New changes require separate verification.
+
+- `3cbfa4ec255515c635359e612f36dcfa149447bb`: Push [47940963685](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47940963685), PR [47940977319](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47940977319): 8/8 completed successfully.
+- `2919c99fb805605d30c31c5c68d96de8152364dc`: Push [47941369541](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941369541), PR [47941380050](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941380050): MySQL failure confirmed in PHP 8.0 SaaS (job 147055450441), Invalid audit actor at customer address test. Fixture actor belonged to another tenant or platform; fix uses tenant 2 staff, retaining the rejection test. Other jobs were still running at initial inspection. New head must be verified separately.
+
+- `2919c99fb805605d30c31c5c68d96de8152364dc`: both completed workflows failed all four MySQL jobs (0/8); all eight logs confirmed the same Invalid audit actor fixture failure.
+- `0ae3d5cc710220906e99209abd64f64aa3f14a59`: Push [47941633747](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941633747) and PR [47941642648](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941642648) completed, 8/8 successful; fixture correction verified.
+- `4f5f701180f574b13e21705d5f4933816b5b1c1b`: Push [47941831344](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941831344) and PR [47941841259](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941841259) at latest inspection 6/8 successful, 2 running, no failure observed; subsequent head requires separate verification.
+
+- `4f5f701180f574b13e21705d5f4933816b5b1c1b`: Push [47941831344](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941831344) and PR [47941841259](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47941841259) completed 8/8 successfully.
+- `3902db33962a3a2a2933d40ee60340353167e335`: Push [47942315460](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942315460) and PR [47942324924](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942324924), last observation 3 successful, 5 running. No failure observed at that point; new commit requires separate verification.
+
+- `3902db33962a3a2a2933d40ee60340353167e335`: Push [47942315460](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942315460) and PR [47942324924](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942324924) completed 8/8 successfully.
+- `8c10c91acf3081dad473a3efcacbe89c11c3dd63`: Push [47942824730](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942824730) and PR [47942832785](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942832785), observed 3 successes and 5 running, no failures at inspection. New revision tests require CI verification.
+
+- `98f32ddc5f74a66f8adb06fff5f2581ea44c5b17`: Push [47943404073](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47943404073) and PR [47943416271](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47943416271), 8/8 completed successfully. Earlier `8c10c91` observed 7/8 successful, one PR SaaS job running. New finance ledger tests require separate CI verification.
+
+- `8c10c91acf3081dad473a3efcacbe89c11c3dd63`: Push [47942824730](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942824730) and PR [47942832785](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47942832785) completed 8/8 successfully.
+- `f3a0298b7423a40d5d1e7024452fa38a3380669d`: Push [47944124199](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47944124199), PR [47944134158](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47944134158) completed 8/8 successfully. Shipping report tests on new head need separate verification.
+
+- `ffd09b0858ff9460bc8da1737c6ad430dae97deb`: Push [47946099869](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47946099869), PR [47946111533](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47946111533) completed 8/8 successfully. Three-mode matrix expands to 12 jobs across push and PR; new tests not yet verified.
+
+- `847998dd309adae864eaf64f622d1e1a1c41509c`: Push [47953086202](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953086202), PR [47953093114](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953093114) completed 12/12 successfully (PHP 8.0 and 8.3 × personal, saas, saas-free on both events). Optional package-mode integration and browser checks passed. No failed jobs.
+- Next head expands the matrix to PHP 8.0 through 8.5 × all three modes, 18 jobs per event, 36 total. A runtime/extension assertion prevents accidental testing on a substituted PHP version. Results for the expanded matrix remain pending until the actual new-head runs are inspected.
+
+- `415e33c490177ce5c6d45d943461a46f12dd4f9a`: Push [47953973305](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953973305) 18/18 success; PR [47953981339](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953981339) last observed 17/18 success, PHP 8.1 saas running. No failed jobs; new module page access checks require separate CI verification.
+
+- `415e33c490177ce5c6d45d943461a46f12dd4f9a`: Push [47953973305](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953973305) and PR [47953981339](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47953981339) all 36/36 succeeded across PHP 8.0–8.5 and personal/saas/saas-free.
+- `94ec50cef89e8c220b6b8b4e481310c4aacc8bda`: Push [47954757380](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954757380) and PR [47954765651](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954765651) last observed 11 success, 20 running, 5 queued; no failed jobs at observation. New scoped module page checks pending.
+
+- `94ec50cef89e8c220b6b8b4e481310c4aacc8bda`: Push [47954757380](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954757380) and PR [47954765651](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47954765651) verified all 36 jobs successful (18+18).
+- `b006b2247801d33729a0014aab074a14f213d8ae`: Push [47955234560](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47955234560) and PR [47955244407](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47955244407) completed 36/36 successfully. PHP 8.0–8.5 in all three installation models. New per-page restriction tests pending.
+
+- `bd0679f47f00892af153a72f58f95335c5fe7494`: Push [47957510272](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47957510272) and PR [47957519185](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47957519185) completed 36/36 successfully across PHP 8.0–8.5 and all three installation modes. Per-page scope checks and free SaaS HTTP acceptance passed. No failed jobs. New return shipping reporting checks pending.
+
+- `28ad955964bff160ddab64d3da88008472036938`: Push [47959162389](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959162389) and PR [47959172689](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959172689) last observed 1 successful, 19 running and 16 queued; no failures observed. New delivery observation tests pending.
+
+- `28ad955964bff160ddab64d3da88008472036938`: Push [47959162389](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959162389) and PR [47959172689](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959172689) verified 36/36 successful.
+- `8e69a265b40c3efcf4cf6ca28a84bd65e77d5acb`: Push [47959535911](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959535911) and PR [47959543248](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47959543248) completed 36/36 successfully, all six PHP versions and three installation modes. New manual tariff regression checks pending.
+
+- `6d4132085a2a19db165ec82e5678442b9952c6ae`: Push [47964146736](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964146736) 18/18 success, PR [47964154620](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964154620) 18/18 success, all complete. No failures observed. Documented shipment cost regression tests pending on new head.
+
+- `b8d3c73ab611a65cd47110e604564e323a3774d1`: [47964720631](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964720631) 18/18 success, 0 not yet successful; [47964727096](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964727096) 17/18 success, 1 not yet successful. No failures observed. New charge revision regression tests pending.
+
+- `b8d3c73ab611a65cd47110e604564e323a3774d1`: Push [47964720631](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964720631) and PR [47964727096](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47964727096) verified 36/36 successful.
+- `541db982845c8a3f732235e8a2526f2e76d9b470`: [47965245103](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47965245103) 18/18 success, 0 pending; [47965254452](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47965254452) 18/18 success, 0 pending. No failures observed. New connection health checks pending.
+
+- `61db50bacb45f72b82436a87660a761c8265ffdf`: [47965787750](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47965787750) 6/18 success, 12 failed, 0 unfinished; [47965795242](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47965795242) 2/18 success, 12 failed, 4 unfinished. Personal/paid SaaS MySQL jobs failed; inspected PHP 8.1 SaaS, PHP 8.5 personal and PHP 8.0 personal PR logs report call to read() on string at tests/mysql.php:732. Health fixture overwrote existing ModuleState instance $state; renamed fixture variable to $healthJobState, preserving migration checks. Daily comparison changes reapplied on top of concurrent connection-health commit, combined CI pending.
+
+- Final `61db50b`: Push 6/18 and PR 6/18 passed; 24/36 failed, all 24 logs verified identical fixture state collision at tests/mysql.php:732. No test removed; concurrent head `20d2eab` corrects variable collision and adds daily comparison. [47966176589](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47966176589) 18/18 passed, 0 pending; [47966183455](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47966183455) 6/18 passed, 12 pending. New connection health notification and ZIP permission checks pending.
+
+- `20d2eab733ce1ceb314f84ef42cfa580a2c084a1`: [47966176589](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47966176589) 18/18 success, 0 failed, 0 pending; [47966183455](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47966183455) 18/18 success, 0 failed, 0 pending.
+- `56479a544af2d69fe7e8915e582e16ad7456153b`: [47966626208](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47966626208) 18/18 success, 0 failed, 0 pending; [47966632167](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47966632167) 18/18 success, 0 failed, 0 pending. Health notification regressions and ZIP permission fix verified; new version observation acceptance pending.
+
+- `68125459bd747e85acd5bff2479558cbc9f2a611`: [47967380750](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47967380750) 18/18 success, 0 failed, 0 pending; [47967388953](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47967388953) 18/18 success, 0 failed, 0 pending. New daily return comparison tests pending on next head.
+
+- `91a8de50ec349a68e7eeef60f1337c08c7c5f74a`: Push [47967997473](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47967997473) and PR [47968007413](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47968007413) 18/18 each, 36/36 successful on PHP 8.0–8.5 and all three installation models. New inventory/channel policy audit regressions pending.
+
+- `cf52c764b75b2af1307550be40192aa49b5f3cb8`: Push [47969002748](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47969002748) 0/18, PR [47969010765](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47969010765) 0/18. All 36 jobs failed MySQL integration step; sampled logs from all modes show price rule audit / free SaaS threshold audit assertions. MySQL JSON member order is not stable; compare exact named before/after values and types instead of associative array order. No assertion removed. Fixed dashboard fixture missing module id; added inbound policy audit regressions. New head pending.
+
+- Full review of `cf52c76`: all 36 failure logs inspected; 24 personal/paid SaaS price-rule assertions and 12 free SaaS threshold assertions. Concurrent `c8cc537` corrects JSON-order-dependent assertions and adds inbound-policy audits; [47969910639](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47969910639) 6/18 success, 12 failed, 0 pending; [47969921991](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47969921991) 0/18 success, 12 failed, 6 pending. New failures in sampled personal/paid SaaS logs: warehouse policy fixture passes tenant 1 actor for tenant 2 at tests/mysql.php:815. Use tenant 2 fixture actor; authorization remains strict. New physical count audit regression checks pending.
+
+- Concurrent `9f1cc2f0d8558771fd3c9d05b04dbd9042aa0675` includes corrected warehouse actor and physical count audit. [47970265563](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970265563) 1/18 passed, 0 failed, 17 pending; [47970272165](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970272165) 0/18 passed, 0 failed, 18 pending; [47969910639](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47969910639) 6/18 passed, 12 failed, 0 pending; [47969921991](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47969921991) 6/18 passed, 12 failed, 0 pending. New literal audit search and XLSX actor/rollback assertions pending.
+
+- `9f1cc2f0d8558771fd3c9d05b04dbd9042aa0675`: Push [47970265563](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970265563) and PR [47970272165](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970272165) 36/36 passed.
+- `de00440edddc961d8dd866e23fc0df660ed2504c`: Push [47970476748](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970476748) and PR [47970483309](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47970483309) 36/36 passed, PHP 8.0–8.5 and three modes. Literal search and stock count/import audit verified. New adjustment/transfer/manual reservation field audit checks pending.
+
+- `c1a68b7a3040ff8f8f733ee67ed20d1113c87223`: Push [47974746760](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47974746760) and PR [47974751825](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47974751825) 18/18 each, 36/36 passed on PHP 8.0–8.5 and three installation models. Manual adjustments/transfers/reservation audits verified. New timed reservation and damaged inventory audit regressions pending.
+
+- `1b187f3d8a1eb985b30036b9f387908b5b7c774e`: Push [47975941024](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47975941024) and PR [47975946874](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47975946874) 18/18 each, 36/36 passed, PHP 8.0–8.5 and three installation models. Timed reservations and manual damaged stock audits verified. New return lifecycle/refund/receipt audit tests pending.
+
+- `657c6e3f3bd3b93bf70d82a16a7991b55d9489ca`: Push [47977708511](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47977708511) and PR [47977714406](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/47977714406) verified 18/18 each, 36/36 successful across PHP 8.0–8.5 and all three installation models. New order stage audit regressions pending on next head.
+
+- `40e767d383d0201b34753eb7cf8e092c3aedfb4e`: Push [48032993112](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48032993112) last observed 4 successful, 12 failed, 2 running; PR [48033001174](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48033001174) 1 successful, 7 failed, 10 running. Sampled personal and SaaS logs show tests/mysql.php:859 using tenant 1 actor for tenant 2 order. Corrected fixture to use tenant 2 warehouse actor, preserving authorization and negative tests. New payment lifecycle tests pending.
+
+- `176292217a404c563c95d0253c293a214dcfddf9`: Push [48033455762](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48033455762) and PR [48033467471](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48033467471) each 12/18 passed, 6/18 failed (24/36 total). All twelve logs verified identical paid SaaS failure at tests/mysql.php:134: platform administrator passed as tenant 1 payment actor. Corrected fixture to existing tenant 1 staff, retaining negative cross-tenant checks. Resource-scope implementation and new tests pending CI.
+
+- `1f7a5fc9fd14df99102662a5329239cbe85db091`: Push [48042366079](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48042366079) 18/18 success; PR [48042375591](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48042375591) last observed {"success":18}. New combined scope and browser regressions pending.
+
+- `8ecc1a197e654750e00f115c5b35754d22cfad5a`: Push [48043434305](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48043434305) 18/18 success, PR [48043442817](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48043442817) 18/18 success, total 36/36 verified. New scoped returns, bulk, local order, stock import, financial report and HTTP negative regressions pending.
+
+- `9cf26e05caacf2c5278b7c1215e07a63fe0dc3b9`: Push [48086384426](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48086384426) 18/18 success, PR [48086399643](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48086399643) 18/18 success, total 36/36 verified. New cost-safe details, multi-line order, return reference permissions and warehouse action contract tests pending.
+
+- `aad43d813fd15fdef02c36b193daa8e6f935f6db`: Push [48100193380](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48100193380) 18/18 success, PR [48100207492](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48100207492) 18/18 success, total 36/36 verified. Cost drafts, scoped catalog, central attributes and job authorization regressions pending.
+
+- `89a4cc3620cc7f2a3d397b8b21b217ab9b5e4876`: Push [48118688272](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48118688272) 18/18 success, PR [48118700995](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48118700995) 18/18 success, total 36/36 verified. New login segregation, default denial, MFA and admin path tests pending.
+
+- `6b51ead8ad21a69c057daca75e551255f28fa392`: Push [48121438575](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48121438575) 6 success / 12 failure; PR [48121449397](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48121449397) 6 success / 12 failure. Total 12/36 success, 24 failures (personal and paid SaaS across PHP 8.0–8.5); inspected job logs show the credential-bound session fixture lacked account_role. Updated fixture without weakening role check. New credential/MFA/session separation and staff invite/quota tests pending.
+
+- `8b1b83769a001b521144cd02020f98c669ba6835`: Push [48124263541](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48124263541) 6 success / 12 failure, PR [48124277572](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48124277572) 6 success / 12 failure, total 12/36. Inspected personal/paid SaaS logs show notification preference fixture missing explicit inventory.read. Explicit persisted role added; prior default denial retained. New account identity migration, quota lock, invitation browser and existing regression CI pending.
+
+- `a6e4b840a2e7d99adcc4176a674a5cff63e455c4`: Push [48126099062](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48126099062) 18/18 success, PR [48126115539](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48126115539) 18/18 success; total 36/36. Legacy migration suite includes preserved credentials, separated accounts, password-free directory, actor/profile continuity, foreign key retargeting, revoked legacy sessions, preserved MFA/recovery and idempotence. New dispatch/revocation tests pending CI.
+
+- `5a3f837f6f3948f052c811622d7faf83c0b3c652`: Push [48128632000](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48128632000) 12 success/6 failure; PR [48128647406](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48128647406) 12 success/6 failure. Total 24/36 success, 12 failures (free SaaS, all PHP versions). Inspected log shows AuthorizedDispatch rejected reordered JSON manifest. Strict canonical comparison (object key order immaterial, list order and types preserved), current revision locking, entitlement locks and principal checks added. Session 1/14 new CI pending.
+
+- `c3246a48b204b54ea900a511919c1ceb7aea04d3`: Push [48130697788](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48130697788) 18/18 success, PR [48130711183](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48130711183) 18/18 success; 36/36, session 1 verified. Session 2 adds exclusive stock allocation ledger, order reservation/pay/cancel/refund, protected stock mutations, allocated transfers, two-connection locking and HTTP fixture; new CI pending.
+
+- `030d457c3fe95cd1151f8418ff1d0ea95f3c2451`: Push [48132663041](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48132663041) 18/18 success, PR [48132675164](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48132675164) 18/18 success, total 36/36; session 2 verified. Session 3 adds scoped catalog projection, hidden barcode rejection, cost-free imports, central attribute import/export, draft duplication and browser access tests. New CI pending.
+
+- `d4f57d894e9a8933d41912ecf3efb1aec402436a`: Push [48134389760](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48134389760) 18/18 success, PR [48134403642](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48134403642) 18/18 success; 36/36, session 3 verified. Session 4 adds order request fingerprint, deadline enforcement, package/refund attribution, scope and financial mutation checks, concurrency and browser tests; new CI pending.
+
+- `5515b27fd2e714c751fa5983c09ff6878260a968`: Push [48148100263](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48148100263) 6/18 success; PR [48148113759](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48148113759) 6/18 success. Total 12 success, 24 failure (personal/paid SaaS). Inspected logs reject archived product at mysql.php:1098. Regression now explicitly checks rejection and reactivates the fixture before reservation tests. Session 5 adds incoming archive and document exchange tests; verification pending. Paid SaaS purchase-only registration requirement recorded, no implementation claim.
+
+- `e6dbe0ead7aaa5e371c41c26701055bca6f38dec`: Push [48152162003](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48152162003) 6/18; PR [48152174521](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48152174521) 6/18. 24 failures, personal/paid SaaS: mysql.php:1469 attempted partial shipment using uninstalled carrier (logs 147781849678, 147781850299). Regression explicitly denies uninstalled carrier, reinstalls signed fixture for remaining tests, then uninstalls. Added immutable carrier observation, estimate rejection, duplicate accounting protection and stale observation tests. New CI pending; sessions 4/5 not yet verified.
+
+- Creation-time tariff snapshot and immutable estimate regression added; mutual exclusion of manual return invoice reference and queued provider return document implemented. New CI pending.
+
+- `4c39b9e40a49154265343b0e3c687122854f636c`: Push [48161914808](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48161914808) 6/18; PR [48161928249](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48161928249) 6/18. 24 failures: mysql.php:387 expected cancellation after in_transit (logs 147816417971, 147816418375). Negative regression preserves dispatch safety. Shipping report expectations adjusted. New CI pending.
+
+- Added authorized quote fixture, continuation grant/loop tests and immutable tracking event tests. Disabled invoice test account before uninstall to avoid stale paid-plan connection quota. New CI pending.
+
+- `315b2c2d0d8d8b161fdd7ee0e2b1acd229ddf78c`: Push [48164088421](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48164088421) ve PR [48164099396](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48164099396) 18/18 each, 36/36 success. New return reconciliation and carrier delivery aggregate regressions await their own CI. No session acceptance implied.
+
+- `070169569ada9973aeec6317bc71b31d2ed8e22f`: Push [48173462692](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48173462692), PR [48173477041](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48173477041). In progress at inspection; no final conclusion. Lifecycle lock, actual incoming worker pagination, and invalid cursor regression require new CI.
+
+- `2fe21eff0da396b3ad15a06305bced0fc83712cc`: Push [48173966761](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48173966761) 17/18, one PHP 8.1 paid SaaS failure in API rate quota assertion at minute rollover; PR [48173977898](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48173977898) last observed 17 successful, one running. Injected a deterministic test clock and explicitly verify reset in next minute without changing production quota. New mapping and invoice candidate regressions pending.
+
+- `601f29ee7a6187b884aa45dcdfcb6c4ced24af51`: Push [48175231926](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175231926), PR [48175243494](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175243494) started; final result not yet observed. Explicit carrier custody-to-delivery and import validation regressions await separate CI.
+
+- `87e83455a60c8f08c2950564ff76caf76a538feb`: new transit-duration, import validation and terminal cancel UI regressions submitted. Shared 4–7 cross-module browser acceptance added for all three models to the next head; results must be verified independently.
+
+- `601f29ee7a6187b884aa45dcdfcb6c4ced24af51`: Push [48175231926](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175231926) 18/18 and PR [48175243494](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175243494) 18/18, 36/36 passed. New shared acceptance code (51e65ef) requires separate verification; PHP 8.0 fixture spread corrected and inbound/settlement cases extended.
+
+- `87e83455a60c8f08c2950564ff76caf76a538feb`: Push [48175753061](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175753061) and PR [48175763514](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48175763514), 36/36 passed. Shared browser run 51e65ef first observed free SaaS strict locator ambiguity (invoice option vs archive cell), fixed on ce9ac66. Latest CI must pass with expanded shared tests and authorization changes.
+
+- `ce9ac663c836ceda6cedfb5d5aaf8a97d8e473dc`: [Push 48176594778](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48176594778) 18/18, [PR 48176603551](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48176603551) 18/18; 36/36. Shared session 4–7 HTTP/browser acceptance, signed fixtures, import, order replay, settlement and invoice/shipping/returns passed. Explicit PASS log observed for all three models.
+- `caeb1ef53a9a82d2fd3d57eae636313f813fd1bb`: [Push 48177129838](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48177129838) 18/18, [PR 48177148246](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48177148246) 18/18; 36/36 success, 0 failures, 0 pending. Full PHP 8.0–8.5 × personal/free SaaS/paid SaaS suite including shared session acceptance and final owner authorization/entitlement locking/document reconciliation changes. Sessions 1–7 Core scope accepted; sessions 8–15 planned. Live external providers and global visual/security/load acceptance remain separate. This evidence applies to the named code commit; subsequent documentation-only recording does not alter implementation.
+
+- 126bbb21 documentation head: PR [48178712743](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48178712743) 18/18, Push [48178703895](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48178703895) last observed 17 successful/1 running; same implementation as verified caeb1ef. Session 8 new purchase and activation tests require separate CI.
+
+- 126bbb21: [Push 48178703895](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48178703895) 18/18, [PR 48178712743](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48178712743) 18/18, 36/36 passed. Session 8 purchase code c9c6951 and subsequent lifecycle implementation require their own CI.
+
+- c9c6951: [Push 48180180930](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48180180930) 18/18 and [PR 48180190368](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48180190368) 18/18; 36/36 success. Lifecycle code 4dafb8e and new HTTP acceptance must pass separately.
+
+- 4dafb8e: [Push 48180767751](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48180767751) and [PR 48180778682](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48180778682) 18/18 each, 36/36 success. e9c7b8a adds the dedicated all-mode HTTP acceptance; its result and the new receipt reconciliation/resend hardening require separate verification.
+
+- `e9c7b8aad3c562b5877cc6ac77ddd4442c34fd5e`: [Push 48181452585](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48181452585) 18/18, [PR 48181464453](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48181464453) 18/18, 36/36 passed. Explicit Session 8 HTTP acceptance PASS logs observed in all three modes.
+- `1db2458be464f038a4e393c0bafeb58fa9bb2fbb`: [Push 48182030167](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48182030167) 18/18, [PR 48182039300](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48182039300) 18/18. Total 36/36, 0 failed, 0 pending. PHP 8.0–8.5 × personal, paid SaaS, free SaaS, including previous acceptance and new signed checkout, activation expiry/resend, conflict reconciliation, subscription lifecycle, API grace and mode isolation. Session 8 Core accepted. No live payment provider or production mail delivery claimed. Subsequent documentation-only commit is separately checked.
+
+- Session 9 finance report implementation: fresh verification required. Previous 50bb917 documentation CI is checked independently.
+
+- `50bb9179da52983e9031ecfad2c295f1b1da0c24`: [Push 48183242328](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48183242328) 18/18 and [PR 48183252426](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48183252426) 18/18 = 36/36. Session 9 historical fixtures and browser tests require their own matrix.
+
+- Session 9 additional actual billing-writer acceptance, late-renewal split and spreadsheet numeric tests require separate CI verification.
+
+- `f83b2776b1f6bc571f9165bddf8b44b07b40bd85`: [Push 48184667561](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48184667561) 18/18, [PR 48184679070](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48184679070) 18/18; 36/36 passed. Initial historical financial report implementation.
+- `bc560a91acacc7216eb61a31b2949ee9548b4dde`: [Push 48184962466](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48184962466) 18/18, [PR 48184973049](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48184973049) 18/18; 36/36 passed. Deterministic financial acceptance and browser/filter/export authorization; explicit PASS logs observed in all three modes.
+- `61a460dcbbcc6127bc98d2d66bc4e5fc0505a71e`: [Push 48185501008](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48185501008) 18/18, [PR 48185507592](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48185507592) 18/18; **36/36 passed, 0 failed, 0 pending**. PHP 8.0–8.5 × personal, free SaaS, paid SaaS. Historical finance acceptance, actual signed local checkout/activation/upgrade/prepaid downgrade writer-to-report tests, late renewal, export semantics and mode isolation passed. Prior session acceptance remains included. Session 9 Core accepted. No live payment-provider cash/refunds or statutory accounting claims. Subsequent documentation-only closure commit is separately checked.
+
+- `5dc23c036006e27cdc6c5c3155d4539eadf10810`: [Push 48186815204](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48186815204) 18/18, [PR 48186829336](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48186829336) 18/18 = 36/36. Session 10 PDF implementation needs separate CI.
+
+- Session 10 dashboard personalization and role-scoped charts added; current matrix pending.
+
+- Session 10 notification visibility, pagination, unread and mail handoff hardening requires fresh acceptance.
+
+- Session 10 shared three-mode dashboard/module chart/PDF/browser and notification mail regressions added. Verify the latest Push and PR matrix before acceptance.
+
+- d96c16f old MySQL fixture failed because its purported owner did not belong to tenant 2 (which had no owner at that point). Test now uses an actual active owner of tenant 1 and explicitly rejects tenant 2, without weakening the new identity boundary. Recheck latest matrix.
+
+- ca5fcbd free SaaS: session 10 DB acceptance and PDF text/page parsing passed; shared browser assertion after business operations failed because prior free-SaaS fixture intentionally selected only connection.health. Scenario explicitly opts into panel event types before marking all read. Production visibility remains preference-driven. Latest matrix required.
+
+- Added platform-admin layout and mode-isolated collections chart, local captured MTA handoff test. New head requires 36/36.
+
+- c825f27: SaaS legacy-upgrade acceptance detected that the historical fixture pre-applied 3.50.0-saas before the account-identity split. Recreate only the pre-3.40.0 schema and exercise every later migration through the real migration runner. Latest matrix pending.
+
+## Session 10 — final acceptance
+
+- `278d09dbad64b7a4a86cbf4056802e3baceaeabd`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48188402801) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48188415041) 18/18, 36/36.
+- `8011fb43af053ce1f350f43853a437d64a900e80`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48188600372) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48188606925) 18/18, 36/36.
+- `82f5e0971809d5bfa6636412fda4b838ac09612f`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48190190813) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48190199662) 18/18, 36/36; tenant dashboard, notification and PDF acceptance passed after correcting fixture identity and notification preferences.
+- `7862bbf1a2d273277a200db004480b6034ab28a1`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48191310483) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48191318812) 18/18; **36/36 passed, 0 failed, 0 pending**. PHP 8.0–8.5 × personal, free SaaS, paid SaaS. All previous acceptance plus actual dashboard values and saved layout, platform-specific preference and mode boundaries, dynamic signed fixture module cards/charts, direct PDF extraction and authorization, notification pagination and per-user read/unread, delivery retries/authorization/ambiguous handoff and captured real local mail() transport acceptance, and complete legacy migration order passed. Prior failures in identity/preference test fixtures and historical migration preparation are corrected and covered. Live MTA delivery and live provider transactions were not tested. Session 10 Core accepted; documentation-only closure CI is checked separately.
+
+## Session 11 — initial security fixes
+
+- Session 10 closure `476b2a70234c5c08528dbb8fece1ca47f6bb2ec3`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48192752791) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48192763079) 18/18, 36/36 passed. Session 11 fixes are not yet accepted; fresh matrix and remaining contract/HTTP acceptance required.
+
+- Session 11 additional signed CI-only adapter HTTP replay, invalid signature, freshness, disabled module and positive return/document/shipment acceptance plus separate webhook OpenAPI contracts and independent validator. New head requires 36/36 and any remaining gaps must be reviewed before closure.
+
+- Session 11 read-time reauthorization, active-tenant token issuance, provider entitlement lock, all-mode catalog mutation and per-token quota/tenant isolation HTTP regressions added. New matrix must pass before session 11 closure.
+
+- Fixed duplicate JavaScript fixture declaration and added positive stock count and unlinked category/brand deletion HTTP coverage; new CI required.
+
+- `77696223c3e11a25471afa2dd267f02e522da004`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48205942338) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48205947293) 18/18 = 36/36 passed. `633d19a` browser failure observed in personal and free SaaS: signed fixture HTTP ingress got 404 instead of 401 because the CI adapter guard excluded cli-server; allow only bootstrapped CI CLI or cli-server, not direct HTTP access or production. Logs showed previous REST positive mutations and independent OpenAPI validation passed in sampled failed jobs. Recheck latest matrix before session acceptance.
+
+## Session 11 — final implementation acceptance
+
+- Earlier commits `633d19a` and `40a531e` failed signed fixture ingress because the test adapter excluded cli-server; `75c2a19` also had a duplicate JavaScript declaration. Both issues corrected and the complete suite rerun.
+- `25111c7344b1aa5c6284a321bf2c308abb8e0e7b`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48206882426), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48206891389): **36/36 passed, 0 failed, 0 pending**. PHP 8.0–8.5 × personal, free SaaS, paid SaaS. Sampled completed job logs explicitly show all three OpenAPI 3.1 files validated and the session 11 REST API and signed fixture HTTP acceptance PASS in each installation model. The matrix includes the earlier sessions, token revocation and audit, scope denial, seeded rate-limit/Retry-After and isolation, tenant boundaries, positive fulfillment/return mutations, signed fixture invalid/stale/replayed/conflicting events and disabled integration rejection. Live provider signatures and external delivery were not tested. Session 11 defined Core scope accepted; documentation-only closure head is separately checked before session 12.
+
+## Session 12 — initial privacy implementation
+
+- Session 11 closure `0e001c5509f69c555608c3eaed45831451aa0cab`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48208928815) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48208936418) 18/18 = 36/36. Initial customer privacy service requires fresh CI and dedicated acceptance; session 12 remains open.
+
+- Session 12 backup metadata Core version, restore FK integrity validation, incomplete restore maintenance guard, version display and exclusive migration CLI added. Full three-mode acceptance pending.
+
+- Signed Core release workflow and controlled source replacement added, with encrypted pre-update backup, schema-gated rollback and persistent maintenance marker. Dedicated release/restore/privacy acceptance still required.
+
+- Added independent order privacy export/redaction, note protection, self-account metadata export and subscription-independent owner privacy page. Dedicated tests and matrix pending.
+
+- Added inactive staff pseudonymization, credential/session/recovery cleanup, owner confirmation with password/MFA and restore-time session/reset invalidation. Dedicated tests pending.
+
+- `e901ec2` and `5608a9d`: each verified Push 18/18 + PR 18/18. Added dedicated session 12 release/restore/migration and privacy HTTP tests to all 18 matrix jobs per event. Full acceptance pending on the new head.
+
+- `ba46eda` and `57c3810`: each verified Push 18/18 + PR 18/18. Added staff HTTP export denial, erased profile write regression and maintenance/CLI/release path hardening. Dedicated session 12 acceptance still pending.
+
+## Session 12 — final implementation acceptance
+
+- `4a54524d6646ce4e290a21101161af02acd21d6d`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48254940847) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48254952497) = **36/36 passed, 0 failed, 0 pending**. Six PHP runtimes (8.0–8.5), three installation models, both events. Sampled actual job logs explicitly show `PASS session 12 signed release, rollback, migrated update, encrypted restore, integrity and maintenance` and `PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance` in personal (PHP 8.0), free SaaS (PHP 8.5), paid SaaS (PHP 8.1). Dedicated acceptance includes invalid signing key rejection, pre-migration rollback, new-process migration, encrypted restore with session invalidation, nonempty-target rejection, database references, owner/customer/order/staff isolation and redaction, wrong password, financial preservation, staff denial and maintenance HTTP/API/webhook gating. Prior regressions also passed. No production deployment, legal compliance certification or real provider tests claimed. Operational retention, owner closure and post-restore reconciliation remain controlled human processes; see OPERATIONS.md. Session 12 defined Core scope accepted; documentation-only closure head must independently pass the entire matrix before session 13.
+
+## Session 13 — quality and concurrency
+
+- Session 12 closure `2e0fc2f4b00a3752f735bd050fce5d4928e12af1`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48262953510) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48262965434) 18/18 = 36/36. Added database-scoped worker and delivery leases, claim fencing, batched connection discovery and monotonic API minute windows. New CI and dedicated cross-process tests required.
+
+- Session 13: restartable query indexes (3.54.0-core), date-bounded financial aggregate and SQL attribute pagination, route/method validation and stateless API/webhook entry, mandatory PHPStan level 0, PHPCS selected rules, ESLint and Stylelint added. Quality tool execution and performance/concurrency acceptance pending.
+
+- First mandatory quality gate rejected PHPCS 3.11.3 due to Composer security advisory PKSA-rdkp-vv9z-mjkg. Updated the tool constraint without disabling advisory checks. Added concurrent independent process stock/payment/expiry/duplicate/quota/tenant and signed fixture worker race, cursor and index checks. Fresh matrix pending.
+
+- Session 13 queue cursor/CAS claim, tenant-first dispatch locking and outbound reauthorization, malformed CSRF rejection and 64-request parallel HTTP security/load acceptance added. Fresh CI required.
+
+- `8633c09`: 36/36 passed. `e4089f3` sampled PHP 8.0 job: PHPStan level 0 passed, PHPCS 3.13.6 installed successfully; PHPCS flagged PHP-supported short echo tags and two empty statements. Excluded only EchoFound from the short-tag rule and corrected both empty statements; pinned verified PHPCS version. Full CI and new acceptance still pending.
+
+- Session 13 transaction-bound audit comparisons extended to connection, webhook, token and staff activity; current entitlement checks for connection changes, API last-used write throttling. New CI required.
+
+- `4203f78` sampled CI: PHPStan, PHPCS and OpenAPI passed; installer failed with PDO 2014 after the index migration SELECT sentinel. Replaced it with non-result-producing DO. Added >100 dependency-blocked queue regression, secret-safe audit assertion and parallel login throttling test. Full CI pending.
+
+- `ff4c855`: örnek başarısız PHP 8.5 işlerinde PHPCS `curl_close()` deprecation tespit etti; PHPStan temiz. PHP 8.0+ CurlHandle nesnesini `unset` ile serbest bırakan düzeltme yapıldı; tam matris yeniden doğrulanacak. Önceki migration PDO 2014 düzeltmesi başarılı 8.0/8.1/8.4 CI işlerinde kurulum ve testlerden geçti.
+
+## Session 13 — verified implementation acceptance
+
+Implementation commit `01504c477086e352792190df9edf7986876f0310`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344) and [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267248630), **36/36 successful, zero failures or pending jobs**, six PHP versions (8.0–8.5) × three installation models × two events. The mandatory PHPStan level 0, PHPCS selected rules, ESLint, Stylelint, PHP/JS syntax, OpenAPI, prior regressions, and new session 13 checks passed. No security advisory checks were disabled. PHP 8.5 cURL deprecation fixed.
+
+| PHP 8.5 Push job | Process race/index suite | Signed fixture worker race | Parallel HTTP (64 requests) | P95 | Elapsed |
+|---|---|---|---|---:|---:|
+| [Personal](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344/job/148175678706) | PASS (1.52 s) | PASS | PASS | 59 ms | 236 ms |
+| [Free SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344/job/148175678485) | PASS (1.50 s) | PASS | PASS | 57 ms | 232 ms |
+| [Paid SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48267239344/job/148175678447) | PASS (2.11 s) | PASS | PASS | 75 ms | 340 ms |
+
+Verified test scope: 16 concurrent reservation attempts against 10 units, 20 payment attempts against 10 orders, idempotent order reference, expiry/payment and manual release races, 160 requests against 120 quota, foreign tenant denial, database worker/delivery leases, 101 dependency-blocked jobs, 215 attribute cursor rows and repeatable index migration/EXPLAIN. HTTP tests cover parallel authenticated reads, scope denial, malformed route and CSRF, method validation, session-free API and login throttling. Bounded CI load is not a production benchmark; independent security audit, actual deployment/edge hardening and real providers remain outside this acceptance. The documentation closure commit must independently pass 36/36 before session 14. No merge or provider development.
+
+## Session 14 — public SaaS site
+
+- Session 13 closure `bbb9ab9ce8b409433314b33e70936db11218093e`: [Push](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48277268491) 18/18 + [PR](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48277277894) 18/18, 36/36 verified. Added SaaS-only site storage and mode-specific CMS/navigation, shared premium Bootstrap site shell and authoritative paid plan presentation. New acceptance pending.
+
+- Session 14 dynamic hero/pricing presentation and plan visibility with server-side new purchase gate. Fresh CI required.
+
+- `d8c279f` 36/36 verified. Session 14 checkout period UI and independent validation, improved form labels, accessibility and shared CSS. Fresh CI required.
+
+- Session 14 browser acceptance added in all three matrix modes, after existing purchase/subscription suite, including actual CMS form interaction, XSS sanitation, optimistic revisions, role and mode isolation, public plan visibility, responsive menu and pricing. Fresh matrix pending.
+
+- `da8d1f0`: 36/36 verified. `d8f2f5d`: personal acceptance jobs passed; sampled paid/free SaaS jobs reached mobile menu check after successful CMS draft/publish/SEO/XSS checks but Playwright waitForFunction required eval, blocked by the existing CSP. Changed test to locator visibility/class waits, did not weaken CSP. Extended home and footer CRUD and mobile admin checks; fresh CI pending.
+
+## Session 14 — verified implementation acceptance
+
+Implementation/test commit `57a0135761958b5f1b585529a8200492e48e0097`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913) and [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282907926), **36/36 successful, zero failures and zero pending jobs**. PHP 8.0–8.5 × three models × two events. Mandatory quality gates and previous regressions remain green. The intermediate mobile test failure was Playwright's waitForFunction eval blocked by strict CSP; locator waits corrected the test without weakening CSP.
+
+| PHP 8.5 Push job | Session 8 regression | Session 14 browser acceptance |
+|---|---|---|
+| [Personal](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913/job/148229857453) | PASS | PASS: schema, routes, forms, menu isolation |
+| [Free SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913/job/148229857097) | PASS | PASS: CMS, draft/publish, SEO, menus, role/mode separation, responsive |
+| [Paid SaaS](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48282897913/job/148229857371) | PASS: checkout, activation, proration, lifecycle, grace | PASS: CMS, draft/publish, SEO, menus, role/mode separation, responsive |
+
+Verified: SaaS-only schema, platform role/MFA entry, owner and guest denial, actual draft form, draft preview, publishing, HTML/XSS sanitation, SEO metadata, home update/protection, header ordering, footer CRUD/enablement, optimistic revisions, mode switch isolation, hidden/inactive/zero-price package exclusion, new intent denial for hidden package, annual/monthly price and selection, no prepayment account, closed free registration, responsive viewport widths 360/768/1440 and mobile management overflow checks. Live payment/mail providers and subjective final visual review are not claimed; session 15 is the comprehensive final screen/mode acceptance. Documentation-only closure must independently pass all 36 jobs before starting session 15. No merge or provider development.
+
+## Session 15 — start and screen audit implementation
+
+- Session 14 closure `c3e2c09ec1e41cc1b5d25df29dceae771dec3845`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48284691845) and [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48284700544), verified **36/36**, zero failed or pending. Individual job results inspected across PHP 8.0–8.5 × three installation models.
+- Added repeated field ID regression, platform error navigation, keyboard skip link, active navigation marker, shared mobile wrapping and authorized menu/public screen audit at 360/768/1440. PHP 8.5 fixture screenshots and JSON diagnostics are uploaded for review. New implementation CI pending; no release acceptance or comprehensive human visual review yet. Existing functional, security, tenant and role regression suites remain mandatory.
+
+- Session 15 additional finding: cost-authorized read-only catalog staff could see product edit forms although server permissions rejected mutation. Added read-only projection view, non-editable attribute display and three-mode browser checks for no content mutation form, visible authorized cost and direct POST 403. Extended owner/staff product detail audit and corrected the deleted CMS page expectation to 404. New CI required.
+
+- First screen-audit commit `c12e4b5`: sample [PHP 8.4 personal job](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48434845020/job/148770777995) passed owner 28 routes/84 viewports, staff 3/9 and guest 5/15. Sample [PHP 8.1 free SaaS job](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48434845020/job/148770777855) and [paid SaaS job](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48434845020/job/148770777997) passed authenticated screen audits, then failed because an intentionally deleted CMS fixture was wrongly expected to return 200 instead of 404. Fixed in `f731583`; full fresh matrix is necessary.
+- Added isolated uninstalled wizard browser checks across all three choices, invalid setup key and malformed setup data tests, scalar login input rejection and 503 maintenance screen viewport check with Retry-After. This does not perform a second actual installation; existing MySQL installation matrix remains mandatory. Current head CI pending.
+
+- Visual audit of intermediate PHP 8.5 paid SaaS [artifact 16349701786](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48435178879/artifacts/16349701786) from `f731583`: inspected JSON across 204 viewport checks (68 route entries); no document overflow, duplicate IDs or broken label targets. Reviewed mobile/desktop screenshot samples; found mobile table column compression and wrapped logout button despite the overflow pass. Added shared table minimum width within responsive scroll wrappers, non-wrapping topbar buttons and responsive subtitle/email visibility. New mandatory screen checks for cramped mobile tables, button wrapping and invalid ID/label targets. Current implementation requires fresh 36/36 CI and screenshot recheck; no final release acceptance claimed.
+
+- Verified `38bca0f17ed6cda8ce2345b124ea0ad8a2eda9a4`: Push 48435647825 18/18 and PR 48435657114 18/18 passed. `8e659d817a65bb312765e48c8986ab0475d41403`: Push 48436395197 and PR 48436410642 both 0/18, all 36 failed at Browser and HTTP acceptance. Sample jobs 148776234879 (personal), 148776234533 (paid SaaS), 148776234907 (free SaaS) show orders mobile overflow; personal screenshot JSON artifact 16348444534 confirms 732px at 360px and 970px at 768px. Existing HTTP acceptance passed before screen audit. Applied bounded positioned responsive table wrappers with inline-size/paint containment to contain wide content locally; added actual horizontal scrolling check and root-overflow element diagnostics. Existing strict checks not relaxed. Fresh CI and visual verification pending.
+
+- `410f868aef3506da73bf2e95b5dc03d916686c9a` Push 48438967673 completed 18/18; PR 48438977790 still in progress when audited. Downloaded PHP 8.5 artifacts 16350118420 (personal: 141 checks), 16351425749 (free SaaS: 201), 16351695493 (paid SaaS: 216). All 558 JSON checks have zero root overflow, duplicate IDs, missing label targets, cramped tables, unscrollable tables or topbar wrapping diagnostics. Visual samples across the three models showed unreadably narrow order numeric controls/labels at 768px despite successful overflow checks, and split audit timestamps. Reflow order line using responsive Bootstrap columns, collapse sidebar through tablet breakpoint, keep audit timestamp intact. Add mandatory >=80px visible order numeric controls and default collapsed sidebar at <=991px. Fresh CI and visual samples required; no release acceptance yet.

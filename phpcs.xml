@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<ruleset name="KodPazar Core">
+    <description>Initial mandatory source safety and compatibility rules; not a PSR-12 formatting claim.</description>
+    <file>app</file>
+    <file>bin</file>
+    <file>index.php</file>
+    <arg name="extensions" value="php"/>
+    <rule ref="Generic.Files.ByteOrderMark"/>
+    <!-- PHP 8 supports <?= independently of short_open_tag; retain the actual short-tag prohibition. -->
+    <rule ref="Generic.PHP.DisallowShortOpenTag"><exclude name="Generic.PHP.DisallowShortOpenTag.EchoFound"/></rule>
+    <rule ref="Generic.PHP.DeprecatedFunctions"/>
+    <rule ref="Generic.CodeAnalysis.EmptyStatement"/>
+</ruleset>
