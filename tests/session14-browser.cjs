@@ -113,12 +113,12 @@ const errors=[];
   assert.equal(await publicToggle.isVisible(),true);
   assert.equal(await publicNav.isVisible(),false);
   await publicToggle.click();
-  await page.waitForFunction(()=>document.querySelector('#site-nav').classList.contains('show'));
+  await page.locator('#site-nav.show').waitFor({state:'visible'});
   assert.equal(await publicToggle.getAttribute('aria-expanded'),'true');
   assert.equal(await publicToggle.getAttribute('aria-label'),'Site menüsünü kapat');
   await noOverflow(page);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(()=>!document.querySelector('#site-nav').getClientRects().length);
+  await publicNav.waitFor({state:'hidden'});
   assert.equal(await publicToggle.getAttribute('aria-expanded'),'false');
   assert.equal(await publicToggle.evaluate(e=>e===document.activeElement),true);
   for(const width of [959,960,980,1024,1440]){
