@@ -16,3 +16,23 @@ Source: https://github.com/unbelievable-digital/kargo-takip-turkiye/tree/0c1f023
 - Scotty: `brands/scotty.png` — `050ab0b1ab71372941ec4e2f745027fbdbc999b4`
 - Horoz Lojistik: `brands/horoz.png` — `302a13dc0fab6bb81e93925261d1f57caf010b03`
 - UPS Türkiye: `brands/ups.png` — `bba896372ffac160ad5d0da3917cfba6713c454b`
+
+## Marketplace and invoice artwork — migration 3.61
+
+Fifteen additional existing raster assets copied with exact source Git blob identifiers. No live external requests. Source artwork does not establish permission or partnerships. İdefix and Turkcell are domain favicons, not full product wordmarks; Nilvera, NES e-Dönüşüm and Trendyol e-Faturam remain name-only until actual approved media is available. Turkcell's favicon is generic corporate identity. İzibiz is sourced from the provider's own public client repository. All existing administrator edits preserved.
+
+- Trendyol: `brands/trendyol.png` — image/png, `2cdb0d2de88758675d88605e51730fd70ea9de72`, https://github.com/erogluerdem/pazaryonetimi/blob/0cdbc059315422ced18de40da5646efd3cf9f08f/apps/web/public/images/pazaryeri/Trendyol.png
+- Hepsiburada: `brands/hepsiburada.png` — image/png, `12a3b851c0246233faea0245d21ce9702fd736d2`, https://github.com/erogluerdem/pazaryonetimi/blob/0cdbc059315422ced18de40da5646efd3cf9f08f/apps/web/public/images/pazaryeri/Hepsiburada.png
+- N11: `brands/n11.png` — image/png, `32f918e05041c322b4fcbfd70ac2fa3d8e8f98b6`, https://github.com/erogluerdem/pazaryonetimi/blob/0cdbc059315422ced18de40da5646efd3cf9f08f/apps/web/public/images/pazaryeri/N11.png
+- Pazarama: `brands/pazarama.png` — image/png, `4fd7d7e3d1e13ba25b4f6a41ebb5b05de70bf2ed`, https://github.com/erogluerdem/pazaryonetimi/blob/0cdbc059315422ced18de40da5646efd3cf9f08f/apps/web/public/images/pazaryeri/Pazarama.png
+- ÇiçekSepeti: `brands/ciceksepeti.png` — image/png, `ef8e191d87140541a2baf623e31780efbc23d04f`, https://github.com/erogluerdem/pazaryonetimi/blob/0cdbc059315422ced18de40da5646efd3cf9f08f/apps/web/public/images/pazaryeri/ciceksepeti.png
+- idefix: `brands/idefix.png` — image/png, `9a118c11f4c0f301ab9bf0ad02dd31c40472b562`, https://github.com/Ovtnc/OmniCore/blob/d0d35460d76cd9de81fcc7f4b18db43948fd1058/public/brand-logos/IDEFIX.png (domain favicon, not wordmark)
+- Koçtaş: `brands/koctas.png` — image/png, `89168668b88abd3b5161559291e457938613e6cb`, https://github.com/Canbay-Erdogan/E-Commerce_Microservices/blob/8050bbb01392a47b8393596da079f8efb15b045a/Frontends/MultiShop.WebUI/wwwroot/Images/koctas.png
+- PTTAVM: `brands/pttavm.png` — image/png, `826b2f53d2b139f1180a05c6cce36ef1bce09646`, https://github.com/erogluerdem/pazaryonetimi/blob/0cdbc059315422ced18de40da5646efd3cf9f08f/apps/web/public/images/pazaryeri/pttavm.png
+- İzibiz: `brands/izibiz.png` — image/png, `ccee6c345b388f015efe300ca190e3cc572732b1`, https://github.com/izibiz/ws-client-dotnet/blob/099c3cbbc51454a3f4891d73ffa0f476785bf4e6/izibiz.Application/izibiz.UI/Resources/izibizLogoFull.png
+- QNB eSolutions: `brands/qnb-esolutions.png` — image/png, `e191dd8c1f48c1208889072269917465cd26b7d7`, https://github.com/sekiz/shoplens-lp/blob/f517e953980902d201de7ce4ecda6cdcbcd08344/logolar/ikas/qnb-esolutions.png
+- Uyumsoft: `brands/uyumsoft.png` — image/png, `9f5b7c12869be81a27409f12834818cf1b41a2dc`, https://github.com/sekiz/shoplens-lp/blob/f517e953980902d201de7ce4ecda6cdcbcd08344/logolar/ikas/uyumsoft.png
+- Sovos Foriba: `brands/sovos.png` — image/png, `32a58464e91f339b19b2a47f6c4eb1299f1e7938`, https://github.com/sekiz/shoplens-lp/blob/f517e953980902d201de7ce4ecda6cdcbcd08344/logolar/ikas/sovos.png
+- EDM Bilişim: `brands/edm-bilisim.webp` — image/webp, `ca63a31375fbb8fb6a901fc068ef3263c36a9b6e`, https://github.com/sekiz/shoplens-lp/blob/f517e953980902d201de7ce4ecda6cdcbcd08344/logolar/ikas/edm-bilisim.webp
+- Turkcell e-Şirket: `brands/turkcell-esirket.png` — image/png, `f9671549d4a03e4fd86e019ed98bdf42c716577c`, https://github.com/Ovtnc/OmniCore/blob/d0d35460d76cd9de81fcc7f4b18db43948fd1058/public/brand-logos/TURKCELL_ESIRKET.png (Turkcell corporate domain favicon, not product logo)
+- BirFatura: `brands/birfatura.jpg` — image/jpeg, `8a802f14733de8d39bdd44805218bf33c577e95d`, https://github.com/erogluerdem/pazaryonetimi/blob/0cdbc059315422ced18de40da5646efd3cf9f08f/apps/web/public/images/muhasebe/birfatura.png (JPEG bytes; corrected destination extension)
