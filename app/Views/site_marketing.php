@@ -6,13 +6,13 @@ $states=['uninstalled'=>'Modül kurulu değil','inactive'=>'Kurulu · pasif','in
 <?php foreach($marketing['sections']??[] as $section):$key=$section['section_key'];$type=isset(\KodPazar\Domain\PublicSiteMarketing::TYPES[$key]);$preview=str_starts_with($key,'preview-');?>
 <section class="panel site-marketing-section p-4 p-lg-5 mb-4" data-marketing-section="<?=V::e($key)?>">
 <div class="row g-4 align-items-center">
-<div class="<?=($section['image_mime']!==''||$preview)?'col-lg-6':'col-12'?>">
+<div class="<?=($section['image_mime']!==''||$preview)?'col-lg-6 site-marketing-half':'col-12'?>">
 <p class="site-section-kicker text-uppercase small fw-semibold mb-2"><?=V::e($site['settings']['brand'])?></p>
 <h2 class="display-6 fw-bold mb-3"><?=V::e($section['title'])?></h2>
 <div class="site-section-copy"><?=$section['body']?></div>
 </div>
-<?php if($section['image_mime']!==''):?><div class="col-lg-6"><figure class="mb-0"><img class="img-fluid site-showcase-image" src="<?=V::e(V::url('site-media',['kind'=>'section','id'=>$key]))?>" alt="<?=V::e($section['title'])?>" loading="lazy"><?php if($preview):?><figcaption class="small text-secondary mt-2">Örnek panel görüntüsü.</figcaption><?php endif;?></figure></div>
-<?php elseif($preview):?><div class="col-lg-6"><p class="text-secondary small mb-0">Panel görseli henüz yayımlanmadı.</p></div><?php endif;?>
+<?php if($section['image_mime']!==''):?><div class="col-lg-6 site-marketing-half"><figure class="mb-0"><img class="img-fluid site-showcase-image" src="<?=V::e(V::url('site-media',['kind'=>'section','id'=>$key]))?>" alt="<?=V::e($section['title'])?>" loading="lazy"><?php if($preview):?><figcaption class="small text-secondary mt-2">Örnek panel görüntüsü.</figcaption><?php endif;?></figure></div>
+<?php elseif($preview):?><div class="col-lg-6 site-marketing-half"><p class="text-secondary small mb-0">Panel görseli henüz yayımlanmadı.</p></div><?php endif;?>
 </div>
 <?php if($type):?><div class="row g-3 mt-2" data-integration-catalog="<?=V::e($key)?>">
 <?php foreach($marketing['brands']??[] as $brand):if($brand['category']!==$key)continue;?>

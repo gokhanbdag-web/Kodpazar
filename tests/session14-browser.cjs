@@ -108,6 +108,38 @@ const errors=[];
     assert.ok(bounds.left>=12&&bounds.right>=12&&bounds.gap>=4,'Mobile header gutters: '+JSON.stringify(bounds));
     await noOverflow(page);
   }
+  const publicToggle=page.locator('.site-menu-toggle'),publicNav=page.locator('#site-nav');
+  await page.setViewportSize({width:360,height:900});
+  assert.equal(await publicToggle.isVisible(),true);
+  assert.equal(await publicNav.isVisible(),false);
+  await publicToggle.click();
+  await page.locator('#site-nav.show').waitFor({state:'visible'});
+  assert.equal(await publicToggle.getAttribute('aria-expanded'),'true');
+  assert.equal(await publicToggle.getAttribute('aria-label'),'Site menüsünü kapat');
+  await noOverflow(page);
+  await page.keyboard.press('Escape');
+  await publicNav.waitFor({state:'hidden'});
+  assert.equal(await publicToggle.getAttribute('aria-expanded'),'false');
+  assert.equal(await publicToggle.evaluate(e=>e===document.activeElement),true);
+  for(const width of [959,960,980,1024,1440]){
+    await page.setViewportSize({width,height:900});
+    assert.equal(await publicToggle.isVisible(),width<960,'Public desktop breakpoint '+width);
+    assert.equal(await publicNav.isVisible(),width>=960,'Public navigation visibility '+width);
+    await noOverflow(page);
+    if(width>=960){
+      const aside=page.locator('.site-hero-aside');
+      if(await aside.count()){
+        const mainBounds=await page.locator('.site-hero-main').boundingBox(),asideBounds=await aside.boundingBox();
+        assert.ok(asideBounds.x>mainBounds.x,'Desktop hero columns '+width);
+      }
+    }
+  }
+  const font=await page.evaluate(async()=>{
+    const faces=await document.fonts.load('700 16px Manrope','İıŞşĞğÇçÖöÜü');
+    return {loaded:faces.some(face=>face.status==='loaded'),family:getComputedStyle(document.body).fontFamily};
+  });
+  assert.equal(font.loaded,true,'Local Google Fonts asset must load');
+  assert.match(font.family,/Manrope/);
   if(process.env.KP_SCREEN_CAPTURE==='1'){
     const captureDir='/tmp/kp-screen-audit';fs.mkdirSync(captureDir,{recursive:true});
     for(const width of [360,768,1440]){

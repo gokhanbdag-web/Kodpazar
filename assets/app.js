@@ -1,4 +1,22 @@
 'use strict';
+const siteToggle = document.querySelector('.site-menu-toggle');
+const siteNav = document.querySelector('#site-nav');
+if (siteToggle && siteNav && window.bootstrap) {
+  const collapse = window.bootstrap.Collapse.getOrCreateInstance(siteNav, {toggle:false});
+  const desktop = window.matchMedia('(min-width: 960px)');
+  siteNav.addEventListener('show.bs.collapse', () => siteToggle.setAttribute('aria-label','Site menüsünü kapat'));
+  siteNav.addEventListener('hide.bs.collapse', () => siteToggle.setAttribute('aria-label','Site menüsünü aç'));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !desktop.matches && siteNav.classList.contains('show')) {
+      collapse.hide(); siteToggle.focus();
+    }
+  });
+  desktop.addEventListener('change', event => {
+    if (event.matches && siteNav.classList.contains('show')) collapse.hide();
+  });
+  siteNav.addEventListener('shown.bs.collapse', () => { if (desktop.matches) collapse.hide(); });
+}
+
 const sidebar = document.querySelector('.sidebar');
 const menu = document.querySelector('[data-menu]');
 if (menu && sidebar) {

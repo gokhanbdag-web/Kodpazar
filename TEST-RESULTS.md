@@ -1,7 +1,16 @@
+## Premium SaaS ön yüzü — navigasyon ve tipografi
+
+- İkinci CI turu: ESLint/Stylelint geçti; ücretli ve ücretsiz SaaS oturum 14 tarayıcı testinde Playwright `waitForFunction` CSP tarafından engellendi. Menü durumları aynı doğrulamalarla locator beklemelerine taşındı; CSP ve test koşulları gevşetilmedi. Yeni commit CI bekleniyor.
+
+- PR #5 ilk CI çalışmasında ESLint `no-undef` Bootstrap global erişimi hatası verdi. `window.bootstrap` erişimi ve tekrarlanan hero lead CSS seçicisi düzeltildi; kalite kuralları değiştirilmedi. Yeni commit için 36 CI sonucu bekleniyor.
+
+- Ön yüz 960 px masaüstü navigasyon/hero eşiği, animasyonlu ve erişilebilir mobil menü, yerel Manrope değişken Google fontu (OFL), daha sade editoryal bölüm düzeni. Backend değiştirilmedi.
+- Tarayıcı regresyonları: 320/360/768/959/960/980/1024/1440 px, mobil menü ve Escape, font yükleme ve taşma. CI ve canlı görsel doğrulama bekleniyor.
+
 ## Canlı arayüz düzeltmesi — asset sürümleme ve panel giriş noktası
 
 - CSS/JS içerik özeti, SVG intrinsic boyutları, panel URL ayrımı, SaaS site ziyaret bağlantısı ve oturum açıkken yalnız yayınlanmış ön yüz için birim/tarayıcı regresyonları eklendi.
-- CI doğrulaması bu commit için bekleniyor. Önceki Premium UI 36/36 sonucu yeni değişiklikler için kabul sayılmaz. Canlı dağıtım henüz yapılmadı.
+- PR #4 head `e7dedb17a42401ad8d303dea18453fbb128b0310`: [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48650865722), [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48650876768); main merge `5fa12f7f8c5a60a5dd8a0ffccf7fbf6610`. Canlı dağıtım ayrıca doğrulanmalı.
 
 ## Core genişletme turu — 7 Aralık 2026
 

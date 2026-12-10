@@ -5,8 +5,9 @@ Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış
 | Modül / alt özellik | Durum | Not |
 |---|---|---|
 | Standalone PHP, kök index.php, query routing | Kodlandı | Rewrite gerekmez; ayrı `/panel/index.php` panel giriş noktası, eski query rotaları uyumlu. |
-| Otomatik CSS/JS içerik sürümü, SVG güvenli boyutları | Kodlandı — CI bekleniyor | SHA-256 sürüm parametresi, ortak ikon intrinsic boyutu, mobil ekran regresyonu. |
-| SaaS panelinden siteyi ziyaret et | Kodlandı — CI bekleniyor | Yalnız yetkili platform yöneticisi; yeni sekme, oturum açıkken yayınlanmış ön yüz; kişisel modda yok. |
+| Otomatik CSS/JS içerik sürümü, SVG güvenli boyutları | CI doğrulandı (PR #4 36/36) | SHA-256 sürüm parametresi, ortak ikon intrinsic boyutu, mobil ekran regresyonu. |
+| SaaS ön yüzü masaüstü görünümü, animasyonlu mobil navigasyon ve Manrope Google Fonts | Kodlandı — CI bekleniyor | 960 px ön yüz eşiği (980 px masaüstü mobil tarayıcı), klavye/Escape ve reduced-motion, yerel OFL font, düzenlenebilir içerik korunur. |
+| SaaS panelinden siteyi ziyaret et | CI doğrulandı (PR #4 36/36) | Yalnız yetkili platform yöneticisi; yeni sekme, oturum açıkken yayınlanmış ön yüz; kişisel modda yok. |
 | MySQL PDO, hazırlanmış sorgular, InnoDB | CI doğrulandı (oturum 14 kapanışı) | PHP 8.0–8.5 ve üç kurulum modeli 36/36; oturum 15 güncel head ayrıca doğrulanır. |
 | Tek kullanımlık kurulum anahtarı | Kodlandı | CLI üretimi, web formu |
 | Kişisel, paketli SaaS ve ücretsiz SaaS mod seçimi | CI doğrulandı (oturum 14 kapanışı) | PHP 8.0–8.5 ve üç kurulum modeli, SaaS paket modu geçişleri 36/36; oturum 15 kurulum sihirbazı görsel testleri ayrıca doğrulanır. |
