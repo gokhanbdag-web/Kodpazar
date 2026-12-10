@@ -1,5 +1,6 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
 <?php if($user['role']==='platform_admin'&&!$mfaEnabled):require __DIR__.'/mfa_onboarding.php';return;endif;?>
+<?php if($user['role']==='platform_admin'):?><?=\KodPazar\Http\WorkspacePresentation::intro('shield','Yönetici hesabı','Hesap ve güvenlik','Profil, parola, zorunlu iki adımlı doğrulama ve etkin oturumlar.')?><?php endif;?>
 
 <section class="panel">
     <h2>Parola değiştir</h2>

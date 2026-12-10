@@ -40,7 +40,7 @@ final class PlatformPresentation
             foreach(['mrr'=>'MRR','amount'=>'Tahsilat'] as $key=>$label){
                 $value=$row[$key];
                 $width=$value===null?0:100*max(0,(float)$value)/$max;
-                $html.='<div class="small d-flex flex-wrap justify-content-between gap-1"><span>'.View::e($label).'</span><strong>'.View::e($value??'—').'</strong></div><div class="progress mb-2" style="height:6px" aria-hidden="true"><div class="progress-bar '.($key==='mrr'?'bg-primary':'bg-success').'" style="width:'.View::e(number_format($width,4,'.','')).'%"></div></div>';
+                $html.='<div class="small d-flex flex-wrap justify-content-between gap-1"><span>'.View::e($label).'</span><strong>'.View::e($value??'—').'</strong></div><progress class="platform-trend-progress '.($key==='mrr'?'platform-trend-mrr':'platform-trend-cash').'" max="100" value="'.View::e(number_format($width,4,'.','')).'" aria-hidden="true"></progress>';
             }
             $html.='</div></div>';
         }

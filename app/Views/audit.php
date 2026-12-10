@@ -1,4 +1,6 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
+<?php if($user['role']==='platform_admin'):?><?=\KodPazar\Http\WorkspacePresentation::intro('shield','Güvenlik ve izlenebilirlik','Platform işlem geçmişi','Platform seviyesindeki kayıtları tarih ve işlem türüne göre inceleyin.',[])?><?php endif;?>
+
 <section class="panel">
     <h2>Denetim geçmişi</h2>
     <form class="row g-2 align-items-end mb-3" method="get">
