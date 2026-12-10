@@ -1,3 +1,7 @@
+## PR #7 — İlk görsel denetim ve rafinasyon
+
+- İlk head `9745ea13f0c808f381814fd669c6d45841ef6952`: Push 18/18 başarılı (48665933246). Ücretli ve ücretsiz SaaS ekran görüntüsü ZIP paketleri 16464647898 ve 16464313891 indirildi; 1440/768/360px ana sayfa ve hero, ücretli paket/CTA ve ücretsiz pazaryeri alanı görsel olarak incelendi. Başlık harf aralığı fazla sıkı, mobil iki CTA gereksiz yere ayrı satırlarda, bazı sağlayıcı logoları küçük. Başlık boyutu/ağırlığı/tracking/word spacing, mobil CTA boyutu ve logo alanı düzeltildi; yeni CSS ve mobil CTA hizası testleri eklendi. Yönetilebilir içerik ve gerçek modül durumu korunur. Nihai commit için 36/36 ve yeni ekran görüntüleriyle görsel kabul henüz açık.
+
 ## Editoryal premium ön yüz yeniden tasarımı
 
 - Ana sayfa, header/footer, hero, entegrasyon katalogları, panel tanıtımı, paket/CTA, içerik sayfaları ve ortak giriş/başvuru formu tasarımı yenilendi. Eski ön yüz stilleri birleştirilerek tek public stil bölümü oluşturuldu. Manrope ve Bootstrap korunur; canlı yönetici içeriği ve modül durumları değişmez. Hero yalnız yayımlanmış panel görselini kullanır. Yeni CI ve bağımsız görsel kabul bekleniyor.

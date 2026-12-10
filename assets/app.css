@@ -202,7 +202,7 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 /* Public site — editorial design system. Shared operational UI above is unchanged. */
 @font-face{font-family:Manrope;src:url("fonts/manrope-75274da.ttf") format("truetype");font-style:normal;font-weight:200 800;font-display:swap}
 .site-shell{--kp-ink:#172621;--kp-muted:#53645e;--kp-accent:#17634d;--kp-border:#dce5df;--bs-body-font-family:Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;--bs-body-color:var(--kp-ink);--bs-primary-rgb:23,99,77;--bs-link-color:#17634d;--bs-link-hover-color:#0b4936;font-family:var(--bs-body-font-family);font-size:1rem;color:var(--kp-ink);min-height:100vh;display:flex;flex-direction:column;background:#fff;overflow-wrap:break-word;line-height:1.7}
-.site-shell h1,.site-shell h2,.site-shell h3{letter-spacing:-.045em;line-height:1.15}
+.site-shell h1,.site-shell h2,.site-shell h3{letter-spacing:-.025em;word-spacing:.035em;line-height:1.15}
 .site-shell .text-secondary{color:var(--kp-muted)!important}
 .site-shell .btn{--bs-btn-border-radius:6px;--bs-btn-padding-x:1.2rem;--bs-btn-padding-y:.78rem;font-weight:700;letter-spacing:-.015em;transition:background-color .22s,border-color .22s,color .22s,transform .22s}
 .site-shell .btn:hover{transform:translateY(-1px)}
@@ -238,7 +238,7 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 .site-hero{padding:clamp(3rem,6vw,6.6rem) 0;min-width:0;border-bottom:1px solid #dce5df}
 .site-kicker,.site-section-kicker{font-size:.76rem;font-weight:750;letter-spacing:.115em;text-transform:uppercase;color:#17634d;margin:0 0 1rem}
 .site-kicker::before,.site-section-kicker::before{content:"";display:inline-block;width:19px;height:2px;background:currentColor;vertical-align:middle;margin-right:.65rem}
-.site-hero h1{font-size:clamp(2.5rem,5.3vw,5rem);font-weight:750;line-height:1.04;letter-spacing:-.065em;max-width:13ch;margin:0 0 1.4rem}
+.site-hero h1{font-size:clamp(2.5rem,4.9vw,4.5rem);font-weight:720;line-height:1.1;letter-spacing:-.035em;word-spacing:.055em;max-width:17ch;margin:0 0 1.4rem}
 .site-hero .lead,.site-inner-heading .lead{color:#53645e;font-size:clamp(1.02rem,1.5vw,1.2rem);line-height:1.75;max-width:37rem;margin:0 0 2rem}
 .site-hero-actions .btn{display:inline-flex;align-items:center;gap:1rem}
 .site-hero-aside{min-width:0}
@@ -267,7 +267,7 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 .site-integration-grid{margin-top:1.6rem;border-top:1px solid #dce5df;border-left:1px solid #dce5df}
 .site-brand-card{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:.35rem;min-width:0;padding:1.2rem 1rem;border-right:1px solid #dce5df;border-bottom:1px solid #dce5df;transition:background-color .2s}
 .site-brand-card:hover{background:#f4f7f3}
-.site-brand-logo{max-width:100%;width:7.5rem;height:2.7rem;object-fit:contain;object-position:left center;margin-bottom:.35rem}
+.site-brand-logo{max-width:100%;width:9rem;height:3rem;object-fit:contain;object-position:left center;margin-bottom:.35rem}
 .site-brand-card strong{font-size:.86rem;font-weight:750;color:#172621}
 .site-integration-state{font-size:.7rem;line-height:1.4}
 .site-showcase-image{display:block;width:100%;height:auto;border-radius:8px;border:1px solid #dce5df;box-shadow:0 16px 42px #163b2514}
@@ -322,7 +322,9 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 @media(max-width:575.98px){
   .site-brand{font-size:1.2rem}
   .site-brand-symbol svg{width:26px;height:26px}
-  .site-hero h1{max-width:none;font-size:clamp(2.2rem,9vw,3rem)}
+  .site-hero h1{max-width:none;font-size:clamp(2rem,8.5vw,2.8rem)}
+  .site-hero-actions .btn{font-size:.95rem;padding:.7rem .9rem;gap:.55rem}
+  .site-hero-actions .site-text-action{font-size:.88rem;gap:.35rem}
   .site-highlights{grid-template-columns:minmax(0,1fr)}
   .site-brand-card{padding:.9rem .7rem}
   .site-section-cta{padding:1.5rem}

@@ -88,6 +88,8 @@ const errors=[];
   assert.ok(await heroImage.evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),'Published hero visual loads');
   const publicDesign=await page.evaluate(()=>({background:getComputedStyle(document.body).backgroundColor,accent:getComputedStyle(document.body).getPropertyValue('--kp-accent').trim(),hero:getComputedStyle(document.querySelector('.site-hero')).backgroundColor}));
   assert.deepEqual(publicDesign,{background:'rgb(255, 255, 255)',accent:'#17634d',hero:'rgba(0, 0, 0, 0)'},'Public editorial palette');
+  const typography=await page.locator('.site-hero h1').evaluate(el=>{const s=getComputedStyle(el);return {tracking:parseFloat(s.letterSpacing)/parseFloat(s.fontSize),word:parseFloat(s.wordSpacing)};});
+  assert.ok(typography.tracking>-.04&&typography.word>0,'Editorial heading retains readable word spacing');
   assert.equal(await page.locator('.site-section-integrations').count(),3,'Dedicated integration layouts');
   assert.equal(await page.locator('.site-section-preview').count(),3,'Dedicated product showcases');
   assert.equal(await page.locator('.site-section-cta').count(),1,'Dedicated closing CTA');
@@ -143,6 +145,12 @@ const errors=[];
     const bounds=await page.evaluate(()=>{const b=document.querySelector('.site-brand').getBoundingClientRect(),t=document.querySelector('.site-menu-toggle').getBoundingClientRect();return {left:b.left,right:innerWidth-t.right,gap:t.left-b.right};});
     assert.ok(bounds.left>=12&&bounds.right>=12&&bounds.gap>=4,'Mobile header gutters: '+JSON.stringify(bounds));
     await noOverflow(page);
+  }
+  await page.setViewportSize({width:360,height:900});
+  const heroPrimary=page.locator('.site-hero-actions .btn');
+  if(await heroPrimary.count()){
+    const primaryBounds=await heroPrimary.boundingBox(),secondaryBounds=await page.locator('.site-hero-actions .site-text-action').boundingBox();
+    assert.ok(primaryBounds&&secondaryBounds&&Math.abs((primaryBounds.y+primaryBounds.height/2)-(secondaryBounds.y+secondaryBounds.height/2))<3,'Mobile hero actions share one compact row at 360px');
   }
   const publicToggle=page.locator('.site-menu-toggle'),publicNav=page.locator('#site-nav');
   await page.setViewportSize({width:360,height:900});
