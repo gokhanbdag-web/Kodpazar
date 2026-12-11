@@ -28,7 +28,7 @@ final class Actions
             if(!is_array($fields))throw new \InvalidArgumentException('Geçersiz işlem alanı.');
             ActionFields::validate($fields);
             $mimes=$action['artifact_mimes']??[];
-            if(!is_array($mimes)||count($mimes)>4||array_diff($mimes,ActionFiles::MIMES))throw new \InvalidArgumentException('Geçersiz çıktı dosyası türü.');
+            if(!is_array($mimes)||count($mimes)>4||count(array_filter($mimes,static fn($mime)=>!is_string($mime)||!in_array($mime,ActionFiles::MIMES,true))))throw new \InvalidArgumentException('Geçersiz çıktı dosyası türü.');
             $keys[$operation]=true;
         }
         return array_values($actions);

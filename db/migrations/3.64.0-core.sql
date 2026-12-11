@@ -11,5 +11,5 @@ CREATE TABLE IF NOT EXISTS provider_settlement_checks (
  checked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
  PRIMARY KEY(tenant_id,connection_id,external_id),
  FOREIGN KEY(tenant_id,connection_id) REFERENCES connections(tenant_id,id),
- FOREIGN KEY(job_id) REFERENCES jobs(id)
+ FOREIGN KEY(job_id) REFERENCES jobs(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

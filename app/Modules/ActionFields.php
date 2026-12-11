@@ -18,7 +18,7 @@ final class ActionFields
                 foreach($options as $value=>$label)if(strlen((string)$value)>100||(string)$value===''||!is_string($label)||strlen($label)>120)throw new \InvalidArgumentException('Geçersiz seçenek.');
             }
             if($type==='file'){
-                if($nested||!is_array($field['mimes']??null)||!$field['mimes']||array_diff($field['mimes'],['image/jpeg','image/png','application/pdf']))throw new \InvalidArgumentException('Geçersiz dosya alanı.');
+                if($nested||!is_array($field['mimes']??null)||!$field['mimes']||count(array_filter($field['mimes'],static fn($mime)=>!is_string($mime)||!in_array($mime,['image/jpeg','image/png','application/pdf'],true))))throw new \InvalidArgumentException('Geçersiz dosya alanı.');
             }
             if($type==='rows'){
                 if($nested||!is_array($field['fields']??null)||!$field['fields']||count($field['fields'])>12)throw new \InvalidArgumentException('Geçersiz satır alanları.');

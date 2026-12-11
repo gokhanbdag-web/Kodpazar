@@ -464,3 +464,5 @@ Financial comparison infrastructure: every normalized settlement import now comp
 
 
 Core 1.0.2 candidate: extended module HTTP acceptance added to existing matrix (signed fixture package; invalid/forged upload rejection; encrypted upload lifecycle; verified ZPL download; finance discrepancy; duplicate webhook refresh without duplicate order). No provider calls. Adapter contract: webhook_event may return refresh_orders=true and an optional validated order_cursor; receipt and current entitlements required. Uploads are encrypted, delivered as action_files only during authorized execution, and erased after completion/resolution or review retention. Provider-media permits only active listing states or in-progress republish. Exact-head 36/36 still pending. Other gaps in Trendyol report remain open; this is not final acceptance.
+
+Static review: corrected quoting of new SQL statements, allowed artifact MIME values are strictly scalar, settlement checks cascade with deleted jobs, and signed manifest size budget increased to 256 KiB for expanded action schemas. No CI success claimed for the candidate.

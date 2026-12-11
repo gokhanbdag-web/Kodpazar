@@ -64,7 +64,7 @@ final class ChannelRecords
     public function rows(int $tenant,string $module): array
     {
         $this->registry->require($tenant,$module);
-        return $this->db->all('SELECT r.*,c.name account,s.state reconciliation_state,s.local_net reconciliation_local_net,s.remote_received reconciliation_received,s.difference reconciliation_difference FROM channel_records r JOIN connections c ON c.tenant_id=r.tenant_id AND c.id=r.connection_id LEFT JOIN provider_settlement_checks s ON r.kind='settlement' AND s.tenant_id=r.tenant_id AND s.connection_id=r.connection_id AND s.external_id=r.external_id WHERE r.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY r.refreshed_at DESC,r.id DESC LIMIT 300',[$tenant,$module]);
+        return $this->db->all("SELECT r.*,c.name account,s.state reconciliation_state,s.local_net reconciliation_local_net,s.remote_received reconciliation_received,s.difference reconciliation_difference FROM channel_records r JOIN connections c ON c.tenant_id=r.tenant_id AND c.id=r.connection_id LEFT JOIN provider_settlement_checks s ON r.kind='settlement' AND s.tenant_id=r.tenant_id AND s.connection_id=r.connection_id AND s.external_id=r.external_id WHERE r.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY r.refreshed_at DESC,r.id DESC LIMIT 300",[$tenant,$module]);
     }
 
     public function locked(int $tenant,string $module,int $id,?string $kind=null): array
