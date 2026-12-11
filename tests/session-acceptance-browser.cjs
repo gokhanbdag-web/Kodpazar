@@ -315,6 +315,23 @@ const m=setup.modules;
             }
         }
         console.log('PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: '+mode);
+        await open(market);
+        await pull('orders','multi-initial');phase('drain');
+        const multiBefore=phase('multi-check');assert.equal(multiBefore.items.length,3);assert.equal(multiBefore.observations,1);
+        await pull('orders','multi-revision');phase('drain');
+        const multiReview=phase('multi-check');assert.equal(multiReview.state,'review');assert.deepEqual(multiReview.stock,multiBefore.stock);
+        await open(market);
+        const multiAction={action:'provider-pending-revision-confirm',record_id:String(multiReview.record),snapshot_job:String(multiReview.job),reference:'MULTI-REVISION',confirmed:'1'};
+        await post(market,multiAction);await post(market,multiAction);
+        const multiAfter=phase('multi-check');
+        assert.equal(multiAfter.items.length,1);assert.equal(multiAfter.items[0].sku,'ACCEPT-PARTIAL-SKU');assert.equal(Number(multiAfter.items[0].quantity),1);assert.equal(multiAfter.total,'19.00');assert.equal(multiAfter.observations,2);
+        assert.equal(multiAfter.stock.length,2);
+        for(const before of multiBefore.stock){
+            const after=multiAfter.stock.find(s=>s.sku===before.sku);
+            assert.equal(Number(after.quantity),Number(before.quantity));assert.equal(Number(after.reserved),Number(before.reserved)-1);
+        }
+        console.log('PASS multi-line and full SKU revision with direct SQL immutability checks: '+mode);
+
 
         const api=phase('api-setup');
         const auth={Authorization:'Bearer '+api.full},readAuth={Authorization:'Bearer '+api.read};
