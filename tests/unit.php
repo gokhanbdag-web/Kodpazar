@@ -279,3 +279,9 @@ check(\KodPazar\Modules\ActionFields::normalize($categorySchema['product_fields'
 check(rejects(fn()=>\KodPazar\Modules\ActionFields::normalize($categorySchema['product_fields'],['origin'=>['unknown']])),'forged category option denied');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCategorySchema::combine(['product_fields'=>$categorySchema['product_fields']],$categorySchema)),'category field collision rejected');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCategorySchema::normalize(['product_fields'=>['file'=>['label'=>'File','type'=>'file','mimes'=>['application/pdf']]]])),'remote category cannot declare file fields');
+
+$cancelPackages=[['id'=>'a','status'=>'active','lines'=>[['sku'=>'SKU','quantity'=>1]]],['id'=>'b','status'=>'cancelled','lines'=>[['sku'=>'SKU','quantity'=>1]]]];
+$cancelClaim=['id'=>'claim-a','package_id'=>'b','sku'=>'SKU','quantity'=>1,'refund_reference'=>'REF-1','refund_amount'=>'12.50'];
+check(count(\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$cancelPackages,[['sku'=>'SKU','quantity'=>2]]))===1,'partial paid cancellation allocation');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim,$cancelClaim],$cancelPackages,[['sku'=>'SKU','quantity'=>2]]))),'duplicate cancellation rejected');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([array_replace($cancelClaim,['quantity'=>2])],$cancelPackages,[['sku'=>'SKU','quantity'=>2]]))),'excess cancellation rejected');

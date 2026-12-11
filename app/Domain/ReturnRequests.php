@@ -51,6 +51,13 @@ final class ReturnRequests
                 (new DamagedInventory($this->db))->receiveReturn($tenant,$id,(int)$line['variant_id'],(int)$line['warehouse_id'],(int)$r['quantity'],$user);
             }
             $resolution=null;
+            if($next==='completed'){
+                $remote=$this->db->one("SELECT payload FROM channel_records WHERE tenant_id=? AND kind='return' AND local_id=? FOR UPDATE",[$tenant,$id]);
+                if($remote){
+                    $data=json_decode($remote['payload'],true,32,JSON_THROW_ON_ERROR);
+                    if(($data['status']??null)!=='refunded'||!isset($data['refund_amount'])||($data['refund_reference']??'')===''||!hash_equals($data['refund_reference'],trim($reference))||$amount===null||$amount===''||Money::minor($amount)!==Money::minor($data['refund_amount']))throw new HttpError(409,'Uzak ödeme iadesi, tutar ve referans doğrulanmadan yerel iade tamamlanamaz.');
+                }
+            }
             if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference,$id,$amount,$user);
             $this->db->execute('UPDATE return_requests SET status=?,restock=?,resolution_id=? WHERE tenant_id=? AND id=?',[$next,$next==='received'?(int)$restock:$r['restock'],$resolution,$tenant,$id]);
             $after=['status'=>$next,'quantity'=>$r['quantity'],'reason'=>$r['reason'],'restock'=>$next==='received'?(int)$restock:$r['restock'],'resolution_id'=>$resolution];

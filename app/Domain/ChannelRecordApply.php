@@ -37,6 +37,7 @@ final class ChannelRecordApply
     private function linkReturn(int $tenant,array $row,array $data): int
     {
         if($row['local_id'])return (int)$row['local_id'];
+        if(($data['refund_reference']??'')!==''&&$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=?',[$tenant,$data['refund_reference']]))throw new HttpError(409,'Bu ödeme iadesi zaten yerel kayıtta mevcut.');
         if(in_array($data['status'],['cancelled','rejected'],true))throw new HttpError(409,'İptal/reddedilmiş uzak iade için yeni yerel talep açılmaz.');
         $order=$this->order($tenant,(int)$row['connection_id'],$data['order_external_id']);
         $lines=$this->db->all('SELECT i.id FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.order_id=? AND v.sku=?',[$tenant,$order,$data['sku']]);

@@ -66,6 +66,10 @@ final class ProviderOrderSnapshot
         foreach($index as &$package)usort($package['lines'],static fn($a,$b)=>strcmp($a['sku'],$b['sku'])?:($a['quantity']<=>$b['quantity']));
         unset($package);
         $out['packages']=array_values($index);
+        if(array_key_exists('cancellations',$input)){
+            if(!is_array($input['cancellations']))throw new \InvalidArgumentException('Invalid cancellation list.');
+            $out['cancellations']=ProviderCancellation::normalize($input['cancellations'],$out['packages'],$lines);
+        }
         return ['state'=>$review?'review':'observed','data'=>$out];
     }
 
