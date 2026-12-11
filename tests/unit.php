@@ -285,6 +285,15 @@ $cancelClaim=['id'=>'claim-a','package_id'=>'b','sku'=>'SKU','quantity'=>1,'refu
 check(count(\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$cancelPackages,[['sku'=>'SKU','quantity'=>2]]))===1,'partial paid cancellation allocation');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim,$cancelClaim],$cancelPackages,[['sku'=>'SKU','quantity'=>2]])),'duplicate cancellation rejected');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([array_replace($cancelClaim,['quantity'=>2])],$cancelPackages,[['sku'=>'SKU','quantity'=>2]])),'excess cancellation rejected');
+$invalidParent=$cancelPackages;$invalidParent[1]['parent_id']='a';
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$invalidParent,[['sku'=>'SKU','quantity'=>2]])),'active parent cannot authorize cancellation');
+$validSplit=$cancelPackages;$validSplit[0]['parent_id']='root';$validSplit[1]['parent_id']='root';
+$validSplit[]=['id'=>'root','status'=>'superseded','lines'=>[['sku'=>'SKU','quantity'=>2]]];
+check(count(\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$validSplit,[['sku'=>'SKU','quantity'=>2]]))===1,'superseded parent excluded from cancellation allocation');
+$invalidSplit=$validSplit;$invalidSplit[2]['parent_id']='b';
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$invalidSplit,[['sku'=>'SKU','quantity'=>2]])),'cyclic cancellation ancestry rejected');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],array_merge($cancelPackages,[$cancelPackages[0]]),[['sku'=>'SKU','quantity'=>2]])),'duplicate package identity rejected');
+
 
 $refundCheck=\KodPazar\Domain\ProviderSettlementReconciliation::compare(['expected_amount'=>'70.00','status'=>'settled','receipts'=>[['amount'=>'70.00']]],['total'=>'100.00','commission'=>'10.00','refund_amount'=>'20.00']);
 check($refundCheck['state']==='matched'&&$refundCheck['local_net']==='70.00','completed refunds reduce net settlement');
