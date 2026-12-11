@@ -59,6 +59,12 @@ final class BulkCatalog
             $draft=(bool)$this->db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$source]);
             $id=$catalog->create($tenant,['sku'=>$sku,'name'=>$p['name'],'description'=>$p['description'],'cost'=>$p['cost'],'price'=>$p['price'],'category_id'=>$p['category_id'],'brand_id'=>$p['brand_id'],'specs'=>$specs->read($tenant,$source)],$draft);
             $attrs->saveProduct($tenant,$id,$attrs->selected($tenant,$source));
+            $central=$this->db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[$tenant,$source]);
+            if($central){
+                $service=new GlobalProductCatalog($this->db);
+                $service->assign($tenant,$id,(int)$central['category_id']);
+                foreach($this->db->all('SELECT attribute_id,value_id,text_value FROM global_catalog_product_values WHERE tenant_id=? AND product_id=?',[$tenant,$source]) as $selection)$service->saveValue($tenant,$id,(int)$selection['attribute_id'],(string)($selection['value_id']??$selection['text_value']));
+            }
             $base=(int)$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$id])['id'];
             $rows=$this->db->all('SELECT v.*,c.cost variant_cost FROM variants v LEFT JOIN variant_costs c ON c.tenant_id=v.tenant_id AND c.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=? ORDER BY v.id',[$tenant,$source]);
             foreach($rows as $i=>$v){

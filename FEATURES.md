@@ -767,3 +767,6 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 | Merkezi sağlayıcı keşfi/eşleştirme ve yayın doğrulama | Planlandı | Gerçek ID ve sürümlü şema; sağlayıcı şartlarına uygun veri, aday/onay ayrımı; depo/kargo ve satıcıya özel alanlar firma bazlı kalır. |
 
 - Merkezi katalog platform admin sayfası (MFA ve CSRF ile mevcut platform rotası üzerinden): kaynak sürümleri, sayfalı arama, kategori nitelikleri ve doğrulanmamış eşleştirme adayları. Kodlandı; CI/görsel kabul ve nitelik değer yönetimi açık. Firma/ürün/REST geçişi henüz uygulanmadı. Gerçek veri yükleme testi 8.4 personal Push/PR matrisinde ayrı geçici DB ile çalışır.
+
+- Shopify 2026-08 gerçek Türkçe aktarımı: a48806e2 Push ve PR CI'da 14.606 kategori, 8.240 nitelik, 74.820 nitelik-değer kaydı; iki bağımsız test başarılı. Yeni head ayrıca doğrulanır.
+- 3.77.0-core: mevcut ürün kimliği ve eski kategori ilişkilerini koruyan global sınıflandırma ve ürün bazlı enum/metin değerleri; ürün detayında 30 sonuçlu arama, son kategori seçimi, nitelik kaydı, kopyalama, bileşik FK/tenant koruması. Kodlandı — yeni CI bekleniyor. Varyasyon nitelikleri, ürün oluşturma/REST/toplu aktarım, eski kategori mutasyon yasağı ve merkezi yayın eşleştirme geçişi henüz açık.
