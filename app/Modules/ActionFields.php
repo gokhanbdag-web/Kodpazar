@@ -9,7 +9,7 @@ final class ActionFields
     {
         if(count($fields)>40)throw new \InvalidArgumentException('Çok fazla işlem alanı.');
         foreach($fields as $key=>$field){
-            if(!is_string($key)||!preg_match('/^[a-z][a-z0-9_]{1,39}$/D',$key)||!is_array($field)||!is_string($field['label']??null)||strlen($field['label'])>120||!in_array($field['type']??'text',self::TYPES,true))throw new \InvalidArgumentException('Geçersiz işlem alanı.');
+            if(in_array($key,['action_files','action_artifacts'],true)||!is_string($key)||!preg_match('/^[a-z][a-z0-9_]{1,39}$/D',$key)||!is_array($field)||!is_string($field['label']??null)||strlen($field['label'])>120||!in_array($field['type']??'text',self::TYPES,true))throw new \InvalidArgumentException('Geçersiz işlem alanı.');
             $type=$field['type']??'text';
             if(isset($field['required'])&&!is_bool($field['required']))throw new \InvalidArgumentException('Geçersiz zorunlu alan.');
             if(in_array($type,['select','multiselect'],true)){

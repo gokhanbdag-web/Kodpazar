@@ -657,3 +657,5 @@ Static review: corrected quoting of new SQL statements, allowed artifact MIME va
 
 ### Provider order observations (Core 1.0.2 candidate)
 - Added bounded, validated order-level payment method, sales channel, discount breakdown and package lineage snapshots; duplicate/cyclic package identifiers rejected and active package totals compared by SKU. Changed package allocation, cancelled children or inconsistent totals block automatic application/synchronization and require review. No automatic split, refund, or stock reversal is claimed. Migration 3.66.0-core; unit assertions added. Review resolution UI, immutable snapshot history, invoice reversal, full remote warehouse/carrier mapping and provider-specific acceptance remain open. Final CI pending.
+
+- Safety follow-up: missing subsequent package metadata marks prior observations for review; pending review is displayed in inbound UI and its apply control is hidden. Reserved file payload field names rejected. Exact-head CI not yet verified.
