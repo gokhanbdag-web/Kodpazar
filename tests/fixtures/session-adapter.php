@@ -60,6 +60,16 @@ return new class implements \KodPazar\Modules\WebhookAdapter {
             case 'import_products':
                 return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-PRODUCT','sku'=>'ACCEPT-SKU','name'=>'Acceptance product','price'=>'20.00']]];
             case 'import_orders':
+                if(in_array($cursor,['pending-initial','pending-revision','pending-paid','expiry-initial','expiry-revision'],true)){
+                    $paid=$cursor==='pending-paid';$revised=str_ends_with($cursor,'-revision');$expiry=str_starts_with($cursor,'expiry-');
+                    $sku='ACCEPT-PARTIAL-SKU';$quantity=$paid?1:2;
+                    $lines=[['sku'=>$sku,'quantity'=>$quantity,'price'=>'20.00','vat_rate'=>'20']];
+                    $packages=$revised?[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$sku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$sku,'quantity'=>1]]]]:[['id'=>$paid?'keep':'root','status'=>'active','lines'=>[['sku'=>$sku,'quantity'=>$quantity]]]];
+                    $provider=['packages'=>$packages];
+                    if($revised)$provider['pending_revision']=['reference'=>$expiry?'EXPIRY-REVISION':'PENDING-REVISION','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0.00','other_cost'=>'0.00'];
+                    $details=$paid?['discount'=>'1.00','commission'=>'2.00']:['reservation_minutes'=>'10'];
+                    return ['status'=>'completed','records'=>[['external_id'=>$expiry?'ACCEPT-EXPIRY-ORDER':'ACCEPT-PENDING-ORDER','status'=>$paid?'paid':'pending','lines'=>$lines,'details'=>$details,'provider_order'=>$provider]]];
+                }
                 if(in_array($cursor,['partial-initial','partial-cancel'],true)){
                     $lines=[['sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>2,'price'=>'20.00','vat_rate'=>'20']];
                     $packages=$cursor==='partial-initial'?[['id'=>'root','status'=>'active','lines'=>[['sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>2]]]]:[['id'=>'root','status'=>'superseded'],['id'=>'child-active','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>1]]],['id'=>'child-cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>1]]]];
