@@ -62,12 +62,12 @@ final class ProviderCancellation
         return array_values($out);
     }
 
-    public function apply(array $actor,string $module,int $record,int $expectedJob,string $claimId,string $proof): int
+    public function apply(array $actor,string $module,int $record,int $expectedJob,string $claimId,string $proof,?string $shipmentReference=null): int
     {
         $tenant=(int)($actor['tenant_id']??0);
         if(($actor['role']??'')!=='owner')throw new HttpError(403,'Firma sahibi yetkisi gerekli.');
         $proof=self::id($proof);$claimId=self::id($claimId);
-        return $this->db->transaction(function()use($actor,$module,$record,$expectedJob,$claimId,$proof,$tenant){
+        return $this->db->transaction(function()use($actor,$module,$record,$expectedJob,$claimId,$proof,$tenant,$shipmentReference){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $identity=(new ModuleActorRevision($this->db))->lock($tenant,(int)$actor['id']);
             if(!$identity['active']||$identity['role']!=='owner')throw new HttpError(403,'Firma sahibi etkin değil.');
@@ -101,6 +101,26 @@ final class ProviderCancellation
             if(count($items)!==1)throw new HttpError(409,'İptal kalemi tek yerel SKU ile eşleşmeli.');
             $item=(int)$items[0]['id'];$coverage=new ShipmentCoverage($this->db);
             $coverage->lock($tenant,$order);
+            $hold=$this->db->one('SELECT * FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND connection_id=? AND external_id=? AND claim_id=? FOR UPDATE',[$tenant,$connection,$inbound['external_id'],$claimId]);
+            if($hold&&!hash_equals($hold['claim_hash'],$fingerprint))throw new HttpError(409,'Kargo incelemesindeki iptal kanıtı değişmiş.');
+            if($shipmentReference!==null){
+                $shipmentReference=self::id($shipmentReference);
+                $shipment=$this->shipmentEvidence($tenant,$order,$item,$claim['quantity'],$shipmentReference);
+                if($hold){
+                    if($hold['shipment_kind']!==$shipment['kind']||(int)$hold['shipment_id']!==(int)$shipment['id']||(int)$hold['item_id']!==$item||(int)$hold['carrier_connection_id']!==(int)$shipment['connection_id']||$hold['carrier_reference']!==$shipmentReference)throw new HttpError(409,'Kargo inceleme bağlantısı değiştirilemez.');
+                    return 0;
+                }
+                if(!in_array((int)$shipment['connection_id'],array_map('intval',array_column($this->registry->connections($tenant,'shipping'),'id')),true))throw new HttpError(404,'Etkin taşıyıcı bağlantısı bulunamadı.');
+                if($this->db->one('SELECT claim_id FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND shipment_kind=? AND shipment_id=? AND item_id=? FOR UPDATE',[$tenant,$shipment['kind'],$shipment['id'],$item]))throw new HttpError(409,'Kargo kalemi başka bir iptal incelemesine bağlı.');
+                $this->db->execute('INSERT INTO provider_cancellation_shipment_holds(tenant_id,connection_id,external_id,claim_id,claim_hash,shipment_kind,shipment_id,item_id,carrier_connection_id,carrier_reference,job_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[$tenant,$connection,$inbound['external_id'],$claimId,$fingerprint,$shipment['kind'],$shipment['id'],$item,$shipment['connection_id'],$shipmentReference,$expectedJob]);
+                Audit::record($this->db,$actor,'provider.cancellation.custody_hold','record='.$record.'; claim_hash='.$fingerprint.'; shipment='.$shipment['kind'].':'.$shipment['id']);
+                return 0; // Custody evidence only: no refund, stock or shipment mutation.
+            }
+            if($hold){
+                $shipment=$this->shipmentEvidence($tenant,$order,$item,$claim['quantity'],$hold['carrier_reference']);
+                if($hold['shipment_kind']!==$shipment['kind']||(int)$hold['shipment_id']!==(int)$shipment['id']||(int)$hold['carrier_connection_id']!==(int)$shipment['connection_id']||!in_array($shipment['status'],['delivered','returned'],true))throw new HttpError(409,'Kargo teslimi veya dönüşü doğrulanmadı; stok işlemi engellendi.');
+                if($shipment['kind']==='partial'&&(int)$this->db->one("SELECT COUNT(*) n FROM partial_shipments s JOIN partial_shipment_items i ON i.tenant_id=s.tenant_id AND i.shipment_id=s.id WHERE s.tenant_id=? AND s.order_id=? AND i.item_id=? AND s.status IN ('delivered','returned')",[$tenant,$order,$item])['n']!==1)throw new HttpError(409,'Birden fazla teslim edilmiş paket için fiziksel iade kalem bağlantısı gerekli.');
+            }
             // A delivered cancellation is reconciled against an already completed
             // provider-linked physical return. Never execute a second refund/restock.
             $existingReturn=$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=? FOR UPDATE',[$tenant,$proof]);
@@ -114,6 +134,7 @@ final class ProviderCancellation
                     ($remote['refund_reference']??null)!==$proof||!isset($remote['refund_amount'])||Money::minor($remote['refund_amount'])!==Money::minor($claim['refund_amount']))throw new HttpError(409,'Fiziksel iade, teslimat ve sağlayıcı ödeme kanıtı eşleşmiyor.');
                 return $this->recordResolution($actor,$connection,$inbound['external_id'],$record,$claimId,$fingerprint,$return,$expectedJob);
             }
+            if($hold)throw new HttpError(409,'Kargo incelemesi için tamamlanmış fiziksel iade gerekli.');
             $units=array_column($coverage->rows($tenant,$order),null,'id')[$item];
             if((int)$units['packaged']>0||(int)$units['pending_returns']>0||(int)$units['remaining']<$claim['quantity']||
                 $this->db->one("SELECT id FROM shipments WHERE tenant_id=? AND order_id=? AND status NOT IN ('cancelled','rejected')",[$tenant,$order])||
@@ -123,6 +144,16 @@ final class ProviderCancellation
             $return=(new OrderReturns($this->db))->record($tenant,$order,$item,$claim['quantity'],true,$proof,null,$claim['refund_amount'],(int)$actor['id']);
             return $this->recordResolution($actor,$connection,$inbound['external_id'],$record,$claimId,$fingerprint,$return,$expectedJob);
         });
+    }
+
+    /** A reference must match precisely one actual carrier package and its entire SKU quantity. */
+    private function shipmentEvidence(int $tenant,int $order,int $item,int $quantity,string $reference): array
+    {
+        $rows=$this->db->all("SELECT 'partial' kind,s.id,s.connection_id,s.status,i.quantity FROM partial_shipments s JOIN partial_shipment_items i ON i.tenant_id=s.tenant_id AND i.shipment_id=s.id WHERE s.tenant_id=? AND s.order_id=? AND s.external_id=? AND i.item_id=? FOR UPDATE",[$tenant,$order,$reference,$item]);
+        $full=$this->db->all("SELECT 'full' kind,s.id,s.connection_id,s.status,i.quantity FROM shipments s JOIN order_items i ON i.tenant_id=s.tenant_id AND i.order_id=s.order_id WHERE s.tenant_id=? AND s.order_id=? AND s.external_id=? AND i.id=? FOR UPDATE",[$tenant,$order,$reference,$item]);
+        $rows=array_merge($rows,$full);
+        if(count($rows)!==1||(int)$rows[0]['quantity']!==$quantity||!in_array($rows[0]['status'],['in_transit','delivered','returned'],true))throw new HttpError(409,'Tek ve doğrulanmış taşıyıcı paketi, kalem ve adet eşleşmesi gerekli.');
+        return $rows[0];
     }
 
     private function recordResolution(array $actor,int $connection,string $external,int $record,string $claimId,string $fingerprint,int $return,int $expectedJob): int
