@@ -144,10 +144,13 @@ final class ProviderOrderSnapshot
             if(!$snapshot||(int)$snapshot['job_id']!==$expectedJob)throw new HttpError(409,'Gözlem değişti; sayfayı yenileyin.');
             $data=json_decode($snapshot['payload'],true,32,JSON_THROW_ON_ERROR);
             $order=$data['canonical_order']??null;
-            if(!is_array($order)||!empty($data['metadata_missing'])||self::normalize($data,$order['lines'])['state']!=='observed'||$order['status']==='cancelled')throw new HttpError(409,'Eksik veya iptal edilmiş paketler otomatik olarak uzlaştırılamaz.');
+            if(!is_array($order)||!empty($data['metadata_missing'])||isset($data['pending_revision'])||self::normalize($data,$order['lines'])['state']!=='observed'||$order['status']==='cancelled')throw new HttpError(409,'Eksik veya iptal edilmiş paketler otomatik olarak uzlaştırılamaz.');
             if($inbound['status']==='applied'){
                 $local=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$inbound['local_id']]);
-                if(!$local||$local['status']!==$order['status'])throw new HttpError(409,'Ödeme durumu farklı; ayrı ödeme veya iade incelemesi gerekli.');
+                $revisedPayment=$local&&$local['status']==='pending'&&$order['status']==='paid'&&$this->db->one('SELECT order_id FROM provider_pending_revisions WHERE tenant_id=? AND connection_id=? AND external_id=? AND order_id=?',[$tenant,$connection,$inbound['external_id'],$inbound['local_id']]);
+                if(!$local||($local['status']!==$order['status']&&!$revisedPayment))throw new HttpError(409,'Ödeme durumu farklı; ayrı ödeme veya iade incelemesi gerekli.');
+                // The transaction rolls back this clearance if canonical totals or payment checks fail.
+                if($revisedPayment)$this->db->execute("UPDATE provider_order_snapshots SET state='observed' WHERE tenant_id=? AND connection_id=? AND external_id=?",[$tenant,$connection,$inbound['external_id']]);
                 (new InboundOrderStatus($this->db))->synchronize($tenant,$connection,(int)$inbound['local_id'],$order);
             }elseif($inbound['status']!=='pending')throw new HttpError(409,'Aktarım durumu değişti.');
             $this->db->execute("UPDATE provider_order_snapshots SET state='observed' WHERE tenant_id=? AND connection_id=? AND external_id=?",[$tenant,$connection,$inbound['external_id']]);
