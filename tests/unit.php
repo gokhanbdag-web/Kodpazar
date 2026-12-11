@@ -298,6 +298,16 @@ $pendingSnapshot=\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>
 check($pendingSnapshot['state']==='review'&&$pendingSnapshot['data']['pending_revision']['remaining']['SKU']===1,'pending revision requires explicit review with reduced allocation');
 check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$invalidParent,'pending_revision'=>$pendingAmounts],[['sku'=>'SKU','quantity'=>2]])),'pending revision rejects invalid lineage');
 check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$validSplit,'pending_revision'=>['reference'=>'PENDING-1']],[['sku'=>'SKU','quantity'=>2]])),'pending revision requires complete revised amounts');
+$multiPackages=[['id'=>'kept','status'=>'active','lines'=>[['sku'=>'SKU','quantity'=>1]]],['id'=>'removed','status'=>'cancelled','lines'=>[['sku'=>'SKU','quantity'=>1],['sku'=>'REMOVE','quantity'=>1]]]];
+$multiOrderLines=[['sku'=>'SKU','quantity'=>1],['sku'=>'SKU','quantity'=>1],['sku'=>'REMOVE','quantity'=>1]];
+$multiRevision=\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$multiPackages,'pending_revision'=>$pendingAmounts],$multiOrderLines);
+check($multiRevision['data']['pending_revision']['remaining']===['SKU'=>1],'complete SKU cancellation and repeated SKU quantity normalize');
+$multiLocal=[['sku'=>'SKU','quantity'=>1,'reserved'=>1,'unit_price'=>'20','vat_rate'=>'20'],['sku'=>'SKU','quantity'=>1,'reserved'=>1,'unit_price'=>'20','vat_rate'=>'20'],['sku'=>'REMOVE','quantity'=>1,'reserved'=>1,'unit_price'=>'5','vat_rate'=>'20']];
+check(\KodPazar\Domain\ProviderPendingRevision::reservationPlan($multiLocal,['SKU'=>1])===[1,0,0],'retain deterministic first reservation and release other lines');
+$multiLocal[1]['unit_price']='21';
+check(rejects(fn()=>\KodPazar\Domain\ProviderPendingRevision::reservationPlan($multiLocal,['SKU'=>1])),'ambiguous price allocation requires line evidence');
+check(rejects(fn()=>\KodPazar\Domain\ProviderPendingRevision::reservationPlan($multiLocal,['SKU'=>3])),'reservation revision cannot increase quantity');
+
 check(\KodPazar\Domain\ReservationExpiry::minutes(['reservation_minutes'=>'10'],'connection:1','pending')===10,'explicit provider reservation deadline accepted');
 check(rejects(fn()=>\KodPazar\Domain\ReservationExpiry::minutes(['reservation_minutes'=>'10'],'connection:1','paid')),'paid order cannot receive reservation deadline');
 
