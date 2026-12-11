@@ -293,6 +293,14 @@ check(count(\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$val
 $invalidSplit=$validSplit;$invalidSplit[2]['parent_id']='b';
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$invalidSplit,[['sku'=>'SKU','quantity'=>2]])),'cyclic cancellation ancestry rejected');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],array_merge($cancelPackages,[$cancelPackages[0]]),[['sku'=>'SKU','quantity'=>2]])),'duplicate package identity rejected');
+$pendingAmounts=['reference'=>'PENDING-1','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0','other_cost'=>'0'];
+$pendingSnapshot=\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$validSplit,'pending_revision'=>$pendingAmounts],[['sku'=>'SKU','quantity'=>2]]);
+check($pendingSnapshot['state']==='review'&&$pendingSnapshot['data']['pending_revision']['remaining']['SKU']===1,'pending revision requires explicit review with reduced allocation');
+check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$invalidParent,'pending_revision'=>$pendingAmounts],[['sku'=>'SKU','quantity'=>2]])),'pending revision rejects invalid lineage');
+check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$validSplit,'pending_revision'=>['reference'=>'PENDING-1']],[['sku'=>'SKU','quantity'=>2]])),'pending revision requires complete revised amounts');
+check(\KodPazar\Domain\ReservationExpiry::minutes(['reservation_minutes'=>'10'],'connection:1','pending')===10,'explicit provider reservation deadline accepted');
+check(rejects(fn()=>\KodPazar\Domain\ReservationExpiry::minutes(['reservation_minutes'=>'10'],'connection:1','paid')),'paid order cannot receive reservation deadline');
+
 
 
 $refundCheck=\KodPazar\Domain\ProviderSettlementReconciliation::compare(['expected_amount'=>'70.00','status'=>'settled','receipts'=>[['amount'=>'70.00']]],['total'=>'100.00','commission'=>'10.00','refund_amount'=>'20.00']);
