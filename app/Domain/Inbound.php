@@ -67,7 +67,7 @@ final class Inbound
 
     public function rows(int $tenant,string $module): array
     {
-        return $this->db->all('SELECT i.id,i.connection_id,i.kind,i.external_id,i.payload,i.status,i.local_id,e.reason policy_error,c.name account,s.state package_state,s.payload provider_snapshot FROM inbound_records i LEFT JOIN inbound_policy_errors e ON e.record_id=i.id LEFT JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id AND i.kind=\'order\' JOIN connections c ON c.tenant_id=i.tenant_id AND c.id=i.connection_id WHERE i.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY i.id DESC LIMIT 200',[$tenant,$module]);
+        return $this->db->all('SELECT i.id,i.connection_id,i.kind,i.external_id,i.payload,i.status,i.local_id,e.reason policy_error,c.name account,s.state package_state,s.job_id snapshot_job,s.payload provider_snapshot FROM inbound_records i LEFT JOIN inbound_policy_errors e ON e.record_id=i.id LEFT JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id AND i.kind=\'order\' JOIN connections c ON c.tenant_id=i.tenant_id AND c.id=i.connection_id WHERE i.tenant_id=? AND c.module_id=? AND c.active=1 ORDER BY i.id DESC LIMIT 200',[$tenant,$module]);
     }
 
     public function apply(int $tenant,string $module,int $id,int $warehouse=0,int $existing=0): int

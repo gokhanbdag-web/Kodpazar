@@ -17,6 +17,11 @@ final class IntegrationController extends TenantContext
         $actions=new \KodPazar\Modules\Actions($this->db,$this->registry);
         $inbound=new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry);
         $inboundPolicies=new \KodPazar\Domain\InboundPolicies($this->db,$this->config,$this->registry);
+        if($post&&($_POST['action']??'')==='provider-package-review'){
+            if(($_POST['confirmed']??'')!=='1')throw new HttpError(422,'Paket farkını doğrulayın.');
+            (new \KodPazar\Domain\ProviderOrderSnapshot($this->db))->resolve($this->user,$this->registry,$id,ApiInput::integer($_POST['record_id']??null,'record_id'),ApiInput::integer($_POST['snapshot_job']??null,'snapshot_job'),(string)($_POST['reference']??''));
+            View::redirect('integration:'.$id);
+        }
         if($post&&($_POST['action']??'')==='inbound-policy'){
             $inboundPolicies->save($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['kind'],(string)$_POST['policy'],(int)($_POST['warehouse_id']??0),(int)$this->user['id']);
             Audit::record($this->db,$this->user,'inbound.policy',$id);View::redirect('integration:'.$id);

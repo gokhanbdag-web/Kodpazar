@@ -665,3 +665,6 @@ Added reserved marketplace `withdraw_invoice_delivery` operation. Explicit owner
 
 ### Provider logistics mapping (in progress)
 Added owner-managed warehouse and active shipping-account mappings scoped to the marketplace connection. Reject cross-tenant local IDs and conflicting remote warehouse/carrier IDs; prevent removal of a mapped warehouse; expose only active logistics mappings to opted-in provider context. Mapping is metadata, not permission to perform a physical stock transfer. Exact-head CI and provider label replacement acceptance pending.
+
+### Provider package review (in progress)
+- Owner-only review form with current snapshot job precondition, explicit verification reference, audit hash, complete package allocation checks and order identity/line/discount/state validation. Missing metadata, cancelled packages and mismatched payment state cannot be acknowledged as consistent. No stock or payment changes on review; normal separate apply remains required. Real partial cancellation/refund resolution and immutable full snapshot history still open. Exact-head CI pending.
