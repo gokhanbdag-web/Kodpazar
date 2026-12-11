@@ -103,7 +103,9 @@ final class ProviderOrderSnapshot
         $status=$row['status']??'pending';
         if(!in_array($status,['pending','paid','cancelled'],true))throw new \InvalidArgumentException('Invalid order state.');
         if(isset($snapshot['data']['pending_revision'])&&($status!=='pending'||!empty($snapshot['data']['cancellations'])))throw new \InvalidArgumentException('Pending revision requires an unpaid order without refund claims.');
-        $snapshot['data']['canonical_order']=['external_id'=>$row['external_id'],'status'=>$status,'lines'=>$canonical,'details'=>['discount'=>Money::decimal(Money::minor($row['details']['discount']??'0'))]];
+        $amounts=[];
+        foreach(['discount','commission','shipping_cost','other_cost'] as $key)$amounts[$key]=Money::decimal(Money::minor($row['details'][$key]??'0'));
+        $snapshot['data']['canonical_order']=['external_id'=>$row['external_id'],'status'=>$status,'lines'=>$canonical,'details'=>$amounts];
         $json=json_encode($snapshot['data'],JSON_THROW_ON_ERROR);
         if(strlen($json)>262144)throw new \InvalidArgumentException('Provider snapshot too large.');
         if(!$this->observe($job,$row['external_id'],$snapshot['state'],$json))return false;
@@ -149,6 +151,10 @@ final class ProviderOrderSnapshot
                 $local=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$inbound['local_id']]);
                 $revisedPayment=$local&&$local['status']==='pending'&&$order['status']==='paid'&&$this->db->one('SELECT order_id FROM provider_pending_revisions WHERE tenant_id=? AND connection_id=? AND external_id=? AND order_id=?',[$tenant,$connection,$inbound['external_id'],$inbound['local_id']]);
                 if(!$local||($local['status']!==$order['status']&&!$revisedPayment))throw new HttpError(409,'Ödeme durumu farklı; ayrı ödeme veya iade incelemesi gerekli.');
+                if($revisedPayment){
+                    $financial=$this->db->one('SELECT commission,shipping_cost,other_cost FROM order_details WHERE tenant_id=? AND order_id=? FOR UPDATE',[$tenant,$inbound['local_id']]);
+                    foreach(['commission','shipping_cost','other_cost'] as $key)if(!$financial||!isset($order['details'][$key])||Money::minor($financial[$key])!==Money::minor($order['details'][$key]))throw new HttpError(409,'Ödeme maliyetleri onaylanmış siparişle eşleşmiyor.');
+                }
                 // The transaction rolls back this clearance if canonical totals or payment checks fail.
                 if($revisedPayment)$this->db->execute("UPDATE provider_order_snapshots SET state='observed' WHERE tenant_id=? AND connection_id=? AND external_id=?",[$tenant,$connection,$inbound['external_id']]);
                 (new InboundOrderStatus($this->db))->synchronize($tenant,$connection,(int)$inbound['local_id'],$order);
