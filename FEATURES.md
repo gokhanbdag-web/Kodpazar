@@ -680,3 +680,10 @@ Net reconciliation includes recorded refunds and can compare a balanced provider
 
 ### Extended contract browser regression
 Added signed fixture dynamic schema discovery, stale and forged category field rejection, changed schema revalidation and payload check; paid order with two units then one cancelled package, wrong reference/stale snapshot/unconfirmed request rejection, one stock restoration on valid confirmation and repeated import/confirmation idempotency; settlement evidence and stale hash rejection. Tests run in the unchanged PHP 8.0–8.5 × three-mode Push/PR matrix. Exact-head results pending. This does not cover unpaid partial quantity mutation, shipped cancellation or live provider/bank operations; these remain explicit review paths.
+
+
+### Provider cancellation and settlement acceptance follow-up (implementation; CI pending)
+- Strict settlement acceptance rejects contradictory settled totals even with owner proof. MySQL regression covers missing and stale proof, exact current snapshot, and receipt replay.
+- Cancellation claim processing rejects duplicate package IDs, empty leaf allocations, cyclic ancestry and non-superseded parents. Valid superseded-parent splits retain only leaf quantities. Unit tests added.
+- Delivered cancellation can link an already completed provider-linked physical return only when tenant, connection, order, item, quantity, delivered coverage, refund amount and reference all match the current provider evidence. Linking creates only the cancellation resolution and audit event; it cannot restore stock or record a refund again. MySQL acceptance covers denial before physical return and repeat linking without stock/refund mutation.
+- Still incomplete: unpaid partial reservation adjustment and subsequent payment/expiry handling; ambiguous or in-transit package cases remain blocked; full immutable provider snapshot history and remaining provider-contract acceptance require further development. No live provider/bank execution or exact-head CI success claimed.
