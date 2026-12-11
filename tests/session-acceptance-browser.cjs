@@ -290,6 +290,32 @@ const m=setup.modules;
         await post(market,{...cancellation,snapshot_job:String(partialState.job)});
         partialState=phase('partial-check');assert.equal(partialState.returns,1);assert.equal(partialState.stock,3);
         console.log('PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: '+mode);
+        for(const prefix of ['pending','expiry']){
+            const checkPhase=prefix+'-check';
+            await pull('orders',prefix+'-initial');phase('drain');
+            const initial=phase(checkPhase);assert.equal(initial.status,'pending');assert.equal(initial.units,2);assert.equal(initial.reserved,2);
+            await pull('orders',prefix+'-revision');phase('drain');
+            const before=phase(checkPhase);assert.equal(before.state,'review');assert.equal(before.reserved,2);
+            await open(market);
+            const revision={action:'provider-pending-revision-confirm',record_id:String(before.record),snapshot_job:String(before.job),reference:prefix.toUpperCase()+'-REVISION',confirmed:'1'};
+            await post(market,{...revision,confirmed:'0'},'',422);
+            await post(market,{...revision,reference:'wrong'},'',422);
+            await post(market,{...revision,snapshot_job:String(before.job+1)},'',409);
+            await post(market,revision);await post(market,revision);
+            const after=phase(checkPhase);assert.equal(after.stock,initial.stock);assert.equal(after.reserved,1);assert.equal(after.units,1);assert.equal(after.total,'19.00');assert.equal(after.revisions,1);assert.equal(after.observations,2);
+            if(prefix==='pending'){
+                await pull('orders','pending-paid');phase('drain');
+                const pendingPaid=phase(checkPhase);assert.equal(pendingPaid.state,'review');assert.equal(pendingPaid.status,'pending');
+                await open(market);
+                await post(market,{action:'provider-package-review',record_id:String(pendingPaid.record),snapshot_job:String(pendingPaid.job),reference:'PAYMENT-CONFIRMED',confirmed:'1'});
+                const paid=phase(checkPhase);assert.equal(paid.status,'paid');assert.equal(paid.stock,initial.stock-1);assert.equal(paid.reserved,0);assert.equal(paid.observations,3);
+            }else{
+                assert.equal(phase('expire-revised').ok,true);
+                const expired=phase(checkPhase);assert.equal(expired.status,'cancelled');assert.equal(expired.stock,initial.stock);assert.equal(expired.reserved,0);
+            }
+        }
+        console.log('PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: '+mode);
+
         const api=phase('api-setup');
         const auth={Authorization:'Bearer '+api.full},readAuth={Authorization:'Bearer '+api.read};
         const request=(resource,method='GET',data=undefined,headers=auth)=>ctx.request.fetch(url('api/v1/'+resource),{method,headers,...(data===undefined?{}:{data})});
