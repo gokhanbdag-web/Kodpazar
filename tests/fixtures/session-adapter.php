@@ -20,7 +20,13 @@ return new class implements \KodPazar\Modules\WebhookAdapter {
         if(isset($payload['_core_root'],$payload['_core_seen']))throw new RuntimeException('Core paging metadata leaked.');
         switch($operation){
             case 'webhook_event':
-                return ['status'=>'completed'];
+                return ['status'=>'completed','refresh_orders'=>($payload['number']??null)===1,'order_cursor'=>'paid'];
+            case 'accept_file_echo':
+                $file=$payload['action_files']['proof']??null;
+                if(!is_array($file)||($file['mime']??null)!=='image/png'||isset($payload['_core_action_files']))throw new RuntimeException('Authorized file payload missing.');
+                $bytes=base64_decode($file['base64'],true);
+                if(!$bytes||!hash_equals($file['checksum'],hash('sha256',$bytes)))throw new RuntimeException('Invalid fixture checksum.');
+                return ['status'=>'completed','data'=>['Accepted'=>true],'action_artifacts'=>['test-label'=>['mime'=>'application/zpl','base64'=>base64_encode('^XA^FDTEST^FS^XZ')]]];
             case 'create_document':
                 return ['status'=>'completed','external_id'=>'ACCEPT-ORIGINAL-'.$payload['record_id'],'files'=>['ubl'=>$ubl]];
             case 'import_documents':

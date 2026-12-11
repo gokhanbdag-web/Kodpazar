@@ -57,6 +57,12 @@ final class ActionFiles
         $files=json_decode(Security::decrypt($payload['_core_action_files'],$key),true,16,JSON_THROW_ON_ERROR);
         unset($payload['_core_action_files']);
         if(!is_array($files))throw new \RuntimeException('Geçersiz dosya kaydı.');
+        foreach($files as $file){
+            if(!is_array($file)||!is_string($file['base64']??null)||!is_string($file['mime']??null)||!is_string($file['checksum']??null))throw new \RuntimeException('Geçersiz dosya kaydı.');
+            $bytes=base64_decode($file['base64'],true);
+            if($bytes===false||!hash_equals($file['checksum'],hash('sha256',$bytes)))throw new \RuntimeException('Dosya bütünlüğü bozuldu.');
+            self::validate($bytes,$file['mime']);
+        }
         $payload['action_files']=$files;
         return $payload;
     }

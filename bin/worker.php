@@ -16,6 +16,7 @@ if(\KodPazar\Core\Mode::packages($config))(new \KodPazar\Domain\SubscriptionLife
 (new \KodPazar\Modules\Schedules($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
 if(\KodPazar\Core\Mode::packages($config))(new \KodPazar\Domain\SubscriptionReminders($db))->tick();
 $db->execute('DELETE FROM module_action_artifacts WHERE expires_at<=NOW() LIMIT 1000');
+$db->execute("UPDATE jobs SET payload=JSON_REMOVE(payload,'$._core_action_files') WHERE status IN ('review','resolved') AND claimed_at<DATE_SUB(NOW(),INTERVAL 30 DAY) AND JSON_CONTAINS_PATH(payload,'one','$._core_action_files') LIMIT 1000");
 $worker=new Worker($db,$config);
 for($i=0;$i<100;$i++){
     if(!$worker->runOne())break;

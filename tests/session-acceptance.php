@@ -23,7 +23,7 @@ $manager=new PackageManager($db);
 
 if($phase==='setup'){
     $modules=[
-        'accept-market'=>['marketplace',['discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','import_returns','import_settlements','deliver_invoice','webhook_event'],['discover_categories']],
+        'accept-market'=>['marketplace',['discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','import_returns','import_settlements','deliver_invoice','webhook_event','accept_file_echo'],['discover_categories']],
         'accept-invoice'=>['invoice',['create_document','import_documents','dispute_document','document_exchange_status','create_return_document'],['import_documents']],
         'accept-carrier'=>['shipping',['create_shipment','shipment_status','cancel_shipment','create_partial_shipment','partial_shipment_status','cancel_partial_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment','shipping_quote'],[]],
     ];
@@ -41,7 +41,7 @@ if($phase==='setup'){
         foreach($modules as $id=>[$type,$caps,$paging]){
             $path=$storage.'/'.$id.'.zip';
             $zip=new ZipArchive();checkSession($zip->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE)===true,'Test archive open failed');
-            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>$type==='marketplace'?['fixture_secret'=>['label'=>'Test secret','type'=>'password','required'=>true]]:[],'auto_pagination'=>$paging,'reports'=>$type==='shipping'?[['key'=>'accept_billed','label'=>'Acceptance billed','aggregate'=>'sum','format'=>'money'],['key'=>'accept_balance','label'=>'Acceptance balance','aggregate'=>'latest','format'=>'money']]:[]],JSON_THROW_ON_ERROR));
+            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>$type==='marketplace'?['fixture_secret'=>['label'=>'Test secret','type'=>'password','required'=>true]]:[],'auto_pagination'=>$paging,'webhook_order_refresh'=>$type==='marketplace','actions'=>$type==='marketplace'?[['operation'=>'accept_file_echo','label'=>'Acceptance file','fields'=>['proof'=>['label'=>'Proof','type'=>'file','mimes'=>['image/png']]],'artifact_mimes'=>['application/zpl']]]:[],'pages'=>$type==='marketplace'?[['id'=>'accept-files','label'=>'Acceptance files','actions'=>['accept_file_echo']]]:[],'reports'=>$type==='shipping'?[['key'=>'accept_billed','label'=>'Acceptance billed','aggregate'=>'sum','format'=>'money'],['key'=>'accept_balance','label'=>'Acceptance balance','aggregate'=>'latest','format'=>'money']]:[]],JSON_THROW_ON_ERROR));
             $zip->addFile(__DIR__.'/fixtures/session-adapter.php','adapter.php');$zip->close();
             $signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($path),sodium_crypto_sign_secretkey($pair)));
             $manager->install($path,$signature);$manager->change($id,'activate');
@@ -107,6 +107,25 @@ if($phase==='snapshot'){
     $state['stock']=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$state['variant'],$state['warehouse']])['quantity'];
     $state['badJobs']=$db->all("SELECT operation,status,error FROM jobs WHERE tenant_id=? AND connection_id IN (?,?,?) AND status<>'done'",[$tenant,$m['accept-market'],$m['accept-invoice'],$m['accept-carrier']]);
     echo json_encode($state,JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='extended-contract'){
+    $job=$db->one("SELECT id,status,payload FROM jobs WHERE tenant_id=? AND connection_id=? AND operation='accept_file_echo' ORDER BY id DESC LIMIT 1",[$tenant,$m['accept-market']]);
+    checkSession($job&&$job['status']==='done'&&!str_contains($job['payload'],'_core_action_files'),'Successful upload payload not erased');
+    $artifact=$db->one('SELECT name,encrypted_content FROM module_action_artifacts WHERE job_id=?',[$job['id']]);
+    checkSession($artifact&&$artifact['name']==='test-label'&&!str_contains($artifact['encrypted_content'],'^XA'),'Output must be encrypted');
+    $check=$db->one('SELECT state,difference FROM provider_settlement_checks WHERE tenant_id=? AND connection_id=? AND external_id=?',[$tenant,$m['accept-market'],'ACCEPT-SETTLEMENT']);
+    checkSession($check&&$check['state']==='review'&&$check['difference']==='-2.00','Settlement difference must remain review');
+    echo json_encode(['job'=>(int)$job['id'],'artifact'=>$artifact['name']],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='webhook-refresh-check'){
+    $receipt=$db->one('SELECT job_id FROM webhook_receipts WHERE tenant_id=? AND connection_id=? AND event_hash=?',[$tenant,$m['accept-market'],hash('sha256','SESSION11-EVENT')]);
+    checkSession($receipt!==null,'Receipt missing');
+    $key=hash('sha256','webhook-order-refresh|'.$tenant.'|'.$m['accept-market'].'|'.$receipt['job_id']);
+    $job=$db->one('SELECT status FROM jobs WHERE tenant_id=? AND dedupe_key=?',[$tenant,$key]);
+    checkSession($job&&$job['status']==='done','Verified order refresh missing');
+    $count=$db->one("SELECT COUNT(*) n FROM orders WHERE tenant_id=? AND source=? AND external_id='ACCEPT-IMPORT-ORDER'",[$tenant,'connection:'.$m['accept-market']]);
+    checkSession((int)$count['n']===1,'Webhook refresh duplicated order');
+    echo json_encode(['ok'=>true],JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='dashboard'){
     $period=\KodPazar\Domain\ReportPeriod::fromQuery(['days'=>30]);
