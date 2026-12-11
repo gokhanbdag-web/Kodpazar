@@ -159,6 +159,26 @@ if($phase==='partial-check'){
     $returns=(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$row['local_id']])['n'];
     echo json_encode(['record'=>(int)$row['id'],'job'=>(int)$row['job_id'],'state'=>$row['state'],'stock'=>$stock,'returns'=>$returns],JSON_THROW_ON_ERROR);exit;
 }
+if(in_array($phase,['pending-check','expiry-check','expire-revised'],true)){
+    $external=$phase==='pending-check'?'ACCEPT-PENDING-ORDER':'ACCEPT-EXPIRY-ORDER';
+    $row=$db->one("SELECT i.id,i.local_id,s.job_id,s.state,o.status,o.total FROM inbound_records i JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.local_id WHERE i.tenant_id=? AND i.connection_id=? AND i.kind='order' AND i.external_id=?",[$tenant,$m['accept-market'],$external]);
+    checkSession($row!==null,'Pending revision snapshot missing');
+    $orderId=(int)$row['local_id'];
+    if($phase==='expire-revised'){
+        $db->execute('UPDATE order_reservation_deadlines SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE tenant_id=? AND order_id=?',[$tenant,$orderId]);
+        $expiry=new \KodPazar\Domain\ReservationExpiry($db);
+        checkSession($expiry->due($tenant,$orderId)&&!$expiry->due($tenant,$orderId),'Expiry must release once');
+        try{(new \KodPazar\Domain\Orders($db))->transition($tenant,$orderId,'pay');throw new RuntimeException('Expired order paid');}catch(\KodPazar\Core\HttpError $e){checkSession($e->status===409,'Expired payment rejected');}
+        echo json_encode(['ok'=>true],JSON_THROW_ON_ERROR);exit;
+    }
+    $variant=(int)$db->one("SELECT id FROM variants WHERE tenant_id=? AND sku='ACCEPT-PARTIAL-SKU'",[$tenant])['id'];
+    $stock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$variant,$state['warehouse']]);
+    $observations=$db->all('SELECT payload,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id=? ORDER BY job_id',[$tenant,$m['accept-market'],$external]);
+    foreach($observations as $observation)checkSession(hash_equals($observation['payload_hash'],hash('sha256',$observation['payload'])),'Observation hash mismatch');
+    $count=(int)$db->one('SELECT COUNT(*) n FROM provider_pending_revisions WHERE tenant_id=? AND connection_id=? AND external_id=?',[$tenant,$m['accept-market'],$external])['n'];
+    $units=(int)$db->one('SELECT SUM(quantity) n FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$orderId])['n'];
+    echo json_encode(['record'=>(int)$row['id'],'job'=>(int)$row['job_id'],'state'=>$row['state'],'status'=>$row['status'],'total'=>$row['total'],'units'=>$units,'stock'=>(int)$stock['quantity'],'reserved'=>(int)$stock['reserved'],'observations'=>count($observations),'revisions'=>$count],JSON_THROW_ON_ERROR);exit;
+}
 if($phase==='category-payload'){
     $p=(int)$db->one("SELECT id FROM products WHERE tenant_id=? AND sku='ACCEPT-PARTIAL-SKU'",[$tenant])['id'];
     $manifest=json_decode($registry->require($tenant,'accept-market')['manifest'],true,512,JSON_THROW_ON_ERROR);
