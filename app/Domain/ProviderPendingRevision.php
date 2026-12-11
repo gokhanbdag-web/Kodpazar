@@ -102,7 +102,6 @@ final class ProviderPendingRevision
             $this->db->execute("UPDATE provider_order_snapshots SET state='observed' WHERE tenant_id=? AND connection_id=? AND external_id=?",[$tenant,$connection,$inbound['external_id']]);
             Audit::record($this->db,$actor,'provider.pending.revision','order='.$order.'; hash='.$hash.'; released='.$released);
             (new OrderOperations($this->db))->history($tenant,$order,(int)$actor['id'],'reservation.partial_cancel',(string)$released);
-            (new Events($this->db))->emit($tenant,'order.reservation_revised',['order_id'=>$order,'released'=>$released]);
             return $order;
         });
     }
