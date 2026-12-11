@@ -1,5 +1,9 @@
 name: Core checks
 on: [push, pull_request]
+# Preserve independent full Push and PR matrices; supersede only the same event/ref.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tests:
     runs-on: ubuntu-24.04

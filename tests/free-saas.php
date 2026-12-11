@@ -20,6 +20,12 @@ putenv('KODPAZAR_STORAGE='.$storage);
 $config=Config::read();$db=new Database($config);
 check(Mode::saas($config)&&!Mode::packages($config),'fresh free SaaS installation');
 check((new \KodPazar\Core\Migrations($db,'saas'))->pending()===[],'all migrations applied');
+$installedMigrations=new \KodPazar\Core\Migrations($db,'saas');
+check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
+(new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
+check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
+
 $registration=new Registration($db);
 check($registration->enabled(),'free registration without plan');
 $token=$registration->request('Free firm','free@example.invalid','FreePassword123!','127.0.0.1');

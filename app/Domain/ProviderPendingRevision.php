@@ -125,9 +125,20 @@ final class ProviderPendingRevision
             $revision=$data['pending_revision']??null;$canonical=$data['canonical_order']??null;
             if(!is_array($revision)||!is_array($canonical)||!empty($data['metadata_missing'])||$canonical['status']!=='pending'||!hash_equals($revision['reference'],$reference))throw new HttpError(422,'Bekleyen sipariş iptal kanıtı eşleşmiyor.');
             $hash=hash('sha256',json_encode([$canonical,$revision],JSON_THROW_ON_ERROR));
-            $prior=$this->db->one('SELECT revision_hash,order_id FROM provider_pending_revisions WHERE tenant_id=? AND connection_id=? AND external_id=? AND reference=? FOR UPDATE',[$tenant,$connection,$inbound['external_id'],$reference]);
+            $prior=$this->db->one('SELECT revision_hash,order_id,job_id FROM provider_pending_revisions WHERE tenant_id=? AND connection_id=? AND external_id=? AND reference=? FOR UPDATE',[$tenant,$connection,$inbound['external_id'],$reference]);
             if($prior){
                 if((int)$prior['order_id']!==$order||!hash_equals($prior['revision_hash'],$hash))throw new HttpError(409,'Önceki iptal kanıtı değişmiş.');
+                // A newer job repeating the latest confirmed revision may reopen review.
+                // Never clear it if an intervening revision changed the effective order.
+                $latest=$this->db->one('SELECT reference FROM provider_pending_revisions WHERE tenant_id=? AND connection_id=? AND external_id=? ORDER BY job_id DESC LIMIT 1 FOR UPDATE',[$tenant,$connection,$inbound['external_id']]);
+                $current=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]);
+                if($latest&&$latest['reference']===$reference&&$current&&$current['status']==='pending'){
+                    $remaining=[];
+                    foreach($this->db->all('SELECT v.sku,i.quantity FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.order_id=?',[$tenant,$order]) as $line)$remaining[$line['sku']]=($remaining[$line['sku']]??0)+(int)$line['quantity'];
+                    ksort($remaining);
+                    if($remaining!==$revision['remaining'])throw new HttpError(409,'Onaylanan kalan rezervasyon değişmiş.');
+                    $this->db->execute("UPDATE provider_order_snapshots SET state='observed' WHERE tenant_id=? AND connection_id=? AND external_id=?",[$tenant,$connection,$inbound['external_id']]);
+                }
                 return $order;
             }
             $local=$this->db->one("SELECT id,status,total FROM orders WHERE tenant_id=? AND id=? AND source=? AND external_id=? AND status='pending' FOR UPDATE",[$tenant,$order,'connection:'.$connection,$inbound['external_id']]);

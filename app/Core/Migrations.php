@@ -93,7 +93,11 @@ final class Migrations
                 }
                 // MySQL DDL implicitly commits. Migration statements must be restartable.
                 foreach (explode(';',$sql) as $statement) {
-                    if (trim($statement) !== '') $this->db->pdo->exec($statement);
+                    $statement=trim($statement);
+                    // PHP-backed migrations have a SELECT 1 sentinel, not executable DDL.
+                    // PDO::exec on a result-producing statement can leave MySQL's cursor active.
+                    if($statement===''||strcasecmp($statement,'SELECT 1')===0)continue;
+                    $this->db->pdo->exec($statement);
                 }
                 $this->db->execute('INSERT INTO schema_versions(version) VALUES(?)',[$version]);
                 $done[] = $version;

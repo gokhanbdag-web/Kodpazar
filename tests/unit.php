@@ -313,6 +313,10 @@ check(rejects(fn()=>\KodPazar\Domain\ProviderCustodyPackages::normalize('[{"refe
 check(rejects(fn()=>\KodPazar\Domain\ProviderCustodyPackages::normalize('[broken',2)),'invalid carrier allocation denied');
 
 $pendingAmounts=['reference'=>'PENDING-1','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0','other_cost'=>'0'];
+$normalizedClean=\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>[['id'=>'only','status'=>'active','lines'=>[['sku'=>'SKU','quantity'=>1]]]]],[['sku'=>'SKU','quantity'=>1]]);
+check(\KodPazar\Domain\ProviderOrderSnapshot::normalize($normalizedClean['data'],[['sku'=>'SKU','quantity'=>1]])===$normalizedClean,'normalized optional provider fields support review replay');
+check(\KodPazar\Domain\ProviderOrderSnapshot::canonicalEvidence(['b'=>1,'a'=>['x'=>true]])===\KodPazar\Domain\ProviderOrderSnapshot::canonicalEvidence(['a'=>['x'=>true],'b'=>1]),'provider evidence ignores object key order');
+check(\KodPazar\Domain\ProviderOrderSnapshot::canonicalEvidence(['b'=>1])!==\KodPazar\Domain\ProviderOrderSnapshot::canonicalEvidence(['b'=>'1']),'provider evidence does not coerce types');
 $pendingSnapshot=\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$validSplit,'pending_revision'=>$pendingAmounts],[['sku'=>'SKU','quantity'=>2]]);
 check($pendingSnapshot['state']==='review'&&$pendingSnapshot['data']['pending_revision']['remaining']['SKU']===1,'pending revision requires explicit review with reduced allocation');
 check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$invalidParent,'pending_revision'=>$pendingAmounts],[['sku'=>'SKU','quantity'=>2]])),'pending revision rejects invalid lineage');

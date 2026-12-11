@@ -18,7 +18,7 @@ final class ProviderOrderSnapshot
     public static function normalize(array $input,array $lines): array
     {
         $out=['payment_method'=>'','sales_channel'=>'','discounts'=>[],'packages'=>[]];
-        foreach(['payment_method','sales_channel'] as $key)if(isset($input[$key]))$out[$key]=self::identifier($input[$key]);
+        foreach(['payment_method','sales_channel'] as $key)if(isset($input[$key])&&$input[$key]!=='')$out[$key]=self::identifier($input[$key]);
         $discounts=$input['discounts']??[];
         if(!is_array($discounts)||count($discounts)>30)throw new \InvalidArgumentException('Invalid discount observations.');
         foreach($discounts as $key=>$amount)$out['discounts'][self::identifier($key)]=Money::decimal(Money::minor($amount));
@@ -114,6 +114,15 @@ final class ProviderOrderSnapshot
         return $snapshot['state']==='observed';
     }
 
+    /** Normalize object key order, but never coerce numbers, booleans or strings. */
+    public static function canonicalEvidence(array $value): array
+    {
+        if($value&&array_keys($value)!==range(0,count($value)-1))ksort($value,SORT_STRING);
+        foreach($value as &$child)if(is_array($child))$child=self::canonicalEvidence($child);
+        unset($child);
+        return $value;
+    }
+
     /** The immutable ledger retains normalized observations even if a job is later removed.
      * A repeated job cannot replace its original evidence or regress the current snapshot. */
     private function observe(array $job,string $external,string $state,string $json): bool
@@ -121,7 +130,7 @@ final class ProviderOrderSnapshot
         $key=[$job['tenant_id'],$job['connection_id'],$external,$job['id']];
         $existing=$this->db->one('SELECT payload,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id=? AND job_id=? FOR UPDATE',$key);
         if($existing){
-            if(!hash_equals($existing['payload_hash'],hash('sha256',$existing['payload']))||json_decode($existing['payload'],true,32,JSON_THROW_ON_ERROR)!=json_decode($json,true,32,JSON_THROW_ON_ERROR))throw new \RuntimeException('Provider observation identity reused with different evidence.');
+            if(!hash_equals($existing['payload_hash'],hash('sha256',$existing['payload']))||self::canonicalEvidence(json_decode($existing['payload'],true,32,JSON_THROW_ON_ERROR))!==self::canonicalEvidence(json_decode($json,true,32,JSON_THROW_ON_ERROR)))throw new \RuntimeException('Provider observation identity reused with different evidence.');
             return false;
         }
         $this->db->execute('INSERT INTO provider_order_observations(tenant_id,connection_id,external_id,job_id,state,payload,payload_hash) VALUES(?,?,?,?,?,?,?)',[...$key,$state,$json,hash('sha256',$json)]);

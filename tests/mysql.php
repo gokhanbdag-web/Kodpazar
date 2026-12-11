@@ -13,6 +13,12 @@ function check(bool $v,string $m):void{if(!$v)throw new RuntimeException($m);ech
 $mode=$argv[1]??'personal';$storage=getenv('KODPAZAR_STORAGE')?:sys_get_temp_dir().'/kodpazar-test-'.bin2hex(random_bytes(8));putenv('KODPAZAR_STORAGE='.$storage);
 $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('MYSQL_PORT')?:3306,'database'=>getenv('MYSQL_DATABASE')?:'kodpazar_test','username'=>getenv('MYSQL_USER')?:'root','db_password'=>getenv('MYSQL_PASSWORD')?:'root','email'=>'owner@example.invalid','admin_password'=>'TestPassword123!','company'=>'Test company'];
 (new Installer())->install($base);$config=Config::read();$db=new Database($config);$tables=array_map(fn($r)=>array_values($r)[0],$db->all('SHOW TABLES'));check(in_array('plans',$tables,true)===($mode==='saas'),'mode-specific tables');
+
+$installedMigrations=new \KodPazar\Core\Migrations($db,$mode);
+check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
+(new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
+check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Test',100,5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}
 check(in_array('subscription_payments',$tables,true)===($mode==='saas'),'billing tables are SaaS only');
 check(in_array('support_tickets',$tables,true)===($mode==='saas'),'support tables are SaaS only');
