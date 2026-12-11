@@ -66,6 +66,11 @@ final class ProviderOrderSnapshot
         foreach($index as &$package)usort($package['lines'],static fn($a,$b)=>strcmp($a['sku'],$b['sku'])?:($a['quantity']<=>$b['quantity']));
         unset($package);
         $out['packages']=array_values($index);
+        if(array_key_exists('pending_revision',$input)){
+            if(!is_array($input['pending_revision']))throw new \InvalidArgumentException('Invalid pending revision.');
+            $out['pending_revision']=ProviderPendingRevision::normalize($input['pending_revision'],$out['packages'],$lines);
+            $review=true;
+        }
         if(array_key_exists('cancellations',$input)){
             if(!is_array($input['cancellations']))throw new \InvalidArgumentException('Invalid cancellation list.');
             $out['cancellations']=ProviderCancellation::normalize($input['cancellations'],$out['packages'],$lines);
@@ -97,6 +102,7 @@ final class ProviderOrderSnapshot
         foreach($row['lines'] as $line)$canonical[]=['sku'=>$line['sku'],'quantity'=>(int)$line['quantity'],'price'=>Money::decimal(Money::minor($line['price']??'')),'vat_rate'=>Money::decimal(Money::minor($line['vat_rate']??'0'))];
         $status=$row['status']??'pending';
         if(!in_array($status,['pending','paid','cancelled'],true))throw new \InvalidArgumentException('Invalid order state.');
+        if(isset($snapshot['data']['pending_revision'])&&($status!=='pending'||!empty($snapshot['data']['cancellations'])))throw new \InvalidArgumentException('Pending revision requires an unpaid order without refund claims.');
         $snapshot['data']['canonical_order']=['external_id'=>$row['external_id'],'status'=>$status,'lines'=>$canonical,'details'=>['discount'=>Money::decimal(Money::minor($row['details']['discount']??'0'))]];
         $json=json_encode($snapshot['data'],JSON_THROW_ON_ERROR);
         if(strlen($json)>262144)throw new \InvalidArgumentException('Provider snapshot too large.');
