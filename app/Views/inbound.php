@@ -8,6 +8,7 @@
 <?php if($item['status']==='applied'&&isset($snapshot['pending_revision'])):$revision=$snapshot['pending_revision'];?>
 <form method="post" class="border-top pt-3 mt-3"><?=V::csrf()?><input type="hidden" name="action" value="provider-pending-revision-confirm"><input type="hidden" name="record_id" value="<?=V::e($item['id'])?>"><input type="hidden" name="snapshot_job" value="<?=V::e($item['snapshot_job'])?>">
 <p class="small">Kalan rezervasyon: <?php foreach($revision['remaining'] as $sku=>$quantity):?><?=V::e($sku.' × '.$quantity)?> · <?php endforeach;?></p>
+<?php if(isset($revision['remaining_terms'])):?><ul class="small"><?php foreach($revision['remaining_terms'] as $key=>$quantity):$terms=json_decode($key,true,8,JSON_THROW_ON_ERROR);?><li><?=V::e($terms[0].' × '.$quantity.' · '.\KodPazar\Domain\Money::decimal($terms[1]).' TL · KDV %'.\KodPazar\Domain\Money::decimal($terms[2]))?></li><?php endforeach;?></ul><?php endif;?>
 <p class="small">İndirim <?=V::e($revision['amounts']['discount'])?> TL · Komisyon <?=V::e($revision['amounts']['commission'])?> TL · Kargo <?=V::e($revision['amounts']['shipping_cost'])?> TL · Diğer <?=V::e($revision['amounts']['other_cost'])?> TL</p>
 <?=V::field('reference','Doğrulanan sağlayıcı iptal referansı')?><label class="form-check"><input type="checkbox" class="form-check-input" name="confirmed" value="1" required> Ödeme alınmadığını, kalan adedi ve yeni tutarları doğruluyorum.</label><button class="btn btn-outline-primary btn-sm mt-2">Rezervasyonu güncelle</button></form>
 <?php endif;?>
