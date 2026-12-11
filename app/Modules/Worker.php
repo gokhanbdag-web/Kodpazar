@@ -105,7 +105,7 @@ final class Worker {
                 $result=(new AuthorizedDispatch($this->db,$this->registry))->run($job,$c,$manifest,$payload,function()use($m,$job,$credentials,$payload){
                     $adapter=require PackageManager::location($m['id'],$m['version']).'/adapter.php';
                     if(!$adapter instanceof Adapter)throw new \RuntimeException('Adapter contract invalid');
-                    return $adapter->execute($job['operation'],$credentials,$payload,$job['dedupe_key']);
+                    return $adapter->execute($job['operation'],$credentials,ActionFiles::open($payload,$this->config['key']),$job['dedupe_key']);
                 });
             }catch(DispatchDenied $e){
                 $this->db->transaction(function()use($job){
@@ -129,6 +129,7 @@ final class Worker {
                 }
                 (new MetricRegistry($this->db))->record($job,$manifest,$result);
                 (new Actions($this->db,$this->registry))->record($job,$manifest,$result);
+                (new ActionArtifacts($this->db,$this->registry,$this->config['key']))->record($job,$manifest,$result);
                 (new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry))->stage($job,$result);
                 $channelRecords=new \KodPazar\Domain\ChannelRecords($this->db,$this->registry);
                 $channelRecords->stage($job,$result);$channelRecords->applyAnswer($job,$payload,$result);
@@ -155,7 +156,7 @@ final class Worker {
                 (new \KodPazar\Domain\ShippingProviderObservations($this->db,$this->registry))->record($job,$payload,$result);
                 (new \KodPazar\Domain\ShippingQuotes($this->db,$this->registry))->apply($job,$result);
                 (new ImportPagination($this->db))->advance($job,$result,$manifest);
-                $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL WHERE id=?',[$job['id']]);
+                $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL,payload=JSON_REMOVE(payload,\'$._core_action_files\') WHERE id=?',[$job['id']]);
             });
         }catch(\Throwable $e){
             if($e instanceof SafeRetry&&(int)$job['attempts']+1<5){

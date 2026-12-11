@@ -452,3 +452,6 @@ Acceptance scope: all 18 unique PHP/mode combinations independently successful o
 ## Extended provider module contracts (in progress)
 
 Implemented: bounded 160 custom actions, 60 pages and consistent staff scope limits; typed textarea, enum, multi-select and bounded structured JSON rows with server validation and shared Bootstrap form rendering. Existing scalar contracts retained. Unit assertions added; exact-head CI pending. Secure file exchange, media publication, webhook ingestion, reconciliation and remaining provider contract gaps are not yet accepted. Main merge excluded.
+
+
+Provider file exchange implementation: declared JPEG/PNG/PDF upload fields, bounded 2 MiB aggregate, authenticated PHP upload and signature/MIME checks; encrypted job payloads opened only after dispatch authorization; completed custom actions can return declared PDF/ZPL/image artifacts, encrypted at rest, owner-only tenant/active-connection download, 30-day expiry. New migration 3.63.0-core. CI and actual HTTP acceptance pending; no claim of complete file lifecycle (failed-job retention and delegated download remain open).

@@ -4,7 +4,7 @@ namespace KodPazar\Modules;
 
 final class ActionFields
 {
-    public const TYPES=['text','number','date','textarea','select','multiselect','rows'];
+    public const TYPES=['text','number','date','textarea','select','multiselect','rows','file'];
     public static function validate(array $fields,bool $nested=false): void
     {
         if(count($fields)>40)throw new \InvalidArgumentException('Çok fazla işlem alanı.');
@@ -16,6 +16,9 @@ final class ActionFields
                 $options=$field['options']??null;
                 if(!is_array($options)||!$options||count($options)>100)throw new \InvalidArgumentException('Geçersiz seçenekler.');
                 foreach($options as $value=>$label)if(strlen((string)$value)>100||(string)$value===''||!is_string($label)||strlen($label)>120)throw new \InvalidArgumentException('Geçersiz seçenek.');
+            }
+            if($type==='file'){
+                if($nested||!is_array($field['mimes']??null)||!$field['mimes']||array_diff($field['mimes'],['image/jpeg','image/png','application/pdf']))throw new \InvalidArgumentException('Geçersiz dosya alanı.');
             }
             if($type==='rows'){
                 if($nested||!is_array($field['fields']??null)||!$field['fields']||count($field['fields'])>12)throw new \InvalidArgumentException('Geçersiz satır alanları.');
@@ -29,6 +32,7 @@ final class ActionFields
         $out=[];
         foreach($fields as $key=>$field){
             $type=$field['type']??'text';$required=$field['required']??true;
+            if($type==='file')continue;
             $value=$values[$key]??($type==='multiselect'?[]:'');
             if($type==='rows'){
                 if(!is_string($value)||strlen($value)>32768)throw new \InvalidArgumentException('Geçersiz satırlar.');

@@ -70,7 +70,7 @@ final class TenantController extends TenantContext
                     if(($current['resource_scope']['mode']??'')==='combined'&&$scope===null)throw new HttpError(403,'Açık modül işlem kapsamı gerekli.');
                     $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope,isset($current['resource_scope'])?\KodPazar\Core\StaffResourceScope::stores($current['resource_scope']):null);
                     if(!in_array($_POST['operation']??'',array_column($page['actions'],'operation'),true)||!in_array((int)($_POST['connection_id']??0),array_map('intval',array_column($page['connections'],'id')),true))throw new HttpError(403,'Bağlantı veya işlem yetkisi yok.');
-                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[],$current['resource_scope']??null,$current,$parts[2]);
+                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[],$current['resource_scope']??null,$current,$parts[2],$_FILES['action_files']??[]);
                     Audit::record($db,$this->user,'module.page.action',$route);
                 });
                 View::redirect($route);

@@ -27,12 +27,14 @@ final class Actions
             WarehouseActionScope::validate($action);
             if(!is_array($fields))throw new \InvalidArgumentException('Geçersiz işlem alanı.');
             ActionFields::validate($fields);
+            $mimes=$action['artifact_mimes']??[];
+            if(!is_array($mimes)||count($mimes)>4||array_diff($mimes,ActionFiles::MIMES))throw new \InvalidArgumentException('Geçersiz çıktı dosyası türü.');
             $keys[$operation]=true;
         }
         return array_values($actions);
     }
 
-    public function queue(int $tenant,string $module,int $connection,string $operation,array $values,?array $scope=null,?array $actor=null,?string $page=null): int
+    public function queue(int $tenant,string $module,int $connection,string $operation,array $values,?array $scope=null,?array $actor=null,?string $page=null,array $uploads=[]): int
     {
         $manifest=json_decode($this->registry->require($tenant,$module)['manifest'],true,512,JSON_THROW_ON_ERROR);
         $allowed=false;
@@ -44,6 +46,8 @@ final class Actions
         if($definition===null)throw new HttpError(404,'Modül işlemi bulunamadı.');
         WarehouseActionScope::enforce($this->db,$tenant,$definition,$values,$scope);
         $payload=ActionFields::normalize($definition['fields']??[],$values);
+        $files=ActionFiles::capture($definition['fields']??[],$uploads);
+        if($files)$payload['_core_action_files']=ActionFiles::seal($files);
         $key=hash('sha256',$tenant.'|'.$connection.'|'.$operation.'|'.bin2hex(random_bytes(32)));
         return $this->db->transaction(function()use($tenant,$module,$connection,$operation,$payload,$key,$actor,$page,$manifest){
             if(($actor===null)!==($page===null)||($actor===null&&$operation!=='test_connection'))throw new HttpError(403,'Etkileşimli işlem için hesap yetkisi gerekli.');

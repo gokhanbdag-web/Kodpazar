@@ -15,6 +15,7 @@ if(\KodPazar\Core\Mode::packages($config))(new \KodPazar\Domain\SubscriptionLife
 (new \KodPazar\Domain\ManualReservations($db))->tick();
 (new \KodPazar\Modules\Schedules($db,new \KodPazar\Modules\Registry($db,$config)))->tick();
 if(\KodPazar\Core\Mode::packages($config))(new \KodPazar\Domain\SubscriptionReminders($db))->tick();
+$db->execute('DELETE FROM module_action_artifacts WHERE expires_at<=NOW() LIMIT 1000');
 $worker=new Worker($db,$config);
 for($i=0;$i<100;$i++){
     if(!$worker->runOne())break;
