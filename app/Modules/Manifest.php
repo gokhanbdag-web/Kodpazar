@@ -31,6 +31,11 @@ final class Manifest {
         }
         if(($data['public_product_images']??false)&&($data['type']!=='marketplace'||!in_array('publish_product',$data['capabilities'],true)))throw new \InvalidArgumentException('Görsel yayınlama yeteneği gerekli.');
         if(($data['webhook_order_refresh']??false)&&($data['type']!=='marketplace'||array_diff(['webhook_event','import_orders'],$data['capabilities'])))throw new \InvalidArgumentException('Webhook sipariş aktarım yeteneği gerekli.');
+        foreach(['product_fields','variant_fields'] as $fieldType){
+            if(!isset($data[$fieldType]))continue;
+            if(!is_array($data[$fieldType])||$data['type']!=='marketplace'||!in_array('publish_product',$data['capabilities'],true))throw new \InvalidArgumentException('Invalid provider product field declaration.');
+            \KodPazar\Domain\ProviderProductFields::validate($data[$fieldType]);
+        }
         $data['reports']=MetricRegistry::validate($data['reports']??[]);
         $data['actions']=Actions::validate($data['actions']??[],$data['capabilities']);
         $data['pages']=Pages::validate($data['pages']??[],$data['actions'],$data['reports']);

@@ -259,3 +259,6 @@ check(\KodPazar\Domain\ProviderSettlementReconciliation::compare($remoteSettleme
 check(\KodPazar\Domain\ProviderSettlementReconciliation::compare(array_replace($remoteSettlement,['expected_amount'=>'91.00']),$localSettlement)['state']==='review','mismatched settlement requires review');
 check(\KodPazar\Domain\ProviderSettlementReconciliation::compare(array_replace($remoteSettlement,['receipts'=>[['amount'=>'80.00']]]),$localSettlement)['state']==='review','settled without exact receipt amount requires review');
 check(\KodPazar\Domain\ProviderSettlementReconciliation::compare(array_replace($remoteSettlement,['status'=>'partial','receipts'=>[['amount'=>'80.00']]]),$localSettlement)['state']==='partial','partial settlement recognized without closing');
+
+\KodPazar\Domain\ProviderProductFields::validate(['origin'=>['label'=>'Origin','type'=>'multiselect','options'=>['tr'=>'TR']]]);
+check(rejects(fn()=>\KodPazar\Domain\ProviderProductFields::validate(['file'=>['label'=>'File','type'=>'file','mimes'=>['application/pdf']]])),'persistent product file fields denied');

@@ -88,6 +88,7 @@ final class Worker {
                 unset($variant);
                 $payload['channel_overrides']=(new \KodPazar\Domain\ListingOperations($this->db,$this->registry))->overrides($tenant,(int)$p['id'],(int)$c['id']);
                 $payload=(new \KodPazar\Domain\ChannelPolicies($this->db,$this->registry))->apply($tenant,(int)$p['id'],(int)$c['id'],$payload,$job['operation']);
+                if((!empty($manifest['product_fields'])||!empty($manifest['variant_fields']))&&in_array($job['operation'],['publish_product','update_product','republish_product'],true))$payload=(new \KodPazar\Domain\ProviderProductFields($this->db,$this->registry))->payload($tenant,(int)$p['id'],(int)$c['id'],$manifest,$payload);
                 $payload['mappings']=$this->db->all('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=?',[$tenant,$c['id']]);
             }
             if(in_array($job['operation'],['create_document','create_shipment','create_return_shipment','create_partial_shipment'],true)) {
