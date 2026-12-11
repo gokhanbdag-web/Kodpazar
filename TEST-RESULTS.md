@@ -563,3 +563,12 @@ Exact a48806e2945b0e4ba26ccf9ca029acf9ef993575: Push 48831603396 18/18 success, 
 Exact 8d2093d5ab42d6463f5971793fb79adee22deaf4: Push 48838812707 6/18 success, PR 48838824464 6/18 success, 12/36 total. Paid SaaS and personal MySQL jobs 150172813179 and 150172813279 failed with SQLSTATE 3988 at GlobalProductCatalog::read on Turkish search against ASCII source key. Both platform and product search now explicitly compare source keys as utf8mb4_bin. Added Unicode and source-ID regression, atomic invalid-category creation rollback, optional central classification via product creation UI, REST product creation/update and CSV/XLSX optional final column. New head not yet tested; no carry-over of 36/36. Legacy mutations, variants and provider mappings remain open. Main unchanged.
 
 - Added 3.78 central variant selection relation, platform rule mutation with refusal to reinterpret existing values, product UI and MySQL tenant/selection guards. Tests not run yet. Existing JSON variant representations are not replaced; full variant creation/generation/publication and API/import migration remain open.
+
+### dfed916d CI observation and central variant workflows
+At inspection Push 48874683854 and PR 48874698014 were still running/queued; 4/36 successes observed, no completed failures, no final verdict. Added bounded transactional generation and replay tests, REST and central variant import/export support. No execution claim for new head. Main unchanged.
+
+- Later exact-head observation for dfed916d: Push 18/18, PR 3/18 successful, 15 ongoing, no failures seen. Added 3.79 platform-controlled legacy mutation guard, tested by dedicated fixture with policy temporarily enabled. Default remains unlocked pending full migration and provider contract acceptance; no claim of enforced production cutover. No deployment or merge.
+
+- Added exact full-path matcher and preview regression, maintenance-gated operator migration/candidate CLI; no live provider data, no automatic approval. Existing CI not rerun on new head yet.
+
+Final exact-head confirmation for dfed916d119218c61495dd96518c06e83f55d037: Push 48874683854 completed success 18/18; PR 48874698014 completed success 18/18; 36/36, no failures. This verifies the previous Unicode correction only and does not carry over to the new combined changes. Central taxonomy transition lock is not activated; legacy attribute/value reconciliation and real provider publication mapping acceptance are open.

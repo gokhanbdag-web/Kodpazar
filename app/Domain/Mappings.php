@@ -21,6 +21,7 @@ final class Mappings
 
     public function save(int $tenant, string $module, int $connection, string $kind, int $local, string $external): void
     {
+        (new GlobalCatalogPolicy($this->db))->mapping($kind);
         $table = ['category' => 'categories', 'brand' => 'brands', 'attribute' => 'catalog_attributes', 'attribute_value' => 'catalog_attribute_values', 'warehouse' => 'warehouses', 'carrier' => 'connections'][$kind] ?? null;
         $external = trim($external);
         if (!$table || $external === '' || strlen($external) > 190 || preg_match('/[\x00-\x1f\x7f]/',$external)) {
@@ -53,6 +54,7 @@ final class Mappings
             $this->connection($tenant,$module,$connection);
             $row=$this->db->one('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=? AND id=? FOR UPDATE',[$tenant,$connection,$id]);
             if(!$row)throw new HttpError(404,'Eşleştirme bulunamadı.');
+            (new GlobalCatalogPolicy($this->db))->mapping($row['kind']);
             $this->db->execute('DELETE FROM mappings WHERE tenant_id=? AND connection_id=? AND id=?', [$tenant, $connection, $id]);
             if(in_array($row['kind'],['category','brand'],true)){
                 $remaining=$this->db->one('SELECT local_id FROM mappings WHERE tenant_id=? AND connection_id=? AND kind=? AND external_id=? ORDER BY local_id LIMIT 1',[$tenant,$connection,$row['kind'],$row['external_id']]);

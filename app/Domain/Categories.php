@@ -26,6 +26,7 @@ final class Categories
 
     public function save(int $tenant,?int $id,string $name,?int $parent,?int $actor=null): int
     {
+        (new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $name=trim($name);
         if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Kategori adı zorunlu.');
         return $this->db->transaction(function()use($tenant,$id,$name,$parent,$actor){

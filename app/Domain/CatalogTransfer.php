@@ -61,10 +61,13 @@ final class CatalogTransfer
                         $p=$this->db->one('SELECT id FROM products WHERE tenant_id=? AND sku=? FOR UPDATE',[$tenant,$input['product_sku']]);
                         if(!$p)throw new \InvalidArgumentException('Ana ürün SKU bulunamadı.');
                         $id=(int)$p['id'];
+                        if(isset($input['attribute_values'])&&$this->db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[$tenant,$id])){
+                            $input['global_variant_values']=$input['attribute_values'];unset($input['attribute_values']);
+                        }
                         if($update){
-                            $v=$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND sku=? FOR UPDATE',[$tenant,$id,$input['sku']]);
+                            $v=$this->db->one('SELECT id,attributes FROM variants WHERE tenant_id=? AND product_id=? AND sku=? FOR UPDATE',[$tenant,$id,$input['sku']]);
                             if(!$v)throw new \InvalidArgumentException('Güncellenecek varyasyon bulunamadı.');
-                            $catalog->updateVariant($tenant,$id,(int)$v['id'],$input);
+                            $catalog->updateVariant($tenant,$id,(int)$v['id'],$input+['attributes'=>$v['attributes']]);
                         }else $catalog->addVariant($tenant,$id,$input);
                     });
                     if($update)$updated++;else $created++;
@@ -94,9 +97,13 @@ final class CatalogTransfer
         if($central){
             $rows=[self::CENTRAL_COLUMNS];
             $attributes=new Attributes($this->db);
-            $variants=$this->db->all("SELECT p.sku product_sku,v.id,v.sku,COALESCE(v.barcode,'') barcode,v.price FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id WHERE v.tenant_id=? AND EXISTS (SELECT 1 FROM variant_attribute_values a WHERE a.tenant_id=v.tenant_id AND a.variant_id=v.id) ORDER BY v.id LIMIT 10001",[$tenant]);
+            $variants=$this->db->all("SELECT p.sku product_sku,v.id,v.sku,COALESCE(v.barcode,'') barcode,v.price FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id WHERE v.tenant_id=? AND (EXISTS (SELECT 1 FROM variant_attribute_values a WHERE a.tenant_id=v.tenant_id AND a.variant_id=v.id) OR EXISTS (SELECT 1 FROM global_catalog_variant_values g WHERE g.tenant_id=v.tenant_id AND g.variant_id=v.id)) ORDER BY v.id LIMIT 10001",[$tenant]);
             if(count($variants)>10000)throw new \InvalidArgumentException('Merkezi varyasyon dışa aktarımı en fazla 10000 kayıt.');
-            foreach($variants as $row)$rows[]=[$row['product_sku'],$row['sku'],$row['barcode'],$row['price'],json_encode((object)$attributes->selected($tenant,(int)$row['id'],true),JSON_THROW_ON_ERROR)];
+            foreach($variants as $row){
+                $shared=$this->db->all('SELECT attribute_id,value_id FROM global_catalog_variant_values WHERE tenant_id=? AND variant_id=?',[$tenant,$row['id']]);
+                $values=$shared?array_column($shared,'value_id','attribute_id'):$attributes->selected($tenant,(int)$row['id'],true);
+                $rows[]=[$row['product_sku'],$row['sku'],$row['barcode'],$row['price'],json_encode((object)$values,JSON_THROW_ON_ERROR)];
+            }
             if($format==='xlsx'){Xlsx::download('kodpazar-merkezi-varyasyonlar',$rows);return;}
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="kodpazar-merkezi-varyasyonlar.csv"');

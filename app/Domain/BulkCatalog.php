@@ -57,9 +57,11 @@ final class BulkCatalog
             $specs=new ProductSpecs($this->db);
             $attrs=new Attributes($this->db);
             $draft=(bool)$this->db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$source]);
-            $id=$catalog->create($tenant,['sku'=>$sku,'name'=>$p['name'],'description'=>$p['description'],'cost'=>$p['cost'],'price'=>$p['price'],'category_id'=>$p['category_id'],'brand_id'=>$p['brand_id'],'specs'=>$specs->read($tenant,$source)],$draft);
-            $attrs->saveProduct($tenant,$id,$attrs->selected($tenant,$source));
             $central=$this->db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[$tenant,$source]);
+            $locked=(new GlobalCatalogPolicy($this->db))->locked();
+            $id=$catalog->create($tenant,['sku'=>$sku,'name'=>$p['name'],'description'=>$p['description'],'cost'=>$p['cost'],'price'=>$p['price'],'category_id'=>$locked?null:$p['category_id'],'global_category_id'=>$central['category_id']??null,'brand_id'=>$p['brand_id'],'specs'=>$specs->read($tenant,$source)],$draft);
+            if(!$locked)$attrs->saveProduct($tenant,$id,$attrs->selected($tenant,$source));
+            elseif($attrs->selected($tenant,$source))throw new HttpError(409,'Eski ürün nitelikleri önce uzlaştırılmalı.');
             if($central){
                 $service=new GlobalProductCatalog($this->db);
                 $service->assign($tenant,$id,(int)$central['category_id']);
@@ -67,10 +69,12 @@ final class BulkCatalog
             }
             $base=(int)$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$id])['id'];
             $rows=$this->db->all('SELECT v.*,c.cost variant_cost FROM variants v LEFT JOIN variant_costs c ON c.tenant_id=v.tenant_id AND c.variant_id=v.id WHERE v.tenant_id=? AND v.product_id=? ORDER BY v.id',[$tenant,$source]);
+            $globalSelections=(new GlobalVariantCatalog($this->db))->selections($tenant,$source);
             foreach($rows as $i=>$v){
                 $input=['sku'=>$i===0?$sku:$sku.'-'.($i+1),'price'=>$v['price'],'attributes'=>$v['attributes'],'variant_cost'=>$v['variant_cost']??''];
                 $selection=$attrs->selected($tenant,(int)$v['id'],true);
                 if($selection)$input['attribute_values']=$selection;
+                if(isset($globalSelections[(int)$v['id']])&&!$selection)$input['global_variant_values']=$globalSelections[(int)$v['id']];
                 if($i===0)$catalog->updateVariant($tenant,$id,$base,$input);
                 else $catalog->addVariant($tenant,$id,$input);
             }

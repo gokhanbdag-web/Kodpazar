@@ -17,3 +17,9 @@ Platform yöneticisi menüsünden merkezi katalog ve eşleştirme adayları gör
 Yeni ürün ekranında merkezi kategori araması ve seçim yapılabilir. REST ürün POST/PATCH global_category_id kabul eder; ürün GET yanıtı merkezi kimliği içerir. Ürün CSV/XLSX dosyasında eski başlıklara isteğe bağlı global_category_id son sütunu eklenebilir. Eski veri ilişkileri korunur; henüz zorunlu cutover değildir.
 
 3.78: platform yöneticisi seçimli nitelikleri varyasyon kuralı olarak işaretleyebilir. Mevcut ürün/varyasyon seçimleri olan kurallar kapsam değiştiremez. Firma ürün detayında mevcut SKU'lara merkezi enum değerlerini atayabilir; henüz eski varyasyon motorunun yerini almaz.
+
+Merkezi kategori atanmış ürünlerin merkezi varyasyon CSV/XLSX aktarımında attribute_values alanı artık global nitelik/değer kimlikleri olarak yorumlanır. REST varyasyon POST/PATCH global_variant_values ile çalışır, GET alanı döndürür. Otomatik kombinasyon üretimi mevcut stok/geçmişi olan tanımsız varyasyonları dönüştürmez.
+
+3.79: merkezi geçiş kilidi sadece platforma ait DB politikasıdır. İlk migration kilidi açmaz. Kilit aktifken firma eski kategori/nitelik tanımı ve katalog eşleştirmesi yazamaz; yeni ürün merkezi son kategori gerektirir. Mevcut sipariş, lojistik ve eski kayıtlar silinmez. Üretim kilidi açma işlemi, tüm ürün/nitelik ve sağlayıcı bağlantıları uzlaştırılıp yayın motoru kabul edilene kadar desteklenmez.
+
+Kayıpsız kategori eşleştirme önizlemesi: `php bin/global-catalog-reconcile.php legacy --preview TENANT_ID`. Onaylı bakım ortamında `--apply` yalnız benzersiz tam yolu olan sınıflandırılmamış ürünlere ek bağlantı yazar. Yetkili ve lisanslı uzak kategori dosyası için `php bin/global-catalog-reconcile.php provider --preview MODULE_ID FILE.json`; dosya dizisi her kayıt için `external_id` ve kökten yaprağa `path` alanları içerir. `--apply` yalnız aday ekler, yayın onayı vermez. 1000 ürün ve 50000 uzak kategori sınırı. Eksik/belirsiz yollar otomatik atanmaz.

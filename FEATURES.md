@@ -774,3 +774,11 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 - Merkezi kategori Unicode araması (firma ve platform) ve ürün oluşturma/REST/CSV-XLSX içe aktarımında isteğe bağlı global_category_id; geçiş sürecinde eski kategori kimliği ve eski dosya başlıkları korunur. Kodlandı — yeni CI bekleniyor. Tam zorunlu merkezi cutover, dışa aktarım ve global varyasyon desteği henüz açık.
 
 - 3.78.0-core: merkezi varyasyon enum seçimleri, mevcut SKU/stok korunması, kategori kuralı ve varyasyon kapsamı doğrulaması, tekrar kombinasyon reddi, firma izolasyonu; platform admin zorunlu/varyasyon kuralı düzenleme ve mevcut seçimleri koruma. Ürün detayında kodlandı; CI, otomatik varyasyon üretimi, API/CSV varyasyon seçimi, yayın kontrolü ve kayıpsız legacy migration açık.
+
+- Global varyasyon üretimi (en fazla 100, atomik, mevcut stok/sipariş geçmişi korunur), REST global_variant_values ve merkezi varyasyon CSV/XLSX içe/dışa aktarımı, ürün kopyalama desteği kodlandı. Eski varyasyon alanları geçiş sırasında korunur. Yeni CI ve tam yayın sözleşmesi kabulü bekleniyor.
+
+- 3.79.0-core: platform kontrollü merkezi katalog geçiş kilidi; kategori/nitelik/değer tanımları ve katalog eşleştirme yazmaları domain katmanında reddedilir, yeni üründe global son kategori zorunlu, lojistik eşleştirmeleri korunur. Kilit migration sonrası varsayılan olarak kapalıdır; legacy uzlaştırma, sağlayıcı yayın sözleşmesi ve tam kabul tamamlanmadan açılmayacaktır. Test eklendi, CI bekleniyor.
+
+- Geçiş kilidi açıkken firma kategori/nitelik düzenleme formları ve katalog eşleştirme formları gizlenir; yeni ürün merkezi kategori alanı zorunlu olur. Sunucu kontrolleri ayrı uygulanır. Henüz UI kabulü yapılmadı.
+
+- Global kategori tam-yol eşleştirme motoru ve CLI önizleme/uygulama: yetkili operatörün sağladığı gerçek uzak ID dosyasından yalnız benzersiz tam yol adayları, belirsiz/eksik yol sayımı; legacy ürün kategorisine ek bağlantı, mevcut eski kategori/veri silinmez. Uygulama bakım kilidi ister; adaylar doğrulanmış yayın eşleştirmesi değildir. Nitelik/değer legacy migrasyonu, gerçek sağlayıcı verileri, yayın payload geçişi ve kesin kilit aktivasyonu açık.

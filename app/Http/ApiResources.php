@@ -41,7 +41,14 @@ final class ApiResources
             return $this->db->all("SELECT id,order_id,connection_id,status,external_id FROM $resource WHERE tenant_id=? AND id>? AND connection_id IN ($marks) ORDER BY id LIMIT 100",[$tenant,$after,...$ids]);
         }
         if(!$sql)throw new HttpError(404,'API kaynağı bulunamadı.');
-        return $this->db->all($sql,[$tenant,$after]);
+        $rows=$this->db->all($sql,[$tenant,$after]);
+        if($resource==='variants'){
+            foreach($rows as &$row){
+                $row['global_variant_values']=(object)array_column($this->db->all('SELECT attribute_id,value_id FROM global_catalog_variant_values WHERE tenant_id=? AND variant_id=?',[$tenant,$row['id']]),'value_id','attribute_id');
+            }
+            unset($row);
+        }
+        return $rows;
     }
 
     public function readAuthorized(int $tenant,string $resource,int $after,int $token): array

@@ -107,6 +107,11 @@ $globalProduct->assign(1,$product,$globalLeaf);
 $globalProduct->saveValue(1,$product,$globalAttr,(string)$globalValue);
 $centralRead=$globalProduct->read(1,$product,'Tişört');
 check($centralRead['current']['path']==='Giyim / Tişört'&&(int)$centralRead['attributes'][0]['value_id']===$globalValue&&count($centralRead['choices'])===1,'central leaf and value selected with hierarchy');
+$matcher=new \KodPazar\Domain\GlobalCatalogMatcher($db);
+$matchResult=$matcher->provider('fixture-module',[['external_id'=>'remote-test','path'=>['Giyim','Tişört']],['external_id'=>'wrong-test','path'=>['Farklı','Tişört']]],'fixture',false);
+check($matchResult['matched']===1&&$matchResult['unmatched']===1&&$matchResult['candidates'][0]['category_id']===$globalLeaf,'exact full path mapping candidates without invented IDs');
+check(!$db->one('SELECT id FROM global_catalog_provider_categories LIMIT 1'),'mapping preview does not publish or write');
+
 check(count($globalProduct->search($taxLeaf))===1&&$globalProduct->search('şğüçöı')===[],'Unicode search and ASCII source identifier coexist');
 try{$cat->create(1,['name'=>'Invalid central fixture','sku'=>'INVALID-CENTRAL','cost'=>'1','price'=>'2','global_category_id'=>$globalRoot]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
 check($denied&&!$db->one("SELECT id FROM products WHERE tenant_id=1 AND sku='INVALID-CENTRAL'"),'invalid central category rolls back entire create');
@@ -124,7 +129,22 @@ check($globalVariants->selections(1,$product)[$globalVariantId][$globalAttr]===$
 try{$globalVariants->save(2,$product,$globalVariantId,[$globalAttr=>$globalValue]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central variant tenant isolation');
 try{$globalRules->save($globalLeaf,$globalAttr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'central rule change preserves existing variant values');
 $globalVariants->save(1,$product,$globalVariantId,[]);
+$globalGenerator=new \KodPazar\Domain\GlobalVariantGenerator($db,$cat);
+check($globalGenerator->generate(1,$product,[$globalAttr=>[$globalValue]])===1,'central variant generator uses safe base');
+check($globalGenerator->generate(1,$product,[$globalAttr=>[$globalValue]])===0,'central variant generator replay is idempotent');
+$globalVariants->save(1,$product,$globalVariantId,[]);
 $globalRules->save($globalLeaf,$globalAttr,false,false);
+$db->transaction(function()use($db,$cat,$globalLeaf){
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+    try{(new \KodPazar\Domain\Categories($db))->save(1,null,'Blocked central cutover',null);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked central policy rejects tenant category definition');
+    try{(new \KodPazar\Domain\Attributes($db))->create(1,'Blocked central cutover',false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked central policy rejects tenant attribute definition');
+    try{$cat->create(1,['name'=>'No central category','sku'=>'NO-CENTRAL','cost'=>'1','price'=>'2']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'locked central policy requires product category');
+    (new \KodPazar\Domain\GlobalCatalogPolicy($db))->assertCreate($globalLeaf,null);
+    try{(new \KodPazar\Domain\GlobalCatalogPolicy($db))->mapping('category');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked central policy rejects tenant category mapping');
+    (new \KodPazar\Domain\GlobalCatalogPolicy($db))->mapping('warehouse');
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=0 WHERE id=1');
+});
+
 
 $v=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1')['id'];$db->execute("INSERT INTO warehouses(tenant_id,name) VALUES(1,'A'),(1,'B'),(2,'Other')");$inv=new Inventory($db);$inv->adjust(1,$v,1,10,'test');$inv->transfer(1,$v,1,2,3);$orders=new Orders($db);$a=$orders->record(1,'manual','O1',$v,1,2,'20');$b=$orders->record(1,'manual','O1',$v,1,2,'20');check($a===$b&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===5,'duplicate order does not double decrement');
 try{$inv->adjust(1,$v,3,1,'wrong');$denied=false;}catch(Throwable $e){$denied=true;}check($denied,'cross-tenant warehouse rejected by FK');

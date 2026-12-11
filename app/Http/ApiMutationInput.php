@@ -49,14 +49,14 @@ final class ApiMutationInput
             }
         }
         if($resource==='variants'){
-            foreach(['attributes','attribute_values'] as $field){
+            foreach(['attributes','attribute_values','global_variant_values'] as $field){
                 if(!array_key_exists($field,$input))continue;
                 if($field==='attributes'&&is_string($input[$field])){
                     $input[$field]=json_decode($input[$field],true,512,JSON_THROW_ON_ERROR);
                 }
                 if(!is_array($input[$field]))throw new HttpError(422,$field.' nesne olmalıdır.');
                 foreach($input[$field] as $key=>$value){
-                    if($field==='attribute_values'){
+                    if(in_array($field,['attribute_values','global_variant_values'],true)){
                         ApiInput::integer($key,'attribute_id');
                         ApiInput::integer($value,'value_id');
                     }elseif(!is_string($value)||!is_string($key)){
@@ -64,7 +64,7 @@ final class ApiMutationInput
                     }
                 }
             }
-            if(isset($input['attributes'],$input['attribute_values']))throw new HttpError(422,'Tek bir nitelik biçimi gönderin.');
+            if(count(array_intersect(array_keys($input),['attributes','attribute_values','global_variant_values']))>1)throw new HttpError(422,'Tek bir nitelik biçimi gönderin.');
         }
         if($resource==='warehouses'&&array_key_exists('priority',$input))$input['priority']=ApiInput::integer($input['priority'],'priority',0,2147483647);
         if($resource==='orders'){

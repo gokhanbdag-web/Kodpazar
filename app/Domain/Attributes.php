@@ -48,6 +48,7 @@ final class Attributes
 
     public function create(int $tenant,string $name,bool $variation): int
     {
+        (new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $name=trim($name);
         if($name===''||strlen($name)>100)throw new \InvalidArgumentException('Nitelik adı geçersiz.');
         $this->db->execute('INSERT INTO catalog_attributes(tenant_id,name,variation) VALUES(?,?,?)',[$tenant,$name,(int)$variation]);
@@ -56,6 +57,7 @@ final class Attributes
 
     public function value(int $tenant,int $attribute,string $name): int
     {
+        (new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $name=trim($name);
         if($name===''||strlen($name)>120)throw new \InvalidArgumentException('Nitelik değeri geçersiz.');
         $this->db->execute('INSERT INTO catalog_attribute_values(tenant_id,attribute_id,name) VALUES(?,?,?)',[$tenant,$attribute,$name]);
@@ -64,6 +66,7 @@ final class Attributes
 
     public function rename(int $tenant,string $kind,int $id,string $name,?int $actor=null): void
     {
+        (new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $table=['attribute'=>'catalog_attributes','attribute_value'=>'catalog_attribute_values'][$kind]??null;
         $name=trim($name);
         if(!$table||$name===''||strlen($name)>($kind==='attribute'?100:120))throw new \InvalidArgumentException('Geçersiz nitelik adı.');
@@ -101,6 +104,7 @@ final class Attributes
 
     public function remove(int $tenant,string $kind,int $id): void
     {
+        (new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $table=['attribute'=>'catalog_attributes','attribute_value'=>'catalog_attribute_values'][$kind]??null;
         if(!$table)throw new \InvalidArgumentException('Geçersiz kayıt türü.');
         $this->db->transaction(function()use($tenant,$kind,$id,$table){
@@ -113,6 +117,7 @@ final class Attributes
 
     public function rule(int $tenant,int $category,int $attribute,bool $required,bool $remove=false): void
     {
+        (new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         if($remove){
             $this->db->execute('DELETE FROM category_attributes WHERE tenant_id=? AND category_id=? AND attribute_id=?',[$tenant,$category,$attribute]);
             return;
