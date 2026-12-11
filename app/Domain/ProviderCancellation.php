@@ -20,6 +20,25 @@ final class ProviderCancellation
     public static function normalize(array $claims,array $packages,array $lines): array
     {
         if(count($claims)>100)throw new \InvalidArgumentException('Too many cancellations.');
+        // A refund claim must refer to an unambiguous leaf allocation. A
+        // superseded parent is historical, never an additional active unit.
+        if($claims){
+            $index=[];
+            foreach($packages as $p){
+                $id=self::id($p['id']??null);
+                if(isset($index[$id])||!in_array($p['status']??null,['active','cancelled','superseded'],true))throw new \InvalidArgumentException('Invalid cancellation package lineage.');
+                $index[$id]=$p;
+            }
+            foreach($index as $id=>$p){
+                if($p['status']!=='superseded'&&empty($p['lines']))throw new \InvalidArgumentException('Cancellation package has no allocation.');
+                $seen=[$id=>true];$parent=$p['parent_id']??null;
+                while($parent!==null){
+                    if(!is_string($parent)||isset($seen[$parent])||!isset($index[$parent])||$index[$parent]['status']!=='superseded')throw new \InvalidArgumentException('Ambiguous cancellation package lineage.');
+                    $seen[$parent]=true;
+                    $parent=$index[$parent]['parent_id']??null;
+                }
+            }
+        }
         $cancelled=[];$active=[];$expected=[];
         foreach($packages as $p)foreach($p['lines'] as $line){
             if($p['status']==='cancelled')$cancelled[$p['id']][$line['sku']]=($cancelled[$p['id']][$line['sku']]??0)+$line['quantity'];
