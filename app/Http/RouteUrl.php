@@ -16,7 +16,7 @@ final class RouteUrl
     public static function isPublic(string $route): bool
     {
         return isset(self::BROWSER_PATHS[$route])||
-            in_array($route,['site-media','webhook','billing-webhook'],true)||str_starts_with($route,'api/');
+            in_array($route,['site-media','webhook','billing-webhook','provider-media'],true)||str_starts_with($route,'api/');
     }
 
     public static function fromPath(string $path): ?string

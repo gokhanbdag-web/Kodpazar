@@ -639,3 +639,6 @@ Implemented: bounded 160 custom actions, 60 pages and consistent staff scope lim
 
 
 Provider file exchange implementation: declared JPEG/PNG/PDF upload fields, bounded 2 MiB aggregate, authenticated PHP upload and signature/MIME checks; encrypted job payloads opened only after dispatch authorization; completed custom actions can return declared PDF/ZPL/image artifacts, encrypted at rest, owner-only tenant/active-connection download, 30-day expiry. New migration 3.63.0-core. CI and actual HTTP acceptance pending; no claim of complete file lifecycle (failed-job retention and delegated download remain open).
+
+
+Provider media and webhook refresh: explicit manifest opt-in; trusted deployment HTTPS origin via KODPAZAR_PUBLIC_BASE_URL, signed seven-day product-image URLs bound to tenant/connection/image, active product/listing/entitlement checks, no private image paths for opted-in modules. Core-generated callback URL is exposed only to opted-in adapter context. Verified webhook receipt triggers deduplicated import_orders job; the existing import policies and order identity/stock safety rules remain authoritative. Unit assertions added; actual provider fetch, concurrent webhook, panel and CI acceptance pending. Split/cancel lineage and remaining finance contracts not complete.

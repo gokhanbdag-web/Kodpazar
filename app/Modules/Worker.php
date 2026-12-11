@@ -98,6 +98,8 @@ final class Worker {
             }
             $payload=(new \KodPazar\Domain\ReturnShipments($this->db,$this->registry))->payload($job,$payload);
             $payload=(new \KodPazar\Domain\PartialShipments($this->db,$this->registry))->payload($job,$payload);
+            if(($manifest['public_product_images']??false)&&isset($payload['images']))$payload['images']=(new \KodPazar\Domain\ProviderProductMedia($this->db,$this->registry,$this->config['key']))->urls($tenant,(int)$c['id'],$payload['images']);
+            if($manifest['provider_context']??false)$payload['_core_connection']=['id'=>(int)$c['id'],'webhook_url'=>ProviderContext::callback((int)$c['id'])];
             if(($manifest['state_version']??0)>0){
                 $payload['module_state']=(new ModuleState($this->db,$this->config['key']))->read($tenant,(int)$c['id'],$manifest['state_version']);
             }
@@ -105,7 +107,7 @@ final class Worker {
                 $result=(new AuthorizedDispatch($this->db,$this->registry))->run($job,$c,$manifest,$payload,function()use($m,$job,$credentials,$payload){
                     $adapter=require PackageManager::location($m['id'],$m['version']).'/adapter.php';
                     if(!$adapter instanceof Adapter)throw new \RuntimeException('Adapter contract invalid');
-                    return $adapter->execute($job['operation'],$credentials,ActionFiles::open($payload,$this->config['key']),$job['dedupe_key']);
+                    return $adapter->execute($job['operation'],$credentials,!Actions::systemOperation($job['operation'])?ActionFiles::open($payload,$this->config['key']):$payload,$job['dedupe_key']);
                 });
             }catch(DispatchDenied $e){
                 $this->db->transaction(function()use($job){
@@ -156,7 +158,9 @@ final class Worker {
                 (new \KodPazar\Domain\ShippingProviderObservations($this->db,$this->registry))->record($job,$payload,$result);
                 (new \KodPazar\Domain\ShippingQuotes($this->db,$this->registry))->apply($job,$result);
                 (new ImportPagination($this->db))->advance($job,$result,$manifest);
-                $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL,payload=JSON_REMOVE(payload,\'$._core_action_files\') WHERE id=?',[$job['id']]);
+                (new WebhookOrderRefresh($this->db,$this->registry))->enqueue($job,$manifest,$result);
+                if(!Actions::systemOperation($job['operation'])&&isset($payload['_core_action_files']))$this->db->execute("UPDATE jobs SET payload=JSON_REMOVE(payload,'$._core_action_files') WHERE id=?",[$job['id']]);
+                $this->db->execute("UPDATE jobs SET status='done',error=NULL WHERE id=?",[$job['id']]);
             });
         }catch(\Throwable $e){
             if($e instanceof SafeRetry&&(int)$job['attempts']+1<5){

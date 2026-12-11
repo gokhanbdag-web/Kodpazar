@@ -44,7 +44,7 @@ final class JobReview
                 }elseif($decision==='confirmed'&&!in_array($operation,self::READ_ONLY,true)){
                     throw new HttpError(422,'Bu işlemin sonucu sağlayıcı sorgusu ile işlenmelidir.');
                 }
-                $this->db->execute("UPDATE jobs SET status='resolved',error=NULL WHERE id=?",[$jobId]);
+                $this->db->execute("UPDATE jobs SET status='resolved',error=NULL,payload=JSON_REMOVE(payload,'$._core_action_files') WHERE id=?",[$jobId]);
             }else throw new HttpError(422,'Geçersiz mutabakat kararı.');
             Audit::record($this->db,$user,'job.review.'.$decision,'job='.$jobId.'; reference='.$reference);
         });

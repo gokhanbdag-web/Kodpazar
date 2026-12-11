@@ -235,3 +235,18 @@ check(\KodPazar\Modules\ActionFields::normalize($extendedFields,$extendedValues)
 check(rejects(fn()=>\KodPazar\Modules\ActionFields::normalize($extendedFields,array_replace($extendedValues,['choice'=>'forged']))),'unknown enum rejected');
 check(rejects(fn()=>\KodPazar\Modules\ActionFields::normalize($extendedFields,array_replace($extendedValues,['multiple'=>['a','a']]))),'duplicate selection rejected');
 check(rejects(fn()=>\KodPazar\Modules\ActionFields::normalize($extendedFields,array_replace($extendedValues,['rows'=>'[{"quantity":2,"extra":"x"}]']))),'unknown row field rejected');
+
+
+check(\KodPazar\Domain\ProviderProductMedia::token('key',1,2,3,100)!==\KodPazar\Domain\ProviderProductMedia::token('key',2,2,3,100),'media token binds tenant');
+check(\KodPazar\Domain\ProviderProductMedia::token('key',1,2,3,100)!==\KodPazar\Domain\ProviderProductMedia::token('key',1,3,3,100),'media token binds connection');
+check(\KodPazar\Domain\ProviderProductMedia::token('key',1,2,3,100)!==\KodPazar\Domain\ProviderProductMedia::token('key',1,2,4,100),'media token binds image');
+check(rejects(fn()=>\KodPazar\Modules\ActionFiles::validate('not a PDF','application/pdf')),'invalid PDF rejected');
+check(rejects(fn()=>\KodPazar\Modules\ActionFiles::validate('<?php echo 1;','image/png')),'non-image rejected');
+\KodPazar\Modules\ActionFiles::validate('^XA^FDTEST^FS^XZ','application/zpl');
+check(rejects(fn()=>\KodPazar\Modules\ActionFiles::validate('invalid','application/zpl')),'invalid label rejected');
+$oldOrigin=getenv('KODPAZAR_PUBLIC_BASE_URL');
+putenv('KODPAZAR_PUBLIC_BASE_URL=https://example.invalid');
+check(\KodPazar\Modules\ProviderContext::callback(45)==='https://example.invalid/index.php?r=webhook&connection_id=45','trusted callback construction');
+putenv('KODPAZAR_PUBLIC_BASE_URL=http://example.invalid');
+check(rejects(fn()=>\KodPazar\Modules\ProviderContext::origin()),'insecure origin denied');
+if($oldOrigin===false)putenv('KODPAZAR_PUBLIC_BASE_URL');else putenv('KODPAZAR_PUBLIC_BASE_URL='.$oldOrigin);

@@ -26,6 +26,11 @@ final class Manifest {
         $data['events']=array_values(array_unique($data['events']));
         $data['state_version']=$data['state_version']??0;
         if(!is_int($data['state_version'])||$data['state_version']<0||$data['state_version']>1000000)throw new \InvalidArgumentException('Geçersiz modül veri sürümü.');
+        foreach(['public_product_images','webhook_order_refresh','provider_context'] as $flag){
+            if(isset($data[$flag])&&!is_bool($data[$flag]))throw new \InvalidArgumentException('Geçersiz modül sözleşmesi seçeneği.');
+        }
+        if(($data['public_product_images']??false)&&($data['type']!=='marketplace'||!in_array('publish_product',$data['capabilities'],true)))throw new \InvalidArgumentException('Görsel yayınlama yeteneği gerekli.');
+        if(($data['webhook_order_refresh']??false)&&($data['type']!=='marketplace'||array_diff(['webhook_event','import_orders'],$data['capabilities'])))throw new \InvalidArgumentException('Webhook sipariş aktarım yeteneği gerekli.');
         $data['reports']=MetricRegistry::validate($data['reports']??[]);
         $data['actions']=Actions::validate($data['actions']??[],$data['capabilities']);
         $data['pages']=Pages::validate($data['pages']??[],$data['actions'],$data['reports']);
