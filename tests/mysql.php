@@ -20,6 +20,21 @@ check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0
 foreach(['global_catalog_releases','global_catalog_categories','global_catalog_attributes','global_catalog_values','global_catalog_category_attributes','global_catalog_provider_categories','global_catalog_provider_attributes','global_catalog_provider_values'] as $globalTable)check(in_array($globalTable,$tables,true),'shared catalog migration: '.$globalTable);
 check((int)$db->one("SELECT COUNT(*) n FROM schema_versions WHERE version='3.76.0-core'")['n']===1,'global catalog migration recorded');
 check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']===0,'global catalog does not invent provider or taxonomy records');
+
+$taxRoot='gid://shopify/TaxonomyCategory/test-root';$taxLeaf='gid://shopify/TaxonomyCategory/test-leaf';$taxAttr='gid://shopify/TaxonomyAttribute/999999';$taxValue='gid://shopify/TaxonomyValue/999999';
+$taxCategories=['version'=>'2026-08','verticals'=>[['categories'=>[['id'=>$taxLeaf,'name'=>'Tişört','parent_id'=>$taxRoot,'attributes'=>[['id'=>$taxAttr]]],['id'=>$taxRoot,'name'=>'Giyim','parent_id'=>null,'attributes'=>[]]]]]];
+$taxAttributes=['version'=>'2026-08','attributes'=>[['id'=>$taxAttr,'name'=>'Renk','values'=>[['id'=>$taxValue,'name'=>'Siyah']]]]]];
+$taxImport=new \KodPazar\Domain\GlobalCatalogImport($db);
+$taxDigest=hash('sha256','fixture-only');
+$taxResult=$taxImport->install($taxCategories,$taxAttributes,$taxDigest);
+check($taxResult['categories']===2&&$taxResult['attributes']===1&&$taxResult['values']===1,'central taxonomy imports parent/child and values');
+check((int)$db->one('SELECT selectable FROM global_catalog_categories WHERE source_key=?',[$taxRoot])['selectable']===0&&(int)$db->one('SELECT selectable FROM global_catalog_categories WHERE source_key=?',[$taxLeaf])['selectable']===1,'only taxonomy leaves selectable');
+check($taxImport->install($taxCategories,$taxAttributes,$taxDigest)['already_installed'],'central taxonomy import idempotent');
+try{$taxImport->install($taxCategories,$taxAttributes,hash('sha256','changed'));$denied=false;}catch(\RuntimeException $e){$denied=true;}check($denied,'same release with different digest rejected');
+$taxBad=$taxCategories;$taxBad['verticals'][0]['categories'][1]['parent_id']=$taxLeaf;
+try{\KodPazar\Domain\GlobalCatalogImport::normalize($taxBad,$taxAttributes);$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}check($denied,'taxonomy cycle rejected');
+check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_provider_categories')['n']===0,'taxonomy never manufactures provider mapping IDs');
+
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Test',100,5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}

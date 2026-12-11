@@ -760,7 +760,7 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 | Özellik | Durum | Not |
 |---|---|---|
 | Ortak katalog veri modeli | Kodlandı — CI bekleniyor | 3.76.0-core: kaynak/sürüm, kalıcı kaynak kimliği, kategori ağacı, nitelik/değer, kategori kuralları ve kategoriye özgü sağlayıcı eşleştirme adayları. Üç modda ortak; henüz aktif kullanım yok. |
-| Otomatik Türkçe taksonomi aktarımı | Planlandı | Sabit kararlı Shopify MIT sürümü, kaynak dosyası doğrulama, aşamalı aktarım, onay, tekrarlanabilir güncelleme ve kimlik koruma. |
+| Otomatik Türkçe taksonomi aktarımı | Kısmi — CI bekleniyor | Shopify 2026-08 MIT Türkçe gzip dağıtımından CLI ile ilk kurulum, kaynak kimlikleri, döngü ve bağlantı kontrolü, atomik yükleme, tekrar ve digest çakışması koruması. Gerçek tam veri aktarımı, imzalı kaynak doğrulaması, sürüm yükseltmesi ve yönetim UI henüz kabul edilmedi. |
 | Firma kategori/nitelik/değer ve pazaryeri katalog eşleştirme mutasyon yasağı | Planlandı — zorunlu | UI, HTTP, REST, toplu içe aktarma ve işçi yollarında; yalnız mevcut etkin son kategoriler seçilebilir. Kişiselde işletme yöneticisi merkezi katalog yöneticisidir. |
 | Merkezi SaaS admin katalog ekranları, arama, eksik veri talepleri | Planlandı | Firma ürünleri ve sırları platform kataloğuna alınmaz. |
 | Eski firma kataloglarının kayıpsız geçişi | Planlandı | Belirsiz kategoriler incelemeye alınır, ürün bağlantıları silinmez; yayınlama ancak doğrulanmış merkezi eşleştirmeyle. |

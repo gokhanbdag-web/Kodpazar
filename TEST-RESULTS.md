@@ -548,3 +548,7 @@ Predecessor 9e8045e97e1adf93be7fc31c0da5229f1a4aea89: initial inspection Push 48
 
 ### 5a277b60 syntax failure and central catalog foundation
 Exact head 5a277b60f13497d2e44cdd680f5741e7df201b6c: Push 48818603154 and PR 48818617198 completed 0/18 each; all 36 stopped at PHP lint. Job 150100985021 reports an extra closing square bracket in tests/mysql.php line 1000. Corrected in 98dca60599a7538fd886450d18c9658cfc68b9ff; its exact-head runs 48826247749 and 48826255812 were in progress/queued at inspection. Added additive global catalog schema and migration smoke assertions in the subsequent commit. No real taxonomy imported, no provider mappings verified, no tenant mutation paths changed yet; no execution or 36/36 claimed. Main remains unchanged.
+
+
+### d8ab1b83 exact CI and pinned taxonomy importer
+Exact d8ab1b838ec172303bfa8af4adbe90d2580baa9d: Push 48826554177 6/18 success, PR 48826568616 6/18 success; 12/36 total. All free SaaS jobs passed; personal/paid SaaS stopped at MySQL multi-carrier compatibility. Jobs 150129426248 and 150129426259 show ChannelRecordApply line 32 strict comparison failure after JSON persistence. Normalize both package lists to canonical structure without relaxing exact references/quantities. Added pinned 2026-08 Turkish distribution initial-import CLI, downloader, parent/attribute/value validation, atomic release activation and fixture tests. New tests and full upstream import not run here; no claim of 36/36. Existing tenant catalog permissions and provider mappings still require integration. Main unchanged.
