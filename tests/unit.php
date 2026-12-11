@@ -250,3 +250,12 @@ check(\KodPazar\Modules\ProviderContext::callback(45)==='https://example.invalid
 putenv('KODPAZAR_PUBLIC_BASE_URL=http://example.invalid');
 check(rejects(fn()=>\KodPazar\Modules\ProviderContext::origin()),'insecure origin denied');
 if($oldOrigin===false)putenv('KODPAZAR_PUBLIC_BASE_URL');else putenv('KODPAZAR_PUBLIC_BASE_URL='.$oldOrigin);
+
+
+$remoteSettlement=['expected_amount'=>'90.00','status'=>'settled','receipts'=>[['amount'=>'90.00']]];
+$localSettlement=['total'=>'100.00','commission'=>'10.00','shipping_cost'=>'0','other_cost'=>'0'];
+check(\KodPazar\Domain\ProviderSettlementReconciliation::compare($remoteSettlement,$localSettlement)['state']==='matched','settlement minor-unit comparison');
+check(\KodPazar\Domain\ProviderSettlementReconciliation::compare($remoteSettlement,null)['state']==='unmatched','missing local order not settled');
+check(\KodPazar\Domain\ProviderSettlementReconciliation::compare(array_replace($remoteSettlement,['expected_amount'=>'91.00']),$localSettlement)['state']==='review','mismatched settlement requires review');
+check(\KodPazar\Domain\ProviderSettlementReconciliation::compare(array_replace($remoteSettlement,['receipts'=>[['amount'=>'80.00']]]),$localSettlement)['state']==='review','settled without exact receipt amount requires review');
+check(\KodPazar\Domain\ProviderSettlementReconciliation::compare(array_replace($remoteSettlement,['status'=>'partial','receipts'=>[['amount'=>'80.00']]]),$localSettlement)['state']==='partial','partial settlement recognized without closing');
