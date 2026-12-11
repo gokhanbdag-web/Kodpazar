@@ -1087,6 +1087,68 @@ $splitResult=$cancelService->apply($documentActor,'fixture-module',$splitInbound
 check($cancelService->apply($documentActor,'fixture-module',$splitInbound,$splitJob,'split-claim','SPLIT-PAYMENT-0',null,0,json_encode(array_reverse($splitPlan)))===$splitResult,'mixed delivered reconciliation replay stable');
 check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$splitStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$splitOrder])['n']===2&&(int)$db->one("SELECT COUNT(*) n FROM provider_cancellation_batch_items WHERE tenant_id=1 AND external_id='SPLIT-FINANCIAL-CARRIER'")['n']===2,'two physical returns linked without new stock or refund');
 
+// Two financial lines, two packages per line. One is a legacy physical receipt,
+// the other is bound before receipt and remains blocked while one parcel is in transit.
+$inv->adjust(1,$v,1,6,'fixture');
+$packageRecord=['external_id'=>'EXACT-PACKAGE-RETURN','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>3,'price'=>'20','vat_rate'=>'20'],['sku'=>$remoteSku,'quantity'=>2,'price'=>'21','vat_rate'=>'10']],'details'=>$deliveredRecord['details'],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>5]]]]]];
+$stageInbound('import_orders',$packageRecord);
+$packageInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='EXACT-PACKAGE-RETURN'")['id'];
+$packageOrder=$inbound->apply(1,'fixture-module',$packageInbound,1);
+$packagePlan=[];$packageEvidence=[];
+foreach([['price'=>'20','vat_rate'=>'20'],['price'=>'21','vat_rate'=>'10']] as $idx=>$terms){
+    $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price=?',[$packageOrder,$terms['price']])['id'];
+    $ref='EXACT-PAYMENT-'.$idx;$remoteRef='exact-return-'.$idx;$allocations=[];$transit=0;
+    foreach([0,1] as $parcel){
+        $carrier='EXACT-CARRIER-'.$idx.'-'.$parcel;$status=$idx===1&&$parcel===0?'in_transit':'delivered';
+        $partId=$parts->create(1,'shipping-fixture',$shipAccount,$packageOrder,[$item=>1],'1','0');
+        if($status==='in_transit')$transit=$partId;
+        $job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$partId]);
+        $db->transaction(function()use($db,$parts,$job,$packageOrder,$partId,$carrier,$status){
+            $parts->apply($job,['order_id'=>$packageOrder,'record_id'=>$partId],['status'=>$status,'external_id'=>$carrier]);
+            $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+        });
+        $allocations[]=['reference'=>$carrier,'quantity'=>1];
+    }
+    $amount=\KodPazar\Domain\Money::decimal(\KodPazar\Domain\Money::minor($terms['price'])*2);
+    $remoteData=['external_id'=>$remoteRef,'order_external_id'=>'EXACT-PACKAGE-RETURN','sku'=>$remoteSku,'quantity'=>2,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>$amount,'refund_reference'=>$ref,'line_terms'=>$terms];
+    if($idx===1)$remoteData['carrier_packages']=array_reverse($allocations);
+    $stageRemote('import_returns',[$remoteData]);
+    $remote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id=?",[$remoteRef])['id'];
+    $request=$applyRemote->apply(1,'fixture-module',$remote);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'approve',false);
+    if($idx===1){
+        check((int)$db->one('SELECT COUNT(*) n FROM provider_return_package_allocations WHERE tenant_id=1 AND request_id=?',[$request])['n']===2,'two carrier allocations bound before receipt');
+        try{$physicalReturns->advance(1,$request,(int)$documentActor['id'],'receive',true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+        check($denied,'one parcel in transit prevents receipt of the exact two-package return');
+        $jobId=$parts->queue(1,'shipping-fixture',$transit,'partial_shipment_status');
+        $job=$db->one('SELECT * FROM jobs WHERE id=?',[$jobId]);
+        $carrier=$allocations[0]['reference'];
+        $db->transaction(function()use($db,$parts,$job,$packageOrder,$transit,$carrier){
+            $parts->apply($job,['order_id'=>$packageOrder,'record_id'=>$transit],['status'=>'returned','external_id'=>$carrier]);
+            $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+        });
+    }
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'receive',true);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'complete',true,$ref,$amount);
+    if($idx===0){
+        $remoteData['carrier_packages']=$allocations;
+        $stageRemote('import_returns',[$remoteData]);
+        try{$applyRemote->apply(1,'fixture-module',$remote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+        check($denied,'historical package link requires current owner evidence');
+    }
+    $packagePlan[]=['item_id'=>$item,'quantity'=>2,'refund_amount'=>$amount,'refund_reference'=>$ref];
+    $packageEvidence[]=['refund_reference'=>$ref,'quantity'=>2,'refund_amount'=>$amount,'line_terms'=>$terms,'carrier_packages'=>$allocations];
+}
+$packageRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>4]]]],'cancellations'=>[['id'=>'exact-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>4,'refund_reference'=>'EXACT-PAYMENT-0','refund_amount'=>'82','line_parts'=>$packageEvidence]]];
+$stageInbound('import_orders',$packageRecord);
+$packageJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='EXACT-PACKAGE-RETURN'")['job_id'];
+$packageStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$packageResolution=$cancelService->apply($documentActor,'fixture-module',$packageInbound,$packageJob,'exact-claim','EXACT-PAYMENT-0',null,0,json_encode($packagePlan));
+check($cancelService->apply($documentActor,'fixture-module',$packageInbound,$packageJob,'exact-claim','EXACT-PAYMENT-0',null,0,json_encode(array_reverse($packagePlan)))===$packageResolution,'multi-package mixed financial claim replay stable');
+check((int)$db->one('SELECT COUNT(*) n FROM provider_return_package_allocations a JOIN provider_return_package_evidence e ON e.tenant_id=a.tenant_id AND e.request_id=a.request_id WHERE e.tenant_id=1 AND e.order_id=?',[$packageOrder])['n']===4,'four exact package allocations including historical evidence');
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$packageStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$packageOrder])['n']===2,'historical and prebound package reconciliation adds no refund or stock');
+
+
 
 
 

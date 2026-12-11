@@ -150,6 +150,7 @@ final class ProviderCancellation
             if($hold&&!hash_equals($hold['claim_hash'],$fingerprint))throw new HttpError(409,'Kargo incelemesindeki iptal kanıtı değişmiş.');
             $packages=new ProviderCustodyPackages($this->db);
             if($shipmentReference!==null){
+                if($this->db->one('SELECT request_id FROM provider_return_package_evidence WHERE tenant_id=? AND item_id=? FOR UPDATE',[$tenant,$item]))throw new HttpError(409,'Bu kalem paket bazlı iade kayıtlarıyla yönetiliyor.');
                 $allocation=ProviderCustodyPackages::normalize($shipmentReference,$claim['quantity']);
                 if($hold){
                     if($packages->validate($hold,$order,$item,$claim['quantity'],false)!==$allocation)throw new HttpError(409,'Kargo inceleme bağlantısı değiştirilemez.');

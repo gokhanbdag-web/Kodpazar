@@ -326,6 +326,15 @@ $badParts=$splitTermsClaim;$badParts['line_parts'][1]['refund_reference']='MIX-A
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$badParts],$splitTermsPackages,$splitTermsLines)),'duplicate refund part denied');
 $badParts=$splitTermsClaim;$badParts['line_parts'][1]['line_terms']['vat_rate']='8';
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$badParts],$splitTermsPackages,$splitTermsLines)),'forged mixed financial group denied');
+$carrierEvidence=[['reference'=>'PK-B','quantity'=>1],['reference'=>'PK-A','quantity'=>1]];
+check(\KodPazar\Domain\ProviderReturnPackages::normalize($carrierEvidence,2)===[['reference'=>'PK-A','quantity'=>1],['reference'=>'PK-B','quantity'=>1]],'return package allocation sorted and balanced');
+check(rejects(fn()=>\KodPazar\Domain\ProviderReturnPackages::normalize($carrierEvidence,3)),'return package quantity must balance');
+check(rejects(fn()=>\KodPazar\Domain\ProviderReturnPackages::normalize([['reference'=>'PK-A','quantity'=>1],['reference'=>'PK-A','quantity'=>1]],2)),'duplicate return carrier denied');
+$packagePart=$splitTermsClaim;$packagePart['line_parts'][0]['carrier_packages']=[['reference'=>'PK-A','quantity'=>1]];
+check(\KodPazar\Domain\ProviderCancellation::normalize([$packagePart],$splitTermsPackages,$splitTermsLines)[0]['line_parts'][0]['carrier_packages']===[['reference'=>'PK-A','quantity'=>1]],'claim carries authoritative package allocation');
+$packagePart['line_parts'][0]['carrier_reference']='PK-A';
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$packagePart],$splitTermsPackages,$splitTermsLines)),'ambiguous carrier formats rejected');
+
 
 
 

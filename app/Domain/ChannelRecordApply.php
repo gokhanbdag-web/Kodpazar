@@ -19,7 +19,16 @@ final class ChannelRecordApply
             if(in_array($row['kind'],['category','brand'],true)){
                 if($local<1)throw new HttpError(422,'Yerel kayıt seçin.');
                 (new Mappings($this->db,$this->registry))->save($tenant,$module,$connection,$row['kind'],$local,$row['external_id']);
-            }elseif($row['kind']==='return')$local=$this->linkReturn($tenant,$row,$data,$local,$evidence,$snapshotHash,$actor);
+            }elseif($row['kind']==='return'){
+                $local=$this->linkReturn($tenant,$row,$data,$local,$evidence,$snapshotHash,$actor);
+                $packages=new ProviderReturnPackages($this->db);
+                if(isset($data['carrier_packages'])){
+                    $order=$this->order($tenant,$connection,$data['order_external_id']);
+                    $request=$this->db->one('SELECT status FROM return_requests WHERE tenant_id=? AND id=?',[$tenant,$local]);
+                    if($request&&$request['status']==='completed'&&!$packages->bound($tenant,$local))$this->ownerEvidence($tenant,$row,$evidence,$snapshotHash,$actor);
+                    $packages->bind($tenant,$connection,$order,$local,$data);
+                }elseif($packages->bound($tenant,$local))throw new HttpError(409,'Paket iade kanıtı kaldırılamaz.');
+            }
             elseif($row['kind']==='settlement')$local=$this->settlement($tenant,$row,$data,$evidence,$snapshotHash,$actor);
             else throw new HttpError(422,'Bu kayıt için yerel aktarım desteklenmiyor.');
             $this->db->execute('UPDATE channel_records SET local_id=? WHERE tenant_id=? AND id=?',[$local,$tenant,$id]);

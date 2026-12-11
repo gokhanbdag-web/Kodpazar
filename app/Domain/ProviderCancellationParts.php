@@ -30,6 +30,10 @@ final class ProviderCancellationParts
             if($used[$key]>($capacity[$key]??0)||$minor>Money::multiply(Money::minor($terms['price']),$units))throw new \InvalidArgumentException('Refund part exceeds original financial group.');
             $part=['refund_reference'=>$ref,'quantity'=>$units,'refund_amount'=>Money::decimal($minor),'line_terms'=>$terms];
             if(isset($row['carrier_reference']))$part['carrier_reference']=self::reference($row['carrier_reference']);
+            if(array_key_exists('carrier_packages',$row)){
+                if(isset($part['carrier_reference']))throw new \InvalidArgumentException('Use one carrier allocation format.');
+                $part['carrier_packages']=ProviderReturnPackages::normalize($row['carrier_packages'],$units);
+            }
             $parts[$ref]=$part;$qty+=$units;$amount+=$minor;Money::decimal($amount);
         }
         if($qty!==$claim['quantity']||$amount!==Money::minor($claim['refund_amount'])||!isset($parts[$claim['refund_reference']]))throw new \InvalidArgumentException('Refund parts must balance the claim and include its payment reference.');
@@ -63,7 +67,7 @@ final class ProviderCancellationParts
                 $id=$existing[$part['refund_reference']];
                 $this->verifyExisting($tenant,$connection,$order,$external,$item,$claim['sku'],$part,$id);
             }else{
-                if(isset($part['carrier_reference']))throw new HttpError(409,'Gönderilmiş kalem için tamamlanmış fiziksel iade gerekli.');
+                if(isset($part['carrier_reference'])||isset($part['carrier_packages']))throw new HttpError(409,'Gönderilmiş kalem için tamamlanmış fiziksel iade gerekli.');
                 if($this->db->one('SELECT r.id FROM order_returns r LEFT JOIN provider_cancellation_resolutions c ON c.return_id=r.id LEFT JOIN provider_cancellation_batch_items b ON b.return_id=r.id WHERE r.tenant_id=? AND r.item_id=? AND c.return_id IS NULL AND b.return_id IS NULL',[$tenant,$item]))throw new HttpError(409,'Önce eski iadeyi uzlaştırın.');
                 $id=(new OrderReturns($this->db))->record($tenant,$order,$item,$row['quantity'],true,$part['refund_reference'],null,$row['refund_amount'],$actor);
             }
@@ -80,6 +84,17 @@ final class ProviderCancellationParts
         if(!$row)throw new HttpError(409,'Geçmiş iade kalemi veya tutarı eşleşmiyor.');
         if($this->db->one('SELECT claim_id FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND item_id=? FOR UPDATE',[$tenant,$item]))throw new HttpError(409,'Önce mevcut taşıyıcı incelemesini tamamlayın.');
         $requests=$this->db->all("SELECT id FROM return_requests WHERE tenant_id=? AND resolution_id=? AND order_id=? AND item_id=? AND quantity=? AND status='completed' FOR UPDATE",[$tenant,$id,$order,$item,$part['quantity']]);
+        if(isset($part['carrier_packages'])){
+            if((int)$row['delivered_quantity']!==$part['quantity']||count($requests)!==1)throw new HttpError(409,'Tamamlanmış fiziksel iade gerekli.');
+            $links=$this->db->all("SELECT payload,connection_id FROM channel_records WHERE tenant_id=? AND kind='return' AND local_id=? FOR UPDATE",[$tenant,$requests[0]['id']]);
+            if(count($links)!==1||(int)$links[0]['connection_id']!==$connection)throw new HttpError(409,'Sağlayıcı fiziksel iade bağlantısı gerekli.');
+            $remote=json_decode($links[0]['payload'],true,32,JSON_THROW_ON_ERROR);
+            if(($remote['order_external_id']??null)!==$external||($remote['sku']??null)!==$sku||($remote['status']??null)!=='refunded'||($remote['refund_reference']??null)!==$part['refund_reference']||(int)($remote['quantity']??0)!==$part['quantity']||!isset($remote['refund_amount'],$remote['line_terms'],$remote['carrier_packages'])||Money::minor($remote['refund_amount'])!==Money::minor($part['refund_amount'])||ProviderReturnLine::terms($remote)!==$part['line_terms']||ProviderReturnPackages::normalize($remote['carrier_packages'],$part['quantity'])!==$part['carrier_packages'])throw new HttpError(409,'Çoklu paket iade kanıtı eşleşmiyor.');
+            $ledger=new ProviderReturnPackages($this->db);$request=(int)$requests[0]['id'];
+            $ledger->bind($tenant,$connection,$order,$request,$remote);
+            if(!$ledger->verify($tenant,$order,$item,$request,$part['quantity'],true))throw new HttpError(409,'Fiziksel paket bağlantısı eksik.');
+            return;
+        }
         if(!isset($part['carrier_reference'])){
             (new ProviderCancellationBatch($this->db))->ensureUnshipped($tenant,$order);
             if((int)$row['delivered_quantity']!==0||!(int)$row['restocked']||$requests)throw new HttpError(409,'Eski gönderilmemiş iade kanıtı belirsiz.');

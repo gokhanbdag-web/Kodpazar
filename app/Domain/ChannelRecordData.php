@@ -49,6 +49,10 @@ final class ChannelRecordData
             $out['refund_reference']=self::text($row,'refund_reference',190,false);
             $terms=ProviderReturnLine::terms($row);
             if($terms!==null)$out['line_terms']=$terms;
+            if(array_key_exists('carrier_packages',$row)){
+                if($terms===null||!isset($out['refund_amount'])||$out['refund_reference']==='')throw new \InvalidArgumentException('Complete carrier refund evidence required.');
+                $out['carrier_packages']=ProviderReturnPackages::normalize($row['carrier_packages'],$out['quantity']);
+            }
         }elseif($kind==='settlement'){
             $out+=['order_external_id'=>self::text($row,'order_external_id',190),'expected_amount'=>Money::decimal(Money::minor($row['expected_amount']??'')),'due_date'=>Settlements::date(self::text($row,'due_date',10)),'status'=>self::state($row,['expected','partial','settled']),'receipts'=>[]];
             if(array_key_exists('breakdown',$row)){

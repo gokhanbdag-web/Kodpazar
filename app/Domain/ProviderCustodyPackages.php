@@ -40,6 +40,7 @@ final class ProviderCustodyPackages
     {
         $args=[$tenant,$shipment['kind'],$shipment['id'],$item];
         $used=0;
+        foreach($this->db->all("SELECT a.quantity FROM provider_return_package_allocations a JOIN provider_return_package_evidence e ON e.tenant_id=a.tenant_id AND e.request_id=a.request_id WHERE a.tenant_id=? AND a.shipment_kind=? AND a.shipment_id=? AND e.item_id=? FOR UPDATE",$args) as $row)$used+=(int)$row['quantity'];
         foreach($this->db->all("SELECT p.quantity FROM provider_custody_packages p JOIN provider_cancellation_shipment_holds h ON h.tenant_id=p.tenant_id AND h.connection_id=p.connection_id AND h.external_id=p.external_id AND h.claim_id=p.claim_id WHERE p.tenant_id=? AND p.shipment_kind=? AND p.shipment_id=? AND h.item_id=? FOR UPDATE",$args) as $row)$used+=(int)$row['quantity'];
         foreach($this->db->all("SELECT l.quantity FROM provider_cancellation_shipment_holds h LEFT JOIN provider_custody_return_links l ON l.tenant_id=h.tenant_id AND l.connection_id=h.connection_id AND l.external_id=h.external_id AND l.claim_id=h.claim_id WHERE h.tenant_id=? AND h.shipment_kind=? AND h.shipment_id=? AND h.item_id=? AND NOT EXISTS(SELECT 1 FROM provider_custody_packages p WHERE p.tenant_id=h.tenant_id AND p.connection_id=h.connection_id AND p.external_id=h.external_id AND p.claim_id=h.claim_id) FOR UPDATE",$args) as $row){
             if($row['quantity']===null)throw new HttpError(409,'Önce eski paket inceleme kanıtını tamamlayın.');
