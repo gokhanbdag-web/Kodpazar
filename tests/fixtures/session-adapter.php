@@ -62,11 +62,11 @@ return new class implements \KodPazar\Modules\WebhookAdapter {
             case 'import_orders':
                 if(in_array($cursor,['multi-initial','multi-revision'],true)){
                     $sku='ACCEPT-PARTIAL-SKU';$removed='ACCEPT-SKU';
-                    $lines=[['sku'=>$sku,'quantity'=>1,'price'=>'20.00','vat_rate'=>'20'],['sku'=>$sku,'quantity'=>1,'price'=>'20.00','vat_rate'=>'20'],['sku'=>$removed,'quantity'=>1,'price'=>'20.00','vat_rate'=>'20']];
+                    $lines=[['sku'=>$sku,'quantity'=>1,'price'=>'20.00','vat_rate'=>'20'],['sku'=>$sku,'quantity'=>1,'price'=>'21.00','vat_rate'=>'10'],['sku'=>$removed,'quantity'=>1,'price'=>'20.00','vat_rate'=>'20']];
                     $packages=[['id'=>'whole','status'=>'active','lines'=>[['sku'=>$sku,'quantity'=>2],['sku'=>$removed,'quantity'=>1]]]];
                     if($cursor==='multi-revision')$packages=[['id'=>'whole','status'=>'superseded'],['id'=>'kept','parent_id'=>'whole','status'=>'active','lines'=>[['sku'=>$sku,'quantity'=>1]]],['id'=>'removed','parent_id'=>'whole','status'=>'cancelled','lines'=>[['sku'=>$sku,'quantity'=>1],['sku'=>$removed,'quantity'=>1]]]];
                     $provider=['packages'=>$packages];
-                    if($cursor==='multi-revision')$provider['pending_revision']=['reference'=>'MULTI-REVISION','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0.00','other_cost'=>'0.00'];
+                    if($cursor==='multi-revision')$provider['pending_revision']=['reference'=>'MULTI-REVISION','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0.00','other_cost'=>'0.00','remaining_terms'=>[['sku'=>$sku,'price'=>'21.00','vat_rate'=>'10','quantity'=>1]]];
                     return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-MULTI-ORDER','status'=>'pending','lines'=>$lines,'details'=>['reservation_minutes'=>'10'],'provider_order'=>$provider]]];
                 }
                 if(in_array($cursor,['pending-initial','pending-revision','pending-paid','expiry-initial','expiry-revision'],true)){
