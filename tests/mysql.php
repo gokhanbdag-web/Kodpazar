@@ -997,7 +997,7 @@ $physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'complete',t
 $multiRefund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$multiRequest])['resolution_id'];
 check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND')===$multiRefund,'all carrier allocations terminal before one exact physical refund is linked');
 check((int)$db->one('SELECT COUNT(*) n FROM provider_return_package_evidence WHERE tenant_id=1 AND request_id=?',[$multiRequest])['n']===0,'legacy matching new evidence is not double allocated');
-$stageRemote('import_returns',[['external_id'=>'multi-carrier-new-return','order_external_id'=>'MULTI-CARRIER-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>'MULTI-CARRIER-NEW-REF','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'MULTI-C','quantity'=>1]]]]]);
+$stageRemote('import_returns',[['external_id'=>'multi-carrier-new-return','order_external_id'=>'MULTI-CARRIER-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>'MULTI-CARRIER-NEW-REF','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'MULTI-C','quantity'=>1]]]]);
 $newMultiRecord=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='multi-carrier-new-return'")['id'];
 $newMultiRequest=$applyRemote->apply(1,'fixture-module',$newMultiRecord);
 $physicalReturns->advance(1,$newMultiRequest,(int)$documentActor['id'],'approve',false);
