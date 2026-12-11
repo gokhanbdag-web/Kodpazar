@@ -270,3 +270,6 @@ $providerPackages['packages'][2]['status']='cancelled';
 check(\KodPazar\Domain\ProviderOrderSnapshot::normalize($providerPackages,$providerLines)['state']==='review','partial cancellation requires review');
 $providerPackages['packages'][0]['parent_id']='child-a';
 check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize($providerPackages,$providerLines)),'cyclic package lineage denied');
+
+check(\KodPazar\Modules\Actions::systemOperation('withdraw_invoice_delivery'),'invoice withdrawal reserved');
+check(\KodPazar\Domain\DocumentExchange::TYPES['withdraw_invoice_delivery']==='marketplace','withdrawal marketplace only');
