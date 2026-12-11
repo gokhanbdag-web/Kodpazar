@@ -162,7 +162,7 @@ if($phase==='partial-check'){
 if($phase==='multi-check'){
     $row=$db->one("SELECT i.id,i.local_id,s.job_id,s.state,o.status,o.total FROM inbound_records i JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.local_id WHERE i.tenant_id=? AND i.connection_id=? AND i.kind='order' AND i.external_id='ACCEPT-MULTI-ORDER'",[$tenant,$m['accept-market']]);
     checkSession($row!==null,'Multi-line snapshot missing');
-    $items=$db->all('SELECT i.id,v.sku,i.quantity FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.id',[$tenant,$row['local_id']]);
+    $items=$db->all('SELECT i.id,v.sku,i.quantity,i.unit_price,d.vat_rate FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.id',[$tenant,$row['local_id']]);
     $stock=$db->all("SELECT v.sku,i.quantity,i.reserved FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.warehouse_id=? AND v.sku IN ('ACCEPT-SKU','ACCEPT-PARTIAL-SKU') ORDER BY v.sku",[$tenant,$state['warehouse']]);
     $observations=$db->all("SELECT job_id,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id='ACCEPT-MULTI-ORDER' ORDER BY job_id",[$tenant,$m['accept-market']]);
     $key=[$tenant,$m['accept-market'],'ACCEPT-MULTI-ORDER',$observations[0]['job_id']];
