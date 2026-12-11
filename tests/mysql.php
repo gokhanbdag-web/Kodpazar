@@ -822,9 +822,19 @@ $stageRemote('import_returns',[['external_id'=>'remote-return-1','order_external
 check($localReturn===$applyRemote->apply(1,'fixture-module',(int)$remoteReturn['id'])&&$db->one('SELECT status FROM return_requests WHERE id=?',[$localReturn])['status']==='requested','remote refund does not imply physical receipt');
 $remoteSettleOrder=$orders->record(1,'connection:'.$targets[0],'REMOTE-SETTLEMENT-FIXTURE',$v,1,1,'20');
 $stageRemote('import_settlements',[['external_id'=>'remote-settlement-1','order_external_id'=>'REMOTE-SETTLEMENT-FIXTURE','expected_amount'=>'18.00','due_date'=>'2026-01-01','status'=>'settled','receipts'=>[['reference'=>'provider-receipt','amount'=>'17.50','paid_on'=>'2026-01-02']]]]);
-$remoteSettlement=$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='settlement'");
-$settled=$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id']);
-check($settled===$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'])&&$db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settled])['paid_amount']==='17.50','remote settlement reconciliation idempotent');
+$remoteSettlement=$db->one("SELECT id,payload FROM channel_records WHERE tenant_id=1 AND kind='settlement'");
+try{$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'],0,'bank-proof',hash('sha256',$remoteSettlement['payload']),$documentActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied&&!$db->one('SELECT id FROM settlement_records WHERE tenant_id=1 AND order_id=?',[$remoteSettleOrder]),'inconsistent settled total rejected even with proof');
+$stageRemote('import_settlements',[['external_id'=>'remote-settlement-1','order_external_id'=>'REMOTE-SETTLEMENT-FIXTURE','expected_amount'=>'18.00','due_date'=>'2026-01-01','status'=>'settled','receipts'=>[['reference'=>'provider-receipt','amount'=>'18.00','paid_on'=>'2026-01-02']]]]);
+$remoteSettlement=$db->one("SELECT id,payload FROM channel_records WHERE tenant_id=1 AND kind='settlement'");
+try{$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'net discrepancy requires owner proof');
+$hash=hash('sha256',$remoteSettlement['payload']);
+try{$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'],0,'bank-proof',str_repeat('0',64),$documentActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'stale settlement evidence rejected');
+$settled=$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'],0,'bank-proof',$hash,$documentActor);
+check($settled===$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'],0,'bank-proof',$hash,$documentActor)&&$db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settled])['paid_amount']==='18.00','remote settlement reconciliation idempotent');
+check((int)$db->one('SELECT COUNT(*) n FROM settlement_receipts WHERE tenant_id=1 AND settlement_id=?',[$settled])['n']===1,'settlement receipt recorded only once');
 $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);
 $manifest['capabilities']=array_values(array_unique(array_merge($manifest['capabilities'],['import_products','import_orders'])));
 $db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
