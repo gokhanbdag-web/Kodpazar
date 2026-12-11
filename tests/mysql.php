@@ -22,8 +22,11 @@ check((int)$db->one("SELECT COUNT(*) n FROM schema_versions WHERE version='3.76.
 check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']===0,'global catalog does not invent provider or taxonomy records');
 
 $taxRoot='gid://shopify/TaxonomyCategory/test-root';$taxLeaf='gid://shopify/TaxonomyCategory/test-leaf';$taxAttr='gid://shopify/TaxonomyAttribute/999999';$taxValue='gid://shopify/TaxonomyValue/999999';
-$taxCategories=['version'=>'2026-08','verticals'=>[['categories'=>[['id'=>$taxLeaf,'name'=>'Tişört','parent_id'=>$taxRoot,'attributes'=>[['id'=>$taxAttr]]],['id'=>$taxRoot,'name'=>'Giyim','parent_id'=>null,'attributes'=>[]]]]]];
-$taxAttributes=['version'=>'2026-08','attributes'=>[['id'=>$taxAttr,'name'=>'Renk','values'=>[['id'=>$taxValue,'name'=>'Siyah']]]]]];
+$taxLeafRow=['id'=>$taxLeaf,'name'=>'Tişört','parent_id'=>$taxRoot,'attributes'=>[['id'=>$taxAttr]]];
+$taxRootRow=['id'=>$taxRoot,'name'=>'Giyim','parent_id'=>null,'attributes'=>[]];
+$taxCategories=['version'=>'2026-08','verticals'=>[['categories'=>[$taxLeafRow,$taxRootRow]]]];
+$taxAttributeRow=['id'=>$taxAttr,'name'=>'Renk','values'=>[['id'=>$taxValue,'name'=>'Siyah']]];
+$taxAttributes=['version'=>'2026-08','attributes'=>[$taxAttributeRow]];
 $taxImport=new \KodPazar\Domain\GlobalCatalogImport($db);
 $taxDigest=hash('sha256','fixture-only');
 $taxResult=$taxImport->install($taxCategories,$taxAttributes,$taxDigest);

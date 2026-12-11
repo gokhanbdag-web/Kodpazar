@@ -765,3 +765,5 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 | Merkezi SaaS admin katalog ekranları, arama, eksik veri talepleri | Planlandı | Firma ürünleri ve sırları platform kataloğuna alınmaz. |
 | Eski firma kataloglarının kayıpsız geçişi | Planlandı | Belirsiz kategoriler incelemeye alınır, ürün bağlantıları silinmez; yayınlama ancak doğrulanmış merkezi eşleştirmeyle. |
 | Merkezi sağlayıcı keşfi/eşleştirme ve yayın doğrulama | Planlandı | Gerçek ID ve sürümlü şema; sağlayıcı şartlarına uygun veri, aday/onay ayrımı; depo/kargo ve satıcıya özel alanlar firma bazlı kalır. |
+
+- Merkezi katalog platform admin sayfası (MFA ve CSRF ile mevcut platform rotası üzerinden): kaynak sürümleri, sayfalı arama, kategori nitelikleri ve doğrulanmamış eşleştirme adayları. Kodlandı; CI/görsel kabul ve nitelik değer yönetimi açık. Firma/ürün/REST geçişi henüz uygulanmadı. Gerçek veri yükleme testi 8.4 personal Push/PR matrisinde ayrı geçici DB ile çalışır.
