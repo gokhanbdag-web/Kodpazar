@@ -78,7 +78,7 @@ final class ProviderOrderSnapshot
         if(!array_key_exists('provider_order',$row)){
             // Once a provider supplies package metadata, missing subsequent metadata must not clear a review.
             $previous=$this->db->one('SELECT state FROM provider_order_snapshots WHERE tenant_id=? AND connection_id=? AND external_id=?',[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
-            if($previous!==null)$this->db->execute("UPDATE provider_order_snapshots SET state='review',payload=JSON_SET(payload,'$.metadata_missing',true) WHERE tenant_id=? AND connection_id=? AND external_id=?",[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
+            if($previous!==null)$this->db->execute("UPDATE provider_order_snapshots SET state='review',job_id=?,payload=JSON_SET(payload,'$.metadata_missing',true) WHERE tenant_id=? AND connection_id=? AND external_id=?",[$job['id'],$job['tenant_id'],$job['connection_id'],$row['external_id']]);
             return $previous===null;
         }
         if(!is_array($row['provider_order'])||!is_array($row['lines']??null))throw new \InvalidArgumentException('Invalid provider order metadata.');

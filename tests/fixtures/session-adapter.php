@@ -43,7 +43,12 @@ return new class implements \KodPazar\Modules\WebhookAdapter {
                 if($payload['document']['order_reference']!=='ACCEPT-ORDER'||!hash_equals($payload['artifact']['checksum'],hash('sha256',base64_decode($payload['artifact']['base64'],true))))throw new RuntimeException('Incorrect document delivery payload.');
                 return ['status'=>'completed','reference'=>'ACCEPT-DELIVER-INVOICE'];
             case 'discover_categories':
-                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-CAT-'.($cursor===''?'1':'2'),'name'=>'Acceptance category '.($cursor===''?'1':'2')]],'next_cursor'=>$cursor===''?'category-next':''];
+                $first=$cursor!=='category-next';
+                $schema=['product_fields'=>['origin'=>['label'=>'Fixture origin','type'=>'select','options'=>$cursor==='category-revision'?['de'=>'DE']:['tr'=>'TR','de'=>'DE']]]];
+                return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-CAT-'.($first?'1':'2'),'name'=>'Acceptance category '.($first?'1':'2'),'category_schema'=>$schema]],'next_cursor'=>$cursor===''?'category-next':''];
+            case 'publish_product':
+                if(($payload['provider_category']['external_id']??null)!=='ACCEPT-CAT-1'||($payload['provider_product_fields']['origin']??null)!=='de')throw new RuntimeException('Category payload mismatch.');
+                return ['status'=>'published','external_id'=>'ACCEPT-DYNAMIC-PRODUCT'];
             case 'discover_brands':
                 return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-BRAND','name'=>'Acceptance brand']]];
             case 'import_questions':
@@ -55,6 +60,13 @@ return new class implements \KodPazar\Modules\WebhookAdapter {
             case 'import_products':
                 return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-PRODUCT','sku'=>'ACCEPT-SKU','name'=>'Acceptance product','price'=>'20.00']]];
             case 'import_orders':
+                if(in_array($cursor,['partial-initial','partial-cancel'],true)){
+                    $lines=[['sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>2,'price'=>'20.00','vat_rate'=>'20']];
+                    $packages=$cursor==='partial-initial'?[['id'=>'root','status'=>'active','lines'=>[['sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>2]]]]:[['id'=>'root','status'=>'superseded'],['id'=>'child-active','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>1]]],['id'=>'child-cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>1]]]];
+                    $provider=['payment_method'=>'card','packages'=>$packages];
+                    if($cursor==='partial-cancel')$provider['cancellations']=[['id'=>'claim-fixture','package_id'=>'child-cancel','sku'=>'ACCEPT-PARTIAL-SKU','quantity'=>1,'refund_reference'=>'ACCEPT-PARTIAL-REFUND','refund_amount'=>'20.00']];
+                    return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-PARTIAL-ORDER','status'=>'paid','lines'=>$lines,'provider_order'=>$provider]]];
+                }
                 $cancel=in_array($cursor,['cancel-pending','cancelled'],true);
                 $state=$cursor==='paid'?'paid':($cursor==='cancelled'?'cancelled':'pending');
                 return ['status'=>'completed','records'=>[['external_id'=>$cancel?'ACCEPT-CANCEL-ORDER':'ACCEPT-IMPORT-ORDER','status'=>$state,'lines'=>[['sku'=>'ACCEPT-SKU','quantity'=>1,'price'=>'20.00','vat_rate'=>'20']]]]];

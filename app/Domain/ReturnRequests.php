@@ -52,7 +52,7 @@ final class ReturnRequests
             }
             $resolution=null;
             if($next==='completed'){
-                $remote=$this->db->one("SELECT c.payload,o.external_id,v.sku FROM channel_records c JOIN orders o ON o.tenant_id=c.tenant_id AND o.id=? AND o.source=CONCAT('connection:',c.connection_id) JOIN order_items i ON i.tenant_id=o.tenant_id AND i.order_id=o.id AND i.id=? JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE c.tenant_id=? AND c.kind='return' AND c.local_id=? FOR UPDATE",[$r['order_id'],$r['item_id'],$tenant,$id]);
+                $remote=$this->db->one("SELECT c.payload,o.external_id,v.sku FROM channel_records c LEFT JOIN orders o ON o.tenant_id=c.tenant_id AND o.id=? AND o.source=CONCAT('connection:',c.connection_id) LEFT JOIN order_items i ON i.tenant_id=o.tenant_id AND i.order_id=o.id AND i.id=? LEFT JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE c.tenant_id=? AND c.kind='return' AND c.local_id=? FOR UPDATE",[$r['order_id'],$r['item_id'],$tenant,$id]);
                 if($remote){
                     $data=json_decode($remote['payload'],true,32,JSON_THROW_ON_ERROR);
                     if(($data['order_external_id']??null)!==$remote['external_id']||($data['sku']??null)!==$remote['sku']||(int)($data['quantity']??0)!==(int)$r['quantity']||($data['status']??null)!=='refunded'||!isset($data['refund_amount'])||($data['refund_reference']??'')===''||!hash_equals($data['refund_reference'],trim($reference))||$amount===null||$amount===''||Money::minor($amount)!==Money::minor($data['refund_amount']))throw new HttpError(409,'Uzak ödeme iadesi, tutar ve referans doğrulanmadan yerel iade tamamlanamaz.');
