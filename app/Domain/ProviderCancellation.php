@@ -101,6 +101,19 @@ final class ProviderCancellation
             if(count($items)!==1)throw new HttpError(409,'İptal kalemi tek yerel SKU ile eşleşmeli.');
             $item=(int)$items[0]['id'];$coverage=new ShipmentCoverage($this->db);
             $coverage->lock($tenant,$order);
+            // A delivered cancellation is reconciled against an already completed
+            // provider-linked physical return. Never execute a second refund/restock.
+            $existingReturn=$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=? FOR UPDATE',[$tenant,$proof]);
+            if($existingReturn){
+                $return=(int)$existingReturn['id'];
+                $linked=$this->db->all("SELECT r.quantity,r.refund_amount,c.payload,s.delivered_quantity FROM order_returns r JOIN return_requests q ON q.tenant_id=r.tenant_id AND q.order_id=r.order_id AND q.item_id=r.item_id AND q.resolution_id=r.id AND q.status='completed' JOIN channel_records c ON c.tenant_id=q.tenant_id AND c.local_id=q.id AND c.kind='return' AND c.connection_id=? JOIN return_shipment_coverage s ON s.return_id=r.id WHERE r.tenant_id=? AND r.id=? AND r.order_id=? AND r.item_id=? FOR UPDATE",[$connection,$tenant,$return,$order,$item]);
+                if(count($linked)!==1||$this->db->one('SELECT return_id FROM provider_cancellation_resolutions WHERE return_id=? FOR UPDATE',[$return]))throw new HttpError(409,'Ödeme referansı başka bir işlemde kullanılmış veya fiziksel iade eşleşmiyor.');
+                $entry=$linked[0];$remote=json_decode($entry['payload'],true,32,JSON_THROW_ON_ERROR);
+                if((int)$entry['quantity']!==$claim['quantity']||(int)$entry['delivered_quantity']!==$claim['quantity']||Money::minor($entry['refund_amount'])!==Money::minor($claim['refund_amount'])||
+                    ($remote['order_external_id']??null)!==$inbound['external_id']||($remote['sku']??null)!==$claim['sku']||(int)($remote['quantity']??0)!==$claim['quantity']||($remote['status']??null)!=='refunded'||
+                    ($remote['refund_reference']??null)!==$proof||!isset($remote['refund_amount'])||Money::minor($remote['refund_amount'])!==Money::minor($claim['refund_amount']))throw new HttpError(409,'Fiziksel iade, teslimat ve sağlayıcı ödeme kanıtı eşleşmiyor.');
+                return $this->recordResolution($actor,$connection,$inbound['external_id'],$record,$claimId,$fingerprint,$return,$expectedJob);
+            }
             $units=array_column($coverage->rows($tenant,$order),null,'id')[$item];
             if((int)$units['packaged']>0||(int)$units['pending_returns']>0||(int)$units['remaining']<$claim['quantity']||
                 $this->db->one("SELECT id FROM shipments WHERE tenant_id=? AND order_id=? AND status NOT IN ('cancelled','rejected')",[$tenant,$order])||
@@ -108,9 +121,15 @@ final class ProviderCancellation
             if($this->db->one('SELECT r.id FROM order_returns r LEFT JOIN provider_cancellation_resolutions c ON c.return_id=r.id WHERE r.tenant_id=? AND r.item_id=? AND c.return_id IS NULL',[$tenant,$item]))throw new HttpError(409,'Önce mevcut iade kaydını uzlaştırın.');
             if($this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=?',[$tenant,$proof]))throw new HttpError(409,'Ödeme referansı daha önce kullanılmış.');
             $return=(new OrderReturns($this->db))->record($tenant,$order,$item,$claim['quantity'],true,$proof,null,$claim['refund_amount'],(int)$actor['id']);
-            $this->db->execute('INSERT INTO provider_cancellation_resolutions(tenant_id,connection_id,external_id,claim_id,claim_hash,return_id,job_id) VALUES(?,?,?,?,?,?,?)',[$tenant,$connection,$inbound['external_id'],$claimId,$fingerprint,$return,$expectedJob]);
-            Audit::record($this->db,$actor,'provider.cancellation.confirm','record='.$record.'; claim_hash='.$fingerprint.'; return='.$return);
-            return $return;
+            return $this->recordResolution($actor,$connection,$inbound['external_id'],$record,$claimId,$fingerprint,$return,$expectedJob);
         });
+    }
+
+    private function recordResolution(array $actor,int $connection,string $external,int $record,string $claimId,string $fingerprint,int $return,int $expectedJob): int
+    {
+        $tenant=(int)$actor['tenant_id'];
+        $this->db->execute('INSERT INTO provider_cancellation_resolutions(tenant_id,connection_id,external_id,claim_id,claim_hash,return_id,job_id) VALUES(?,?,?,?,?,?,?)',[$tenant,$connection,$external,$claimId,$fingerprint,$return,$expectedJob]);
+        Audit::record($this->db,$actor,'provider.cancellation.confirm','record='.$record.'; claim_hash='.$fingerprint.'; return='.$return);
+        return $return;
     }
 }
