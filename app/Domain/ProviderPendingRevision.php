@@ -37,12 +37,31 @@ final class ProviderPendingRevision
             if(!array_key_exists($key,$input))throw new \InvalidArgumentException('Complete revised financial amounts required.');
             $amounts[$key]=Money::decimal(Money::minor($input[$key]));
         }
-        return ['reference'=>$reference,'remaining'=>$active,'amounts'=>$amounts];
+        $out=['reference'=>$reference,'remaining'=>$active,'amounts'=>$amounts];
+        if(array_key_exists('remaining_terms',$input)){
+            if(!is_array($input['remaining_terms'])||count($input['remaining_terms'])>100)throw new \InvalidArgumentException('Invalid remaining financial terms.');
+            $original=[];$retained=[];$totals=[];
+            foreach($lines as $line){
+                $key=self::termKey($line['sku'],$line['price']??'',$line['vat_rate']??'0');
+                $original[$key]=($original[$key]??0)+(int)$line['quantity'];
+            }
+            foreach($input['remaining_terms'] as $term){
+                if(!is_array($term)||!is_string($term['sku']??null)||!array_key_exists('price',$term)||!array_key_exists('vat_rate',$term))throw new \InvalidArgumentException('Incomplete retained line terms.');
+                $sku=$term['sku'];$qty=OrderCreation::integer($term['quantity']??null,1,100000);
+                $key=self::termKey($sku,$term['price'],$term['vat_rate']);
+                if(isset($retained[$key])||$qty>($original[$key]??0))throw new \InvalidArgumentException('Retained terms exceed original allocation.');
+                $retained[$key]=$qty;$totals[$sku]=($totals[$sku]??0)+$qty;
+            }
+            ksort($totals);ksort($retained);
+            if($totals!==$active)throw new \InvalidArgumentException('Retained terms must cover every active package unit.');
+            $out['remaining_terms']=$retained;
+        }
+        return $out;
     }
 
     /** Keep the earliest already-reserved local lines; never transfer stock across warehouses.
      * Distinct prices/VAT for one SKU cannot be inferred from aggregate package quantities. */
-    public static function reservationPlan(array $items,array $remaining): array
+    public static function reservationPlan(array $items,array $remaining,?array $remainingTerms=null): array
     {
         $available=[];$terms=[];$plan=[];
         foreach($items as $item){
@@ -52,12 +71,39 @@ final class ProviderPendingRevision
             $terms[$sku][Money::minor($item['unit_price']).':'.Money::minor($item['vat_rate'])]=true;
         }
         foreach($remaining as $sku=>$qty)if(!isset($available[$sku])||!is_int($qty)||$qty<1||$qty>$available[$sku])throw new HttpError(409,'Kalan miktar geçersiz.');
+        if($remainingTerms!==null){
+            $capacity=[];$totals=[];
+            foreach($items as $item){
+                $key=self::termKey($item['sku'],$item['unit_price'],$item['vat_rate']);
+                $capacity[$key]=($capacity[$key]??0)+(int)$item['quantity'];
+            }
+            foreach($remainingTerms as $key=>$qty){
+                if(!isset($capacity[$key])||!is_int($qty)||$qty<1||$qty>$capacity[$key])throw new HttpError(409,'Kalan fiyat/vergi kalemi geçersiz.');
+                $termsKey=json_decode($key,true,8,JSON_THROW_ON_ERROR);$sku=$termsKey[0];
+                $totals[$sku]=($totals[$sku]??0)+$qty;
+            }
+            ksort($totals);ksort($remaining);
+            if($totals!==$remaining)throw new HttpError(409,'Fiyat/vergi miktar toplamı eşleşmiyor.');
+            foreach($items as $item){
+                $key=self::termKey($item['sku'],$item['unit_price'],$item['vat_rate']);
+                $qty=min((int)$item['quantity'],$remainingTerms[$key]??0);
+                $plan[]=$qty;$remainingTerms[$key]=($remainingTerms[$key]??0)-$qty;
+            }
+            return $plan;
+        }
         foreach($available as $sku=>$qty)if(($remaining[$sku]??0)>0&&($remaining[$sku]??0)<$qty&&count($terms[$sku])>1)throw new HttpError(409,'Farklı fiyat veya vergi oranlı SKU için kalem bazlı kanıt gerekli.');
         foreach($items as $item){
             $sku=$item['sku'];$qty=min((int)$item['quantity'],$remaining[$sku]??0);
             $plan[]=$qty;$remaining[$sku]=($remaining[$sku]??0)-$qty;
         }
         return $plan;
+    }
+
+    private static function termKey(string $sku,$price,$vat): string
+    {
+        $rate=Money::minor($vat);
+        if($rate>10000)throw new \InvalidArgumentException('Invalid VAT rate.');
+        return json_encode([$sku,Money::minor($price),$rate],JSON_THROW_ON_ERROR);
     }
 
     public function apply(array $actor,string $module,int $record,int $expectedJob,string $reference): int
@@ -90,7 +136,7 @@ final class ProviderPendingRevision
             if($this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$order])||$this->db->one('SELECT id FROM return_requests WHERE tenant_id=? AND order_id=?',[$tenant,$order]))throw new HttpError(409,'İade geçmişi bulunan sipariş değiştirilemez.');
             (new InboundOrderStatus($this->db))->synchronize($tenant,$connection,$order,$canonical);
             $items=$this->db->all('SELECT i.id,i.quantity,i.unit_price,i.variant_id,v.sku,d.warehouse_id,d.unit_cost,d.vat_rate,d.reserved FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.variant_id,d.warehouse_id,i.id FOR UPDATE',[$tenant,$order]);
-            $plan=self::reservationPlan($items,$revision['remaining']);
+            $plan=self::reservationPlan($items,$revision['remaining'],$revision['remaining_terms']??null);
             $lines=[];$gross=0;$released=0;
             foreach($items as $i=>$item){
                 $qty=$plan[$i];$released+=(int)$item['quantity']-$qty;
