@@ -306,6 +306,16 @@ $multiLocal=[['sku'=>'SKU','quantity'=>1,'reserved'=>1,'unit_price'=>'20','vat_r
 check(\KodPazar\Domain\ProviderPendingRevision::reservationPlan($multiLocal,['SKU'=>1])===[1,0,0],'retain deterministic first reservation and release other lines');
 $multiLocal[1]['unit_price']='21';
 check(rejects(fn()=>\KodPazar\Domain\ProviderPendingRevision::reservationPlan($multiLocal,['SKU'=>1])),'ambiguous price allocation requires line evidence');
+$termLines=[['sku'=>'SKU','quantity'=>1,'price'=>'20','vat_rate'=>'20'],['sku'=>'SKU','quantity'=>1,'price'=>'21','vat_rate'=>'10'],['sku'=>'REMOVE','quantity'=>1,'price'=>'5','vat_rate'=>'20']];
+$termInput=$pendingAmounts+['remaining_terms'=>[['sku'=>'SKU','quantity'=>1,'price'=>'21','vat_rate'=>'10']]];
+$terms=\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$multiPackages,'pending_revision'=>$termInput],$termLines)['data']['pending_revision'];
+$multiLocal[1]['vat_rate']='10';
+check(\KodPazar\Domain\ProviderPendingRevision::reservationPlan($multiLocal,$terms['remaining'],$terms['remaining_terms'])===[0,1,0],'explicit price and VAT terms retain the correct line');
+$invalidTerms=$termInput;$invalidTerms['remaining_terms'][0]['vat_rate']='8';
+check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$multiPackages,'pending_revision'=>$invalidTerms],$termLines)),'forged VAT terms rejected');
+$invalidTerms=$termInput;$invalidTerms['remaining_terms'][0]['quantity']=2;
+check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$multiPackages,'pending_revision'=>$invalidTerms],$termLines)),'excess retained terms rejected');
+
 check(rejects(fn()=>\KodPazar\Domain\ProviderPendingRevision::reservationPlan($multiLocal,['SKU'=>3])),'reservation revision cannot increase quantity');
 
 check(\KodPazar\Domain\ReservationExpiry::minutes(['reservation_minutes'=>'10'],'connection:1','pending')===10,'explicit provider reservation deadline accepted');
