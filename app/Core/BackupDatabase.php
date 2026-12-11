@@ -23,7 +23,7 @@ final class BackupDatabase
             if(!str_contains($ddl,'ENGINE=InnoDB'))throw new \RuntimeException('Backup supports InnoDB tables only.');
             $tables[trim($name,chr(96))]=$ddl;
         }
-        if($this->db->all('SHOW TRIGGERS'))throw new \RuntimeException('Custom triggers require a separate database backup.');
+        (new ProviderObservationGuards($this->db))->verifyBackup();
         if(!$zip->addFromString('schema.json',json_encode($tables,JSON_THROW_ON_ERROR)))throw new \RuntimeException('Schema archive failed.');
         foreach($tables as $name=>$ddl){
             $path=$stage.'/rows-'.$name;
@@ -59,6 +59,9 @@ final class BackupDatabase
             foreach($tables as $name=>$ddl)$this->restoreRows($zip,$name);
         }finally{$this->db->pdo->exec('SET FOREIGN_KEY_CHECKS=1');}
         $this->verifyReferences();
+        $guards=new ProviderObservationGuards($this->db);
+        if($guards->required())$guards->install();
+        $guards->verifyBackup();
     }
 
     /** MySQL does not retroactively validate rows when FOREIGN_KEY_CHECKS is enabled. */
