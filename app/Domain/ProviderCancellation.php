@@ -86,6 +86,10 @@ final class ProviderCancellation
                 $current=$claimIndex[$resolved['claim_id']]??null;
                 if(!$current||!hash_equals($resolved['claim_hash'],hash('sha256',json_encode($current,JSON_THROW_ON_ERROR))))throw new HttpError(409,'Önceki iptal kanıtı değişmiş; yeni stok veya ödeme işlemi engellendi.');
             }
+            foreach($this->db->all('SELECT claim_id,claim_hash FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND connection_id=? AND external_id=? FOR UPDATE',[$tenant,$connection,$inbound['external_id']]) as $held){
+                $current=$claimIndex[$held['claim_id']]??null;
+                if(!$current||!hash_equals($held['claim_hash'],hash('sha256',json_encode($current,JSON_THROW_ON_ERROR))))throw new HttpError(409,'Önceki kargo iptal kanıtı değişmiş; inceleme gerekli.');
+            }
             $claim=$claimIndex[$claimId]??null;
             if(!$claim||!hash_equals($claim['refund_reference'],$proof))throw new HttpError(422,'İade ödeme referansı eşleşmiyor.');
             $fingerprint=hash('sha256',json_encode($claim,JSON_THROW_ON_ERROR));
