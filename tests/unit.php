@@ -311,6 +311,12 @@ check($carrierPlan===[['reference'=>'A','quantity'=>2],['reference'=>'B','quanti
 check(rejects(fn()=>\KodPazar\Domain\ProviderCustodyPackages::normalize('[{"reference":"A","quantity":1},{"reference":"A","quantity":1}]',2)),'duplicate carrier package allocation denied');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCustodyPackages::normalize('[{"reference":"A","quantity":1}]',2)),'incomplete carrier allocation denied');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCustodyPackages::normalize('[broken',2)),'invalid carrier allocation denied');
+$batchRaw='[{"item_id":8,"quantity":1,"refund_amount":"11.25"},{"item_id":3,"quantity":2,"refund_amount":"20.00"}]';
+check(\KodPazar\Domain\ProviderCancellationBatch::normalize($batchRaw,3,'31.25')===[['item_id'=>3,'quantity'=>2,'refund_amount'=>'20.00'],['item_id'=>8,'quantity'=>1,'refund_amount'=>'11.25']],'multi-line cancellation plan ordered and balanced');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellationBatch::normalize($batchRaw,4,'31.25')),'batch rejects excess claim quantity');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellationBatch::normalize($batchRaw,3,'31.26')),'batch rejects unbalanced refund');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellationBatch::normalize('[{"item_id":8,"quantity":1,"refund_amount":"1"},{"item_id":8,"quantity":1,"refund_amount":"1"}]',2,'2')),'batch rejects repeated local item');
+
 
 $pendingAmounts=['reference'=>'PENDING-1','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0','other_cost'=>'0'];
 $normalizedClean=\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>[['id'=>'only','status'=>'active','lines'=>[['sku'=>'SKU','quantity'=>1]]]]],[['sku'=>'SKU','quantity'=>1]]);

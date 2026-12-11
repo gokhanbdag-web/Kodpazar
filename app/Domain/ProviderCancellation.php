@@ -71,12 +71,12 @@ final class ProviderCancellation
         return array_values($out);
     }
 
-    public function apply(array $actor,string $module,int $record,int $expectedJob,string $claimId,string $proof,?string $shipmentReference=null,int $localItem=0): int
+    public function apply(array $actor,string $module,int $record,int $expectedJob,string $claimId,string $proof,?string $shipmentReference=null,int $localItem=0,?string $lineDistribution=null): int
     {
         $tenant=(int)($actor['tenant_id']??0);
         if(($actor['role']??'')!=='owner')throw new HttpError(403,'Firma sahibi yetkisi gerekli.');
         $proof=self::id($proof);$claimId=self::id($claimId);
-        return $this->db->transaction(function()use($actor,$module,$record,$expectedJob,$claimId,$proof,$tenant,$shipmentReference,$localItem){
+        return $this->db->transaction(function()use($actor,$module,$record,$expectedJob,$claimId,$proof,$tenant,$shipmentReference,$localItem,$lineDistribution){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $identity=(new ModuleActorRevision($this->db))->lock($tenant,(int)$actor['id']);
             if(!$identity['active']||$identity['role']!=='owner')throw new HttpError(403,'Firma sahibi etkin değil.');
@@ -101,9 +101,15 @@ final class ProviderCancellation
             }
             $claim=$claimIndex[$claimId]??null;
             if(!$claim||!hash_equals($claim['refund_reference'],$proof))throw new HttpError(422,'İade ödeme referansı eşleşmiyor.');
+            if(str_starts_with($proof,ProviderCancellationBatch::PREFIX))throw new HttpError(422,'Dahili iade referansı kullanılamaz.');
+            $batch=new ProviderCancellationBatch($this->db);
+            $plan=$lineDistribution===null?null:ProviderCancellationBatch::normalize($lineDistribution,$claim['quantity'],$claim['refund_amount']);
+            if($plan!==null&&($shipmentReference!==null||$localItem!==0))throw new HttpError(422,'Kalem dağılımı ayrı onaylanmalıdır.');
             $fingerprint=hash('sha256',json_encode($claim,JSON_THROW_ON_ERROR));
             $prior=$this->db->one('SELECT claim_hash,return_id FROM provider_cancellation_resolutions WHERE tenant_id=? AND connection_id=? AND external_id=? AND claim_id=? FOR UPDATE',[$tenant,$connection,$inbound['external_id'],$claimId]);
             if($prior){
+                $saved=$batch->replay($tenant,$connection,$inbound['external_id'],$claimId);
+                if(($plan!==null&&$saved!==$plan)||($saved&&($localItem!==0||$shipmentReference!==null)))throw new HttpError(409,'Onaylanan kalem dağılımı değiştirilemez.');
                 if($localItem!==0&&!$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND id=? AND item_id=?',[$tenant,$prior['return_id'],$localItem]))throw new HttpError(409,'İade kalemi değiştirilemez.');
                 if(!hash_equals($prior['claim_hash'],$fingerprint))throw new HttpError(409,'İptal kaydı değişmiş; yeni ödeme veya stok işlemi engellendi.');
                 return (int)$prior['return_id'];
@@ -112,6 +118,13 @@ final class ProviderCancellation
             if(!$local)throw new HttpError(409,'Ödenmiş yerel sipariş eşleşmiyor.');
             (new InboundOrderStatus($this->db))->synchronize($tenant,$connection,$order,$canonical);
             $hold=$this->db->one('SELECT * FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND connection_id=? AND external_id=? AND claim_id=? FOR UPDATE',[$tenant,$connection,$inbound['external_id'],$claimId]);
+            if($plan!==null){
+                if($hold)throw new HttpError(409,'Taşıyıcı incelemesi bulunan iptal dağıtılamaz.');
+                $created=$batch->execute($tenant,$order,$claim,$plan,(int)$actor['id']);
+                $first=$this->recordResolution($actor,$connection,$inbound['external_id'],$record,$claimId,$fingerprint,$created[0]['return_id'],$expectedJob);
+                $batch->save($tenant,$connection,$inbound['external_id'],$claimId,$created);
+                return $first;
+            }
             if($hold&&$localItem!==0&&$localItem!==(int)$hold['item_id'])throw new HttpError(409,'İptal kalemi değiştirilemez.');
             $existingItem=$this->db->one('SELECT item_id FROM order_returns WHERE tenant_id=? AND order_id=? AND reference=? FOR UPDATE',[$tenant,$order,$proof]);
             if($existingItem&&$localItem!==0&&$localItem!==(int)$existingItem['item_id'])throw new HttpError(409,'İade kalemi değiştirilemez.');
@@ -148,6 +161,15 @@ final class ProviderCancellation
             $existingReturn=$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=? FOR UPDATE',[$tenant,$proof]);
             if($existingReturn){
                 $return=(int)$existingReturn['id'];
+                if($this->db->one('SELECT return_id FROM provider_cancellation_batch_items WHERE return_id=?',[$return]))throw new HttpError(409,'İade başka kalem dağılımında kullanılmış.');
+                // An old unshipped, already-restocked refund without a physical request can be linked
+                // only on exact current owner-confirmed evidence, never by synthesizing a receipt.
+                $historical=$this->db->one("SELECT r.id FROM order_returns r JOIN return_shipment_coverage s ON s.return_id=r.id AND s.delivered_quantity=0 WHERE r.tenant_id=? AND r.id=? AND r.order_id=? AND r.item_id=? AND r.quantity=? AND r.refund_amount=? AND r.restocked=1 AND NOT EXISTS(SELECT 1 FROM return_requests q WHERE q.tenant_id=r.tenant_id AND q.resolution_id=r.id) AND NOT EXISTS(SELECT 1 FROM provider_cancellation_resolutions c WHERE c.return_id=r.id) FOR UPDATE",[$tenant,$return,$order,$item,$claim['quantity'],$claim['refund_amount']]);
+                if($historical&&!$hold){
+                    $batch->ensureUnshipped($tenant,$order);
+                    Audit::record($this->db,$actor,'provider.cancellation.legacy_link','record='.$record.'; return='.$return.'; claim_hash='.$fingerprint);
+                    return $this->recordResolution($actor,$connection,$inbound['external_id'],$record,$claimId,$fingerprint,$return,$expectedJob);
+                }
                 $linked=$this->db->all("SELECT r.quantity,r.refund_amount,c.payload,s.delivered_quantity FROM order_returns r JOIN return_requests q ON q.tenant_id=r.tenant_id AND q.order_id=r.order_id AND q.item_id=r.item_id AND q.resolution_id=r.id AND q.status='completed' JOIN channel_records c ON c.tenant_id=q.tenant_id AND c.local_id=q.id AND c.kind='return' AND c.connection_id=? JOIN return_shipment_coverage s ON s.return_id=r.id WHERE r.tenant_id=? AND r.id=? AND r.order_id=? AND r.item_id=? FOR UPDATE",[$connection,$tenant,$return,$order,$item]);
                 if(count($linked)!==1||$this->db->one('SELECT return_id FROM provider_cancellation_resolutions WHERE return_id=? FOR UPDATE',[$return]))throw new HttpError(409,'Ödeme referansı başka bir işlemde kullanılmış veya fiziksel iade eşleşmiyor.');
                 $entry=$linked[0];$remote=json_decode($entry['payload'],true,32,JSON_THROW_ON_ERROR);
@@ -163,7 +185,7 @@ final class ProviderCancellation
             if((int)$units['packaged']>0||(int)$units['pending_returns']>0||(int)$units['remaining']<$claim['quantity']||
                 $this->db->one("SELECT id FROM shipments WHERE tenant_id=? AND order_id=? AND status NOT IN ('cancelled','rejected')",[$tenant,$order])||
                 $this->db->one("SELECT order_id FROM order_operations WHERE tenant_id=? AND order_id=? AND stage IN ('shipped','delivered')",[$tenant,$order]))throw new HttpError(409,'Gönderilmiş veya açık iade içeren kalem için fiziksel iade sürecini kullanın.');
-            if($this->db->one('SELECT r.id FROM order_returns r LEFT JOIN provider_cancellation_resolutions c ON c.return_id=r.id WHERE r.tenant_id=? AND r.item_id=? AND c.return_id IS NULL',[$tenant,$item]))throw new HttpError(409,'Önce mevcut iade kaydını uzlaştırın.');
+            if($this->db->one('SELECT r.id FROM order_returns r LEFT JOIN provider_cancellation_resolutions c ON c.return_id=r.id LEFT JOIN provider_cancellation_batch_items b ON b.return_id=r.id WHERE r.tenant_id=? AND r.item_id=? AND c.return_id IS NULL AND b.return_id IS NULL',[$tenant,$item]))throw new HttpError(409,'Önce mevcut iade kaydını uzlaştırın.');
             if($this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=?',[$tenant,$proof]))throw new HttpError(409,'Ödeme referansı daha önce kullanılmış.');
             $return=(new OrderReturns($this->db))->record($tenant,$order,$item,$claim['quantity'],true,$proof,null,$claim['refund_amount'],(int)$actor['id']);
             return $this->recordResolution($actor,$connection,$inbound['external_id'],$record,$claimId,$fingerprint,$return,$expectedJob);

@@ -12,9 +12,11 @@ final class OrderReturns
      * Record an externally confirmed refund. This does not move money or issue a tax document.
      * Stock is restored only if the operator confirms the item was physically received.
      */
-    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference,?int $request=null,?string $amount=null,?int $actor=null): int
+    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference,?int $request=null,?string $amount=null,?int $actor=null,bool $batchChild=false): int
     {
         $reference=trim($reference);
+        if(str_starts_with($reference,ProviderCancellationBatch::PREFIX)!==$batchChild)throw new HttpError(422,'Dahili iade referansı kullanılamaz.');
+        if($batchChild&&(!$this->db->pdo->inTransaction()||$actor===null||$request!==null))throw new HttpError(409,'Kalem dağılımı işlemi gerekli.');
         if($quantity<1||$reference===''||strlen($reference)>190)throw new \InvalidArgumentException('İade miktarı ve doğrulama referansı gerekli.');
         return $this->db->transaction(function()use($tenant,$order,$item,$quantity,$restock,$reference,$request,$amount,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);

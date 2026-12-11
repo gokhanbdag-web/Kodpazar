@@ -1015,6 +1015,43 @@ check($denied,'stale legacy evidence denied');
 check($applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id'],$legacyItem,'receipt-evidence',$legacyHash,$documentActor)===$legacyRequest,'legacy mixed-price return linked to existing request');
 check($applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id'])===$legacyRequest&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$legacyStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$legacyOrder])['n']===1,'legacy linkage replay does not duplicate refund or stock');
 
+// One externally confirmed unshipped refund spans two local lines with identical terms.
+$inv->adjust(1,$v,1,5,'fixture');
+$batchRecord=['external_id'=>'BATCH-CANCEL-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0'],['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0'],['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$stageInbound('import_orders',$batchRecord);
+$batchInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='BATCH-CANCEL-FIXTURE'")['id'];
+$batchOrder=$inbound->apply(1,'fixture-module',$batchInbound,1);
+$batchItems=array_map('intval',array_column($db->all('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? ORDER BY id',[$batchOrder]),'id'));
+$batchRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]],'cancellations'=>[['id'=>'batch-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>2,'refund_reference'=>'BATCH-CANCEL-REF','refund_amount'=>'40']]];
+$stageInbound('import_orders',$batchRecord);
+$batchJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='BATCH-CANCEL-FIXTURE'")['job_id'];
+$batchPlan=[['item_id'=>$batchItems[0],'quantity'=>1,'refund_amount'=>'20'],['item_id'=>$batchItems[1],'quantity'=>1,'refund_amount'=>'20']];
+$batchBefore=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$badBatch=$batchPlan;$badBatch[0]['refund_amount']='19';$badBatch[1]['refund_amount']='21';
+try{$cancelService->apply($documentActor,'fixture-module',$batchInbound,$batchJob,'batch-claim','BATCH-CANCEL-REF',null,0,json_encode($badBatch));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+check($denied&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$batchBefore&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$batchOrder])['n']===0,'batch rolls back first line when second exceeds refund ceiling');
+$batchReturn=$cancelService->apply($documentActor,'fixture-module',$batchInbound,$batchJob,'batch-claim','BATCH-CANCEL-REF',null,0,json_encode($batchPlan));
+$batchAfter=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+check((int)$batchAfter['quantity']===(int)$batchBefore['quantity']+2&&(int)$db->one('SELECT COUNT(*) n FROM provider_cancellation_batch_items WHERE tenant_id=1 AND external_id=?',['BATCH-CANCEL-FIXTURE'])['n']===2,'atomic batch restores both original lines');
+check($cancelService->apply($documentActor,'fixture-module',$batchInbound,$batchJob,'batch-claim','BATCH-CANCEL-REF',null,0,json_encode(array_reverse($batchPlan)))===$batchReturn&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$batchAfter,'batch replay never repeats refund or stock');
+$badBatch=$batchPlan;$badBatch[1]['item_id']=$batchItems[2];
+try{$cancelService->apply($documentActor,'fixture-module',$batchInbound,$batchJob,'batch-claim','BATCH-CANCEL-REF',null,0,json_encode($badBatch));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'batch replay rejects changed item distribution');
+
+$inv->adjust(1,$v,1,2,'fixture');
+$oldRecord=['external_id'=>'OLD-DIRECT-RETURN','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>2,'price'=>'20','vat_rate'=>'0']],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]]]];
+$stageInbound('import_orders',$oldRecord);
+$oldInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='OLD-DIRECT-RETURN'")['id'];
+$oldOrder=$inbound->apply(1,'fixture-module',$oldInbound,1);
+$oldItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$oldOrder])['id'];
+$oldReturn=(new \KodPazar\Domain\OrderReturns($db))->record(1,$oldOrder,$oldItem,1,true,'OLD-DIRECT-REF',null,'20',(int)$documentActor['id']);
+$oldRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]]],'cancellations'=>[['id'=>'old-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'OLD-DIRECT-REF','refund_amount'=>'20']]];
+$stageInbound('import_orders',$oldRecord);
+$oldJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='OLD-DIRECT-RETURN'")['job_id'];
+$oldStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+check($cancelService->apply($documentActor,'fixture-module',$oldInbound,$oldJob,'old-claim','OLD-DIRECT-REF')===$oldReturn&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$oldStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$oldOrder])['n']===1,'historical unshipped direct refund linked without synthetic receipt or duplicate stock');
+
+
 
 } finally {
     if($db->pdo->inTransaction())$db->pdo->rollBack();
