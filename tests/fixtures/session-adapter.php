@@ -60,6 +60,15 @@ return new class implements \KodPazar\Modules\WebhookAdapter {
             case 'import_products':
                 return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-PRODUCT','sku'=>'ACCEPT-SKU','name'=>'Acceptance product','price'=>'20.00']]];
             case 'import_orders':
+                if(in_array($cursor,['multi-initial','multi-revision'],true)){
+                    $sku='ACCEPT-PARTIAL-SKU';$removed='ACCEPT-SKU';
+                    $lines=[['sku'=>$sku,'quantity'=>1,'price'=>'20.00','vat_rate'=>'20'],['sku'=>$sku,'quantity'=>1,'price'=>'20.00','vat_rate'=>'20'],['sku'=>$removed,'quantity'=>1,'price'=>'20.00','vat_rate'=>'20']];
+                    $packages=[['id'=>'whole','status'=>'active','lines'=>[['sku'=>$sku,'quantity'=>2],['sku'=>$removed,'quantity'=>1]]]];
+                    if($cursor==='multi-revision')$packages=[['id'=>'whole','status'=>'superseded'],['id'=>'kept','parent_id'=>'whole','status'=>'active','lines'=>[['sku'=>$sku,'quantity'=>1]]],['id'=>'removed','parent_id'=>'whole','status'=>'cancelled','lines'=>[['sku'=>$sku,'quantity'=>1],['sku'=>$removed,'quantity'=>1]]]];
+                    $provider=['packages'=>$packages];
+                    if($cursor==='multi-revision')$provider['pending_revision']=['reference'=>'MULTI-REVISION','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0.00','other_cost'=>'0.00'];
+                    return ['status'=>'completed','records'=>[['external_id'=>'ACCEPT-MULTI-ORDER','status'=>'pending','lines'=>$lines,'details'=>['reservation_minutes'=>'10'],'provider_order'=>$provider]]];
+                }
                 if(in_array($cursor,['pending-initial','pending-revision','pending-paid','expiry-initial','expiry-revision'],true)){
                     $paid=$cursor==='pending-paid';$revised=str_ends_with($cursor,'-revision');$expiry=str_starts_with($cursor,'expiry-');
                     $sku='ACCEPT-PARTIAL-SKU';$quantity=$paid?1:2;
