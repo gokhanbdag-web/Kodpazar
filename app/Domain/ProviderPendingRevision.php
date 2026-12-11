@@ -16,8 +16,7 @@ final class ProviderPendingRevision
         $expected=[];$active=[];$allocated=[];$index=[];
         foreach($lines as $line){
             $sku=$line['sku'];
-            if(isset($expected[$sku]))throw new \InvalidArgumentException('Pending revision requires unique order SKU.');
-            $expected[$sku]=(int)$line['quantity'];
+            $expected[$sku]=($expected[$sku]??0)+(int)$line['quantity'];
         }
         foreach($packages as $p){
             $index[$p['id']]=$p;
@@ -31,7 +30,7 @@ final class ProviderPendingRevision
         }
         foreach($index as $p)if($p['parent_id']!==null&&($index[$p['parent_id']]['status']??null)!=='superseded')throw new \InvalidArgumentException('Ambiguous pending revision lineage.');
         ksort($expected);ksort($active);ksort($allocated);
-        if(!$active||$allocated!==$expected||array_keys($active)!==array_keys($expected)||$active===$expected)throw new \InvalidArgumentException('Pending revision requires a complete reduced allocation with remaining units on each SKU.');
+        if(!$active||$allocated!==$expected||$active===$expected)throw new \InvalidArgumentException('Pending revision requires a complete reduced allocation with at least one remaining unit.');
         foreach($active as $sku=>$qty)if($qty<1||$qty>$expected[$sku])throw new \InvalidArgumentException('Invalid remaining quantity.');
         $amounts=[];
         foreach(['discount','commission','shipping_cost','other_cost'] as $key){
@@ -39,6 +38,26 @@ final class ProviderPendingRevision
             $amounts[$key]=Money::decimal(Money::minor($input[$key]));
         }
         return ['reference'=>$reference,'remaining'=>$active,'amounts'=>$amounts];
+    }
+
+    /** Keep the earliest already-reserved local lines; never transfer stock across warehouses.
+     * Distinct prices/VAT for one SKU cannot be inferred from aggregate package quantities. */
+    public static function reservationPlan(array $items,array $remaining): array
+    {
+        $available=[];$terms=[];$plan=[];
+        foreach($items as $item){
+            $sku=$item['sku'];$qty=(int)$item['quantity'];
+            if($qty<1||!(int)$item['reserved'])throw new HttpError(409,'Etkin sipariş rezervasyonu gerekli.');
+            $available[$sku]=($available[$sku]??0)+$qty;
+            $terms[$sku][Money::minor($item['unit_price']).':'.Money::minor($item['vat_rate'])]=true;
+        }
+        foreach($remaining as $sku=>$qty)if(!isset($available[$sku])||!is_int($qty)||$qty<1||$qty>$available[$sku])throw new HttpError(409,'Kalan miktar geçersiz.');
+        foreach($available as $sku=>$qty)if(($remaining[$sku]??0)>0&&($remaining[$sku]??0)<$qty&&count($terms[$sku])>1)throw new HttpError(409,'Farklı fiyat veya vergi oranlı SKU için kalem bazlı kanıt gerekli.');
+        foreach($items as $item){
+            $sku=$item['sku'];$qty=min((int)$item['quantity'],$remaining[$sku]??0);
+            $plan[]=$qty;$remaining[$sku]=($remaining[$sku]??0)-$qty;
+        }
+        return $plan;
     }
 
     public function apply(array $actor,string $module,int $record,int $expectedJob,string $reference): int
@@ -68,31 +87,41 @@ final class ProviderPendingRevision
             $local=$this->db->one("SELECT id,status,total FROM orders WHERE tenant_id=? AND id=? AND source=? AND external_id=? AND status='pending' FOR UPDATE",[$tenant,$order,'connection:'.$connection,$inbound['external_id']]);
             if(!$local||$this->db->one('SELECT order_id FROM order_reservation_deadlines WHERE tenant_id=? AND order_id=? AND expires_at<=NOW() FOR UPDATE',[$tenant,$order]))throw new HttpError(409,'Bekleyen etkin rezervasyon bulunamadı.');
             if($this->db->one('SELECT id FROM documents WHERE tenant_id=? AND order_id=?',[$tenant,$order])||$this->db->one('SELECT id FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$order])||$this->db->one('SELECT id FROM partial_shipments WHERE tenant_id=? AND order_id=?',[$tenant,$order]))throw new HttpError(409,'Belge veya gönderi bulunan sipariş önce uzlaştırılmalıdır.');
+            if($this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$order])||$this->db->one('SELECT id FROM return_requests WHERE tenant_id=? AND order_id=?',[$tenant,$order]))throw new HttpError(409,'İade geçmişi bulunan sipariş değiştirilemez.');
             (new InboundOrderStatus($this->db))->synchronize($tenant,$connection,$order,$canonical);
             $items=$this->db->all('SELECT i.id,i.quantity,i.unit_price,i.variant_id,v.sku,d.warehouse_id,d.unit_cost,d.vat_rate,d.reserved FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.variant_id,d.warehouse_id,i.id FOR UPDATE',[$tenant,$order]);
-            $lines=[];$seen=[];$gross=0;$released=0;
-            foreach($items as $item){
-                $sku=$item['sku'];$qty=$revision['remaining'][$sku]??0;
-                if(isset($seen[$sku])||!(int)$item['reserved']||$qty<1||$qty>(int)$item['quantity'])throw new HttpError(409,'Tekil ve rezerve sipariş kalemi eşleşmesi gerekli.');
-                $seen[$sku]=true;$gross+=Money::multiply(Money::minor($item['unit_price']),$qty);Money::decimal($gross);
-                $released+=(int)$item['quantity']-$qty;
-                $lines[]=['qty'=>$qty,'unit'=>$item['unit_price'],'vat'=>$item['vat_rate']];
+            $plan=self::reservationPlan($items,$revision['remaining']);
+            $lines=[];$gross=0;$released=0;
+            foreach($items as $i=>$item){
+                $qty=$plan[$i];$released+=(int)$item['quantity']-$qty;
+                if(!$qty)continue;
+                $gross+=Money::multiply(Money::minor($item['unit_price']),$qty);Money::decimal($gross);
+                $lines[$i]=['qty'=>$qty,'unit'=>$item['unit_price'],'vat'=>$item['vat_rate']];
             }
-            if(!$released||count($seen)!==count($revision['remaining']))throw new HttpError(409,'İptal miktarı yerel rezervasyonla eşleşmiyor.');
+            if(!$released||!$lines)throw new HttpError(409,'İptal miktarı yerel rezervasyonla eşleşmiyor.');
             $discount=Money::minor($revision['amounts']['discount']);
-            $lines=OrderAdjustments::allocate($lines,$discount,$revision['amounts']);
+            $lines=array_combine(array_keys($lines),OrderAdjustments::allocate(array_values($lines),$discount,$revision['amounts']));
             $allocations=new StockAllocations($this->db);$reservations=new Reservations($this->db);
             foreach($items as $i=>$item){
-                $line=$lines[$i];$delta=(int)$item['quantity']-$line['qty'];$itemId=(int)$item['id'];
-                $this->db->execute('UPDATE order_items SET quantity=? WHERE tenant_id=? AND order_id=? AND id=?',[$line['qty'],$tenant,$order,$itemId]);
-                $this->db->execute('UPDATE order_line_details SET vat_total=? WHERE tenant_id=? AND order_id=? AND item_id=?',[$line['tax'],$tenant,$order,$itemId]);
-                $a=$line['adjustments'];
-                $this->db->execute('UPDATE order_line_adjustments SET discount=?,commission=?,shipping_cost=?,other_cost=? WHERE tenant_id=? AND order_id=? AND item_id=?',[$a['discount'],$a['commission'],$a['shipping_cost'],$a['other_cost'],$tenant,$order,$itemId]);
+                $qty=$plan[$i];$delta=(int)$item['quantity']-$qty;$itemId=(int)$item['id'];
+                $variant=(int)$item['variant_id'];$warehouse=(int)$item['warehouse_id'];
+                $allocated=$allocations->itemConnection($tenant,$itemId);
+                if($qty===0){
+                    // Pending-only removal. Dependent fulfillment/return rows must never be deleted.
+                    $this->db->execute('DELETE FROM order_stock_allocations WHERE tenant_id=? AND item_id=?',[$tenant,$itemId]);
+                    $this->db->execute('DELETE FROM order_line_adjustments WHERE tenant_id=? AND order_id=? AND item_id=?',[$tenant,$order,$itemId]);
+                    $this->db->execute('DELETE FROM order_line_details WHERE tenant_id=? AND order_id=? AND item_id=?',[$tenant,$order,$itemId]);
+                    $this->db->execute('DELETE FROM order_items WHERE tenant_id=? AND order_id=? AND id=?',[$tenant,$order,$itemId]);
+                }else{
+                    $line=$lines[$i];$a=$line['adjustments'];
+                    $this->db->execute('UPDATE order_items SET quantity=? WHERE tenant_id=? AND order_id=? AND id=?',[$qty,$tenant,$order,$itemId]);
+                    $this->db->execute('UPDATE order_line_details SET vat_total=? WHERE tenant_id=? AND order_id=? AND item_id=?',[$line['tax'],$tenant,$order,$itemId]);
+                    $this->db->execute('UPDATE order_line_adjustments SET discount=?,commission=?,shipping_cost=?,other_cost=? WHERE tenant_id=? AND order_id=? AND item_id=?',[$a['discount'],$a['commission'],$a['shipping_cost'],$a['other_cost'],$tenant,$order,$itemId]);
+                }
                 if($delta){
-                    $variant=(int)$item['variant_id'];$warehouse=(int)$item['warehouse_id'];
-                    $allocated=$allocations->itemConnection($tenant,$itemId);
                     if($allocated!==null)$allocations->change($tenant,$variant,$warehouse,$allocated,0,-$delta);
                     $reservations->change($tenant,$variant,$warehouse,-$delta);
+                    (new OrderOperations($this->db))->history($tenant,$order,(int)$actor['id'],'reservation.line_revised',json_encode(['item'=>$itemId,'sku'=>$item['sku'],'warehouse'=>$warehouse,'before'=>(int)$item['quantity'],'after'=>$qty],JSON_THROW_ON_ERROR));
                 }
             }
             $amounts=$revision['amounts'];$total=Money::decimal($gross-$discount);
