@@ -882,7 +882,7 @@ $deliveredItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND o
 $deliveredPart=$parts->create(1,'shipping-fixture',$shipAccount,$deliveredOrder,[$deliveredItem=>1],'1','0');
 $deliveredJob=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$deliveredPart]);
 $db->transaction(function()use($db,$parts,$deliveredJob,$deliveredOrder,$deliveredPart){
-    $parts->apply($deliveredJob,['order_id'=>$deliveredOrder,'record_id'=>$deliveredPart],['status'=>'delivered','external_id'=>'DELIVERED-CANCEL-CARRIER']);
+    $parts->apply($deliveredJob,['order_id'=>$deliveredOrder,'record_id'=>$deliveredPart],['status'=>'in_transit','external_id'=>'DELIVERED-CANCEL-CARRIER']);
     $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$deliveredJob['id']]);
 });
 $deliveredRecord['provider_order']=['packages'=>[['id'=>'whole','status'=>'superseded','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]],['id'=>'kept','parent_id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'returned','parent_id'=>'whole','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]]],'cancellations'=>[['id'=>'delivered-claim','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND','refund_amount'=>'20']]];
@@ -890,12 +890,29 @@ $stageInbound('import_orders',$deliveredRecord);
 $snapshotJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='DELIVERED-CANCEL-FIXTURE'")['job_id'];
 $cancelService=new \KodPazar\Domain\ProviderCancellation($db,$registry);
 try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
-check($denied,'delivered cancellation cannot restore stock without physical return');
+check($denied,'in-transit cancellation cannot restore stock without physical return');
+$beforeCustody=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND','WRONG-CARRIER');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'wrong carrier package cannot create custody hold');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND','DELIVERED-CANCEL-CARRIER')===0,'verified carrier custody hold recorded');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND','DELIVERED-CANCEL-CARRIER')===0,'custody hold replay idempotent');
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$beforeCustody&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===0,'custody hold leaves stock and refund unchanged');
+try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'in-transit hold cannot finalize');
 $stageRemote('import_returns',[['external_id'=>'delivered-return','order_external_id'=>'DELIVERED-CANCEL-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>'DELIVERED-CANCEL-REFUND']]);
 $deliveredReturnRecord=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='delivered-return'")['id'];
 $deliveredRequest=$applyRemote->apply(1,'fixture-module',$deliveredReturnRecord);
 $physicalReturns=new \KodPazar\Domain\ReturnRequests($db);
 $physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'approve',false);
+try{$physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'receive',true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'physical receipt cannot be confirmed while carrier custody remains in transit');
+$carrierStatusJob=$parts->queue(1,'shipping-fixture',$deliveredPart,'partial_shipment_status');
+$carrierStatus=$db->one('SELECT * FROM jobs WHERE id=?',[$carrierStatusJob]);
+$db->transaction(function()use($db,$parts,$carrierStatus,$deliveredOrder,$deliveredPart){
+    $parts->apply($carrierStatus,['order_id'=>$deliveredOrder,'record_id'=>$deliveredPart],['status'=>'returned','external_id'=>'DELIVERED-CANCEL-CARRIER']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$carrierStatus['id']]);
+});
+
 $physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'receive',true);
 $physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'complete',true,'DELIVERED-CANCEL-REFUND','20');
 $deliveredRefund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$deliveredRequest])['resolution_id'];
