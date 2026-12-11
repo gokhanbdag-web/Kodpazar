@@ -27,7 +27,13 @@ final class ChannelRecordData
         if(preg_match('/[\x00-\x1f\x7f]/',$out['external_id']))throw new \InvalidArgumentException('Geçersiz uzak kayıt kimliği.');
         if($kind==='category'||$kind==='brand'){
             $out['name']=self::text($row,'name',180);
-            if($kind==='category')$out['parent_external_id']=self::text($row,'parent_external_id',190,false);
+            if($kind==='category'){
+                $out['parent_external_id']=self::text($row,'parent_external_id',190,false);
+                if(array_key_exists('category_schema',$row)){
+                    if(!is_array($row['category_schema']))throw new \InvalidArgumentException('Invalid category schema.');
+                    $out['category_schema']=ProviderCategorySchema::normalize($row['category_schema']);
+                }
+            }
         }elseif($kind==='question'){
             $out+=['product_external_id'=>self::text($row,'product_external_id',190,false),'question'=>self::text($row,'question',3000),'answer'=>self::text($row,'answer',3000,false),'status'=>self::state($row,['open','answered','closed'])];
         }elseif($kind==='campaign'){

@@ -273,3 +273,9 @@ check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize($providerP
 
 check(\KodPazar\Modules\Actions::systemOperation('withdraw_invoice_delivery'),'invoice withdrawal reserved');
 check(\KodPazar\Domain\DocumentExchange::TYPES['withdraw_invoice_delivery']==='marketplace','withdrawal marketplace only');
+
+$categorySchema=\KodPazar\Domain\ProviderCategorySchema::normalize(['product_fields'=>['origin'=>['label'=>'Origin','type'=>'multiselect','options'=>['tr'=>'TR','de'=>'DE']]]]);
+check(\KodPazar\Modules\ActionFields::normalize($categorySchema['product_fields'],['origin'=>['tr','de']])['origin']===['tr','de'],'multiple category options accepted');
+check(rejects(fn()=>\KodPazar\Modules\ActionFields::normalize($categorySchema['product_fields'],['origin'=>['unknown']])),'forged category option denied');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCategorySchema::combine(['product_fields'=>$categorySchema['product_fields']],$categorySchema)),'category field collision rejected');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCategorySchema::normalize(['product_fields'=>['file'=>['label'=>'File','type'=>'file','mimes'=>['application/pdf']]]])),'remote category cannot declare file fields');

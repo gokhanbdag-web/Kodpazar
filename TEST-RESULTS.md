@@ -484,3 +484,6 @@ Added owner-managed warehouse and active shipping-account mappings scoped to the
 
 ### Provider package review (in progress)
 - Owner-only review form with current snapshot job precondition, explicit verification reference, audit hash, complete package allocation checks and order identity/line/discount/state validation. Missing metadata, cancelled packages and mismatched payment state cannot be acknowledged as consistent. No stock or payment changes on review; normal separate apply remains required. Real partial cancellation/refund resolution and immutable full snapshot history still open. Exact-head CI pending.
+
+### Dynamic category schema contract (implementation; acceptance pending)
+Opt-in marketplace category discovery can return a bounded typed product/variant schema. Core resolves it by tenant, connection and mapped local category, combines with static fields without collisions, renders owner-only forms, rejects stale schema hashes and validates required and selected values before publication. Existing modules retain static fields. Unit assertions added; HTTP acceptance and exact-head CI pending.

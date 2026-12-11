@@ -44,7 +44,7 @@ final class CatalogController extends TenantContext
         if(isset($this->user['resource_scope']))throw new HttpError(403,'Kapsamlı katalog erişimi salt okunurdur.');
         if($route==='product'&&$action==='provider-fields'){
             if(($this->user['role']??'')!=='owner')throw new HttpError(403,'Bu işlem için firma sahibi yetkisi gerekli.');
-            $id=(int)$p['id'];(new \KodPazar\Domain\ProviderProductFields($db,$this->registry))->save($t,$id,(int)$p['connection_id'],(int)($p['variant_id']??0),$p['provider_values']??[]);return ['id'=>$id];
+            $id=(int)$p['id'];(new \KodPazar\Domain\ProviderProductFields($db,$this->registry))->save($t,$id,(int)$p['connection_id'],(int)($p['variant_id']??0),$p['provider_values']??[],(string)($p['schema_hash']??''));return ['id'=>$id];
         }
         if($route==='products'&&!\KodPazar\Core\Permissions::cost($this->user)){
             if($action==='import'&&!array_diff(array_keys($p),['_csrf','action','import_mode','import_kind'])){
