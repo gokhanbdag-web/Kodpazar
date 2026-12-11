@@ -17,6 +17,11 @@ final class IntegrationController extends TenantContext
         $actions=new \KodPazar\Modules\Actions($this->db,$this->registry);
         $inbound=new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry);
         $inboundPolicies=new \KodPazar\Domain\InboundPolicies($this->db,$this->config,$this->registry);
+        if($post&&($_POST['action']??'')==='provider-pending-revision-confirm'){
+            if(($_POST['confirmed']??'')!=='1'||!is_string($_POST['reference']??null))throw new HttpError(422,'Bekleyen sipariş iptalini doğrulayın.');
+            (new \KodPazar\Domain\ProviderPendingRevision($this->db,$this->registry))->apply($this->user,$id,ApiInput::integer($_POST['record_id']??null,'record_id'),ApiInput::integer($_POST['snapshot_job']??null,'snapshot_job'),$_POST['reference']);
+            View::redirect('integration:'.$id);
+        }
         if($post&&($_POST['action']??'')==='provider-cancellation-confirm'){
             if(($_POST['confirmed']??'')!=='1'||!is_string($_POST['claim_id']??null)||!is_string($_POST['reference']??null))throw new HttpError(422,'Ödeme iadesini ve depodaki ürünü doğrulayın.');
             (new \KodPazar\Domain\ProviderCancellation($this->db,$this->registry))->apply($this->user,$id,ApiInput::integer($_POST['record_id']??null,'record_id'),ApiInput::integer($_POST['snapshot_job']??null,'snapshot_job'),$_POST['claim_id'],$_POST['reference']);
