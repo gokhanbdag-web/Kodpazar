@@ -24,16 +24,17 @@ final class ProviderCancellationBatch
             $minor=Money::minor($row['refund_amount']);
             if(isset($out[$id]))throw new HttpError(422,'Tekrarlanan sipariş kalemi.');
             $out[$id]=['item_id'=>$id,'quantity'=>$qty,'refund_amount'=>Money::decimal($minor)];
+            if(array_key_exists('refund_reference',$row))$out[$id]['refund_reference']=ProviderCancellationParts::reference($row['refund_reference']);
             $units+=$qty;$total+=$minor;Money::decimal($total);
         }
         if($units!==$quantity||$total!==Money::minor($amount))throw new HttpError(422,'Kalem miktarı veya iade toplamı eşleşmiyor.');
         ksort($out,SORT_NUMERIC);return array_values($out);
     }
 
-    public function replay(int $tenant,int $connection,string $external,string $claim): array
+    public function replay(int $tenant,int $connection,string $external,string $claim,bool $explicit=false): array
     {
-        $rows=$this->db->all('SELECT item_id,quantity,refund_amount FROM provider_cancellation_batch_items WHERE tenant_id=? AND connection_id=? AND external_id=? AND claim_id=? ORDER BY item_id FOR UPDATE',[$tenant,$connection,$external,$claim]);
-        return array_map(static fn($row)=>['item_id'=>(int)$row['item_id'],'quantity'=>(int)$row['quantity'],'refund_amount'=>Money::decimal(Money::minor($row['refund_amount']))],$rows);
+        $rows=$this->db->all('SELECT b.item_id,b.quantity,b.refund_amount,r.reference FROM provider_cancellation_batch_items b JOIN order_returns r ON r.tenant_id=b.tenant_id AND r.id=b.return_id WHERE b.tenant_id=? AND b.connection_id=? AND b.external_id=? AND b.claim_id=? ORDER BY b.item_id FOR UPDATE',[$tenant,$connection,$external,$claim]);
+        return array_map(static fn($row)=>['item_id'=>(int)$row['item_id'],'quantity'=>(int)$row['quantity'],'refund_amount'=>Money::decimal(Money::minor($row['refund_amount']))]+($explicit?['refund_reference'=>$row['reference']]:[]),$rows);
     }
 
     public function ensureUnshipped(int $tenant,int $order): void

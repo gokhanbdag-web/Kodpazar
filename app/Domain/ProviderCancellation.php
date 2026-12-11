@@ -57,6 +57,20 @@ final class ProviderCancellation
             if(isset($out[$id])||isset($seenRefunds[$ref])||$qty===false||$amount<1||($cancelled[$package][$sku]??0)<$qty||!$active||$allocation!==$expected)throw new \InvalidArgumentException('Cancellation allocation or refund evidence invalid.');
             $cancelled[$package][$sku]-=$qty;$seenRefunds[$ref]=true;
             $out[$id]=['id'=>$id,'package_id'=>$package,'sku'=>$sku,'quantity'=>$qty,'refund_reference'=>$ref,'refund_amount'=>Money::decimal($amount)];
+            if(array_key_exists('line_parts',$claim)){
+                $parts=ProviderCancellationParts::normalize($out[$id]+['line_parts'=>$claim['line_parts'],'line_terms'=>$claim['line_terms']??null],$lines);
+                foreach($parts as $part){
+                    $child=$part['refund_reference'];
+                    if($child!==$ref&&isset($seenRefunds[$child]))throw new \InvalidArgumentException('Refund part reference reused.');
+                    $seenRefunds[$child]=true;
+                    $capacity=0;
+                    foreach($lines as $line)if($line['sku']===$sku&&ProviderReturnLine::matches(['unit_price'=>$line['price']??'','vat_rate'=>$line['vat_rate']??'0'],$part['line_terms']))$capacity+=(int)$line['quantity'];
+                    $key=json_encode([$sku,$part['line_terms']],JSON_THROW_ON_ERROR);
+                    $termUsed[$key]=($termUsed[$key]??0)+$part['quantity'];
+                    if($termUsed[$key]>$capacity)throw new \InvalidArgumentException('Cancellation financial group capacity exceeded.');
+                }
+                $out[$id]['line_parts']=$parts;
+            }
             $terms=ProviderReturnLine::terms($claim);
             if($terms!==null){
                 $capacity=0;
@@ -104,11 +118,13 @@ final class ProviderCancellation
             if(str_starts_with($proof,ProviderCancellationBatch::PREFIX))throw new HttpError(422,'Dahili iade referansı kullanılamaz.');
             $batch=new ProviderCancellationBatch($this->db);
             $plan=$lineDistribution===null?null:ProviderCancellationBatch::normalize($lineDistribution,$claim['quantity'],$claim['refund_amount']);
+            if(isset($claim['line_parts'])&&$plan===null)throw new HttpError(422,'Sağlayıcı iade parçaları için kalem dağılımı gerekli.');
+            if($plan!==null&&!isset($claim['line_parts']))foreach($plan as $part)if(isset($part['refund_reference']))throw new HttpError(422,'Sağlayıcı parça kanıtı bulunamadı.');
             if($plan!==null&&($shipmentReference!==null||$localItem!==0))throw new HttpError(422,'Kalem dağılımı ayrı onaylanmalıdır.');
             $fingerprint=hash('sha256',json_encode($claim,JSON_THROW_ON_ERROR));
             $prior=$this->db->one('SELECT claim_hash,return_id FROM provider_cancellation_resolutions WHERE tenant_id=? AND connection_id=? AND external_id=? AND claim_id=? FOR UPDATE',[$tenant,$connection,$inbound['external_id'],$claimId]);
             if($prior){
-                $saved=$batch->replay($tenant,$connection,$inbound['external_id'],$claimId);
+                $saved=$batch->replay($tenant,$connection,$inbound['external_id'],$claimId,isset($claim['line_parts']));
                 if(($plan!==null&&$saved!==$plan)||($saved&&($localItem!==0||$shipmentReference!==null)))throw new HttpError(409,'Onaylanan kalem dağılımı değiştirilemez.');
                 if($localItem!==0&&!$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND id=? AND item_id=?',[$tenant,$prior['return_id'],$localItem]))throw new HttpError(409,'İade kalemi değiştirilemez.');
                 if(!hash_equals($prior['claim_hash'],$fingerprint))throw new HttpError(409,'İptal kaydı değişmiş; yeni ödeme veya stok işlemi engellendi.');
@@ -120,7 +136,7 @@ final class ProviderCancellation
             $hold=$this->db->one('SELECT * FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND connection_id=? AND external_id=? AND claim_id=? FOR UPDATE',[$tenant,$connection,$inbound['external_id'],$claimId]);
             if($plan!==null){
                 if($hold)throw new HttpError(409,'Taşıyıcı incelemesi bulunan iptal dağıtılamaz.');
-                $created=$batch->execute($tenant,$order,$claim,$plan,(int)$actor['id']);
+                $created=isset($claim['line_parts'])?(new ProviderCancellationParts($this->db))->execute($tenant,$connection,$order,$inbound['external_id'],$claim,$plan,(int)$actor['id']):$batch->execute($tenant,$order,$claim,$plan,(int)$actor['id']);
                 $first=$this->recordResolution($actor,$connection,$inbound['external_id'],$record,$claimId,$fingerprint,$created[0]['return_id'],$expectedJob);
                 $batch->save($tenant,$connection,$inbound['external_id'],$claimId,$created);
                 return $first;

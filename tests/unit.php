@@ -316,6 +316,17 @@ check(\KodPazar\Domain\ProviderCancellationBatch::normalize($batchRaw,3,'31.25')
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellationBatch::normalize($batchRaw,4,'31.25')),'batch rejects excess claim quantity');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellationBatch::normalize($batchRaw,3,'31.26')),'batch rejects unbalanced refund');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellationBatch::normalize('[{"item_id":8,"quantity":1,"refund_amount":"1"},{"item_id":8,"quantity":1,"refund_amount":"1"}]',2,'2')),'batch rejects repeated local item');
+$splitTermsClaim=['id'=>'mixed','package_id'=>'cancel','sku'=>'SKU','quantity'=>2,'refund_reference'=>'MIX-A','refund_amount'=>'41','line_parts'=>[['refund_reference'=>'MIX-A','quantity'=>1,'refund_amount'=>'20','line_terms'=>['price'=>'20','vat_rate'=>'20']],['refund_reference'=>'MIX-B','quantity'=>1,'refund_amount'=>'21','line_terms'=>['price'=>'21','vat_rate'=>'10']]]];
+$splitTermsLines=[['sku'=>'SKU','quantity'=>2,'price'=>'20','vat_rate'=>'20'],['sku'=>'SKU','quantity'=>1,'price'=>'21','vat_rate'=>'10']];
+$splitTermsPackages=[['id'=>'keep','status'=>'active','lines'=>[['sku'=>'SKU','quantity'=>1]]],['id'=>'cancel','status'=>'cancelled','lines'=>[['sku'=>'SKU','quantity'=>2]]]];
+$splitTermsNormalized=\KodPazar\Domain\ProviderCancellation::normalize([$splitTermsClaim],$splitTermsPackages,$splitTermsLines)[0];
+check(count($splitTermsNormalized['line_parts'])===2&&$splitTermsNormalized['line_parts'][1]['line_terms']['vat_rate']==='10.00','mixed financial claim parts normalized');
+check(\KodPazar\Domain\ProviderCancellation::normalize([$splitTermsNormalized],$splitTermsPackages,$splitTermsLines)[0]===$splitTermsNormalized,'explicit refund parts normalize idempotently');
+$badParts=$splitTermsClaim;$badParts['line_parts'][1]['refund_reference']='MIX-A';
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$badParts],$splitTermsPackages,$splitTermsLines)),'duplicate refund part denied');
+$badParts=$splitTermsClaim;$badParts['line_parts'][1]['line_terms']['vat_rate']='8';
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$badParts],$splitTermsPackages,$splitTermsLines)),'forged mixed financial group denied');
+
 
 
 $pendingAmounts=['reference'=>'PENDING-1','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0','other_cost'=>'0'];

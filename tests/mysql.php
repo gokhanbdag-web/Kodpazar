@@ -1051,6 +1051,43 @@ $oldJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_
 $oldStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
 check($cancelService->apply($documentActor,'fixture-module',$oldInbound,$oldJob,'old-claim','OLD-DIRECT-REF')===$oldReturn&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$oldStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$oldOrder])['n']===1,'historical unshipped direct refund linked without synthetic receipt or duplicate stock');
 
+// Exact provider refund parts for two already received local lines with different financial terms.
+$inv->adjust(1,$v,1,4,'fixture');
+$splitRecord=['external_id'=>'SPLIT-FINANCIAL-CARRIER','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>2,'price'=>'20','vat_rate'=>'20'],['sku'=>$remoteSku,'quantity'=>1,'price'=>'21','vat_rate'=>'10']],'details'=>$deliveredRecord['details'],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$stageInbound('import_orders',$splitRecord);
+$splitInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='SPLIT-FINANCIAL-CARRIER'")['id'];
+$splitOrder=$inbound->apply(1,'fixture-module',$splitInbound,1);
+$splitPlan=[];$splitEvidence=[];
+foreach([['price'=>'20','vat_rate'=>'20'],['price'=>'21','vat_rate'=>'10']] as $idx=>$terms){
+    $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price=?',[$splitOrder,$terms['price']])['id'];
+    $ref='SPLIT-PAYMENT-'.$idx;$carrier='SPLIT-CARRIER-'.$idx;$remoteRef='split-return-'.$idx;
+    $partId=$parts->create(1,'shipping-fixture',$shipAccount,$splitOrder,[$item=>1],'1','0');
+    $job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$partId]);
+    $db->transaction(function()use($db,$parts,$job,$splitOrder,$partId,$carrier){
+        $parts->apply($job,['order_id'=>$splitOrder,'record_id'=>$partId],['status'=>'delivered','external_id'=>$carrier]);
+        $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+    });
+    $stageRemote('import_returns',[['external_id'=>$remoteRef,'order_external_id'=>'SPLIT-FINANCIAL-CARRIER','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>$terms['price'],'refund_reference'=>$ref,'line_terms'=>$terms]]);
+    $remote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id=?",[$remoteRef])['id'];
+    $request=$applyRemote->apply(1,'fixture-module',$remote);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'approve',false);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'receive',true);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'complete',true,$ref,$terms['price']);
+    $splitPlan[]=['item_id'=>$item,'quantity'=>1,'refund_amount'=>$terms['price'],'refund_reference'=>$ref];
+    $splitEvidence[]=['refund_reference'=>$ref,'quantity'=>1,'refund_amount'=>$terms['price'],'line_terms'=>$terms,'carrier_reference'=>$carrier];
+}
+$splitRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]],'cancellations'=>[['id'=>'split-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>2,'refund_reference'=>'SPLIT-PAYMENT-0','refund_amount'=>'41','line_parts'=>$splitEvidence]]];
+$stageInbound('import_orders',$splitRecord);
+$splitJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='SPLIT-FINANCIAL-CARRIER'")['job_id'];
+$splitStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$badSplit=$splitPlan;$badSplit[0]['item_id']=$splitPlan[1]['item_id'];$badSplit[1]['item_id']=$splitPlan[0]['item_id'];
+try{$cancelService->apply($documentActor,'fixture-module',$splitInbound,$splitJob,'split-claim','SPLIT-PAYMENT-0',null,0,json_encode($badSplit));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'wrong financial line allocation denied');
+$splitResult=$cancelService->apply($documentActor,'fixture-module',$splitInbound,$splitJob,'split-claim','SPLIT-PAYMENT-0',null,0,json_encode($splitPlan));
+check($cancelService->apply($documentActor,'fixture-module',$splitInbound,$splitJob,'split-claim','SPLIT-PAYMENT-0',null,0,json_encode(array_reverse($splitPlan)))===$splitResult,'mixed delivered reconciliation replay stable');
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$splitStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$splitOrder])['n']===2&&(int)$db->one("SELECT COUNT(*) n FROM provider_cancellation_batch_items WHERE tenant_id=1 AND external_id='SPLIT-FINANCIAL-CARRIER'")['n']===2,'two physical returns linked without new stock or refund');
+
+
 
 
 } finally {

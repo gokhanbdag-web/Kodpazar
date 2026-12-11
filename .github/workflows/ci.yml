@@ -68,7 +68,15 @@ jobs:
           KODPAZAR_MAIL_FROM: 'test@example.invalid'
         run: |
           php -d "sendmail_path=php $PWD/tests/fixtures/capture-mail.php" tests/session10.php
-          if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
+          if ! command -v pdftotext >/dev/null || ! command -v pdfinfo >/dev/null; then
+            # Ubuntu packages only; unrelated runner vendor repositories can return 403.
+            test -s /etc/apt/sources.list.d/ubuntu.sources
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+            sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends poppler-utils
+          fi
+          command -v pdftotext
+          command -v pdfinfo
           pdftotext "$KODPAZAR_STORAGE/session10-report.pdf" "$KODPAZAR_STORAGE/session10-report.txt"
           grep -F 'Şişli' "$KODPAZAR_STORAGE/session10-report.txt"
           grep -F 'İşletme' "$KODPAZAR_STORAGE/session10-report.txt"
