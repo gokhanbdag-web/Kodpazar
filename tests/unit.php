@@ -293,6 +293,25 @@ check(count(\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$val
 $invalidSplit=$validSplit;$invalidSplit[2]['parent_id']='b';
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$invalidSplit,[['sku'=>'SKU','quantity'=>2]])),'cyclic cancellation ancestry rejected');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],array_merge($cancelPackages,[$cancelPackages[0]]),[['sku'=>'SKU','quantity'=>2]])),'duplicate package identity rejected');
+$paidTerms=[['sku'=>'SKU','quantity'=>1,'price'=>'20','vat_rate'=>'20'],['sku'=>'SKU','quantity'=>1,'price'=>'21','vat_rate'=>'10']];
+$termClaim=$cancelClaim+['line_terms'=>['price'=>'21','vat_rate'=>'10']];
+$normalizedClaim=\KodPazar\Domain\ProviderCancellation::normalize([$termClaim],$cancelPackages,$paidTerms)[0];
+check($normalizedClaim['line_terms']===['price'=>'21.00','vat_rate'=>'10.00'],'paid cancellation retains exact financial terms');
+$invalidTermClaim=$termClaim;$invalidTermClaim['line_terms']['vat_rate']='8';
+check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$invalidTermClaim],$cancelPackages,$paidTerms)),'paid cancellation rejects fabricated line terms');
+$paidLocal=[['id'=>11,'unit_price'=>'20','vat_rate'=>'20'],['id'=>12,'unit_price'=>'21','vat_rate'=>'10']];
+check(\KodPazar\Domain\ProviderReturnLine::choose($paidLocal,$normalizedClaim['line_terms'])===12,'paid return selects exact price and VAT group');
+check(rejects(fn()=>\KodPazar\Domain\ProviderReturnLine::choose($paidLocal,null,12)),'mixed price return cannot bypass provider terms with local ID');
+check(rejects(fn()=>\KodPazar\Domain\ProviderReturnLine::choose($paidLocal,$normalizedClaim['line_terms'],11)),'wrong local line rejected');
+$paidLocal[0]['unit_price']='21';$paidLocal[0]['vat_rate']='10';
+check(rejects(fn()=>\KodPazar\Domain\ProviderReturnLine::choose($paidLocal,$normalizedClaim['line_terms'])),'same terms on multiple local lines require explicit selection');
+check(\KodPazar\Domain\ProviderReturnLine::choose($paidLocal,$normalizedClaim['line_terms'],12)===12,'explicit matching local line accepted');
+$carrierPlan=\KodPazar\Domain\ProviderCustodyPackages::normalize('[{"reference":"B","quantity":1},{"reference":"A","quantity":2}]',3);
+check($carrierPlan===[['reference'=>'A','quantity'=>2],['reference'=>'B','quantity'=>1]],'multiple carrier allocations normalized deterministically');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCustodyPackages::normalize('[{"reference":"A","quantity":1},{"reference":"A","quantity":1}]',2)),'duplicate carrier package allocation denied');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCustodyPackages::normalize('[{"reference":"A","quantity":1}]',2)),'incomplete carrier allocation denied');
+check(rejects(fn()=>\KodPazar\Domain\ProviderCustodyPackages::normalize('[broken',2)),'invalid carrier allocation denied');
+
 $pendingAmounts=['reference'=>'PENDING-1','discount'=>'1.00','commission'=>'2.00','shipping_cost'=>'0','other_cost'=>'0'];
 $pendingSnapshot=\KodPazar\Domain\ProviderOrderSnapshot::normalize(['packages'=>$validSplit,'pending_revision'=>$pendingAmounts],[['sku'=>'SKU','quantity'=>2]]);
 check($pendingSnapshot['state']==='review'&&$pendingSnapshot['data']['pending_revision']['remaining']['SKU']===1,'pending revision requires explicit review with reduced allocation');

@@ -47,6 +47,8 @@ final class ChannelRecordData
             $out+=['order_external_id'=>self::text($row,'order_external_id',190),'sku'=>self::text($row,'sku',100),'quantity'=>(int)$quantity,'reason'=>$reason,'status'=>self::state($row,['requested','approved','rejected','received','refunded','cancelled']),'description'=>self::text($row,'description',1000,false)];
             if(isset($row['refund_amount']))$out['refund_amount']=Money::decimal(Money::minor($row['refund_amount']));
             $out['refund_reference']=self::text($row,'refund_reference',190,false);
+            $terms=ProviderReturnLine::terms($row);
+            if($terms!==null)$out['line_terms']=$terms;
         }elseif($kind==='settlement'){
             $out+=['order_external_id'=>self::text($row,'order_external_id',190),'expected_amount'=>Money::decimal(Money::minor($row['expected_amount']??'')),'due_date'=>Settlements::date(self::text($row,'due_date',10)),'status'=>self::state($row,['expected','partial','settled']),'receipts'=>[]];
             if(array_key_exists('breakdown',$row)){

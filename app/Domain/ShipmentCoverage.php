@@ -50,8 +50,8 @@ final class ShipmentCoverage
                 if((int)$hold['connection_id']===(int)$remote[0]['connection_id']&&$hold['external_id']===($data['order_external_id']??null)&&$row['sku']===($data['sku']??null)&&($data['status']??null)==='refunded'&&$hold['refund_reference']!==null&&$hold['refund_reference']===($data['refund_reference']??null)&&(int)$hold['held_quantity']===$quantity&&(int)($data['quantity']??0)===$quantity&&isset($data['refund_amount'])&&Money::minor($hold['refund_amount'])===Money::minor($data['refund_amount']))$matches[]=$hold;
             }
             if(count($matches)!==1)throw new HttpError(409,'Fiziksel iade kanıtı belirli paket ile eşleşmiyor.');
-            $hold=$matches[0];$kind=$hold['shipment_kind'];
-            if(!in_array($kind,['full','partial'],true)||!in_array($hold[$kind.'_status'],['delivered','returned'],true)||$hold[$kind.'_reference']!==$hold['carrier_reference']||(int)$hold[$kind.'_connection']!==(int)$hold['carrier_connection_id'])throw new HttpError(409,'İptal incelemesindeki kargo teslimi veya dönüşü doğrulanmadı.');
+            $hold=$matches[0];
+            (new ProviderCustodyPackages($this->db))->validate($hold,$order,$item,$quantity,true);
             if($hold['return_request_id']!==null&&(int)$hold['return_request_id']!==$request)throw new HttpError(409,'Paket kanıtı başka fiziksel iade talebine bağlı.');
             if($hold['return_request_id']===null){
                 if($this->db->one('SELECT claim_id FROM provider_custody_return_links WHERE return_request_id=? FOR UPDATE',[$request]))throw new HttpError(409,'İade talebi başka paket ile eşleşmiş.');

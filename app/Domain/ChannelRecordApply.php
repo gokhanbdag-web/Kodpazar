@@ -19,7 +19,7 @@ final class ChannelRecordApply
             if(in_array($row['kind'],['category','brand'],true)){
                 if($local<1)throw new HttpError(422,'Yerel kayıt seçin.');
                 (new Mappings($this->db,$this->registry))->save($tenant,$module,$connection,$row['kind'],$local,$row['external_id']);
-            }elseif($row['kind']==='return')$local=$this->linkReturn($tenant,$row,$data);
+            }elseif($row['kind']==='return')$local=$this->linkReturn($tenant,$row,$data,$local,$evidence,$snapshotHash,$actor);
             elseif($row['kind']==='settlement')$local=$this->settlement($tenant,$row,$data,$evidence,$snapshotHash,$actor);
             else throw new HttpError(422,'Bu kayıt için yerel aktarım desteklenmiyor.');
             $this->db->execute('UPDATE channel_records SET local_id=? WHERE tenant_id=? AND id=?',[$local,$tenant,$id]);
@@ -34,16 +34,41 @@ final class ChannelRecordApply
         return (int)$row['id'];
     }
 
-    private function linkReturn(int $tenant,array $row,array $data): int
+    private function ownerEvidence(int $tenant,array $row,string $evidence,string $snapshotHash,?array $actor): void
     {
-        if($row['local_id'])return (int)$row['local_id'];
-        if(($data['refund_reference']??'')!==''&&$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=?',[$tenant,$data['refund_reference']]))throw new HttpError(409,'Bu ödeme iadesi zaten yerel kayıtta mevcut.');
-        if(in_array($data['status'],['cancelled','rejected'],true))throw new HttpError(409,'İptal/reddedilmiş uzak iade için yeni yerel talep açılmaz.');
+        if(($actor['role']??'')!=='owner'||(int)($actor['tenant_id']??0)!==$tenant||trim($evidence)===''||strlen($evidence)>190||preg_match('/[\x00-\x1f\x7f]/',$evidence)||!hash_equals(hash('sha256',$row['payload']),$snapshotHash))throw new HttpError(409,'Güncel sağlayıcı kanıtı ve firma sahibi onayı gerekli.');
+        $identity=(new \KodPazar\Core\ModuleActorRevision($this->db))->lock($tenant,(int)$actor['id']);
+        if(!$identity['active']||$identity['role']!=='owner')throw new HttpError(403,'Firma sahibi etkin değil.');
+    }
+
+    private function linkReturn(int $tenant,array $row,array $data,int $local,string $evidence,string $snapshotHash,?array $actor): int
+    {
         $order=$this->order($tenant,(int)$row['connection_id'],$data['order_external_id']);
-        $lines=$this->db->all('SELECT i.id FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.order_id=? AND v.sku=?',[$tenant,$order,$data['sku']]);
-        if(count($lines)!==1)throw new HttpError(422,'Uzak iade SKU bilgisi tek sipariş kalemiyle eşleşmiyor.');
-        // Provider state alone never proves physical receipt or authorizes a local refund.
-        return (new ReturnRequests($this->db))->create($tenant,(int)$lines[0]['id'],$data['quantity'],$data['reason'],'Uzak iade: '.$row['external_id']);
+        $selector=new ProviderReturnLine($this->db);$terms=$data['line_terms']??null;
+        if($row['local_id']){
+            $request=$this->db->one('SELECT id,item_id,quantity FROM return_requests WHERE tenant_id=? AND order_id=? AND id=? FOR UPDATE',[$tenant,$order,$row['local_id']]);
+            if(!$request||(int)$request['quantity']!==$data['quantity']||($local!==0&&$local!==(int)$request['item_id']))throw new HttpError(409,'Uzak iade bağlantısı değiştirilemez.');
+            $selector->select($tenant,$order,$data['sku'],$terms,(int)$request['item_id']);
+            return (int)$request['id'];
+        }
+        if(in_array($data['status'],['cancelled','rejected'],true))throw new HttpError(409,'İptal/reddedilmiş uzak iade için yeni yerel talep açılmaz.');
+        $existing=($data['refund_reference']??'')!==''?$this->db->one('SELECT * FROM order_returns WHERE tenant_id=? AND reference=? FOR UPDATE',[$tenant,$data['refund_reference']]):null;
+        if($existing){
+            $this->ownerEvidence($tenant,$row,$evidence,$snapshotHash,$actor);
+            if((int)$existing['order_id']!==$order||($local!==0&&$local!==(int)$existing['item_id'])||(int)$existing['quantity']!==$data['quantity']||$data['status']!=='refunded'||!isset($data['refund_amount'])||Money::minor($existing['refund_amount'])!==Money::minor($data['refund_amount']))throw new HttpError(409,'Geçmiş iade tutarı, kalemi veya referansı eşleşmiyor.');
+            $selector->select($tenant,$order,$data['sku'],$terms,(int)$existing['item_id']);
+            $requests=$this->db->all("SELECT id FROM return_requests WHERE tenant_id=? AND order_id=? AND item_id=? AND resolution_id=? AND status='completed' AND quantity=? FOR UPDATE",[$tenant,$order,$existing['item_id'],$existing['id'],$existing['quantity']]);
+            if(count($requests)!==1||$this->db->one("SELECT id FROM channel_records WHERE tenant_id=? AND kind='return' AND local_id=? FOR UPDATE",[$tenant,$requests[0]['id']]))throw new HttpError(409,'Geçmiş iade için tekil bağlantısız tamamlanmış talep gerekli.');
+            \KodPazar\Core\Audit::record($this->db,$actor,'provider.return.legacy_link','record='.$row['id'].'; return='.$existing['id'].'; evidence='.hash('sha256',$evidence));
+            return (int)$requests[0]['id'];
+        }
+        $hold=$this->db->one("SELECT h.item_id,l.quantity,l.refund_amount FROM provider_custody_return_links l JOIN provider_cancellation_shipment_holds h ON h.tenant_id=l.tenant_id AND h.connection_id=l.connection_id AND h.external_id=l.external_id AND h.claim_id=l.claim_id WHERE l.tenant_id=? AND l.connection_id=? AND l.external_id=? AND l.refund_reference=? FOR UPDATE",[$tenant,$row['connection_id'],$data['order_external_id'],$data['refund_reference']]);
+        if($hold){
+            if(($local!==0&&$local!==(int)$hold['item_id'])||(int)$hold['quantity']!==$data['quantity']||!isset($data['refund_amount'])||Money::minor($hold['refund_amount'])!==Money::minor($data['refund_amount']))throw new HttpError(409,'Paket iade kanıtı eşleşmiyor.');
+            $local=(int)$hold['item_id'];
+        }elseif($local!==0)$this->ownerEvidence($tenant,$row,$evidence,$snapshotHash,$actor);
+        $item=$selector->select($tenant,$order,$data['sku'],$terms,$local);
+        return (new ReturnRequests($this->db))->create($tenant,$item,$data['quantity'],$data['reason'],'Uzak iade: '.$row['external_id']);
     }
 
     private function settlement(int $tenant,array $row,array $data,string $evidence,string $snapshotHash,?array $actor): int

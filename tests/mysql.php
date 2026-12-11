@@ -949,6 +949,67 @@ foreach([2,3] as $number){
 }
 check((int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===3,'three package claims reconcile without duplicate refund');
 
+// A single refund claim explicitly spans two physical carrier packages.
+$inv->adjust(1,$v,1,6,'fixture');
+$multiCarrier=['external_id'=>'MULTI-CARRIER-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>3,'price'=>'20','vat_rate'=>'0']],'details'=>$deliveredRecord['details'],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$stageInbound('import_orders',$multiCarrier);
+$multiRecord=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='MULTI-CARRIER-FIXTURE'")['id'];
+$multiOrder=$inbound->apply(1,'fixture-module',$multiRecord,1);
+$multiItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$multiOrder])['id'];
+$multiCarrierParts=[];
+foreach(['MULTI-A'=>'in_transit','MULTI-B'=>'delivered'] as $reference=>$status){
+    $partId=$parts->create(1,'shipping-fixture',$shipAccount,$multiOrder,[$multiItem=>1],'1','0');
+    $multiCarrierParts[$reference]=$partId;
+    $job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$partId]);
+    $db->transaction(function()use($db,$parts,$job,$multiOrder,$partId,$reference,$status){
+        $parts->apply($job,['order_id'=>$multiOrder,'record_id'=>$partId],['status'=>$status,'external_id'=>$reference]);
+        $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+    });
+}
+$multiCarrier['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]],'cancellations'=>[['id'=>'multi-carrier-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>2,'refund_reference'=>'MULTI-CARRIER-REFUND','refund_amount'=>'40']]];
+$stageInbound('import_orders',$multiCarrier);
+$multiSnapshot=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='MULTI-CARRIER-FIXTURE'")['job_id'];
+$distribution='[{"reference":"MULTI-B","quantity":1},{"reference":"MULTI-A","quantity":1}]';
+check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND',$distribution)===0,'single claim binds two carrier packages');
+check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND',$distribution)===0,'multi-package claim replay idempotent');
+check((int)$db->one("SELECT COUNT(*) n FROM provider_custody_packages WHERE tenant_id=1 AND external_id='MULTI-CARRIER-FIXTURE'")['n']===2,'two exact allocation records');
+$stageRemote('import_returns',[['external_id'=>'multi-carrier-return','order_external_id'=>'MULTI-CARRIER-FIXTURE','sku'=>$remoteSku,'quantity'=>2,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'40','refund_reference'=>'MULTI-CARRIER-REFUND']]);
+$multiRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='multi-carrier-return'")['id'];
+$multiRequest=$applyRemote->apply(1,'fixture-module',$multiRemote);
+$physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'approve',false);
+try{$physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'receive',true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'one delivered package cannot authorize receipt of the whole multi-package claim');
+$partId=$multiCarrierParts['MULTI-A'];
+$jobId=$parts->queue(1,'shipping-fixture',$partId,'partial_shipment_status');
+$job=$db->one('SELECT * FROM jobs WHERE id=?',[$jobId]);
+$db->transaction(function()use($db,$parts,$job,$multiOrder,$partId){
+    $parts->apply($job,['order_id'=>$multiOrder,'record_id'=>$partId],['status'=>'returned','external_id'=>'MULTI-A']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+});
+$physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'complete',true,'MULTI-CARRIER-REFUND','40');
+$multiRefund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$multiRequest])['resolution_id'];
+check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND')===$multiRefund,'all carrier allocations terminal before one exact physical refund is linked');
+
+// A historical completed return can be linked without reissuing its refund or stock.
+$legacyOrder=$orders->recordMany(1,'connection:'.$targets[0],'LEGACY-RETURN-FIXTURE',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20','vat_rate'=>'0'],['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'21','vat_rate'=>'10']],[],'paid');
+$legacyItem=(int)$db->one("SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price='21.00'",[$legacyOrder])['id'];
+$legacyRequest=$physicalReturns->create(1,$legacyItem,1,'withdrawal','Historical receipt');
+$physicalReturns->advance(1,$legacyRequest,(int)$documentActor['id'],'approve',false);
+$physicalReturns->advance(1,$legacyRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$legacyRequest,(int)$documentActor['id'],'complete',true,'LEGACY-RETURN-REF','21');
+$stageRemote('import_returns',[['external_id'=>'legacy-return-record','order_external_id'=>'LEGACY-RETURN-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'21','refund_reference'=>'LEGACY-RETURN-REF','line_terms'=>['price'=>'21','vat_rate'=>'10']]]);
+$legacyRecord=$db->one("SELECT id,payload FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='legacy-return-record'");
+$legacyStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+try{$applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'legacy linking requires explicit current owner evidence');
+$legacyHash=hash('sha256',$legacyRecord['payload']);
+try{$applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id'],0,'receipt-evidence',str_repeat('0',64),$documentActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'stale legacy evidence denied');
+check($applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id'],$legacyItem,'receipt-evidence',$legacyHash,$documentActor)===$legacyRequest,'legacy mixed-price return linked to existing request');
+check($applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id'])===$legacyRequest&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$legacyStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$legacyOrder])['n']===1,'legacy linkage replay does not duplicate refund or stock');
+
+
 } finally {
     if($db->pdo->inTransaction())$db->pdo->rollBack();
 }
