@@ -868,6 +868,12 @@ check(count($orderPolicyAudits)===2&&auditPair($orderPolicyChange['policy'],'aut
 check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inbound_order_policy'])===[],'inbound policy audit tenant isolated');
 $stageInbound('import_orders',['external_id'=>'auto-off','status'=>'pending','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']]]);
 check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-off'"),'disabled order policy stays in review');
+$manager->install($shippingArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($shippingArchive),sodium_crypto_sign_secretkey($pair))));
+$manager->change('shipping-fixture','activate');
+$registry->toggle(1,'shipping-fixture',true);
+$settings->toggle(1,'shipping-fixture',$shipAccount,true);
+$db->pdo->beginTransaction();
+try {
 $deliveredRecord=['external_id'=>'DELIVERED-CANCEL-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>2,'price'=>'20','vat_rate'=>'0']],'details'=>['customer_name'=>'Fixture','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District'],'provider_order'=>['packages'=>[['id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]]]];
 $stageInbound('import_orders',$deliveredRecord);
 $deliveredInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='DELIVERED-CANCEL-FIXTURE'")['id'];
@@ -897,6 +903,12 @@ $beforeLink=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 
 check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND')===$deliveredRefund,'completed delivered return reconciled with cancellation');
 check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND')===$deliveredRefund,'delivered reconciliation replay returns original refund');
 check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$beforeLink&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===1,'delivered reconciliation never duplicates stock or refund');
+} finally {
+    if($db->pdo->inTransaction())$db->pdo->rollBack();
+}
+$settings->toggle(1,'shipping-fixture',$shipAccount,false);
+$manager->change('shipping-fixture','deactivate');
+$manager->change('shipping-fixture','uninstall');
 
 $connectionHealth=new \KodPazar\Modules\ConnectionHealth($db,$registry);
 $healthConnection=(int)$targets[0];
