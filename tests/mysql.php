@@ -874,7 +874,8 @@ $registry->toggle(1,'shipping-fixture',true);
 $settings->toggle(1,'shipping-fixture',$shipAccount,true);
 $db->pdo->beginTransaction();
 try {
-$deliveredRecord=['external_id'=>'DELIVERED-CANCEL-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>3,'price'=>'20','vat_rate'=>'0']],'details'=>['customer_name'=>'Fixture','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District'],'provider_order'=>['packages'=>[['id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$inv->adjust(1,$v,1,4,'fixture');
+$deliveredRecord=['external_id'=>'DELIVERED-CANCEL-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>4,'price'=>'20','vat_rate'=>'0']],'details'=>['customer_name'=>'Fixture','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District'],'provider_order'=>['packages'=>[['id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>4]]]]]];
 $stageInbound('import_orders',$deliveredRecord);
 $deliveredInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='DELIVERED-CANCEL-FIXTURE'")['id'];
 $deliveredOrder=$inbound->apply(1,'fixture-module',$deliveredInbound,1);
@@ -891,7 +892,7 @@ $db->transaction(function()use($db,$parts,$otherJob,$deliveredOrder,$otherPart){
     $parts->apply($otherJob,['order_id'=>$deliveredOrder,'record_id'=>$otherPart],['status'=>'delivered','external_id'=>'OTHER-DELIVERED-CARRIER']);
     $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$otherJob['id']]);
 });
-$deliveredRecord['provider_order']=['packages'=>[['id'=>'whole','status'=>'superseded','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]],['id'=>'kept','parent_id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]],['id'=>'returned','parent_id'=>'whole','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]]],'cancellations'=>[['id'=>'delivered-claim','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND','refund_amount'=>'20']]];
+$deliveredRecord['provider_order']=['packages'=>[['id'=>'whole','status'=>'superseded','lines'=>[['sku'=>$remoteSku,'quantity'=>4]]],['id'=>'kept','parent_id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'returned','parent_id'=>'whole','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]],'cancellations'=>[['id'=>'delivered-claim','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND','refund_amount'=>'20'],['id'=>'delivered-claim-2','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND-2','refund_amount'=>'20'],['id'=>'delivered-claim-3','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND-3','refund_amount'=>'20']]];
 $stageInbound('import_orders',$deliveredRecord);
 $snapshotJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='DELIVERED-CANCEL-FIXTURE'")['job_id'];
 $cancelService=new \KodPazar\Domain\ProviderCancellation($db,$registry);
@@ -902,6 +903,11 @@ try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$sna
 check($denied,'wrong carrier package cannot create custody hold');
 check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND','DELIVERED-CANCEL-CARRIER')===0,'verified carrier custody hold recorded');
 check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND','DELIVERED-CANCEL-CARRIER')===0,'custody hold replay idempotent');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim-2','DELIVERED-CANCEL-REFUND-2','DELIVERED-CANCEL-CARRIER')===0,'second partial claim fits same carrier package');
+try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim-3','DELIVERED-CANCEL-REFUND-3','DELIVERED-CANCEL-CARRIER');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'cumulative custody claims cannot exceed carrier package capacity');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim-3','DELIVERED-CANCEL-REFUND-3','OTHER-DELIVERED-CARRIER')===0,'third claim independently binds another delivered package');
+
 check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$beforeCustody&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===0,'custody hold leaves stock and refund unchanged');
 try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
 check($denied,'in-transit hold cannot finalize');
@@ -928,6 +934,21 @@ $beforeLink=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 
 check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND')===$deliveredRefund,'completed delivered return reconciled with cancellation');
 check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND')===$deliveredRefund,'delivered reconciliation replay returns original refund');
 check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$beforeLink&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===1,'delivered reconciliation never duplicates stock or refund');
+foreach([2,3] as $number){
+    $refundRef='DELIVERED-CANCEL-REFUND-'.$number;$remoteReturn='delivered-return-'.$number;
+    $stageRemote('import_returns',[['external_id'=>$remoteReturn,'order_external_id'=>'DELIVERED-CANCEL-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>$refundRef]]);
+    $remoteId=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id=?",[$remoteReturn])['id'];
+    $request=$applyRemote->apply(1,'fixture-module',$remoteId);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'approve',false);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'receive',true);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'complete',true,$refundRef,'20');
+    $refund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$request])['resolution_id'];
+    check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim-'.$number,$refundRef)===$refund,'distinct physical return reconciles exact carrier claim');
+    $link=$db->one('SELECT h.shipment_id,l.return_request_id FROM provider_custody_return_links l JOIN provider_cancellation_shipment_holds h ON h.tenant_id=l.tenant_id AND h.connection_id=l.connection_id AND h.external_id=l.external_id AND h.claim_id=l.claim_id WHERE l.tenant_id=1 AND l.refund_reference=?',[$refundRef]);
+    check((int)$link['return_request_id']===$request&&(int)$link['shipment_id']===($number===2?$deliveredPart:$otherPart),'distinct physical return linked to expected package');
+}
+check((int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===3,'three package claims reconcile without duplicate refund');
+
 } finally {
     if($db->pdo->inTransaction())$db->pdo->rollBack();
 }
@@ -1443,6 +1464,9 @@ try{
         check(\KodPazar\Core\Config::read()['key']===$config['key'],'backup preserves application encryption key');
         check($restored->one('SELECT COUNT(*) n FROM products')===$db->one('SELECT COUNT(*) n FROM products'),'restored product count matches');
         check($restored->one('SELECT COUNT(*) n FROM order_items')===$db->one('SELECT COUNT(*) n FROM order_items'),'restored order rows match');
+        (new \KodPazar\Core\ProviderObservationGuards($restored))->verifyBackup();
+        check($restored->all('SELECT tenant_id,connection_id,external_id,job_id,payload_hash FROM provider_order_observations ORDER BY tenant_id,connection_id,external_id,job_id')===$db->all('SELECT tenant_id,connection_id,external_id,job_id,payload_hash FROM provider_order_observations ORDER BY tenant_id,connection_id,external_id,job_id'),'restored observations preserve identities and hashes with database guards');
+
         check($restored->one('SELECT content FROM fulfillment_files LIMIT 1')===$db->one('SELECT content FROM fulfillment_files LIMIT 1'),'binary document archive preserved');
         check(is_file($restoreStorage.'/module-public.key'),'module public verification key restored');
         check(\KodPazar\Core\Maintenance::enabled(),'restored instance stays in maintenance');
