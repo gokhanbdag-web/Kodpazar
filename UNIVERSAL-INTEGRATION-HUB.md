@@ -1,5 +1,5 @@
 # KodPazar — evrensel entegrasyon merkezi (Universal Integration Hub)
-Durum: kullanıcı tarafından yönü onaylanmış mimari şartname; uygulama ve sözleşme kabulü henüz yapılmadı. Tarih: 2026-12-12.
+Durum: kullanıcı tarafından onaylanmış mimari şartname ve sabit 8 oturumluk plan; 01/08 başlangıç tasarımı hazır, Core kabulü açık; uygulama ve sözleşme kabulü henüz yapılmadı. Tarih: 2026-12-12.
 KodPazar kendi kullanıcılarına hizmet veren bağımsız ürün olarak kalır; aynı zamanda mevcut ve gelecekteki bağımsız sektörel yazılımlarımızın ortak entegrasyon motoru olur. İlk hedef Kuyumcular Çarşısı Windows ERP/POS. Genel pazaryeri, restoran/yemek siparişi, perakende ve diğer projeler gelecekte aynı sözleşmeyle bağlanabilir. Örnek proje isimleri sağlayıcının aktifliği/API izni veya yeni modül onayı değildir.
 
 ## Değişmez ilkeler
@@ -68,8 +68,8 @@ PR #8 head 399859d1c128b95d9d604b99898d3b69ba8e03b4: 18 Push + 18 PR success (48
 - UH12/UH14: firma/rol/paket, audit redaction, imzalı webhook, dosya ve KVKK altyapısı; otomatik gömülü onboarding, sektör policy, uygulama güven sınırı ve bağımsız güvenlik kabulü yeni.
 - UH15–16: PackageManager imzalı modül ve rollback; audit/export/review. Sürüm negotiation, deprovision, provider revocation, app scoped retention ve iki sistem restore testleri yeni.
 
-## Önerilen sabit 8 Hub Core oturumu
-Bu plan yeni şartname önerisidir; uygulama PR'ı açılmadan önce kullanıcı kabulü ve mevcut Core kapanışı. PR #8'e dokunma, main merge yok. Her oturum aynı head 18 Push+18 PR işini doğrular, FEATURES/TEST-RESULTS ve Hub planı günceller; tamamlanmayan aynı oturumda kalır.
+## Kesinleşen sabit 8 Hub Core oturumu
+Kullanıcı 2026-12-12 tarihinde bu 8 oturumluk planı kesinleştirdi. Üretim uygulama PR'ı açılmadan önce mevcut Core kapanışı ve güvenli kod tabanı doğrulaması zorunludur. PR #8'e dokunma, main merge yok. Her oturum aynı head 18 Push+18 PR işini doğrular, FEATURES/TEST-RESULTS ve Hub planı günceller; tamamlanmayan aynı oturumda kalır.
 | Oturum | Kapsam | Kabul kapısı |
 |---|---|---|
 | 01/08 | Registry, tenant binding, sektör profili ve policy veri modeli (UH01–02, UX01/03) | Idempotent provisioning; çapraz app/tenant ve üç mod sınırları; migration rollback |
@@ -81,3 +81,47 @@ Bu plan yeni şartname önerisidir; uygulama PR'ı açılmadan önce kullanıcı
 | 07/08 | Version compatibility, deprovision, restore, export/retention ve audit (UH15/16) | Revocation, signed migration rollback, independent app restore ve yasal saklama |
 | 08/08 | Nihai UH01–UH16 / UX01–UX08 acceptance | 36/36; iki sentetik app cross-system contract, security/load/visual; gerçek provider ve Windows pilot ayrı açıkça raporlanır |
 Kuyumcu 60 oturum değişmez. 06/12 sözleşme; 21–22 stok; 27–38 Windows; 51 gerçek Hub ve sağlayıcı; 56/59 güvenlik/pilot. Hub test fixture gerçek sağlayıcı veya üretim bağlantısı değildir. Yeni sağlayıcı koduna başlamadan önce Hub Core kabulü; mevcut aktif Core çalışması korunur.
+
+## 2026-12-12 — başlangıç kapısı ve kesin CI kanıtı
+- PR #9 önceki head 92235a87b0106d8b379f08f1f74d896586449ebf: Push 48897518224 18/18, PR 48897525042 18/18; her kombinasyon PHP 8.0–8.5 × personal/saas/saas-free başarı. https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48897518224 ve https://github.com/gokhanbdag-web/Kodpazar/actions/runs/48897525042 .
+- PR #8 exact head 399859d1c128b95d9d604b99898d3b69ba8e03b4: Push 48876341395 18/18 ve PR 48876351255 18/18. PR açık ve taslak, değişiklik yapılmadı; main base 963e5b689e3d328d207f9b6665f3665754c4179c. CI başarılı olsa da FEATURES.md, TEST-RESULTS.md ve GLOBAL-CATALOG.md son kayıtlarında merkezi katalog 3.79 kilidi varsayılan kapalı; legacy nitelik/değer uzlaştırma, gerçek sağlayıcı yayın sözleşmesi/mapping, tam güvenlik ve UI kabulü açık. Bu head için tam Core kabulü iddia edilmez. KodPazar VERSION 1.0.2 dosya değeri; dağıtım sürümü doğrulanmadı. DEVELOPMENT-PLAN.md bu ref'te bulunamadı; çalışma planı ve mevcut kabul için FEATURES.md/TEST-RESULTS.md/GLOBAL-CATALOG.md ve PR kanıtı kullanıldı.
+- Kuyumcu PR #1 exact head cdebd688ae3ec5550b1652a98427092e87cd6f1a: Push 48897645117 1/1, PR 48897650934 1/1, doküman kontrolleri; https://github.com/gokhanbdag-web/Kuyumcu/actions/runs/48897645117 ve https://github.com/gokhanbdag-web/Kuyumcu/actions/runs/48897650934 . 60 oturum ve 02 dış sektör doğrulaması korunur.
+- Bu yeni commit'in CI'si ayrıca exact SHA üzerinden doğrulanır. Dokümantasyon CI sonucu Hub runtime kanıtı değildir.
+- 01/08 PREPARED / BLOCKED FOR IMPLEMENTATION. Kapanış koşulu: PR #8 yetkili ayrı çalışma kapsamında açık Core gereksinimlerini kapatmalı, merkezi katalog cutover ve kayıpsız migrasyon/policy/uyumlu yayın sözleşmesi, test ve görsel kabul kanıtlarını kaydetmeli; son head 36/36; kullanıcı açıkça sonraki uygulama dalına izin vermeli. Bu hazırlık PR'ı main tabanlı ve sadece belge; eski main'den Hub üretim kodu yazma. Onaylı nihai Core SHA'yı uygulama dalına temel al, dokümantasyonu aktar ve diff/base doğrula; main merge veya PR #8 değişikliği bu görevde yok. Gerçek sağlayıcı izinleri ve canlı testleri ayrı kabul kapısı; Core fixture gerçek canlı işlem değildir.
+
+## 01/08 — teknik başlangıç paketi (tasarım, kod yok)
+Amaç: UH01–UH02, UX01/UX03 veri/policy temeli; diğer UH/UX maddeleri sonraki oturumlarda korunur. 01'de gerçek provider adaptörü, credential vault, üretim auth token veya UI geliştirilmez. Varsayılan davranış deny. Mevcut tenant, account_identities, plan/abonelik, modül ve connections kimlikleri korunur. Aşağıdaki model önerilen mantıksal şemadır, gerçek migration numarası ve tablo adları nihai Core SHA'dan sonra belirlenir.
+
+| Nesne | Alan ve kısıt önerisi |
+|---|---|
+| hub_applications | internal id, immutable app key, name, status, contract version, allowed callback origin references, revision; app key unique; disabled by default |
+| hub_sector_profiles | stable namespace, schema version, active, policy revision; platform-controlled catalog; sektör adı hardcoded ekran listesi değil |
+| hub_application_sectors | app id + sector id composite unique; explicit grant and revoke, deny if absent |
+| hub_tenant_bindings | app id + canonical external tenant id unique, internal tenant id, status, revision, audit id; immutable ownership; FK tenant and app; no email/domain-based auto matching |
+| hub_binding_sectors | binding + approved sector + revision; app-sector grant prerequisite; multi-sector explicit approval; no client self-escalation |
+| hub_provisioning_requests | app id + idempotency key unique, canonical payload digest, operation result reference, state/expiry; conflicting key/payload reject; no raw secrets |
+| hub_connection_bindings | binding + internal connection id + authority pool reference, tenant-consistent composite FK; provider account reuse only explicit shared authority; future UH07–08 extends without weakening isolation |
+| hub_policy_revision / audit | versioned grant and revoke, actor/service reference, timestamp, correlation id; no PII/secret payload; cache invalidation; actual delegations/vault session 02 |
+
+Effective capability = active application ∩ allowed sector ∩ approved binding/tenant sector ∩ role/delegation ∩ enabled module/connection ∩ provider eligibility ∩ mode/package limits. Every missing or stale input fails closed; explicit deny overrides grant. Server chooses application/tenant from verified service identity; HTTP body cannot set authority. No tenant auto-link by same email/name. New service registration limited to authorized platform operator; provisioning only verified owner/authorized business with active own-project account. First integration use preferred to eager provisioning every marketplace member. In 01 use fixture/internal verified-principal interface only; no public route capable of issuing grants until 02 auth acceptance. Existing manual KodPazar panel independent; no extra installation mode.
+
+### 01/08 operation contract (proposed; no existing endpoint claim)
+Application registration/update/disable, sector grants/revoke, binding lookup/provision/suspend, approved sector selection, policy evaluation. Mutations transactional with audit, immutable external key, canonical idempotency digest; duplicate same key returns prior authorized result, different payload conflict, expired key cannot recreate conflicting binding. Separate admin and service operations. Mode policy: personal single firm and explicitly authorized association only; paid SaaS no pre-payment tenant creation; free SaaS authorized automatic provisioning with existing approval/limits preserved. Free linked user does not need separate interactive KodPazar account. No implicit paid-plan bypass. Multi-application same legal business is not automatic data sharing.
+
+### 01/08 acceptance scenarios
+| ID | Required evidence |
+|---|---|
+| S01 | Additive migration on clean and populated DB in three modes; preserve existing tenant/connection/catalog/stock; rollback or safe recovery tested |
+| S02 | App registration unique/disabled default; only authorized platform actor; immutable identifiers and revision |
+| S03 | Concurrent two initial binding requests produce one association; changed digest/replay conflict; unrelated tenant inaccessible |
+| S04 | Personal one-firm boundary, paid SaaS payment-first, free SaaS authorized provisioning; no orphan or unauthorized interactive account |
+| S05 | Buyer/personnel cannot self-provision company; owner/authorized role only; suspended source or revoked app/binding denies |
+| S06 | Jewelry and food synthetic profiles: wrong sector capability denied, shared authorized capability permitted; multi-sector explicit grant |
+| S07 | Cross-app and cross-tenant substituted IDs, stale revision and inactive module/connection denied; policy evaluated server-side |
+| S08 | Existing standalone panel/API and central catalog policies unchanged; no global stock authority change in 01 |
+| S09 | Audit actor, timestamp, correlation and status without secrets; policy cache invalidation on revoke |
+| S10 | PHP 8.0–8.5 × personal/saas/saas-free × Push/PR 36/36 at exact final 01 head; FEATURES/TEST-RESULTS updated; 02 only after all 01 criteria pass |
+
+## Fixed dependency and handoff
+All UH01–UH16 and UX01–UX08 remain mandatory; 8 sessions fixed, no session 09; unfinished stays in same number. Dependencies: 01 data/policy -> 02 identity/vault -> 03 schema/SDK -> 04 management API/panels -> 05 authority -> 06 durable events/outage -> 07 lifecycle/restore -> 08 acceptance. Security and compatibility evaluated in every session, not postponed. UI policy enforced by 04, no new public endpoints before security. Final synthetic two-app contract acceptance is separate from real provider access and Kuyumcu Windows pilot. No new provider or sector commercial launch without separate permission.
+Next action: close the documented PR #8 Core acceptance blockers in its separate authorized workflow; verify exact accepted Core SHA and full 36 matrix; do not modify PR #8 in this task. Then authorize separate Hub implementation branch anchored to accepted Core, import approved specification, confirm no regression, start 01/08 only. If Core still open report blocker and retain 01 preparation; no production code/merge.
