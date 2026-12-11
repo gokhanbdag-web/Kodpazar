@@ -80,7 +80,7 @@ final class IntegrationController extends TenantContext
             $action=(string)$_POST['action'];
             if($action==='channel-pull')$channels->queue($this->tenant,$id,(int)$_POST['connection_id'],(string)$_POST['operation'],(string)($_POST['cursor']??''),$this->user);
             elseif($action==='channel-answer')$channels->answer($this->tenant,$id,(int)$_POST['record_id'],(string)$_POST['answer'],$this->user);
-            else (new \KodPazar\Domain\ChannelRecordApply($this->db,$this->registry))->apply($this->tenant,$id,(int)$_POST['record_id'],(int)($_POST['local_id']??0));
+            else (new \KodPazar\Domain\ChannelRecordApply($this->db,$this->registry))->apply($this->tenant,$id,(int)$_POST['record_id'],(int)($_POST['local_id']??0),(string)($_POST['evidence']??''),(string)($_POST['snapshot_hash']??''),$this->user);
             Audit::record($this->db,$this->user,$action,$id);View::redirect('integration:'.$id);
         }
         if($post&&($_POST['action']??'')==='label-archive'){

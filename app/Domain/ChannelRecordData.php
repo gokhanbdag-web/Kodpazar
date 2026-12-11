@@ -49,6 +49,15 @@ final class ChannelRecordData
             $out['refund_reference']=self::text($row,'refund_reference',190,false);
         }elseif($kind==='settlement'){
             $out+=['order_external_id'=>self::text($row,'order_external_id',190),'expected_amount'=>Money::decimal(Money::minor($row['expected_amount']??'')),'due_date'=>Settlements::date(self::text($row,'due_date',10)),'status'=>self::state($row,['expected','partial','settled']),'receipts'=>[]];
+            if(array_key_exists('breakdown',$row)){
+                $fields=['gross','refund','commission','shipping','other','withholding'];
+                if(!is_array($row['breakdown'])||array_diff($fields,array_keys($row['breakdown']))||array_diff(array_keys($row['breakdown']),$fields))throw new \InvalidArgumentException('Invalid financial breakdown.');
+                $parts=[];
+                foreach($fields as $field)$parts[$field]=Money::minor($row['breakdown'][$field]);
+                $deductions=array_sum(array_diff_key($parts,['gross'=>true]));
+                if($deductions>$parts['gross']||$parts['gross']-$deductions!==Money::minor($out['expected_amount']))throw new \InvalidArgumentException('Financial breakdown does not balance.');
+                $out['breakdown']=array_map([Money::class,'decimal'],$parts);
+            }
             $receipts=$row['receipts']??[];
             if(!is_array($receipts)||count($receipts)>100)throw new \InvalidArgumentException('Geçersiz tahsilat listesi.');
             $seen=[];

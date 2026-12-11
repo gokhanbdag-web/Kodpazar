@@ -285,3 +285,6 @@ $cancelClaim=['id'=>'claim-a','package_id'=>'b','sku'=>'SKU','quantity'=>1,'refu
 check(count(\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim],$cancelPackages,[['sku'=>'SKU','quantity'=>2]]))===1,'partial paid cancellation allocation');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([$cancelClaim,$cancelClaim],$cancelPackages,[['sku'=>'SKU','quantity'=>2]]))),'duplicate cancellation rejected');
 check(rejects(fn()=>\KodPazar\Domain\ProviderCancellation::normalize([array_replace($cancelClaim,['quantity'=>2])],$cancelPackages,[['sku'=>'SKU','quantity'=>2]]))),'excess cancellation rejected');
+
+$refundCheck=\KodPazar\Domain\ProviderSettlementReconciliation::compare(['expected_amount'=>'70.00','status'=>'settled','receipts'=>[['amount'=>'70.00']]],['total'=>'100.00','commission'=>'10.00','refund_amount'=>'20.00']);
+check($refundCheck['state']==='matched'&&$refundCheck['local_net']==='70.00','completed refunds reduce net settlement');

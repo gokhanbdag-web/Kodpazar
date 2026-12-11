@@ -62,7 +62,12 @@ final class ProviderCancellation
             $data=json_decode($snapshot['payload'],true,32,JSON_THROW_ON_ERROR);$canonical=$data['canonical_order']??null;
             if(!is_array($canonical)||!empty($data['metadata_missing'])||$canonical['status']!=='paid')throw new HttpError(409,'Ödenmiş ve doğrulanmış sipariş gerekli.');
             $claims=self::normalize($data['cancellations']??[],$data['packages'],$canonical['lines']);
-            $claim=array_column($claims,null,'id')[$claimId]??null;
+            $claimIndex=array_column($claims,null,'id');
+            foreach($this->db->all('SELECT claim_id,claim_hash FROM provider_cancellation_resolutions WHERE tenant_id=? AND connection_id=? AND external_id=? FOR UPDATE',[$tenant,$connection,$inbound['external_id']]) as $resolved){
+                $current=$claimIndex[$resolved['claim_id']]??null;
+                if(!$current||!hash_equals($resolved['claim_hash'],hash('sha256',json_encode($current,JSON_THROW_ON_ERROR))))throw new HttpError(409,'Önceki iptal kanıtı değişmiş; yeni stok veya ödeme işlemi engellendi.');
+            }
+            $claim=$claimIndex[$claimId]??null;
             if(!$claim||!hash_equals($claim['refund_reference'],$proof))throw new HttpError(422,'İade ödeme referansı eşleşmiyor.');
             $fingerprint=hash('sha256',json_encode($claim,JSON_THROW_ON_ERROR));
             $prior=$this->db->one('SELECT claim_hash,return_id FROM provider_cancellation_resolutions WHERE tenant_id=? AND connection_id=? AND external_id=? AND claim_id=? FOR UPDATE',[$tenant,$connection,$inbound['external_id'],$claimId]);
