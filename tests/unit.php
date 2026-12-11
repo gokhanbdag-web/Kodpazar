@@ -262,3 +262,11 @@ check(\KodPazar\Domain\ProviderSettlementReconciliation::compare(array_replace($
 
 \KodPazar\Domain\ProviderProductFields::validate(['origin'=>['label'=>'Origin','type'=>'multiselect','options'=>['tr'=>'TR']]]);
 check(rejects(fn()=>\KodPazar\Domain\ProviderProductFields::validate(['file'=>['label'=>'File','type'=>'file','mimes'=>['application/pdf']]])),'persistent product file fields denied');
+
+$providerLines=[['sku'=>'SKU-A','quantity'=>2]];
+$providerPackages=['payment_method'=>'card','sales_channel'=>'marketplace','discounts'=>['seller'=>'1.00'],'packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'child-a','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>'SKU-A','quantity'=>1]]],['id'=>'child-b','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>'SKU-A','quantity'=>1]]]]];
+check(\KodPazar\Domain\ProviderOrderSnapshot::normalize($providerPackages,$providerLines)['state']==='observed','split package totals match');
+$providerPackages['packages'][2]['status']='cancelled';
+check(\KodPazar\Domain\ProviderOrderSnapshot::normalize($providerPackages,$providerLines)['state']==='review','partial cancellation requires review');
+$providerPackages['packages'][0]['parent_id']='child-a';
+check(rejects(fn()=>\KodPazar\Domain\ProviderOrderSnapshot::normalize($providerPackages,$providerLines)),'cyclic package lineage denied');
