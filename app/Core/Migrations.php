@@ -38,6 +38,7 @@ final class Migrations
         $definitions['3.66.0-core']=KP_ROOT.'/db/migrations/3.66.0-core.sql';
         $definitions['3.67.0-core']=KP_ROOT.'/db/migrations/3.67.0-core.sql';
         $definitions['3.68.0-core']=KP_ROOT.'/db/migrations/3.68.0-core.sql';
+        $definitions['3.69.0-core']=KP_ROOT.'/db/migrations/3.69.0-core.sql';
         return $definitions;
     }
 
@@ -61,6 +62,7 @@ final class Migrations
             foreach ($this->pending() as $version => $file) {
                 if($version==='3.42.0-core') (new AccountIdentityMigration($this->db))->apply();
                 if($version==='3.54.0-core') (new PerformanceIndexes($this->db))->apply();
+                if($version==='3.69.0-core') (new ProviderObservationGuards($this->db))->install();
                 if($version==='3.59.0-saas') (new \KodPazar\Domain\PublicSitePreviewSeed($this->db))->apply();
                 if($version==='3.60.0-saas') (new \KodPazar\Domain\PublicSiteMediaRefresh($this->db))->apply();
                 if($version==='3.61.0-saas') (new \KodPazar\Domain\PublicSiteBrandSeed($this->db))->apply();
