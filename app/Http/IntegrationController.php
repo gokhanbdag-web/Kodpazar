@@ -22,6 +22,11 @@ final class IntegrationController extends TenantContext
             (new \KodPazar\Domain\ProviderPendingRevision($this->db,$this->registry))->apply($this->user,$id,ApiInput::integer($_POST['record_id']??null,'record_id'),ApiInput::integer($_POST['snapshot_job']??null,'snapshot_job'),$_POST['reference']);
             View::redirect('integration:'.$id);
         }
+        if($post&&($_POST['action']??'')==='provider-cancellation-custody'){
+            if(($_POST['confirmed']??'')!=='1'||!is_string($_POST['claim_id']??null)||!is_string($_POST['reference']??null)||!is_string($_POST['shipment_reference']??null)||trim($_POST['shipment_reference'])==='')throw new HttpError(422,'Taşıyıcı paketi ve iptal kanıtını doğrulayın.');
+            (new \KodPazar\Domain\ProviderCancellation($this->db,$this->registry))->apply($this->user,$id,ApiInput::integer($_POST['record_id']??null,'record_id'),ApiInput::integer($_POST['snapshot_job']??null,'snapshot_job'),$_POST['claim_id'],$_POST['reference'],$_POST['shipment_reference']);
+            View::redirect('integration:'.$id);
+        }
         if($post&&($_POST['action']??'')==='provider-cancellation-confirm'){
             if(($_POST['confirmed']??'')!=='1'||!is_string($_POST['claim_id']??null)||!is_string($_POST['reference']??null))throw new HttpError(422,'Ödeme iadesini ve depodaki ürünü doğrulayın.');
             (new \KodPazar\Domain\ProviderCancellation($this->db,$this->registry))->apply($this->user,$id,ApiInput::integer($_POST['record_id']??null,'record_id'),ApiInput::integer($_POST['snapshot_job']??null,'snapshot_job'),$_POST['claim_id'],$_POST['reference']);
