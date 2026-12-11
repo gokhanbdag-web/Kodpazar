@@ -42,3 +42,42 @@ Windows ERP -> Kuyumcu merkezi API -> KodPazar servis API -> sağlayıcı. KodPa
 2. Core kabulünden sonra UH01–UH16 ayrıntılı gap audit ve OpenAPI/SDK/DB tasarımı, kullanıcı onaylı ayrı geliştirme PR; tam 36/36 CI.
 3. Kuyumcu 06/60 mimari, 12 API, 21–22 tahsis/otorite, 27–38 Windows UI, 51 KodPazar gerçek bağlantı, 56/59 güvenlik ve gerçek sağlayıcı testleri; 60 sabit. KodPazar sağlayıcı modu hazır değilse 51 açık kalır; sahte başarı yok.
 4. Sonraki projeler aynı gateway sözleşmesini kullanır; örnek sektörlerin gerçek API/izin/iş modelleri ilgili proje onayıyla. Yeni ürün geliştirme taahhüdü yok.
+
+## 12 Aralık — sektör ekosistemi ve gömülü entegrasyon kesin kuralları
+Kullanıcı teyidi: her geliştirilecek sektörel ticari ekosistemde kendi profesyonel masaüstü yazılımı ve kendi bağımsız pazaryeri hedeflenir. Masaüstü kendi pazaryerine doğrudan, otomatik, kendi üyeliği ve API'si ile bağlanır. KodPazar bu birinci taraf trafiğin zorunlu aracısı değildir; harici sağlayıcılar için yetkilendirilmiş entegrasyon vekilidir. Ortak ticari hedef ücretsiz ERP/POS, listeleme, güncelleme ve harici entegrasyon; kendi pazaryeri online satış komisyonu, fiziki ve dış satışlardan bizim komisyonumuz sıfır. Üçüncü taraf bedel ve sözleşmeleri ayrı; her yeni sektörün hukuki ve ticari kabulü ayrıca yapılır. KodPazar'ın bağımsız ücretli/ücretsiz/kişisel kurulum kuralları değişmez.
+
+### UH01–UH16 alt kabul genişletmesi
+| ID | Zorunlu kural | Test ve kanıt | Ana UH |
+|---|---|---|---|
+| UX01 | Uygulama bir kez sunucu seviyesinde kaydedilir; yetkili işletme için idempotent app/tenant binding ilk kullanımda otomatik. Bireysel alıcı veya personel başına gereksiz hesap açılmaz. | İki eşzamanlı ilk kullanımda tek binding; başka tenant ve sahte uygulama reddi; üyelik iptali yetkiyi keser. | UH01–03,UH12 |
+| UX02 | Bağlı kullanıcıdan KodPazar üyeliği, panel girişi, API anahtarı, abonelik veya ikinci yazılım istenmez. Sağlayıcı anahtarı/secret veya OAuth izni yalnız kendi sektör yazılımındaki yetkili ekrandan. | İlk bağlantı, yeniden yetkilendirme, rotasyon ve iptal e2e; sadece backend servis kimliği; masaüstüne hub master secret konmaz. | UH02–06,UH12 |
+| UX03 | Uygulama sektör profili, firma faaliyet/izinleri, kullanıcı rolü, etkin modül, bağlantı, sağlayıcı ürün/ülke yeteneği ve kurulum/paket kuralları kesişiminden effective capabilities hesaplanır. Varsayılan reddet; profil kullanıcı girdisiyle yükseltilmez. | Kuyumcu yemek modülü alamaz; restoran kuyumcu özel alanlarına erişemez; çok sektörlü işletme sadece onaylı bağlamda, ayrı izinle. Bağımsız KodPazar kullanıcısına da aynı politika. | UH01,UH03–04,UH11,UH14 |
+| UX04 | Menü, dashboard, modül kataloğu, form, ürün/sipariş görünümü, rapor, arama, ayar, bildirim ve API aynı policy'nin çıktısını kullanır. UI gizleme tek başına kabul değil. | Yetkisiz capability doğrudan URL/API/iş kuyruğu/webhook/rapor ve cached metadata üzerinden reddedilir; yetki iptalinde cache ve bekleyen yetkisiz iş etkisiz. | UH04,UH06,UH12,UH14 |
+| UX05 | Sürümlü declarative metadata: alan türü, zorunluluk, validation, secret write-only, operation schema ve UI capability; güvenilmeyen HTML/JS/XAML veya çalıştırılabilir kod gönderilmez. | Uyumlu standart yeni modül EXE değişmeden keşfedilir; yeni renderer/iş modeli gerekiyorsa minimum istemci sürümü veya imzalı EXE güncellemesi; bilinmeyen alan/işlem fail-closed. | UH04,UH06,UH10,UH15 |
+| UX06 | KodPazar yalnız harici kanal/servis işleri için; kendi sektör pazaryeri/ERP/POS bağımsız kimlik, sipariş, ödeme ve stok otoritesi. | Hub bağlantısı kesilince ilk taraf sipariş/POS ayrılmış stokla sürer; dış tahsis teyitsiz serbest bırakılmaz; iki sistemde bağımsız stok düşümü yok. | UH07–09,UH13 |
+| UX07 | Yetkili merkezi KodPazar yöneticisi sektör/modül politikası ve sağlık yönetir, fakat başka uygulamanın özel ERP verisi veya açık sırlarını görmez. Merkezi çok uygulamalı kullanıcı ekranı sadece açık delegation. | Admin ve personel, app/tenant/connection kapsamı negatif test; alan bazlı filtre, log/export/redaction. | UH03,UH05,UH14,UH16 |
+| UX08 | Modül ekleme tek adaptör üzerinden, provider type/capability/profile sürümlü kayıtla; sektör ve sağlayıcı adları hardcoded UI listeleri değil. | İzinli iki sentetik sektör (jewelry/food) ve ortak kargo/e-belge fixture; mevcut marketplace/invoice/shipping uyumu ve üç modda 36 CI. Gerçek Yemeksepeti vb. ancak yetkili erişimle. | UH04,UH10–11,UH15 |
+
+## Core fark denetimi — 12 Aralık
+PR #8 head 399859d1c128b95d9d604b99898d3b69ba8e03b4: 18 Push + 18 PR success (48876341395/48876351255). PR #9 önceki head 898c6bbb426f6f0d77009c2793bf93b7b90b93c3: 18 Push + 18 PR success (48889276270/48889284421); bu yalnız mevcut Core regresyonu. Kaynak örnekleri PR #8 kesin SHA'dan okundu. UH01/UH10 yeni altyapı; diğer 14'ünün mevcut temeli var ancak 16 gereksinimin hiçbiri Hub kabulü olarak tamamen doğrulanmadı.
+- UH01–03: ApiTokens.php firma tokeni ve read/write kapsamı, app/issuer/audience/expiry yok; yeni registry/binding/delegation. Mode.php ve SaaS kuralı korunur.
+- UH04–06: Manifest.php capability/fields/actions ve Registry/IntegrationController/ConnectionSettings mevcut. OpenAPI 11 kaynak; ayrı management API/provisioning/discovery yok. Security.php Sodium secretbox ve uygulama anahtarı; bağımsız vault/rotasyon/OAuth ve secret redaction e2e yeni.
+- UH07–08: ApiResources.php stock iç envanter toplamı; Inventory/Reservations kilit ve tahsis temeli. GlobalCatalogPolicy.php merkezi kategori kilidi. External authority, versioned projection, uzakta kapanış teyidi ve mutabakat yeni; KodPazar bağımsız stock modu korunur.
+- UH09/UH13: Events/Webhooks/Worker transaction, dedup, lease, SafeRetry, review; API token başına 120/dk, ConnectionHealth. Uygulama bazlı fairness/bulkhead, cross-system outbox/inbox, imzalı event, replay ve resync gerekli.
+- UH10–11: Manifest.php tür listesi marketplace/invoice/shipping ile sınırlı. Sürümlü namespace/schema ve registry; sektör türleri onay/izinle eklenir; mevcut 32 sağlayıcı hedefi kendiliğinden değişmez.
+- UH12/UH14: firma/rol/paket, audit redaction, imzalı webhook, dosya ve KVKK altyapısı; otomatik gömülü onboarding, sektör policy, uygulama güven sınırı ve bağımsız güvenlik kabulü yeni.
+- UH15–16: PackageManager imzalı modül ve rollback; audit/export/review. Sürüm negotiation, deprovision, provider revocation, app scoped retention ve iki sistem restore testleri yeni.
+
+## Önerilen sabit 8 Hub Core oturumu
+Bu plan yeni şartname önerisidir; uygulama PR'ı açılmadan önce kullanıcı kabulü ve mevcut Core kapanışı. PR #8'e dokunma, main merge yok. Her oturum aynı head 18 Push+18 PR işini doğrular, FEATURES/TEST-RESULTS ve Hub planı günceller; tamamlanmayan aynı oturumda kalır.
+| Oturum | Kapsam | Kabul kapısı |
+|---|---|---|
+| 01/08 | Registry, tenant binding, sektör profili ve policy veri modeli (UH01–02, UX01/03) | Idempotent provisioning; çapraz app/tenant ve üç mod sınırları; migration rollback |
+| 02/08 | Servis kimliği, delegation, vault, secret rotation ve isolation (UH03/05/14) | Short-lived scoped grant, revoke/replay, redaction, negative auth |
+| 03/08 | Universal SDK, schema, type/capability registry, renderer metadata (UH04/10/11, UX03/05/08) | İki sentetik sektör; mevcut manifest regresyonu; schema validation; deny by default |
+| 04/08 | Management API, policy uygulaması ve dinamik panel/embedded onboarding (UH06/12, UX02/04/07) | OpenAPI, role/app/sector/connection policy tüm yüzeyler; ayrı üyelik/API key yok; capability mock UI |
+| 05/08 | Data authority, projection, mapping, stock allocation (UH07/08, UX06) | Tek otorite, yarış, double decrement, stale version, remote close acknowledgement |
+| 06/08 | Outbox/inbox, queue isolation, fairness, event signing, outage/reconcile (UH09/13) | Duplicate/out-of-order/timeout, tenant flood ve hub outage, controlled replay |
+| 07/08 | Version compatibility, deprovision, restore, export/retention ve audit (UH15/16) | Revocation, signed migration rollback, independent app restore ve yasal saklama |
+| 08/08 | Nihai UH01–UH16 / UX01–UX08 acceptance | 36/36; iki sentetik app cross-system contract, security/load/visual; gerçek provider ve Windows pilot ayrı açıkça raporlanır |
+Kuyumcu 60 oturum değişmez. 06/12 sözleşme; 21–22 stok; 27–38 Windows; 51 gerçek Hub ve sağlayıcı; 56/59 güvenlik/pilot. Hub test fixture gerçek sağlayıcı veya üretim bağlantısı değildir. Yeni sağlayıcı koduna başlamadan önce Hub Core kabulü; mevcut aktif Core çalışması korunur.
