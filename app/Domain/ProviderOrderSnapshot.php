@@ -77,13 +77,16 @@ final class ProviderOrderSnapshot
     {
         if(!array_key_exists('provider_order',$row)){
             // Once a provider supplies package metadata, missing subsequent metadata must not clear a review.
-            $previous=$this->db->one('SELECT state FROM provider_order_snapshots WHERE tenant_id=? AND connection_id=? AND external_id=?',[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
-            if($previous!==null)$this->db->execute("UPDATE provider_order_snapshots SET state='review',job_id=?,payload=JSON_SET(payload,'$.metadata_missing',true) WHERE tenant_id=? AND connection_id=? AND external_id=?",[$job['id'],$job['tenant_id'],$job['connection_id'],$row['external_id']]);
-            return $previous===null;
+            $previous=$this->db->one('SELECT state,payload,job_id FROM provider_order_snapshots WHERE tenant_id=? AND connection_id=? AND external_id=? FOR UPDATE',[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
+            if($previous===null)return true;
+            $missing=['metadata_missing'=>true];
+            $fresh=$this->observe($job,$row['external_id'],'review',json_encode($missing,JSON_THROW_ON_ERROR));
+            if($fresh&&(int)$job['id']>(int)$previous['job_id'])$this->db->execute("UPDATE provider_order_snapshots SET state='review',job_id=?,payload=JSON_SET(payload,'$.metadata_missing',true),observed_at=NOW() WHERE tenant_id=? AND connection_id=? AND external_id=?",[$job['id'],$job['tenant_id'],$job['connection_id'],$row['external_id']]);
+            return false;
         }
         if(!is_array($row['provider_order'])||!is_array($row['lines']??null))throw new \InvalidArgumentException('Invalid provider order metadata.');
         $snapshot=self::normalize($row['provider_order'],$row['lines']);
-        $previous=$this->db->one('SELECT payload,state FROM provider_order_snapshots WHERE tenant_id=? AND connection_id=? AND external_id=? FOR UPDATE',[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
+        $previous=$this->db->one('SELECT payload,state,job_id FROM provider_order_snapshots WHERE tenant_id=? AND connection_id=? AND external_id=? FOR UPDATE',[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
         // Changed package allocation or a prior discrepancy requires explicit review; no stock mutation.
         if($previous){
             $old=json_decode($previous['payload'],true,32,JSON_THROW_ON_ERROR);
@@ -97,8 +100,24 @@ final class ProviderOrderSnapshot
         $snapshot['data']['canonical_order']=['external_id'=>$row['external_id'],'status'=>$status,'lines'=>$canonical,'details'=>['discount'=>Money::decimal(Money::minor($row['details']['discount']??'0'))]];
         $json=json_encode($snapshot['data'],JSON_THROW_ON_ERROR);
         if(strlen($json)>262144)throw new \InvalidArgumentException('Provider snapshot too large.');
+        if(!$this->observe($job,$row['external_id'],$snapshot['state'],$json))return false;
+        if($previous&&(int)$job['id']<=(int)$previous['job_id'])return false;
         $this->db->execute('INSERT INTO provider_order_snapshots(tenant_id,connection_id,external_id,state,payload,job_id) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE state=VALUES(state),payload=VALUES(payload),job_id=VALUES(job_id),observed_at=NOW()',[$job['tenant_id'],$job['connection_id'],$row['external_id'],$snapshot['state'],$json,$job['id']]);
         return $snapshot['state']==='observed';
+    }
+
+    /** The immutable ledger retains normalized observations even if a job is later removed.
+     * A repeated job cannot replace its original evidence or regress the current snapshot. */
+    private function observe(array $job,string $external,string $state,string $json): bool
+    {
+        $key=[$job['tenant_id'],$job['connection_id'],$external,$job['id']];
+        $existing=$this->db->one('SELECT payload,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id=? AND job_id=? FOR UPDATE',$key);
+        if($existing){
+            if(!hash_equals($existing['payload_hash'],hash('sha256',$existing['payload']))||json_decode($existing['payload'],true,32,JSON_THROW_ON_ERROR)!=json_decode($json,true,32,JSON_THROW_ON_ERROR))throw new \RuntimeException('Provider observation identity reused with different evidence.');
+            return false;
+        }
+        $this->db->execute('INSERT INTO provider_order_observations(tenant_id,connection_id,external_id,job_id,state,payload,payload_hash) VALUES(?,?,?,?,?,?,?)',[...$key,$state,$json,hash('sha256',$json)]);
+        return true;
     }
 
     /** Acknowledges a consistent reallocation only; never accepts cancelled quantities or changes payment. */
