@@ -324,7 +324,7 @@ const m=setup.modules;
         const multiAction={action:'provider-pending-revision-confirm',record_id:String(multiReview.record),snapshot_job:String(multiReview.job),reference:'MULTI-REVISION',confirmed:'1'};
         await post(market,multiAction);await post(market,multiAction);
         const multiAfter=phase('multi-check');
-        assert.equal(multiAfter.items.length,1);assert.equal(multiAfter.items[0].sku,'ACCEPT-PARTIAL-SKU');assert.equal(Number(multiAfter.items[0].quantity),1);assert.equal(multiAfter.total,'19.00');assert.equal(multiAfter.observations,2);
+        assert.equal(multiAfter.items.length,1);assert.equal(multiAfter.items[0].sku,'ACCEPT-PARTIAL-SKU');assert.equal(Number(multiAfter.items[0].quantity),1);assert.equal(multiAfter.total,'20.00');assert.equal(multiAfter.items[0].unit_price,'21.00');assert.equal(multiAfter.items[0].vat_rate,'10.00');assert.equal(multiAfter.observations,2);
         assert.equal(multiAfter.stock.length,2);
         for(const before of multiBefore.stock){
             const after=multiAfter.stock.find(s=>s.sku===before.sku);
