@@ -51,6 +51,8 @@ final class Inbound
             $safe=true;
             if($kind==='order'){
                 $safe=(new ProviderOrderSnapshot($this->db))->record($job,$row);
+                $latest=$this->db->one('SELECT job_id FROM provider_order_snapshots WHERE tenant_id=? AND connection_id=? AND external_id=?',[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
+                if($latest&&(int)$latest['job_id']>(int)$job['id'])continue;
                 $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$job['tenant_id']]);
                 $existing=$this->db->one("SELECT local_id,status FROM inbound_records WHERE tenant_id=? AND connection_id=? AND kind='order' AND external_id=? FOR UPDATE",[$job['tenant_id'],$job['connection_id'],$row['external_id']]);
                 if($safe&&$existing&&$existing['status']==='applied'){
