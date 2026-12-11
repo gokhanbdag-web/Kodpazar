@@ -116,7 +116,12 @@ final class ProviderCancellation
                     return 0;
                 }
                 if(!in_array((int)$shipment['connection_id'],array_map('intval',array_column($this->registry->connections($tenant,'shipping'),'id')),true))throw new HttpError(404,'Etkin taşıyıcı bağlantısı bulunamadı.');
-                if($this->db->one('SELECT claim_id FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND shipment_kind=? AND shipment_id=? AND item_id=? FOR UPDATE',[$tenant,$shipment['kind'],$shipment['id'],$item]))throw new HttpError(409,'Kargo kalemi başka bir iptal incelemesine bağlı.');
+                $used=0;
+                foreach($this->db->all("SELECT h.claim_id,l.quantity FROM provider_cancellation_shipment_holds h LEFT JOIN provider_custody_return_links l ON l.tenant_id=h.tenant_id AND l.connection_id=h.connection_id AND l.external_id=h.external_id AND l.claim_id=h.claim_id WHERE h.tenant_id=? AND h.shipment_kind=? AND h.shipment_id=? AND h.item_id=? FOR UPDATE",[$tenant,$shipment['kind'],$shipment['id'],$item]) as $allocated){
+                    if($allocated['quantity']===null)throw new HttpError(409,'Önce eski paket inceleme kanıtını tamamlayın.');
+                    $used+=(int)$allocated['quantity'];
+                }
+                if($used+$claim['quantity']>(int)$shipment['quantity'])throw new HttpError(409,'İptal adedi taşıyıcı paket kapasitesini aşıyor.');
                 if($this->db->one("SELECT r.id FROM order_returns r LEFT JOIN return_requests q ON q.tenant_id=r.tenant_id AND q.resolution_id=r.id LEFT JOIN provider_custody_return_links l ON l.tenant_id=q.tenant_id AND l.return_request_id=q.id WHERE r.tenant_id=? AND r.item_id=? AND l.claim_id IS NULL LIMIT 1",[$tenant,$item]))throw new HttpError(409,'Önce önceki paket bağlantısız iadeleri uzlaştırın.');
                 $this->db->execute('INSERT INTO provider_cancellation_shipment_holds(tenant_id,connection_id,external_id,claim_id,claim_hash,shipment_kind,shipment_id,item_id,carrier_connection_id,carrier_reference,job_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[$tenant,$connection,$inbound['external_id'],$claimId,$fingerprint,$shipment['kind'],$shipment['id'],$item,$shipment['connection_id'],$shipmentReference,$expectedJob]);
                 $this->recordCustodyEvidence($tenant,$connection,$inbound['external_id'],$claim);
