@@ -45,6 +45,18 @@ final class ProviderCancellationBatch
             $this->db->one("SELECT h.claim_id FROM provider_cancellation_shipment_holds h JOIN order_items i ON i.tenant_id=h.tenant_id AND i.id=h.item_id WHERE i.tenant_id=? AND i.order_id=?",[$tenant,$order]))throw new HttpError(409,'Gönderilmiş sipariş için fiziksel iade dağılımı gerekli.');
     }
 
+    /** Conservative line-level test: whole-order shipment or ambiguous stage blocks direct refund. */
+    public function ensureLineUnshipped(int $tenant,int $order,int $item): void
+    {
+        (new ShipmentCoverage($this->db))->lock($tenant,$order);
+        if(!$this->db->one('SELECT id FROM order_items WHERE tenant_id=? AND order_id=? AND id=? FOR UPDATE',[$tenant,$order,$item])||
+            $this->db->one("SELECT id FROM shipments WHERE tenant_id=? AND order_id=? AND status NOT IN ('cancelled','rejected')",[$tenant,$order])||
+            $this->db->one("SELECT s.id FROM partial_shipments s JOIN partial_shipment_items i ON i.tenant_id=s.tenant_id AND i.shipment_id=s.id WHERE s.tenant_id=? AND s.order_id=? AND i.item_id=? AND s.status NOT IN ('cancelled','rejected')",[$tenant,$order,$item])||
+            $this->db->one("SELECT order_id FROM order_operations WHERE tenant_id=? AND order_id=? AND stage IN ('shipped','delivered')",[$tenant,$order])||
+            $this->db->one('SELECT claim_id FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND item_id=?',[$tenant,$item])||
+            $this->db->one("SELECT e.request_id FROM provider_return_package_evidence e JOIN return_requests q ON q.tenant_id=e.tenant_id AND q.id=e.request_id WHERE e.tenant_id=? AND e.item_id=? AND q.status<>'rejected'",[$tenant,$item]))throw new HttpError(409,'Kalemin gönderilmediği kesin olarak doğrulanamadı.');
+    }
+
     /** The caller holds tenant/order locks and records the parent resolution in the same transaction. */
     public function execute(int $tenant,int $order,array $claim,array $plan,int $actor): array
     {

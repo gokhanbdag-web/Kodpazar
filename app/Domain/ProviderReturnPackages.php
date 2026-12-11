@@ -45,15 +45,15 @@ final class ProviderReturnPackages
             return;
         }
         if($q['status']==='received')throw new HttpError(409,'Fiziksel teslimden sonra yeni paket kanıtı bağlanamaz.');
-        // Old single-claim custody and the new per-return ledger may not overlap.
-        if($this->db->one('SELECT claim_id FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND item_id=? FOR UPDATE',[$tenant,$item]))throw new HttpError(409,'Önce mevcut taşıyıcı incelemesini tamamlayın.');
+        // Both ledgers may coexist for disjoint refund references and capacity.
+        if($this->db->one('SELECT claim_id FROM provider_custody_return_links WHERE tenant_id=? AND refund_reference=? FOR UPDATE',[$tenant,$data['refund_reference']]))throw new HttpError(409,'Ödeme referansı eski taşıyıcı incelemesine bağlı.');
         if($this->db->one('SELECT request_id FROM provider_return_package_evidence WHERE tenant_id=? AND refund_reference=? FOR UPDATE',[$tenant,$data['refund_reference']]))throw new HttpError(409,'Ödeme referansı başka iadeye bağlı.');
         $existing=$q['status']==='completed'?(int)$q['resolution_id']:0;
         if($existing){
             $old=$this->db->one('SELECT r.id FROM order_returns r JOIN return_shipment_coverage c ON c.return_id=r.id WHERE r.tenant_id=? AND r.order_id=? AND r.item_id=? AND r.id=? AND r.reference=? AND r.quantity=? AND r.refund_amount=? AND c.delivered_quantity=r.quantity FOR UPDATE',[$tenant,$order,$item,$existing,$data['refund_reference'],$data['quantity'],$data['refund_amount']]);
             if(!$old||$data['status']!=='refunded')throw new HttpError(409,'Geçmiş fiziksel iade kanıtı eksik.');
         }elseif($this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=? FOR UPDATE',[$tenant,$data['refund_reference']]))throw new HttpError(409,'Ödeme referansı kullanılmış.');
-        if($this->db->one("SELECT r.id FROM order_returns r LEFT JOIN return_shipment_coverage c ON c.return_id=r.id LEFT JOIN return_requests q ON q.tenant_id=r.tenant_id AND q.resolution_id=r.id LEFT JOIN provider_return_package_evidence e ON e.tenant_id=q.tenant_id AND e.request_id=q.id WHERE r.tenant_id=? AND r.item_id=? AND r.id<>? AND (c.return_id IS NULL OR c.delivered_quantity>0) AND e.request_id IS NULL LIMIT 1",[$tenant,$item,$existing]))throw new HttpError(409,'Diğer geçmiş fiziksel iadelerin paket kanıtı belirsiz.');
+        if($this->db->one("SELECT r.id FROM order_returns r LEFT JOIN return_shipment_coverage c ON c.return_id=r.id LEFT JOIN return_requests q ON q.tenant_id=r.tenant_id AND q.resolution_id=r.id LEFT JOIN provider_return_package_evidence e ON e.tenant_id=q.tenant_id AND e.request_id=q.id LEFT JOIN provider_custody_return_links l ON l.tenant_id=q.tenant_id AND l.return_request_id=q.id WHERE r.tenant_id=? AND r.item_id=? AND r.id<>? AND (c.return_id IS NULL OR c.delivered_quantity>0) AND e.request_id IS NULL AND l.claim_id IS NULL LIMIT 1",[$tenant,$item,$existing]))throw new HttpError(409,'Diğer geçmiş fiziksel iadelerin paket kanıtı belirsiz.');
         $packages=new ProviderCustodyPackages($this->db);$verified=[];
         foreach(self::normalize($data['carrier_packages'],(int)$data['quantity']) as $part){
             $ship=$packages->evidence($tenant,$order,$item,$part['quantity'],$part['reference']);

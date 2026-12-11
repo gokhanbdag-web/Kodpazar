@@ -150,14 +150,14 @@ final class ProviderCancellation
             if($hold&&!hash_equals($hold['claim_hash'],$fingerprint))throw new HttpError(409,'Kargo incelemesindeki iptal kanıtı değişmiş.');
             $packages=new ProviderCustodyPackages($this->db);
             if($shipmentReference!==null){
-                if($this->db->one('SELECT request_id FROM provider_return_package_evidence WHERE tenant_id=? AND item_id=? FOR UPDATE',[$tenant,$item]))throw new HttpError(409,'Bu kalem paket bazlı iade kayıtlarıyla yönetiliyor.');
+                if($this->db->one('SELECT request_id FROM provider_return_package_evidence WHERE tenant_id=? AND refund_reference=? FOR UPDATE',[$tenant,$proof]))throw new HttpError(409,'Bu ödeme referansı paket bazlı iade kayıtlarına bağlı.');
                 $allocation=ProviderCustodyPackages::normalize($shipmentReference,$claim['quantity']);
                 if($hold){
                     if($packages->validate($hold,$order,$item,$claim['quantity'],false)!==$allocation)throw new HttpError(409,'Kargo inceleme bağlantısı değiştirilemez.');
                     $this->recordCustodyEvidence($tenant,$connection,$inbound['external_id'],$claim);
                     return 0;
                 }
-                if($this->db->one("SELECT r.id FROM order_returns r LEFT JOIN return_requests q ON q.tenant_id=r.tenant_id AND q.resolution_id=r.id LEFT JOIN provider_custody_return_links l ON l.tenant_id=q.tenant_id AND l.return_request_id=q.id WHERE r.tenant_id=? AND r.item_id=? AND l.claim_id IS NULL LIMIT 1",[$tenant,$item]))throw new HttpError(409,'Önce önceki paket bağlantısız iadeleri uzlaştırın.');
+                if($this->db->one("SELECT r.id FROM order_returns r LEFT JOIN return_requests q ON q.tenant_id=r.tenant_id AND q.resolution_id=r.id LEFT JOIN provider_custody_return_links l ON l.tenant_id=q.tenant_id AND l.return_request_id=q.id LEFT JOIN provider_return_package_evidence e ON e.tenant_id=q.tenant_id AND e.request_id=q.id WHERE r.tenant_id=? AND r.item_id=? AND l.claim_id IS NULL AND e.request_id IS NULL LIMIT 1",[$tenant,$item]))throw new HttpError(409,'Önce önceki paket bağlantısız iadeleri uzlaştırın.');
                 $active=array_map('intval',array_column($this->registry->connections($tenant,'shipping'),'id'));$verified=[];
                 foreach($allocation as $part){
                     $shipment=$packages->evidence($tenant,$order,$item,$part['quantity'],$part['reference']);

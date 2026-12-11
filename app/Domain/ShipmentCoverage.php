@@ -40,13 +40,6 @@ final class ShipmentCoverage
         if(!$row)throw new HttpError(404,'Sipariş kalemi bulunamadı.');
         $returnPackages=new ProviderReturnPackages($this->db);
         if($request!==null&&$returnPackages->verify($tenant,$order,$item,$request,$quantity))return $quantity;
-        if($request!==null){
-            foreach($this->db->all("SELECT payload FROM channel_records WHERE tenant_id=? AND kind='return' AND local_id=? FOR UPDATE",[$tenant,$request]) as $remote){
-                $evidence=json_decode($remote['payload'],true,32,JSON_THROW_ON_ERROR);
-                if(isset($evidence['carrier_packages']))throw new HttpError(409,'Fiziksel teslimden önce sağlayıcı paket kanıtını bağlayın.');
-            }
-        }
-        if($this->db->one('SELECT request_id FROM provider_return_package_evidence WHERE tenant_id=? AND item_id=? FOR UPDATE',[$tenant,$item]))throw new HttpError(409,'Bu kalemde paket bazlı fiziksel iade kanıtı gerekli.');
         // Match the physical request to the exact held package, not aggregate
         // delivered quantities from other packages of this SKU.
         $holds=$this->db->all("SELECT h.*,l.quantity held_quantity,l.refund_reference,l.refund_amount,l.return_request_id,s.status full_status,s.external_id full_reference,s.connection_id full_connection,p.status partial_status,p.external_id partial_reference,p.connection_id partial_connection FROM provider_cancellation_shipment_holds h LEFT JOIN provider_custody_return_links l ON l.tenant_id=h.tenant_id AND l.connection_id=h.connection_id AND l.external_id=h.external_id AND l.claim_id=h.claim_id LEFT JOIN shipments s ON h.shipment_kind='full' AND s.tenant_id=h.tenant_id AND s.id=h.shipment_id AND s.order_id=? LEFT JOIN partial_shipments p ON h.shipment_kind='partial' AND p.tenant_id=h.tenant_id AND p.id=h.shipment_id AND p.order_id=? WHERE h.tenant_id=? AND h.item_id=? FOR UPDATE",[$order,$order,$tenant,$item]);
@@ -60,7 +53,8 @@ final class ShipmentCoverage
             }
             if(count($matches)!==1)throw new HttpError(409,'Fiziksel iade kanıtı belirli paket ile eşleşmiyor.');
             $hold=$matches[0];
-            (new ProviderCustodyPackages($this->db))->validate($hold,$order,$item,$quantity,true);
+            $allocation=(new ProviderCustodyPackages($this->db))->validate($hold,$order,$item,$quantity,true);
+            if(isset($data['carrier_packages'])&&$allocation!==ProviderReturnPackages::normalize($data['carrier_packages'],$quantity))throw new HttpError(409,'Eski taşıyıcı dağılımı yeni kanıtla eşleşmiyor.');
             if($hold['return_request_id']!==null&&(int)$hold['return_request_id']!==$request)throw new HttpError(409,'Paket kanıtı başka fiziksel iade talebine bağlı.');
             if($hold['return_request_id']===null){
                 if($this->db->one('SELECT claim_id FROM provider_custody_return_links WHERE return_request_id=? FOR UPDATE',[$request]))throw new HttpError(409,'İade talebi başka paket ile eşleşmiş.');
@@ -68,6 +62,13 @@ final class ShipmentCoverage
             }
             return $quantity;
         }
+        if($request!==null){
+            foreach($this->db->all("SELECT payload FROM channel_records WHERE tenant_id=? AND kind='return' AND local_id=? FOR UPDATE",[$tenant,$request]) as $remote){
+                $evidence=json_decode($remote['payload'],true,32,JSON_THROW_ON_ERROR);
+                if(isset($evidence['carrier_packages']))throw new HttpError(409,'Fiziksel teslimden önce sağlayıcı paket kanıtını bağlayın.');
+            }
+        }
+        if($this->db->one("SELECT e.request_id FROM provider_return_package_evidence e JOIN return_requests q ON q.tenant_id=e.tenant_id AND q.id=e.request_id WHERE e.tenant_id=? AND e.item_id=? AND q.status<>'rejected' FOR UPDATE",[$tenant,$item]))throw new HttpError(409,'Bu kalemde paket bazlı fiziksel iade kanıtı gerekli.');
         $full=$this->db->one('SELECT status FROM shipments WHERE tenant_id=? AND order_id=?',[$tenant,$order]);
         if($full&&!in_array($full['status'],['cancelled','rejected','delivered','returned'],true))throw new HttpError(409,'Gönderi teslimi veya iptali doğrulanmadan iade kaydedilemez.');
         if($full&&in_array($full['status'],['delivered','returned'],true))return $quantity;

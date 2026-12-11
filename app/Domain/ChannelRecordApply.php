@@ -26,7 +26,11 @@ final class ChannelRecordApply
                     $order=$this->order($tenant,$connection,$data['order_external_id']);
                     $request=$this->db->one('SELECT status FROM return_requests WHERE tenant_id=? AND id=?',[$tenant,$local]);
                     if($request&&$request['status']==='completed'&&!$packages->bound($tenant,$local))$this->ownerEvidence($tenant,$row,$evidence,$snapshotHash,$actor);
-                    $packages->bind($tenant,$connection,$order,$local,$data);
+                    $legacy=$this->db->one("SELECT h.*,l.quantity held_quantity,l.refund_amount,l.return_request_id FROM provider_cancellation_shipment_holds h JOIN provider_custody_return_links l ON l.tenant_id=h.tenant_id AND l.connection_id=h.connection_id AND l.external_id=h.external_id AND l.claim_id=h.claim_id WHERE h.tenant_id=? AND h.connection_id=? AND h.external_id=? AND l.refund_reference=? FOR UPDATE",[$tenant,$connection,$data['order_external_id'],$data['refund_reference']]);
+                    if($legacy){
+                        $q=$this->db->one('SELECT item_id,quantity,status FROM return_requests WHERE tenant_id=? AND id=? AND order_id=? FOR UPDATE',[$tenant,$local,$order]);
+                        if(!$q||(int)$legacy['held_quantity']!==$data['quantity']||(int)$q['quantity']!==$data['quantity']||Money::minor($legacy['refund_amount'])!==Money::minor($data['refund_amount'])||($legacy['return_request_id']!==null&&(int)$legacy['return_request_id']!==$local)||$packages->bound($tenant,$local)||(new ProviderCustodyPackages($this->db))->validate($legacy,$order,(int)$q['item_id'],$data['quantity'],$q['status']==='completed')!==$data['carrier_packages'])throw new HttpError(409,'Eski taşıyıcı dağılımı yeni kanıtla eşleşmiyor.');
+                    }else $packages->bind($tenant,$connection,$order,$local,$data);
                 }elseif($packages->bound($tenant,$local))throw new HttpError(409,'Paket iade kanıtı kaldırılamaz.');
             }
             elseif($row['kind']==='settlement')$local=$this->settlement($tenant,$row,$data,$evidence,$snapshotHash,$actor);

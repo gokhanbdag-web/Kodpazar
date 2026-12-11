@@ -532,3 +532,15 @@ Predecessor f695a938a57f540a6d2c8e82509672f30eb9e1e5: Push 48805536318 18/18 suc
 
 ### d421dc6d full CI and exact return package evidence
 Exact predecessor d421dc6d26e64c935f33537d23d90bce17d354fb: Push 48813818097 18/18 and PR 48813828621 18/18 completed success (36/36). All six PHP versions and three installation modes retained. No failed job to fix. Migration 3.75 adds return-level carrier evidence and package allocations, capacity checks, current signed evidence validation and historical owner linkage. Unit and MySQL cases added for two financial lines and four carrier packages, one in-transit denial, legacy receipt binding, exact replay and no extra stock/refund. These new changes are not yet certified by CI; prior 36/36 is not carried over. Remaining review-only cases include ambiguous historic receipts, existing overlapping custody, rejected allocation release, partially completed batches and full contract/live-provider acceptance. No main merge/deployment.
+
+
+### 9e8045e9 CI inspection and released package capacity
+Predecessor 9e8045e97e1adf93be7fc31c0da5229f1a4aea89: initial inspection Push 48816692794 18 in progress, PR 48816702115 2 in progress and 16 queued. No failed jobs available at inspection. Last completed verified baseline d421dc6d was 36/36; do not attribute that result to later commits. Added status-scoped released capacity, distinct-reference coexistence, per-line never-shipped guard and partial batch reconciliation; MySQL regression scenarios committed, not yet certified. Legacy ambiguous receipt attribution, unresolved legacy holds, mixed outstanding dispatched parts, and complete security/browser/backup and provider-contract acceptance remain open. Main unchanged.
+
+- Added compatibility regression: existing two-package hold accepts identical new-format evidence without a duplicate allocation; a distinct third carrier parcel can be processed through the new ledger. Not yet executed.
+
+- Subsequent predecessor inspection before publishing: Push 18/18 successful, PR 11/18 successful and 7 in progress (29/36, zero failures so far). Added assertions for over-capacity rollback and non-reuse of the rejected request's financial reference.
+
+- Added direct refund bypass denial for a previously rejected package reference.
+
+- Final predecessor verification before publishing: exact 9e8045e97e1adf93be7fc31c0da5229f1a4aea89 Push 48816692794 18/18 and PR 48816702115 18/18 succeeded (36/36, zero failures). All predecessor jobs finished before updating the branch. New commit requires its own complete matrix.

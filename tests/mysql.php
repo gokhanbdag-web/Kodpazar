@@ -963,7 +963,7 @@ $multiRecord=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND
 $multiOrder=$inbound->apply(1,'fixture-module',$multiRecord,1);
 $multiItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$multiOrder])['id'];
 $multiCarrierParts=[];
-foreach(['MULTI-A'=>'in_transit','MULTI-B'=>'delivered'] as $reference=>$status){
+foreach(['MULTI-A'=>'in_transit','MULTI-B'=>'delivered','MULTI-C'=>'delivered'] as $reference=>$status){
     $partId=$parts->create(1,'shipping-fixture',$shipAccount,$multiOrder,[$multiItem=>1],'1','0');
     $multiCarrierParts[$reference]=$partId;
     $job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$partId]);
@@ -979,7 +979,7 @@ $distribution='[{"reference":"MULTI-B","quantity":1},{"reference":"MULTI-A","qua
 check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND',$distribution)===0,'single claim binds two carrier packages');
 check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND',$distribution)===0,'multi-package claim replay idempotent');
 check((int)$db->one("SELECT COUNT(*) n FROM provider_custody_packages WHERE tenant_id=1 AND external_id='MULTI-CARRIER-FIXTURE'")['n']===2,'two exact allocation records');
-$stageRemote('import_returns',[['external_id'=>'multi-carrier-return','order_external_id'=>'MULTI-CARRIER-FIXTURE','sku'=>$remoteSku,'quantity'=>2,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'40','refund_reference'=>'MULTI-CARRIER-REFUND']]);
+$stageRemote('import_returns',[['external_id'=>'multi-carrier-return','order_external_id'=>'MULTI-CARRIER-FIXTURE','sku'=>$remoteSku,'quantity'=>2,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'40','refund_reference'=>'MULTI-CARRIER-REFUND','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'MULTI-B','quantity'=>1],['reference'=>'MULTI-A','quantity'=>1]]]]);
 $multiRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='multi-carrier-return'")['id'];
 $multiRequest=$applyRemote->apply(1,'fixture-module',$multiRemote);
 $physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'approve',false);
@@ -996,6 +996,15 @@ $physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'receive',tr
 $physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'complete',true,'MULTI-CARRIER-REFUND','40');
 $multiRefund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$multiRequest])['resolution_id'];
 check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND')===$multiRefund,'all carrier allocations terminal before one exact physical refund is linked');
+check((int)$db->one('SELECT COUNT(*) n FROM provider_return_package_evidence WHERE tenant_id=1 AND request_id=?',[$multiRequest])['n']===0,'legacy matching new evidence is not double allocated');
+$stageRemote('import_returns',[['external_id'=>'multi-carrier-new-return','order_external_id'=>'MULTI-CARRIER-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>'MULTI-CARRIER-NEW-REF','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'MULTI-C','quantity'=>1]]]]]);
+$newMultiRecord=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='multi-carrier-new-return'")['id'];
+$newMultiRequest=$applyRemote->apply(1,'fixture-module',$newMultiRecord);
+$physicalReturns->advance(1,$newMultiRequest,(int)$documentActor['id'],'approve',false);
+$physicalReturns->advance(1,$newMultiRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$newMultiRequest,(int)$documentActor['id'],'complete',true,'MULTI-CARRIER-NEW-REF','20');
+check((int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$multiOrder])['n']===2,'legacy and new package allocation coexist on one local line');
+
 
 // A historical completed return can be linked without reissuing its refund or stock.
 $legacyOrder=$orders->recordMany(1,'connection:'.$targets[0],'LEGACY-RETURN-FIXTURE',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20','vat_rate'=>'0'],['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'21','vat_rate'=>'10']],[],'paid');
@@ -1147,6 +1156,62 @@ $packageResolution=$cancelService->apply($documentActor,'fixture-module',$packag
 check($cancelService->apply($documentActor,'fixture-module',$packageInbound,$packageJob,'exact-claim','EXACT-PAYMENT-0',null,0,json_encode(array_reverse($packagePlan)))===$packageResolution,'multi-package mixed financial claim replay stable');
 check((int)$db->one('SELECT COUNT(*) n FROM provider_return_package_allocations a JOIN provider_return_package_evidence e ON e.tenant_id=a.tenant_id AND e.request_id=a.request_id WHERE e.tenant_id=1 AND e.order_id=?',[$packageOrder])['n']===4,'four exact package allocations including historical evidence');
 check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$packageStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$packageOrder])['n']===2,'historical and prebound package reconciliation adds no refund or stock');
+
+// Reject an unreceived allocation, keep its evidence, then reuse the same carrier
+// capacity with a different provider refund reference. No money or stock movement.
+$inv->adjust(1,$v,1,5,'fixture');
+$releaseRecord=['external_id'=>'RELEASE-PACKAGE-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>2,'price'=>'20','vat_rate'=>'0'],['sku'=>$remoteSku,'quantity'=>1,'price'=>'21','vat_rate'=>'10']],'details'=>$deliveredRecord['details'],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$stageInbound('import_orders',$releaseRecord);
+$releaseInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='RELEASE-PACKAGE-FIXTURE'")['id'];
+$releaseOrder=$inbound->apply(1,'fixture-module',$releaseInbound,1);
+$releaseItem=(int)$db->one("SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price='20.00'",[$releaseOrder])['id'];
+$directItem=(int)$db->one("SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price='21.00'",[$releaseOrder])['id'];
+$releasePart=$parts->create(1,'shipping-fixture',$shipAccount,$releaseOrder,[$releaseItem=>1],'1','0');
+$job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$releasePart]);
+$db->transaction(function()use($db,$parts,$job,$releaseOrder,$releasePart){
+    $parts->apply($job,['order_id'=>$releaseOrder,'record_id'=>$releasePart],['status'=>'delivered','external_id'=>'RELEASE-CARRIER']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+});
+$releaseData=['external_id'=>'release-old','order_external_id'=>'RELEASE-PACKAGE-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>'RELEASE-OLD-REF','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'RELEASE-CARRIER','quantity'=>1]]];
+$stageRemote('import_returns',[$releaseData]);
+$oldRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='release-old'")['id'];
+$oldRequest=$applyRemote->apply(1,'fixture-module',$oldRemote);
+$overflowData=$releaseData;$overflowData['external_id']='release-overflow';$overflowData['refund_reference']='RELEASE-OVERFLOW-REF';
+$stageRemote('import_returns',[$overflowData]);
+$overflowRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='release-overflow'")['id'];
+try{$applyRemote->apply(1,'fixture-module',$overflowRemote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied&&$db->one('SELECT local_id FROM channel_records WHERE tenant_id=1 AND id=?',[$overflowRemote])['local_id']===null,'concurrent capacity reuse denied and request link rolled back');
+$beforeReject=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$physicalReturns->advance(1,$oldRequest,(int)$documentActor['id'],'reject',false);
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$beforeReject&&(int)$db->one('SELECT COUNT(*) n FROM provider_return_package_allocations WHERE tenant_id=1 AND request_id=?',[$oldRequest])['n']===1,'rejection releases capacity while preserving evidence and stock');
+$reuseData=$releaseData;$reuseData['external_id']='release-reused-ref';
+$stageRemote('import_returns',[$reuseData]);
+$reuseRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='release-reused-ref'")['id'];
+try{$applyRemote->apply(1,'fixture-module',$reuseRemote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'released allocation does not release unique financial reference');
+try{(new \KodPazar\Domain\OrderReturns($db))->record(1,$releaseOrder,$directItem,1,true,'RELEASE-OLD-REF',null,'20',(int)$documentActor['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'rejected package financial reference cannot be reused by direct refund');
+$releaseData['external_id']='release-new';$releaseData['refund_reference']='RELEASE-NEW-REF';
+$stageRemote('import_returns',[$releaseData]);
+$newRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='release-new'")['id'];
+$newRequest=$applyRemote->apply(1,'fixture-module',$newRemote);
+$physicalReturns->advance(1,$newRequest,(int)$documentActor['id'],'approve',false);
+$physicalReturns->advance(1,$newRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$newRequest,(int)$documentActor['id'],'complete',true,'RELEASE-NEW-REF','20');
+try{$physicalReturns->advance(1,$oldRequest,(int)$documentActor['id'],'receive',true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'rejected request cannot consume released capacity again');
+// A completed physical part and a never-shipped financial line may be reconciled
+// atomically; only the outstanding line adds a new refund/stock movement.
+$releaseRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]],'cancellations'=>[['id'=>'release-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>2,'refund_reference'=>'RELEASE-NEW-REF','refund_amount'=>'41','line_parts'=>[['refund_reference'=>'RELEASE-NEW-REF','quantity'=>1,'refund_amount'=>'20','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'RELEASE-CARRIER','quantity'=>1]]],['refund_reference'=>'RELEASE-DIRECT-REF','quantity'=>1,'refund_amount'=>'21','line_terms'=>['price'=>'21','vat_rate'=>'10']]]]]];
+$stageInbound('import_orders',$releaseRecord);
+$releaseJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='RELEASE-PACKAGE-FIXTURE'")['job_id'];
+$releasePlan=[['item_id'=>$releaseItem,'quantity'=>1,'refund_amount'=>'20','refund_reference'=>'RELEASE-NEW-REF'],['item_id'=>$directItem,'quantity'=>1,'refund_amount'=>'21','refund_reference'=>'RELEASE-DIRECT-REF']];
+$releaseBefore=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$releaseResult=$cancelService->apply($documentActor,'fixture-module',$releaseInbound,$releaseJob,'release-claim','RELEASE-NEW-REF',null,0,json_encode($releasePlan));
+$releaseAfter=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+check((int)$releaseAfter['quantity']===(int)$releaseBefore['quantity']+1&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$releaseOrder])['n']===2,'partly completed claim restores only the outstanding unshipped line');
+check($cancelService->apply($documentActor,'fixture-module',$releaseInbound,$releaseJob,'release-claim','RELEASE-NEW-REF',null,0,json_encode($releasePlan))===$releaseResult&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$releaseAfter,'partially completed claim replay is idempotent');
+
 
 
 

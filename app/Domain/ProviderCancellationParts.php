@@ -59,15 +59,16 @@ final class ProviderCancellationParts
             $return=$this->db->one('SELECT id FROM order_returns WHERE tenant_id=? AND reference=? FOR UPDATE',[$tenant,$reference]);
             if($return)$existing[$reference]=(int)$return['id'];
         }
-        if($existing&&count($existing)!==count($parts))throw new HttpError(409,'Kısmen tamamlanmış dağılım manuel inceleme gerektirir.');
-        if(!$existing)(new ProviderCancellationBatch($this->db))->ensureUnshipped($tenant,$order);
+        // Existing parts are verified without replaying stock or refund. Missing
+        // parts can only be created when that exact local line was never shipped.
         foreach($plan as $row){
             $part=$parts[$row['refund_reference']];$item=$row['item_id'];
-            if($existing){
+            if(isset($existing[$part['refund_reference']])){
                 $id=$existing[$part['refund_reference']];
                 $this->verifyExisting($tenant,$connection,$order,$external,$item,$claim['sku'],$part,$id);
             }else{
                 if(isset($part['carrier_reference'])||isset($part['carrier_packages']))throw new HttpError(409,'Gönderilmiş kalem için tamamlanmış fiziksel iade gerekli.');
+                (new ProviderCancellationBatch($this->db))->ensureLineUnshipped($tenant,$order,$item);
                 if($this->db->one('SELECT r.id FROM order_returns r LEFT JOIN provider_cancellation_resolutions c ON c.return_id=r.id LEFT JOIN provider_cancellation_batch_items b ON b.return_id=r.id WHERE r.tenant_id=? AND r.item_id=? AND c.return_id IS NULL AND b.return_id IS NULL',[$tenant,$item]))throw new HttpError(409,'Önce eski iadeyi uzlaştırın.');
                 $id=(new OrderReturns($this->db))->record($tenant,$order,$item,$row['quantity'],true,$part['refund_reference'],null,$row['refund_amount'],$actor);
             }
@@ -82,7 +83,7 @@ final class ProviderCancellationParts
     {
         $row=$this->db->one("SELECT r.id,r.restocked,c.delivered_quantity FROM order_returns r JOIN return_shipment_coverage c ON c.return_id=r.id WHERE r.tenant_id=? AND r.order_id=? AND r.item_id=? AND r.id=? AND r.quantity=? AND r.refund_amount=? AND NOT EXISTS(SELECT 1 FROM provider_cancellation_resolutions p WHERE p.return_id=r.id) AND NOT EXISTS(SELECT 1 FROM provider_cancellation_batch_items b WHERE b.return_id=r.id) FOR UPDATE",[$tenant,$order,$item,$id,$part['quantity'],$part['refund_amount']]);
         if(!$row)throw new HttpError(409,'Geçmiş iade kalemi veya tutarı eşleşmiyor.');
-        if($this->db->one('SELECT claim_id FROM provider_cancellation_shipment_holds WHERE tenant_id=? AND item_id=? FOR UPDATE',[$tenant,$item]))throw new HttpError(409,'Önce mevcut taşıyıcı incelemesini tamamlayın.');
+        if($this->db->one('SELECT claim_id FROM provider_custody_return_links WHERE tenant_id=? AND refund_reference=? FOR UPDATE',[$tenant,$part['refund_reference']]))throw new HttpError(409,'Bu ödeme referansı eski taşıyıcı incelemesine bağlı.');
         $requests=$this->db->all("SELECT id FROM return_requests WHERE tenant_id=? AND resolution_id=? AND order_id=? AND item_id=? AND quantity=? AND status='completed' FOR UPDATE",[$tenant,$id,$order,$item,$part['quantity']]);
         if(isset($part['carrier_packages'])){
             if((int)$row['delivered_quantity']!==$part['quantity']||count($requests)!==1)throw new HttpError(409,'Tamamlanmış fiziksel iade gerekli.');
@@ -96,7 +97,7 @@ final class ProviderCancellationParts
             return;
         }
         if(!isset($part['carrier_reference'])){
-            (new ProviderCancellationBatch($this->db))->ensureUnshipped($tenant,$order);
+            (new ProviderCancellationBatch($this->db))->ensureLineUnshipped($tenant,$order,$item);
             if((int)$row['delivered_quantity']!==0||!(int)$row['restocked']||$requests)throw new HttpError(409,'Eski gönderilmemiş iade kanıtı belirsiz.');
             return;
         }
