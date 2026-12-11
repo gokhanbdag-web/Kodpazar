@@ -19,6 +19,8 @@ final class Catalog {
                 $this->db->execute('UPDATE products SET active=0 WHERE tenant_id=? AND id=?',[$tenant,$id]);
                 $this->db->execute('INSERT INTO catalog_cost_drafts(product_id,tenant_id) VALUES(?,?)',[$id,$tenant]);
             }
+            $central=GlobalProductCatalog::inputId($input['global_category_id']??null);
+            if($central!==null)(new GlobalProductCatalog($this->db))->assign($tenant,$id,$central);
             if(isset($input['specs']))(new ProductSpecs($this->db))->save($tenant,$id,$input['specs']);
             (new Events($this->db))->emit($tenant,'catalog.created',['product_id'=>$id]);return $id;
         });
@@ -96,6 +98,8 @@ final class Catalog {
                 $attributes->normalize($tenant,$id,$attributes->selected($tenant,$id),false);
                 foreach($this->db->all('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$id]) as $variant)$attributes->normalize($tenant,$id,$attributes->selected($tenant,(int)$variant['id'],true),true);
             }
+            $central=GlobalProductCatalog::inputId($input['global_category_id']??null);
+            if($central!==null)(new GlobalProductCatalog($this->db))->assign($tenant,$id,$central);
             if(!$preserveCost)$this->db->execute('DELETE FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$id]);
             if(isset($input['specs']))(new ProductSpecs($this->db))->save($tenant,$id,$input['specs']);
             (new SyncQueue($this->db))->forProduct($tenant,$id,'sync_price');

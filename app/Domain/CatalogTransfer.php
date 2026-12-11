@@ -20,6 +20,7 @@ final class CatalogTransfer
         if($format==='xlsx'){
             $rows=Xlsx::read($path);
             $header=array_shift($rows);
+            if(!$variants&&$header===array_merge($columns,['global_category_id']))$columns=$header;
             if($header!==$columns)throw new \InvalidArgumentException('XLSX başlıkları: '.implode(';',$columns));
             return $this->apply($tenant,$rows,$update,$variants,$columns,$withoutCost,$central);
         }
@@ -29,6 +30,7 @@ final class CatalogTransfer
             $header=fgetcsv($file,0,';','"','');
             if(!$header)throw new \InvalidArgumentException('CSV başlığı eksik.');
             $header[0]=preg_replace('/^\xEF\xBB\xBF/','',$header[0]);
+            if(!$variants&&$header===array_merge($columns,['global_category_id']))$columns=$header;
             if($header!==$columns)throw new \InvalidArgumentException('CSV başlıkları: '.implode(';',$columns));
             $rows=[];
             while(($row=fgetcsv($file,0,';','"',''))!==false){

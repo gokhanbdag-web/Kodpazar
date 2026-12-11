@@ -27,22 +27,34 @@ final class GlobalProductCatalog
         return implode(' / ',$names);
     }
 
+    public function search(string $query): array
+    {
+        if(strlen($query)>255)throw new HttpError(422,'Kategori araması çok uzun.');
+        if($query==='')return [];
+        $choices=$this->db->all('SELECT id,name FROM global_catalog_categories WHERE active=1 AND selectable=1 AND (LOCATE(?,name)>0 OR CAST(source_key AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin=CONVERT(? USING utf8mb4) COLLATE utf8mb4_bin) ORDER BY name,id LIMIT 30',[$query,$query]);
+        foreach($choices as &$choice)$choice['name']=$this->label((int)$choice['id']);
+        unset($choice);
+        return $choices;
+    }
+
+    public static function inputId($value): ?int
+    {
+        if($value===null||$value==='')return null;
+        if((!is_int($value)&&!is_string($value))||!preg_match('/^[1-9][0-9]*$/D',(string)$value)||(string)(int)$value!==(string)$value)throw new HttpError(422,'Geçersiz merkezi kategori kimliği.');
+        return (int)$value;
+    }
+
     public function read(int $tenant,int $product,string $query=''): array
     {
         $this->product($tenant,$product);
         if(strlen($query)>255)throw new HttpError(422,'Kategori araması çok uzun.');
         $current=$this->db->one('SELECT c.id,c.name,c.active,c.selectable FROM global_catalog_product_categories p JOIN global_catalog_categories c ON c.id=p.category_id WHERE p.tenant_id=? AND p.product_id=?',[$tenant,$product]);
         if($current)$current['path']=$this->label((int)$current['id']);
-        $choices=[];
-        if($query!==''){
-            $choices=$this->db->all('SELECT id,name FROM global_catalog_categories WHERE active=1 AND selectable=1 AND (LOCATE(?,name)>0 OR source_key=?) ORDER BY name,id LIMIT 30',[$query,$query]);
-            foreach($choices as &$choice)$choice['name']=$this->label((int)$choice['id']);
-            unset($choice);
-        }
+        $choices=$this->search($query);
         $attributes=$current?$this->db->all('SELECT a.id,a.name,a.data_type,r.required,r.variation,s.value_id,s.text_value FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id LEFT JOIN global_catalog_product_values s ON s.tenant_id=? AND s.product_id=? AND s.category_id=r.category_id AND s.attribute_id=r.attribute_id WHERE r.category_id=? AND r.active=1 AND a.active=1 ORDER BY a.name',[$tenant,$product,$current['id']]):[];
         foreach($attributes as &$attr)$attr['values']=$attr['data_type']==='enum'?$this->db->all('SELECT id,name FROM global_catalog_values WHERE attribute_id=? AND active=1 ORDER BY name,id',[$attr['id']]):[];
         unset($attr);
-        return ['current'=>$current,'choices'=>$choices,'attributes'=>$attributes,'query'=>$query,'available'=>(bool)$this->db->one("SELECT id FROM global_catalog_releases WHERE status='approved' LIMIT 1")];
+        return ['current'=>$current,'choices'=>$choices,'attributes'=>$attributes,'variantSelections'=>(new GlobalVariantCatalog($this->db))->selections($tenant,$product),'query'=>$query,'available'=>(bool)$this->db->one("SELECT id FROM global_catalog_releases WHERE status='approved' LIMIT 1")];
     }
 
     public function assign(int $tenant,int $product,int $category): void
@@ -53,7 +65,7 @@ final class GlobalProductCatalog
             if(!$this->db->one('SELECT id FROM global_catalog_categories WHERE id=? AND active=1 AND selectable=1 FOR UPDATE',[$category]))throw new HttpError(422,'Etkin son kategori seçilmeli.');
             $old=$this->db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=? FOR UPDATE',[$tenant,$product]);
             if($old&&(int)$old['category_id']===$category)return;
-            if($old&&$this->db->one('SELECT attribute_id FROM global_catalog_product_values WHERE tenant_id=? AND product_id=? LIMIT 1',[$tenant,$product]))throw new HttpError(409,'Önce merkezi nitelik seçimlerini inceleyip kaldırın.');
+            if($old&&($this->db->one('SELECT attribute_id FROM global_catalog_product_values WHERE tenant_id=? AND product_id=? LIMIT 1',[$tenant,$product])||$this->db->one('SELECT attribute_id FROM global_catalog_variant_values WHERE tenant_id=? AND product_id=? LIMIT 1',[$tenant,$product])))throw new HttpError(409,'Önce merkezi nitelik seçimlerini inceleyip kaldırın.');
             $this->db->execute('INSERT INTO global_catalog_product_categories(tenant_id,product_id,category_id) VALUES(?,?,?) ON DUPLICATE KEY UPDATE category_id=VALUES(category_id),assigned_at=CURRENT_TIMESTAMP',[$tenant,$product,$category]);
         });
     }

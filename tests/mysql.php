@@ -107,10 +107,25 @@ $globalProduct->assign(1,$product,$globalLeaf);
 $globalProduct->saveValue(1,$product,$globalAttr,(string)$globalValue);
 $centralRead=$globalProduct->read(1,$product,'Tişört');
 check($centralRead['current']['path']==='Giyim / Tişört'&&(int)$centralRead['attributes'][0]['value_id']===$globalValue&&count($centralRead['choices'])===1,'central leaf and value selected with hierarchy');
+check(count($globalProduct->search($taxLeaf))===1&&$globalProduct->search('şğüçöı')===[],'Unicode search and ASCII source identifier coexist');
+try{$cat->create(1,['name'=>'Invalid central fixture','sku'=>'INVALID-CENTRAL','cost'=>'1','price'=>'2','global_category_id'=>$globalRoot]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+check($denied&&!$db->one("SELECT id FROM products WHERE tenant_id=1 AND sku='INVALID-CENTRAL'"),'invalid central category rolls back entire create');
+
 check($db->one('SELECT category_id FROM products WHERE tenant_id=1 AND id=?',[$product])['category_id']===null,'central assignment preserves legacy category');
 try{$globalProduct->saveValue(1,$product,$globalAttr,'999999999');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'unlisted central enum rejected');
 $globalProduct->saveValue(1,$product,$globalAttr,'');
 check(!$db->one('SELECT attribute_id FROM global_catalog_product_values WHERE tenant_id=1 AND product_id=?',[$product]),'central value selection cleared without deleting definition');
+$globalRules=new \KodPazar\Domain\GlobalCatalogRules($db);
+$globalRules->save($globalLeaf,$globalAttr,false,true);
+$globalVariantId=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1 AND product_id=?',[$product])['id'];
+$globalVariants=new \KodPazar\Domain\GlobalVariantCatalog($db);
+$globalVariants->save(1,$product,$globalVariantId,[$globalAttr=>$globalValue]);
+check($globalVariants->selections(1,$product)[$globalVariantId][$globalAttr]===$globalValue,'central variant enum selection saved');
+try{$globalVariants->save(2,$product,$globalVariantId,[$globalAttr=>$globalValue]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central variant tenant isolation');
+try{$globalRules->save($globalLeaf,$globalAttr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'central rule change preserves existing variant values');
+$globalVariants->save(1,$product,$globalVariantId,[]);
+$globalRules->save($globalLeaf,$globalAttr,false,false);
+
 $v=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1')['id'];$db->execute("INSERT INTO warehouses(tenant_id,name) VALUES(1,'A'),(1,'B'),(2,'Other')");$inv=new Inventory($db);$inv->adjust(1,$v,1,10,'test');$inv->transfer(1,$v,1,2,3);$orders=new Orders($db);$a=$orders->record(1,'manual','O1',$v,1,2,'20');$b=$orders->record(1,'manual','O1',$v,1,2,'20');check($a===$b&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===5,'duplicate order does not double decrement');
 try{$inv->adjust(1,$v,3,1,'wrong');$denied=false;}catch(Throwable $e){$denied=true;}check($denied,'cross-tenant warehouse rejected by FK');
 $pair=sodium_crypto_sign_keypair();file_put_contents($storage.'/module-public.key',base64_encode(sodium_crypto_sign_publickey($pair)));$archive=$storage.'/fixture.zip';$z=new ZipArchive();$z->open($archive,ZipArchive::CREATE);$z->addFromString('manifest.json',json_encode(['id'=>'fixture-module','name'=>'Fixture only','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product','sync_stock','sync_price','test_connection','lookup_remote'],'actions'=>[['operation'=>'lookup_remote','label'=>'Sorgula','fields'=>['query'=>['label'=>'Kimlik','type'=>'text']]]],'reports'=>[['key'=>'published_count','label'=>'Yayınlanan','aggregate'=>'sum','format'=>'number']],'fields'=>['token'=>['label'=>'Token']]]));$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array {return $operation==="publish_product"?["status"=>"published","external_id"=>"fixture-id","metrics"=>["published_count"=>1]]:["status"=>"completed","data"=>["Result"=>"OK"]];}};');$z->close();$signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($archive),sodium_crypto_sign_secretkey($pair)));$manager=new PackageManager($db);$registry=new Registry($db,$config);

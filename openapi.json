@@ -940,6 +940,10 @@
           },
           "specs": {
             "$ref": "#/components/schemas/Specs"
+          },
+          "global_category_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Platform merkezi son kategori kimliği; eski category_id alanı geçiş sürecinde korunur."
           }
         },
         "required": [
@@ -979,6 +983,10 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "global_category_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Platform merkezi son kategori kimliği; eski category_id alanı geçiş sürecinde korunur."
           }
         },
         "required": [
@@ -1683,6 +1691,10 @@
           },
           "brand_id": {
             "$ref": "#/components/schemas/NullableId"
+          },
+          "global_category_id": {
+            "$ref": "#/components/schemas/NullableId",
+            "description": "Platform merkezi son kategori kimliği; eski category_id alanı geçiş sürecinde korunur."
           }
         },
         "required": [

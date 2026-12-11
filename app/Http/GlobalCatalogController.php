@@ -11,6 +11,13 @@ final class GlobalCatalogController
         Auth::requireRole($user,['platform_admin']);
         if($post){
             $action=$_POST['action']??'';
+            if($action==='rule-save'){
+                $category=ApiInput::integer($_POST['category_id']??null,'category_id');
+                $attribute=ApiInput::integer($_POST['attribute_id']??null,'attribute_id');
+                (new \KodPazar\Domain\GlobalCatalogRules($db))->save($category,$attribute,($_POST['required']??'')==='1',($_POST['variation']??'')==='1');
+                Audit::record($db,$user,'global_catalog.rule','category='.$category.'; attribute='.$attribute);
+                View::redirect('global-catalog',['category_id'=>$category]);
+            }
             if($action!=='candidate-add')throw new HttpError(405,'İşlem desteklenmiyor.');
             $category=ApiInput::integer($_POST['category_id']??null,'category_id');
             $provider=$_POST['provider']??null;$external=$_POST['external_id']??null;$provenance=$_POST['provenance']??null;
@@ -22,7 +29,7 @@ final class GlobalCatalogController
         if(!is_string($q)||strlen($q)>255)throw new HttpError(422,'Geçersiz arama.');
         $after=ApiInput::integer($_GET['after']??'0','after',0);
         $category=ApiInput::integer($_GET['category_id']??'0','category_id',0);
-        $rows=$db->all("SELECT c.id,c.name,c.source_key,c.active,c.selectable,p.name parent_name FROM global_catalog_categories c LEFT JOIN global_catalog_categories p ON p.id=c.parent_id WHERE c.id>? AND (?='' OR LOCATE(?,c.name)>0 OR c.source_key=?) ORDER BY c.id LIMIT 101",[$after,$q,$q,$q]);
+        $rows=$db->all("SELECT c.id,c.name,c.source_key,c.active,c.selectable,p.name parent_name FROM global_catalog_categories c LEFT JOIN global_catalog_categories p ON p.id=c.parent_id WHERE c.id>? AND (?='' OR LOCATE(?,c.name)>0 OR CAST(c.source_key AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin=CONVERT(? USING utf8mb4) COLLATE utf8mb4_bin) ORDER BY c.id LIMIT 101",[$after,$q,$q,$q]);
         $next=count($rows)>100?(int)$rows[99]['id']:null;
         $rows=array_slice($rows,0,100);
         $selected=$category?$db->one('SELECT id,name,active,selectable FROM global_catalog_categories WHERE id=?',[$category]):null;

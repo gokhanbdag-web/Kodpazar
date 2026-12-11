@@ -770,3 +770,7 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 
 - Shopify 2026-08 gerçek Türkçe aktarımı: a48806e2 Push ve PR CI'da 14.606 kategori, 8.240 nitelik, 74.820 nitelik-değer kaydı; iki bağımsız test başarılı. Yeni head ayrıca doğrulanır.
 - 3.77.0-core: mevcut ürün kimliği ve eski kategori ilişkilerini koruyan global sınıflandırma ve ürün bazlı enum/metin değerleri; ürün detayında 30 sonuçlu arama, son kategori seçimi, nitelik kaydı, kopyalama, bileşik FK/tenant koruması. Kodlandı — yeni CI bekleniyor. Varyasyon nitelikleri, ürün oluşturma/REST/toplu aktarım, eski kategori mutasyon yasağı ve merkezi yayın eşleştirme geçişi henüz açık.
+
+- Merkezi kategori Unicode araması (firma ve platform) ve ürün oluşturma/REST/CSV-XLSX içe aktarımında isteğe bağlı global_category_id; geçiş sürecinde eski kategori kimliği ve eski dosya başlıkları korunur. Kodlandı — yeni CI bekleniyor. Tam zorunlu merkezi cutover, dışa aktarım ve global varyasyon desteği henüz açık.
+
+- 3.78.0-core: merkezi varyasyon enum seçimleri, mevcut SKU/stok korunması, kategori kuralı ve varyasyon kapsamı doğrulaması, tekrar kombinasyon reddi, firma izolasyonu; platform admin zorunlu/varyasyon kuralı düzenleme ve mevcut seçimleri koruma. Ürün detayında kodlandı; CI, otomatik varyasyon üretimi, API/CSV varyasyon seçimi, yayın kontrolü ve kayıpsız legacy migration açık.

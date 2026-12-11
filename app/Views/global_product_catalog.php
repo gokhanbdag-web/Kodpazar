@@ -9,4 +9,10 @@
 <form method="post" class="border-bottom py-2"><?=GCV::csrf()?><input type="hidden" name="action" value="global-value"><input type="hidden" name="id" value="<?=GCV::e($product['id'])?>"><input type="hidden" name="attribute_id" value="<?=GCV::e($attr['id'])?>">
 <?php if($attr['data_type']==='enum'):?><?=GCV::options('global_value',$attr['name'],$attr['values'],$attr['value_id'],true)?><?php elseif($attr['data_type']==='text'):?><?=GCV::field('global_value',$attr['name'],'text',$attr['text_value']??'',false)?><?php else:continue;endif;?>
 <button class="btn btn-sm btn-outline-primary">Kaydet</button></form><?php endforeach;endif;?>
+<?php $globalAxes=array_values(array_filter($globalCatalog['attributes'],static fn($a)=>$a['variation']&&$a['data_type']==='enum'));if($globalAxes):?>
+<h3 class="mt-4">Merkezi varyasyon değerleri</h3><p class="text-secondary">Mevcut SKU ve stok korunarak tanımlı değerler seçilir.</p>
+<?php foreach($variants as $globalVariant):?><details class="border rounded p-3 mb-2"><summary><?=GCV::e($globalVariant['sku'])?></summary>
+<form method="post" class="mt-2"><?=GCV::csrf()?><input type="hidden" name="action" value="global-variant-values"><input type="hidden" name="id" value="<?=GCV::e($product['id'])?>"><input type="hidden" name="variant_id" value="<?=GCV::e($globalVariant['id'])?>">
+<?php foreach($globalAxes as $axis):?><?=GCV::options('global_variant_values['.$axis['id'].']',$axis['name'],$axis['values'],$globalCatalog['variantSelections'][$globalVariant['id']][$axis['id']]??null,true)?><?php endforeach;?>
+<button class="btn btn-outline-primary">Varyasyon değerlerini kaydet</button></form></details><?php endforeach;endif;?>
 </section><?php endif;?>
