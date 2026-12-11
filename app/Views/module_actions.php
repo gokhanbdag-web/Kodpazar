@@ -11,7 +11,18 @@
             <?php foreach($definition['fields']??[] as $key=>$field):?>
             <?php if(($definition['resource_scope']??'store')==='warehouse'&&$key==='warehouse_id'&&isset($actionWarehouses)):?><?=V::options('values[warehouse_id]',$field['label'],$actionWarehouses)?><?php else:?>
             <label class="form-label d-block"><?=V::e($field['label'])?>
-                <input class="form-control mb-2" name="values[<?=V::e($key)?>]" type="<?=V::e($field['type']??'text')?>" <?=($field['type']??'text')==='number'?'step="any"':''?> <?=($field['required']??true)?'required':''?>>
+                <?php $type=$field['type']??'text';$required=($field['required']??true)?'required':'';?>
+                <?php if(in_array($type,['select','multiselect'],true)):?>
+                    <select class="form-select mb-2" name="values[<?=V::e($key)?>]<?=$type==='multiselect'?'[]':''?>" <?=$type==='multiselect'?'multiple':''?> <?=$required?>>
+                        <?php if($type==='select'):?><option value="">Seçiniz</option><?php endif;?>
+                        <?php foreach($field['options'] as $value=>$label):?><option value="<?=V::e((string)$value)?>"><?=V::e($label)?></option><?php endforeach;?>
+                    </select>
+                <?php elseif(in_array($type,['textarea','rows'],true)):?>
+                    <textarea class="form-control mb-2" name="values[<?=V::e($key)?>]" rows="4" maxlength="<?=$type==='rows'?32768:16384?>" <?=$required?>></textarea>
+                    <?php if($type==='rows'):?><span class="small text-secondary">JSON satır dizisi: <?=V::e(implode(', ',array_keys($field['fields'])))?></span><?php endif;?>
+                <?php else:?>
+                    <input class="form-control mb-2" name="values[<?=V::e($key)?>]" type="<?=V::e($type)?>" <?=$type==='number'?'step="any"':''?> <?=$required?>>
+                <?php endif;?>
             </label><?php endif;?>
             <?php endforeach;?>
             <button class="btn btn-primary btn-sm">İşlemi kuyruğa al</button>

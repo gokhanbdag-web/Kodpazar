@@ -218,3 +218,20 @@ $thirdField=\KodPazar\Http\View::options('session15_repeat','Third',[]);
 check(str_contains($firstField,'for="session15_repeat"')&&str_contains($firstField,'id="session15_repeat"'),'first field ID remains stable');
 check(str_contains($secondField,'for="session15_repeat--kp-2"')&&str_contains($secondField,'id="session15_repeat--kp-2"')&&str_contains($secondField,'name="session15_repeat"'),'second field has unique label target, unchanged name');
 check(str_contains($thirdField,'for="session15_repeat--kp-3"')&&str_contains($thirdField,'id="session15_repeat--kp-3"'),'select shares field ID allocator');
+
+
+$extendedActions=[];$extendedCaps=[];
+for($i=0;$i<80;$i++){
+    $op='custom_action_'.$i;$extendedCaps[]=$op;$extendedActions[]=['operation'=>$op,'label'=>$op];
+}
+check(count(\KodPazar\Modules\Actions::validate($extendedActions,$extendedCaps))===80,'extended action budget');
+check(rejects(fn()=>\KodPazar\Modules\Actions::validate(array_fill(0,161,$extendedActions[0]),$extendedCaps)),'action ceiling retained');
+$extendedFields=['choice'=>['label'=>'Choice','type'=>'select','options'=>['a'=>'A','b'=>'B']],
+    'multiple'=>['label'=>'Multiple','type'=>'multiselect','options'=>['a'=>'A','b'=>'B']],
+    'rows'=>['label'=>'Rows','type'=>'rows','fields'=>['quantity'=>['label'=>'Quantity','type'=>'number']]]];
+\KodPazar\Modules\ActionFields::validate($extendedFields);
+$extendedValues=['choice'=>'a','multiple'=>['a','b'],'rows'=>'[{"quantity":2}]'];
+check(\KodPazar\Modules\ActionFields::normalize($extendedFields,$extendedValues)['rows'][0]['quantity']==='2','typed row validation');
+check(rejects(fn()=>\KodPazar\Modules\ActionFields::normalize($extendedFields,array_replace($extendedValues,['choice'=>'forged']))),'unknown enum rejected');
+check(rejects(fn()=>\KodPazar\Modules\ActionFields::normalize($extendedFields,array_replace($extendedValues,['multiple'=>['a','a']]))),'duplicate selection rejected');
+check(rejects(fn()=>\KodPazar\Modules\ActionFields::normalize($extendedFields,array_replace($extendedValues,['rows'=>'[{"quantity":2,"extra":"x"}]']))),'unknown row field rejected');
