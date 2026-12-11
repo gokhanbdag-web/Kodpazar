@@ -17,6 +17,9 @@ $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('M
 $installedMigrations=new \KodPazar\Core\Migrations($db,$mode);
 check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
 check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
+foreach(['global_catalog_releases','global_catalog_categories','global_catalog_attributes','global_catalog_values','global_catalog_category_attributes','global_catalog_provider_categories','global_catalog_provider_attributes','global_catalog_provider_values'] as $globalTable)check(in_array($globalTable,$tables,true),'shared catalog migration: '.$globalTable);
+check((int)$db->one("SELECT COUNT(*) n FROM schema_versions WHERE version='3.76.0-core'")['n']===1,'global catalog migration recorded');
+check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']===0,'global catalog does not invent provider or taxonomy records');
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Test',100,5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}

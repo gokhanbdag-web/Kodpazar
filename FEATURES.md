@@ -753,3 +753,15 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 - Legacy holds can consume new-format provider carrier_packages without duplication when the normalized allocation matches exactly; receipt rechecks the same evidence. Added MySQL coexistence scenario on the same local line, with disjoint third carrier package.
 
 - Refund references reserved in either carrier ledger cannot be used to create a new direct refund or complete a different request; rejection releases quantity but not the reference identity.
+
+
+### Merkezi global katalog — yeni Core kabul kapsamı (devam ediyor)
+
+| Özellik | Durum | Not |
+|---|---|---|
+| Ortak katalog veri modeli | Kodlandı — CI bekleniyor | 3.76.0-core: kaynak/sürüm, kalıcı kaynak kimliği, kategori ağacı, nitelik/değer, kategori kuralları ve kategoriye özgü sağlayıcı eşleştirme adayları. Üç modda ortak; henüz aktif kullanım yok. |
+| Otomatik Türkçe taksonomi aktarımı | Planlandı | Sabit kararlı Shopify MIT sürümü, kaynak dosyası doğrulama, aşamalı aktarım, onay, tekrarlanabilir güncelleme ve kimlik koruma. |
+| Firma kategori/nitelik/değer ve pazaryeri katalog eşleştirme mutasyon yasağı | Planlandı — zorunlu | UI, HTTP, REST, toplu içe aktarma ve işçi yollarında; yalnız mevcut etkin son kategoriler seçilebilir. Kişiselde işletme yöneticisi merkezi katalog yöneticisidir. |
+| Merkezi SaaS admin katalog ekranları, arama, eksik veri talepleri | Planlandı | Firma ürünleri ve sırları platform kataloğuna alınmaz. |
+| Eski firma kataloglarının kayıpsız geçişi | Planlandı | Belirsiz kategoriler incelemeye alınır, ürün bağlantıları silinmez; yayınlama ancak doğrulanmış merkezi eşleştirmeyle. |
+| Merkezi sağlayıcı keşfi/eşleştirme ve yayın doğrulama | Planlandı | Gerçek ID ve sürümlü şema; sağlayıcı şartlarına uygun veri, aday/onay ayrımı; depo/kargo ve satıcıya özel alanlar firma bazlı kalır. |
