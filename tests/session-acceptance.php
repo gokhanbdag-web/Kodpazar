@@ -159,6 +159,21 @@ if($phase==='partial-check'){
     $returns=(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$row['local_id']])['n'];
     echo json_encode(['record'=>(int)$row['id'],'job'=>(int)$row['job_id'],'state'=>$row['state'],'stock'=>$stock,'returns'=>$returns],JSON_THROW_ON_ERROR);exit;
 }
+if($phase==='multi-check'){
+    $row=$db->one("SELECT i.id,i.local_id,s.job_id,s.state,o.status,o.total FROM inbound_records i JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.local_id WHERE i.tenant_id=? AND i.connection_id=? AND i.kind='order' AND i.external_id='ACCEPT-MULTI-ORDER'",[$tenant,$m['accept-market']]);
+    checkSession($row!==null,'Multi-line snapshot missing');
+    $items=$db->all('SELECT i.id,v.sku,i.quantity FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.id',[$tenant,$row['local_id']]);
+    $stock=$db->all("SELECT v.sku,i.quantity,i.reserved FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.warehouse_id=? AND v.sku IN ('ACCEPT-SKU','ACCEPT-PARTIAL-SKU') ORDER BY v.sku",[$tenant,$state['warehouse']]);
+    $observations=$db->all("SELECT job_id,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id='ACCEPT-MULTI-ORDER' ORDER BY job_id",[$tenant,$m['accept-market']]);
+    $key=[$tenant,$m['accept-market'],'ACCEPT-MULTI-ORDER',$observations[0]['job_id']];
+    foreach(['UPDATE provider_order_observations SET state=state WHERE tenant_id=? AND connection_id=? AND external_id=? AND job_id=?','DELETE FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id=? AND job_id=?'] as $mutation){
+        $blocked=false;
+        try{$db->execute($mutation,$key);}catch(PDOException $e){$blocked=$e->getCode()==='45000';}
+        checkSession($blocked,'Observation SQL mutation must fail');
+    }
+    checkSession(count($db->all("SELECT job_id,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id='ACCEPT-MULTI-ORDER'",[$tenant,$m['accept-market']]))===count($observations),'Observation count unchanged after direct SQL attempts');
+    echo json_encode(['record'=>(int)$row['id'],'job'=>(int)$row['job_id'],'state'=>$row['state'],'status'=>$row['status'],'total'=>$row['total'],'items'=>$items,'stock'=>$stock,'observations'=>count($observations)],JSON_THROW_ON_ERROR);exit;
+}
 if(in_array($phase,['pending-check','expiry-check','expire-revised'],true)){
     $external=$phase==='pending-check'?'ACCEPT-PENDING-ORDER':'ACCEPT-EXPIRY-ORDER';
     $row=$db->one("SELECT i.id,i.local_id,s.job_id,s.state,o.status,o.total FROM inbound_records i JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.local_id WHERE i.tenant_id=? AND i.connection_id=? AND i.kind='order' AND i.external_id=?",[$tenant,$m['accept-market'],$external]);
