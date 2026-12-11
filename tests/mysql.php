@@ -874,18 +874,24 @@ $registry->toggle(1,'shipping-fixture',true);
 $settings->toggle(1,'shipping-fixture',$shipAccount,true);
 $db->pdo->beginTransaction();
 try {
-$deliveredRecord=['external_id'=>'DELIVERED-CANCEL-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>2,'price'=>'20','vat_rate'=>'0']],'details'=>['customer_name'=>'Fixture','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District'],'provider_order'=>['packages'=>[['id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]]]];
+$deliveredRecord=['external_id'=>'DELIVERED-CANCEL-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>3,'price'=>'20','vat_rate'=>'0']],'details'=>['customer_name'=>'Fixture','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District'],'provider_order'=>['packages'=>[['id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
 $stageInbound('import_orders',$deliveredRecord);
 $deliveredInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='DELIVERED-CANCEL-FIXTURE'")['id'];
 $deliveredOrder=$inbound->apply(1,'fixture-module',$deliveredInbound,1);
 $deliveredItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['id'];
-$deliveredPart=$parts->create(1,'shipping-fixture',$shipAccount,$deliveredOrder,[$deliveredItem=>1],'1','0');
+$deliveredPart=$parts->create(1,'shipping-fixture',$shipAccount,$deliveredOrder,[$deliveredItem=>2],'1','0');
 $deliveredJob=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$deliveredPart]);
 $db->transaction(function()use($db,$parts,$deliveredJob,$deliveredOrder,$deliveredPart){
     $parts->apply($deliveredJob,['order_id'=>$deliveredOrder,'record_id'=>$deliveredPart],['status'=>'in_transit','external_id'=>'DELIVERED-CANCEL-CARRIER']);
     $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$deliveredJob['id']]);
 });
-$deliveredRecord['provider_order']=['packages'=>[['id'=>'whole','status'=>'superseded','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]],['id'=>'kept','parent_id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'returned','parent_id'=>'whole','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]]],'cancellations'=>[['id'=>'delivered-claim','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND','refund_amount'=>'20']]];
+$otherPart=$parts->create(1,'shipping-fixture',$shipAccount,$deliveredOrder,[$deliveredItem=>1],'1','0');
+$otherJob=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$otherPart]);
+$db->transaction(function()use($db,$parts,$otherJob,$deliveredOrder,$otherPart){
+    $parts->apply($otherJob,['order_id'=>$deliveredOrder,'record_id'=>$otherPart],['status'=>'delivered','external_id'=>'OTHER-DELIVERED-CARRIER']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$otherJob['id']]);
+});
+$deliveredRecord['provider_order']=['packages'=>[['id'=>'whole','status'=>'superseded','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]],['id'=>'kept','parent_id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]],['id'=>'returned','parent_id'=>'whole','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]]],'cancellations'=>[['id'=>'delivered-claim','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND','refund_amount'=>'20']]];
 $stageInbound('import_orders',$deliveredRecord);
 $snapshotJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='DELIVERED-CANCEL-FIXTURE'")['job_id'];
 $cancelService=new \KodPazar\Domain\ProviderCancellation($db,$registry);
@@ -916,6 +922,8 @@ $db->transaction(function()use($db,$parts,$carrierStatus,$deliveredOrder,$delive
 $physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'receive',true);
 $physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'complete',true,'DELIVERED-CANCEL-REFUND','20');
 $deliveredRefund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$deliveredRequest])['resolution_id'];
+check((int)$db->one("SELECT l.return_request_id FROM provider_custody_return_links l JOIN provider_cancellation_shipment_holds h ON h.tenant_id=l.tenant_id AND h.connection_id=l.connection_id AND h.external_id=l.external_id AND h.claim_id=l.claim_id WHERE l.tenant_id=1 AND l.refund_reference='DELIVERED-CANCEL-REFUND' AND h.shipment_id=?",[$deliveredPart])['return_request_id']===$deliveredRequest,'partial package return attributed to exact carrier instead of other delivered package');
+
 $beforeLink=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
 check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND')===$deliveredRefund,'completed delivered return reconciled with cancellation');
 check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND')===$deliveredRefund,'delivered reconciliation replay returns original refund');
