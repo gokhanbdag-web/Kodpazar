@@ -21,7 +21,7 @@ final class Mappings
 
     public function save(int $tenant, string $module, int $connection, string $kind, int $local, string $external): void
     {
-        $table = ['category' => 'categories', 'brand' => 'brands', 'attribute' => 'catalog_attributes', 'attribute_value' => 'catalog_attribute_values'][$kind] ?? null;
+        $table = ['category' => 'categories', 'brand' => 'brands', 'attribute' => 'catalog_attributes', 'attribute_value' => 'catalog_attribute_values', 'warehouse' => 'warehouses', 'carrier' => 'connections'][$kind] ?? null;
         $external = trim($external);
         if (!$table || $external === '' || strlen($external) > 190 || preg_match('/[\x00-\x1f\x7f]/',$external)) {
             throw new \InvalidArgumentException('Eşleştirme bilgileri geçersiz.');
@@ -29,6 +29,8 @@ final class Mappings
         $this->db->transaction(function()use($tenant,$module,$connection,$kind,$local,$external,$table){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $this->connection($tenant,$module,$connection);
+            if($kind==='carrier'&&!in_array($local,array_map('intval',array_column($this->registry->connections($tenant,'shipping'),'id')),true))throw new HttpError(404,'Etkin yerel kargo bağlantısı bulunamadı.');
+            if(in_array($kind,['warehouse','carrier'],true)&&$this->db->one('SELECT id FROM mappings WHERE tenant_id=? AND connection_id=? AND kind=? AND external_id=? AND local_id<>? FOR UPDATE',[$tenant,$connection,$kind,$external,$local]))throw new HttpError(409,'Uzak kimlik başka yerel kayda eşlenmiş.');
             if (!$this->db->one("SELECT id FROM $table WHERE tenant_id=? AND id=? FOR UPDATE", [$tenant, $local])) {
                 throw new HttpError(404, 'Yerel kayıt bulunamadı.');
             }
@@ -57,6 +59,14 @@ final class Mappings
                 $this->db->execute('UPDATE channel_records SET local_id=? WHERE tenant_id=? AND connection_id=? AND kind=? AND external_id=? AND local_id=?',[$remaining['local_id']??null,$tenant,$connection,$row['kind'],$row['external_id'],$row['local_id']]);
             }
         });
+    }
+
+    public function logistics(int $tenant,string $module,int $connection): array
+    {
+        $this->connection($tenant,$module,$connection);
+        $carriers=array_map('intval',array_column($this->registry->connections($tenant,'shipping'),'id'));
+        $rows=$this->db->all("SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=? AND kind IN ('warehouse','carrier') ORDER BY kind,local_id",[$tenant,$connection]);
+        return array_values(array_filter($rows,fn($row)=>$row['kind']==='carrier'?in_array((int)$row['local_id'],$carriers,true):$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,$row['local_id']])!==null));
     }
 
     public function rows(int $tenant, string $module): array

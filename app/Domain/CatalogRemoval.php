@@ -22,6 +22,7 @@ final class CatalogRemoval
             foreach($dependencies[$table] as [$relation,$column]){
                 if($this->db->one("SELECT 1 FROM $relation WHERE tenant_id=? AND $column=? LIMIT 1",[$tenant,$id]))throw new HttpError(409,'Kayıt kullanılıyor; silinemez.');
             }
+            if($table==='warehouses'&&$this->db->one("SELECT id FROM mappings WHERE tenant_id=? AND kind='warehouse' AND local_id=?",[$tenant,$id]))throw new HttpError(409,'Önce depo eşleştirmesini kaldırın.');
             if($table!=='warehouses'){
                 $kind=$table==='categories'?'category':'brand';
                 if($this->db->one('SELECT id FROM mappings WHERE tenant_id=? AND kind=? AND local_id=?',[$tenant,$kind,$id]))throw new HttpError(409,'Önce eşleştirmeyi kaldırın.');

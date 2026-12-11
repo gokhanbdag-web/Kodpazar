@@ -100,7 +100,10 @@ final class Worker {
             $payload=(new \KodPazar\Domain\ReturnShipments($this->db,$this->registry))->payload($job,$payload);
             $payload=(new \KodPazar\Domain\PartialShipments($this->db,$this->registry))->payload($job,$payload);
             if(($manifest['public_product_images']??false)&&isset($payload['images']))$payload['images']=(new \KodPazar\Domain\ProviderProductMedia($this->db,$this->registry,$this->config['key']))->urls($tenant,(int)$c['id'],$payload['images']);
-            if($manifest['provider_context']??false)$payload['_core_connection']=['id'=>(int)$c['id'],'webhook_url'=>ProviderContext::callback((int)$c['id'])];
+            if($manifest['provider_context']??false){
+                $payload['_core_connection']=['id'=>(int)$c['id'],'webhook_url'=>ProviderContext::callback((int)$c['id'])];
+                if($manifest['type']==='marketplace')$payload['_core_connection']['logistics_mappings']=(new \KodPazar\Domain\Mappings($this->db,$this->registry))->logistics($tenant,$manifest['id'],(int)$c['id']);
+            }
             if(($manifest['state_version']??0)>0){
                 $payload['module_state']=(new ModuleState($this->db,$this->config['key']))->read($tenant,(int)$c['id'],$manifest['state_version']);
             }

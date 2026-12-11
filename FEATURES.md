@@ -662,3 +662,6 @@ Static review: corrected quoting of new SQL statements, allowed artifact MIME va
 
 ### Invoice transfer correction (in progress)
 Added reserved marketplace `withdraw_invoice_delivery` operation. Explicit owner confirmation and reason; binds to last completed delivery job and provider reference; requires confirmed withdrawal identity before changing transfer state to withdrawn. A new delivery then becomes eligible without deleting or recreating the archived fiscal document. Job-level results retain transfer reference; existing pending status query supported. Requires provider opt-in and exact-head HTTP/CI acceptance. No statutory invoice cancellation or live provider test claimed.
+
+### Provider logistics mapping (in progress)
+Added owner-managed warehouse and active shipping-account mappings scoped to the marketplace connection. Reject cross-tenant local IDs and conflicting remote warehouse/carrier IDs; prevent removal of a mapped warehouse; expose only active logistics mappings to opted-in provider context. Mapping is metadata, not permission to perform a physical stock transfer. Exact-head CI and provider label replacement acceptance pending.
