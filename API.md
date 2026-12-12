@@ -62,5 +62,3 @@ Central catalog projection is an internal adapter/worker contract; REST historic
 Mapping reapproval is CLI-only under maintenance; no tenant token or SaaS user may approve it. Exact prior evidence and unchanged provider/category/external identity are required. History is retained server-side and not exposed to tenant endpoints.
 
 Central stock/price dispatch rejects a stale published listing external identity before calling the adapter. This is an internal Core safety guard, not a new REST route or provider API contract.
-
-Taxonomy upgrade impact reporting and reviewed unused leaf label correction are server-operator CLI operations, not tenant REST mutations. Dependency output contains direct counts and shared catalog identifiers, not tenant product details.

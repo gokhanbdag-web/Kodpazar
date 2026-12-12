@@ -37,51 +37,11 @@ try{$taxImport->install($taxCategories,$taxAttributes,hash('sha256','changed'));
 $taxBad=$taxCategories;$taxBad['verticals'][0]['categories'][1]['parent_id']=$taxLeaf;
 try{\KodPazar\Domain\GlobalCatalogImport::normalize($taxBad,$taxAttributes);$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}check($denied,'taxonomy cycle rejected');
 check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_provider_categories')['n']===0,'taxonomy never manufactures provider mapping IDs');
-$upgradeCategories=$taxCategories;$upgradeAttributes=$taxAttributes;
-$upgradeCategories['version']=$upgradeAttributes['version']='2026-09';
-$upgradeCategories['verticals'][0]['categories'][]=['id'=>'gid://shopify/TaxonomyCategory/test-sibling','name'=>'Gömlek','parent_id'=>$taxRoot,'attributes'=>[['id'=>$taxAttr]]];
-$upgradeAttributes['attributes'][0]['values'][]=['id'=>'gid://shopify/TaxonomyValue/999998','name'=>'Beyaz'];
-$upgradeDigest=hash('sha256','additive-upgrade-fixture');
-$upgrade=new \KodPazar\Domain\GlobalCatalogUpgrade($db);
-$upgradePlan=$upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest);
-check($upgradePlan['ready']&&$upgradePlan['additions']['categories']===1&&$upgradePlan['additions']['values']===1&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1,'additive taxonomy preview is read only');
-$changedUpgrade=$upgradeCategories;$changedUpgrade['verticals'][0]['categories'][0]['name']='Changed';
-$blockedLabel=$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$upgradeDigest);
-check(!$blockedLabel['ready']&&$blockedLabel['direct_dependency_sample'][0]['kind']==='category','taxonomy upgrade blocks renamed or removed identities');
-$labelDigest=hash('sha256','reviewed-unused-label-fixture');
-$labelPlan=$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$labelDigest,null,true);
-check($labelPlan['ready']&&count($labelPlan['reviewed_label_changes'])===1,'explicit reviewed unused leaf label preview');
-$collisionUpgrade=$changedUpgrade;$collisionUpgrade['verticals'][0]['categories'][0]['name']=' Gömlek ';
-$collisionPlan=$upgrade->run($collisionUpgrade,$upgradeAttributes,'2026-09',hash('sha256','label-collision-fixture'),null,true);
-check(!$collisionPlan['ready']&&$collisionPlan['reviewed_label_changes']===[],'reviewed label mode rejects duplicate trimmed sibling label including new categories');
-$removedUpgrade=$upgradeCategories;array_shift($removedUpgrade['verticals'][0]['categories']);
-check(!$upgrade->run($removedUpgrade,$upgradeAttributes,'2026-09',hash('sha256','removed-fixture'),null,true)['ready'],'reviewed label mode never allows category removal');
-\KodPazar\Core\Maintenance::set(true);
-$upgradeLock=\KodPazar\Core\Maintenance::exclusive();
-$db->pdo->beginTransaction();
-try{
-    try{$upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest,str_repeat('0',64));$denied=false;}catch(\RuntimeException $e){$denied=true;}
-    check($denied&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1,'taxonomy upgrade rejects wrong plan digest');
-    $priorLeaf=$db->one('SELECT id,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]);
-    $applied=$upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest,$upgradePlan['plan_sha256']);
-    check($applied['applied']&&$priorLeaf===$db->one('SELECT id,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]),'additive taxonomy upgrade preserves existing identity and provenance');
-    check($upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest)['already_installed'],'taxonomy upgrade replay idempotent');
-}finally{$db->pdo->rollBack();}
-$db->pdo->beginTransaction();
-try{
-    $old=$db->one('SELECT id,name,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]);
-    $db->execute("INSERT INTO global_catalog_provider_categories(provider,category_id,external_id,status,provenance) VALUES('fixture',?,'label-reference','stale','test only')",[$old['id']]);
-    $mappingId=$db->id();
-    $blockedReference=$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$labelDigest,null,true);
-    check(!$blockedReference['ready']&&$blockedReference['direct_dependency_sample'][0]['direct_references']['mappings']===1,'reviewed label rejects stale provider mapping dependency');
-    try{$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$labelDigest,$labelPlan['plan_sha256'],true);$denied=false;}catch(\RuntimeException $e){$denied=true;}
-    check($denied&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_label_history')['n']===0&&$old===$db->one('SELECT id,name,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]),'new dependency invalidates approved label plan without release history or identity mutation');
-    $db->execute('DELETE FROM global_catalog_provider_categories WHERE id=?',[$mappingId]);
-    $labelApplied=$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$labelDigest,$labelPlan['plan_sha256'],true);
-    $new=$db->one('SELECT id,name,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]);
-    $history=$db->one('SELECT * FROM global_catalog_label_history WHERE category_id=?',[$old['id']]);
-    check($labelApplied['applied']&&$new['id']===$old['id']&&$new['release_id']===$old['release_id']&&$new['name']==='Changed'&&$history['previous_name']===$old['name']&&$history['next_name']===$new['name']&&$history['plan_sha256']===$labelPlan['plan_sha256'],'reviewed label upgrade archives prior name and preserves identity');
-}finally{$db->pdo->rollBack();fclose($upgradeLock);\KodPazar\Core\Maintenance::set(false);}
+$foreignCategories=$taxCategories;$foreignAttributes=$taxAttributes;
+$foreignCategories['version']=$foreignAttributes['version']='2026-09';
+try{$taxImport->install($foreignCategories,$foreignAttributes,hash('sha256','foreign-release'));$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}
+check($denied&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']===2,'initial taxonomy rejects another source version without mutation');
+check(!in_array('global_catalog_label_history',$tables,true),'fresh installation has no external taxonomy upgrade history table');
 
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');

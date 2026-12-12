@@ -30,9 +30,9 @@ final class GlobalCatalogImport
     }
 
     /** Validate identities, topology and links before any DB mutation. */
-    public static function normalize(array $categories,array $attributes,string $expectedVersion=self::VERSION): array
+    public static function normalize(array $categories,array $attributes): array
     {
-        if(($categories['version']??null)!==$expectedVersion||($attributes['version']??null)!==$expectedVersion)throw new \InvalidArgumentException('Unexpected taxonomy version.');
+        if(($categories['version']??null)!==self::VERSION||($attributes['version']??null)!==self::VERSION)throw new \InvalidArgumentException('Unexpected taxonomy version.');
         $a=[];$c=[];
         foreach(self::list($attributes['attributes']??null) as $row){
             $key=self::key($row['id']??null,'Attribute');
@@ -87,7 +87,7 @@ final class GlobalCatalogImport
                 if($previous['status']!=='approved'||!hash_equals($previous['content_sha256'],$digest))throw new \RuntimeException('Release identity conflict.');
                 return ['release_id'=>(int)$previous['id'],'already_installed'=>true];
             }
-            if($this->db->one("SELECT id FROM global_catalog_releases WHERE source=? LIMIT 1 FOR UPDATE",[self::SOURCE]))throw new \RuntimeException('Existing source requires reviewed upgrade.');
+            if($this->db->one("SELECT id FROM global_catalog_releases WHERE source=? LIMIT 1 FOR UPDATE",[self::SOURCE]))throw new \RuntimeException('Initial source already installed; replacement is not supported.');
             $this->db->execute("INSERT INTO global_catalog_releases(source,source_version,locale,content_sha256,status) VALUES(?,?, 'tr',?,'staged')",[self::SOURCE,self::VERSION,$digest]);
             $release=$this->db->id();$ids=[];$categoryIds=[];$valueCount=0;
             foreach($data['attributes'] as $key=>$row){
