@@ -49,13 +49,22 @@ final class GlobalCatalogUpgrade
                 if(count($dependencies)<100)$dependencies[]=['kind'=>'value','id'=>(int)$row['id'],'source_key'=>$value,'direct_references'=>$impact->value((int)$row['attribute_id'],(int)$row['id'])];
             }
         }
+        // Use the same trimmed, case-sensitive labels as the exact-path matcher.
+        $siblingLabels=[];
+        if($reviewedLabels){
+            foreach($data['categories'] as $next){
+                $parentKey=$next['parent']??'';$label=trim($next['name']);
+                $siblingLabels[$parentKey][$label]=($siblingLabels[$parentKey][$label]??0)+1;
+            }
+        }
         foreach($current['categories'] as $row){
             $key=$row['source_key'];$next=$data['categories'][$key]??null;$existing['categories'][$key]=(int)$row['id'];
             $parent=$row['parent_id']===null?null:($categoryKeys[$row['parent_id']]??false);
             if(!$next||!$row['active']||$next['name']!==$row['name']||$next['parent']!==$parent||$next['selectable']!==(bool)$row['selectable']){
                 $labelOnly=$next&&$row['active']&&$row['selectable']&&$next['selectable']&&$next['parent']===$parent&&$next['name']!==$row['name'];
                 $refs=$reviewedLabels&&$labelOnly||count($dependencies)<100?$impact->category((int)$row['id']):[];
-                if($reviewedLabels&&$labelOnly&&!$unresolved&&array_sum($refs)===0&&count($renames)<1000){
+                $uniqueLabel=$reviewedLabels&&$labelOnly&&($siblingLabels[$next['parent']??''][trim($next['name'])]??0)===1;
+                if($reviewedLabels&&$labelOnly&&$uniqueLabel&&!$unresolved&&array_sum($refs)===0&&count($renames)<1000){
                     $renames[]=['id'=>(int)$row['id'],'source_key'=>$key,'previous_name'=>$row['name'],'next_name'=>$next['name'],'previous_release_id'=>(int)$row['release_id']];
                 }else{
                     $issues[]='Changed or removed category: '.$key;
