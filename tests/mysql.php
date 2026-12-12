@@ -311,6 +311,7 @@ try{
     $priorEvidence=hash('sha256','fixture-evidence');$newEvidence=hash('sha256','fixture-reapproval');
     $priorAttributes=$db->all('SELECT * FROM global_catalog_provider_attributes WHERE mapping_id=? ORDER BY id',[$sharedId]);
     $priorCategory=$db->one('SELECT * FROM global_catalog_provider_categories WHERE id=?',[$sharedId]);
+    $priorValues=$db->all('SELECT v.* FROM global_catalog_provider_values v JOIN global_catalog_provider_attributes a ON a.id=v.mapping_id WHERE a.mapping_id=? ORDER BY v.mapping_id,v.value_id,v.external_id',[$sharedId]);
     $replacement=[['attribute_id'=>$globalAttr,'external_id'=>'fixture-color-new','values'=>[$globalValue=>'fixture-black-new']]];
     try{$sharedMapping->approve($sharedId,[],$replacement,$newEvidence,str_repeat('a',64));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
     check($denied,'mapping reapproval rejects wrong previous evidence');
@@ -320,7 +321,8 @@ try{
     $sharedMapping->approve($sharedId,[],$replacement,$newEvidence,$priorEvidence);
     $history=$db->one('SELECT evidence_sha256,snapshot FROM global_catalog_mapping_history WHERE mapping_id=?',[$sharedId]);
     $archived=json_decode($history['snapshot'],true,32,JSON_THROW_ON_ERROR);
-    check($history['evidence_sha256']===$priorEvidence&&$archived['attributes']===$priorAttributes&&$archived['category']===$priorCategory&&$archived['values'][0]['external_id']==='fixture-black','mapping reapproval preserves previous category attribute and value evidence');
+    // MySQL JSON objects may reorder members. Preserve exact types, values and array order.
+    check($history['evidence_sha256']===$priorEvidence&&\KodPazar\Modules\AuthorizedDispatch::sameManifest($archived,['category'=>$priorCategory,'attributes'=>$priorAttributes,'values'=>$priorValues]),'mapping reapproval preserves previous category attribute and value evidence');
     $newSnapshot=$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);
     check($newSnapshot['mapping_id']===$sharedId&&$newSnapshot['product_attributes'][0]['value_external_id']==='fixture-black-new','reapproved mapping uses only new reviewed values');
     $updatedRemote=$sharedRemote;$updatedRemote['central_catalog']['product_attributes']=[['attribute_external_id'=>'fixture-color-new','value_external_id'=>'fixture-black-new']];
