@@ -46,7 +46,13 @@ $upgrade=new \KodPazar\Domain\GlobalCatalogUpgrade($db);
 $upgradePlan=$upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest);
 check($upgradePlan['ready']&&$upgradePlan['additions']['categories']===1&&$upgradePlan['additions']['values']===1&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1,'additive taxonomy preview is read only');
 $changedUpgrade=$upgradeCategories;$changedUpgrade['verticals'][0]['categories'][0]['name']='Changed';
-check(!$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$upgradeDigest)['ready'],'taxonomy upgrade blocks renamed or removed identities');
+$blockedLabel=$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$upgradeDigest);
+check(!$blockedLabel['ready']&&$blockedLabel['direct_dependency_sample'][0]['kind']==='category','taxonomy upgrade blocks renamed or removed identities');
+$labelDigest=hash('sha256','reviewed-unused-label-fixture');
+$labelPlan=$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$labelDigest,null,true);
+check($labelPlan['ready']&&count($labelPlan['reviewed_label_changes'])===1,'explicit reviewed unused leaf label preview');
+$removedUpgrade=$upgradeCategories;array_shift($removedUpgrade['verticals'][0]['categories']);
+check(!$upgrade->run($removedUpgrade,$upgradeAttributes,'2026-09',hash('sha256','removed-fixture'),null,true)['ready'],'reviewed label mode never allows category removal');
 \KodPazar\Core\Maintenance::set(true);
 $upgradeLock=\KodPazar\Core\Maintenance::exclusive();
 $db->pdo->beginTransaction();
@@ -57,6 +63,14 @@ try{
     $applied=$upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest,$upgradePlan['plan_sha256']);
     check($applied['applied']&&$priorLeaf===$db->one('SELECT id,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]),'additive taxonomy upgrade preserves existing identity and provenance');
     check($upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest)['already_installed'],'taxonomy upgrade replay idempotent');
+}finally{$db->pdo->rollBack();}
+$db->pdo->beginTransaction();
+try{
+    $old=$db->one('SELECT id,name,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]);
+    $labelApplied=$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$labelDigest,$labelPlan['plan_sha256'],true);
+    $new=$db->one('SELECT id,name,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]);
+    $history=$db->one('SELECT * FROM global_catalog_label_history WHERE category_id=?',[$old['id']]);
+    check($labelApplied['applied']&&$new['id']===$old['id']&&$new['release_id']===$old['release_id']&&$new['name']==='Changed'&&$history['previous_name']===$old['name']&&$history['next_name']===$new['name']&&$history['plan_sha256']===$labelPlan['plan_sha256'],'reviewed label upgrade archives prior name and preserves identity');
 }finally{$db->pdo->rollBack();fclose($upgradeLock);\KodPazar\Core\Maintenance::set(false);}
 
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();

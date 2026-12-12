@@ -6,8 +6,11 @@ use KodPazar\Core\{Config,Database,Maintenance};
 use KodPazar\Domain\GlobalCatalogImport;
 
 $mode=$argv[1]??'';
-if(!(($mode==='--apply'&&$argc===4)||($mode==='--preview-upgrade'&&$argc===5)||($mode==='--apply-upgrade'&&$argc===6))){
-    fwrite(STDERR,"Usage: --apply CATEGORIES ATTRIBUTES | --preview-upgrade VERSION CATEGORIES ATTRIBUTES | --apply-upgrade VERSION CATEGORIES ATTRIBUTES PLAN_SHA256\n");exit(2);
+$preview=in_array($mode,['--preview-upgrade','--preview-label-upgrade'],true);
+$apply=in_array($mode,['--apply-upgrade','--apply-label-upgrade'],true);
+$labels=in_array($mode,['--preview-label-upgrade','--apply-label-upgrade'],true);
+if(!(($mode==='--apply'&&$argc===4)||($preview&&$argc===5)||($apply&&$argc===6))){
+    fwrite(STDERR,"Usage: --apply CATEGORIES ATTRIBUTES | --preview-upgrade VERSION CATEGORIES ATTRIBUTES | --apply-upgrade VERSION CATEGORIES ATTRIBUTES PLAN_SHA256 | --preview-label-upgrade VERSION CATEGORIES ATTRIBUTES | --apply-label-upgrade VERSION CATEGORIES ATTRIBUTES PLAN_SHA256\n");exit(2);
 }
 function taxonomyFile(string $path): string
 {
@@ -36,8 +39,8 @@ try{
     if($count<5000||count($attributes['attributes']??[])<1000)throw new RuntimeException('Incomplete taxonomy distribution.');
     if($mode==='--apply')$result=(new GlobalCatalogImport(new Database(Config::read())))->install($categories,$attributes,$digest);
     else{
-        $lock=$mode==='--apply-upgrade'?Maintenance::exclusive():Maintenance::enter();
-        try{$result=(new \KodPazar\Domain\GlobalCatalogUpgrade(new Database(Config::read())))->run($categories,$attributes,$argv[2],$digest,$mode==='--apply-upgrade'?$argv[5]:null);}
+        $lock=$apply?Maintenance::exclusive():Maintenance::enter();
+        try{$result=(new \KodPazar\Domain\GlobalCatalogUpgrade(new Database(Config::read())))->run($categories,$attributes,$argv[2],$digest,$apply?$argv[5]:null,$labels);}
         finally{fclose($lock);}
     }
     echo json_encode($result,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT)."\n";
