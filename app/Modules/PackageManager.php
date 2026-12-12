@@ -20,7 +20,7 @@ final class PackageManager {
             $stage=Config::directory().'/stage-'.bin2hex(random_bytes(12));
             if(!mkdir($stage,0700))throw new \RuntimeException('Modül hazırlık dizini oluşturulamadı.');
             if($zip->numFiles>500) throw new \RuntimeException('Çok fazla paket dosyası.');
-            $raw=$zip->getFromName('manifest.json',65537); if($raw===false||strlen($raw)>65536) throw new \RuntimeException('Manifest eksik veya çok büyük.');
+            $raw=$zip->getFromName('manifest.json',262145); if($raw===false||strlen($raw)>262144) throw new \RuntimeException('Manifest eksik veya çok büyük.');
             $m=Manifest::validate(json_decode($raw,true,512,JSON_THROW_ON_ERROR));
             Dependencies::candidate($this->db,$m);
             $total=0;$paths=[];

@@ -6,6 +6,11 @@ final class TenantController extends TenantContext
 {
     public function dispatch(string $route,bool $post): void {
         $t=$this->tenant;$db=$this->db;
+        if($route==='global-catalog'){
+            if(Mode::saas($this->config))throw new HttpError(403,'Merkezi katalog platforma aittir.');
+            Auth::requireRole($this->user,['owner']);
+            GlobalCatalogController::handle($db,$this->user,$this->menu,$post,true);return;
+        }
         if($route==='privacy'){(new PrivacyController($db,$this->config,$this->user,$this->menu,$this->registry))->dispatch($post);return;}
         if(in_array($route,['subscription','billing'],true)&&!Mode::packages($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
         if(Mode::packages($this->config)){
@@ -17,6 +22,10 @@ final class TenantController extends TenantContext
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($db,$this->config,$this->user,$this->menu,$route,$post);return;}
         \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&in_array($_POST['action']??'',['dashboard-layout','dashboard-reset'],true))&&$route!=='notifications');
         if($post&&Mode::packages($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
+        if($route==='global-catalog-requests'){
+            if(!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
+            GlobalCatalogRequestController::handle($db,$this->user,$this->menu,$post,false);return;
+        }
         if($route==='dashboard'&&$post&&in_array($_POST['action']??'',['dashboard-layout','dashboard-reset'],true)){
             \KodPazar\Core\Permissions::enforce($this->user,'dashboard',false);
             $components=new \KodPazar\Domain\DashboardComponents($db,$this->registry);
@@ -70,7 +79,7 @@ final class TenantController extends TenantContext
                     if(($current['resource_scope']['mode']??'')==='combined'&&$scope===null)throw new HttpError(403,'Açık modül işlem kapsamı gerekli.');
                     $page=(new \KodPazar\Modules\Pages($db,$this->registry))->page($t,$parts[1],$parts[2],$scope,isset($current['resource_scope'])?\KodPazar\Core\StaffResourceScope::stores($current['resource_scope']):null);
                     if(!in_array($_POST['operation']??'',array_column($page['actions'],'operation'),true)||!in_array((int)($_POST['connection_id']??0),array_map('intval',array_column($page['connections'],'id')),true))throw new HttpError(403,'Bağlantı veya işlem yetkisi yok.');
-                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[],$current['resource_scope']??null,$current,$parts[2]);
+                    (new \KodPazar\Modules\Actions($db,$this->registry))->queue($t,$parts[1],(int)$_POST['connection_id'],(string)$_POST['operation'],$_POST['values']??[],$current['resource_scope']??null,$current,$parts[2],$_FILES['action_files']??[]);
                     Audit::record($db,$this->user,'module.page.action',$route);
                 });
                 View::redirect($route);

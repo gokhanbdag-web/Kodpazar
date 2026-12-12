@@ -10,6 +10,7 @@ final class Brands
 
     public function save(int $tenant,?int $id,string $name,?int $actor=null): int
     {
+        (new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $name=trim($name);
         if($name===''||strlen($name)>180)throw new \InvalidArgumentException('Ad zorunlu.');
         return $this->db->transaction(function()use($tenant,$id,$name,$actor){
