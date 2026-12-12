@@ -472,4 +472,21 @@ $scopeVariants=$scopedOrders->localVariants($tenant,$localScope);
 check($scopeVariants&&!(new \KodPazar\Domain\ScopedOrders($db))->localVariants($tenant,$combinedScope),'local variant selector requires explicit local order scope');
 try{$db->transaction(fn()=>$scopedOrders->validateLocalCreation($tenant,$localScope,['external_id'=>'FORGED-WAREHOUSE','lines'=>[['warehouse_id'=>(string)$auditWarehouse['id'].'x','variant_id'=>$auditVariant['id']]]]));$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
 check($denied,'noncanonical warehouse ID rejected');
+$db->pdo->beginTransaction();
+try{
+    $db->execute("INSERT INTO tenants(name) VALUES('Catalog request isolation fixture')");
+    $otherTenant=$db->id();
+    $otherId=(new \KodPazar\Core\AccountCredentials($db))->createOwner($otherTenant,'catalog-request-isolation@example.invalid','FixturePassword123!');
+    $other=['id'=>$otherId,'tenant_id'=>$otherTenant,'role'=>'owner'];
+    check($catalogRequests->rows($other)['rows']===[],'valid second owner cannot read first tenant requests');
+    $otherRequest=$catalogRequests->submit($other,'brand','Central request fixture','General brand');
+    check($otherRequest!==$request&&count($catalogRequests->rows($other)['rows'])===1,'identical requests stay tenant isolated');
+    check(!in_array($otherRequest,array_map('intval',array_column($catalogRequests->rows($user)['rows'],'id')),true),'first owner cannot read second tenant request');
+    for($i=0;$i<19;$i++)$catalogRequests->submit($other,'category','Rate fixture '.$i,'General category');
+    try{$catalogRequests->submit($other,'category','Rate overflow','General category');$denied=false;}catch(HttpError $e){$denied=$e->status===429;}
+    check($denied&&$catalogRequests->submit($other,'brand','Central request fixture','General brand')===$otherRequest,'catalog request limit and pending replay');
+    $db->execute('UPDATE account_identities SET active=0 WHERE id=?',[$otherId]);
+    try{$catalogRequests->submit($other,'brand','Disabled actor','General brand');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+    check($denied,'revoked owner cannot submit catalog request');
+}finally{$db->pdo->rollBack();}
 echo "Free SaaS integration suite passed\n";

@@ -39,6 +39,9 @@ final class GlobalCatalogLegacyValues
                 $out['issues'][]='Etkin merkezi son kategori gerekli.';
                 return $out;
             }
+            // Optional selections are evidence too: a retired value or rule must block activation.
+            if($this->db->one("SELECT s.attribute_id FROM global_catalog_product_values s JOIN global_catalog_category_attributes r ON r.category_id=s.category_id AND r.attribute_id=s.attribute_id JOIN global_catalog_attributes a ON a.id=s.attribute_id LEFT JOIN global_catalog_values v ON v.id=s.value_id AND v.attribute_id=s.attribute_id WHERE s.tenant_id=? AND s.product_id=? AND (r.active=0 OR r.variation=1 OR a.active=0 OR (a.data_type='enum' AND (s.value_id IS NULL OR v.active=0 OR s.text_value IS NOT NULL)) OR (a.data_type='text' AND (s.value_id IS NOT NULL OR s.text_value IS NULL OR TRIM(s.text_value)=''))) LIMIT 1",[$tenant,$product]))$out['issues'][]='Etkin olmayan veya geçersiz merkezi ürün seçimi.';
+            if($this->db->one("SELECT s.attribute_id FROM global_catalog_variant_values s JOIN global_catalog_category_attributes r ON r.category_id=s.category_id AND r.attribute_id=s.attribute_id JOIN global_catalog_attributes a ON a.id=s.attribute_id JOIN global_catalog_values v ON v.id=s.value_id AND v.attribute_id=s.attribute_id JOIN variants t ON t.tenant_id=s.tenant_id AND t.id=s.variant_id WHERE s.tenant_id=? AND s.product_id=? AND (r.active=0 OR r.variation=0 OR a.active=0 OR a.data_type<>'enum' OR v.active=0 OR t.product_id<>s.product_id) LIMIT 1",[$tenant,$product]))$out['issues'][]='Etkin olmayan veya geçersiz merkezi varyasyon seçimi.';
             $defs=$info['attributes'];$existing=array_column($defs,null,'id');$productValues=[];
             foreach($this->legacy($tenant,$product,false) as $row){
                 $match=$this->target($defs,$row['attribute_name'],$row['value_name'],false);

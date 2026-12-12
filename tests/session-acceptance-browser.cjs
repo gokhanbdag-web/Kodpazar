@@ -43,6 +43,19 @@ const m=setup.modules;
             await post('global-catalog-requests',{action:'review',id:'1',status:'reviewed',note:'Unauthorized'},'',405);
             await open('global-catalog','',403);
         }
+        phase('catalog-lock-fixture-on');
+        try{
+            for(const route of ['categories','brands','attributes']){
+                await open(route);
+                assert.ok(await page.locator('[data-central-catalog-browse]').isVisible(),'Locked shared catalog browse '+route);
+                assert.equal(await page.locator('.content form[method=post]').count(),0,'Locked definitions read only '+route);
+                await post(route,{action:'rename',id:'1',name:'Forbidden locked mutation'},'',403);
+            }
+            const centralCsv=await ctx.request.get(url('products','&export=csv'));
+            assert.equal(centralCsv.status(),200);
+            assert.match((await centralCsv.text()).split('\n')[0],/global_category_id;global_brand_id/);
+            await auditScreens(page,'central-locked-'+mode,['categories','brands','attributes'].map(route=>({url:url(route)})));
+        }finally{phase('catalog-lock-fixture-off');}
         await open('dashboard');
         const navGroups=page.locator('#main-sidebar nav details.nav-group');
         assert.ok(await navGroups.count()>0,'Premium menu groups');

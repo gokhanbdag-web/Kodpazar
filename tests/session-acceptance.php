@@ -266,6 +266,11 @@ if($phase==='privacy-verify'){
     try{(new \KodPazar\Domain\CustomerPrivacy($db))->export($tenant,$p['viewer'],$p['customer']);throw new RuntimeException('Staff export allowed');}catch(\KodPazar\Core\HttpError $e){checkSession($e->status===403,'Unexpected staff export status');}
     echo json_encode(['ok'=>true]);exit;
 }
+if($phase==='catalog-lock-fixture-on'||$phase==='catalog-lock-fixture-off'){
+    // Disposable CI database only; never expose a production unlock route.
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=? WHERE id=1',[(int)($phase==='catalog-lock-fixture-on')]);
+    echo json_encode(['ok'=>true]);exit;
+}
 if($phase==='maintenance-on'||$phase==='maintenance-off'){
     \KodPazar\Core\Maintenance::set($phase==='maintenance-on');
     echo json_encode(['ok'=>true]);exit;

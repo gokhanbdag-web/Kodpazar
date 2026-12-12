@@ -7,6 +7,12 @@ final class CatalogController extends TenantContext
     public function read(string $route): void
     {
         $t=$this->tenant;$db=$this->db;
+        if(in_array($route,['categories','brands','attributes'],true)&&(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked()){
+            $q=$_GET['q']??'';
+            if(!is_string($q))throw new HttpError(422,'Geçersiz katalog araması.');
+            $data=(new \KodPazar\Domain\GlobalCatalogBrowse($db))->page($route,$q,ApiInput::integer($_GET['after']??'0','after',0),ApiInput::integer($_GET['attribute_id']??'0','attribute_id',0));
+            $this->render('global_catalog_browse',['title'=>['categories'=>'Merkezi kategoriler','brands'=>'Merkezi markalar','attributes'=>'Merkezi nitelikler'][$route]]+$data);return;
+        }
         if($route==='product'&&isset($this->user['resource_scope'])){
             $data=(new \KodPazar\Domain\ScopedCatalog($db))->detail($t,(int)($_GET['id']??0),$this->user['resource_scope']);
             $this->render('product_scoped',['title'=>$data['product']['name']]+$data);return;

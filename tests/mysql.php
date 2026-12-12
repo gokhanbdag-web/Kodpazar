@@ -119,6 +119,16 @@ check($denied&&!$db->one("SELECT id FROM products WHERE tenant_id=1 AND sku='INV
 check($db->one('SELECT category_id FROM products WHERE tenant_id=1 AND id=?',[$product])['category_id']===null,'central assignment preserves legacy category');
 try{$globalProduct->saveValue(1,$product,$globalAttr,'999999999');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'unlisted central enum rejected');
 $legacyValues=new \KodPazar\Domain\GlobalCatalogLegacyValues($db);
+$db->pdo->beginTransaction();
+try{
+    $browse=new \KodPazar\Domain\GlobalCatalogBrowse($db);
+    check($browse->page('categories','Tişört')['rows'][0]['id']===$globalLeaf|| (int)$browse->page('categories','Tişört')['rows'][0]['id']===$globalLeaf,'shared category browse resolves central leaf');
+    check((int)$browse->page('attributes','',0,$globalAttr)['rows'][0]['id']===$globalValue,'shared attribute browse lists defined central values');
+    $db->execute('UPDATE global_catalog_values SET active=0 WHERE id=?',[$globalValue]);
+    check(!$legacyValues->reconcile(1,$product,false)['ready'],'cutover denies inactive optional product value');
+    check($browse->page('attributes','',0,$globalAttr)['rows']===[],'shared browse excludes retired value');
+    check((int)$db->one('SELECT value_id FROM global_catalog_product_values WHERE tenant_id=1 AND product_id=?',[$product])['value_id']===$globalValue,'cutover preview preserves retired evidence');
+}finally{$db->pdo->rollBack();}
 $legacyAttrs=new \KodPazar\Domain\Attributes($db);
 $legacyAttr=$legacyAttrs->create(1,'Renk',false);
 $legacyValue=$legacyAttrs->value(1,$legacyAttr,'Siyah');
@@ -237,6 +247,16 @@ try{
     check($denied,'locked legacy generator rejected');
     try{(new \KodPazar\Domain\Mappings($db,$registry))->save(1,'fixture-module',$connection,'brand',1,'forbidden');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
     check($denied,'locked tenant mapping write rejected');
+    $lockedTransfer=new \KodPazar\Domain\CatalogTransfer($db,$config);
+    $lockedFile=$storage.'/locked-product-transfer.xlsx';
+    $lockedHeader=['sku','name','barcode','cost','price','description','global_category_id','global_brand_id'];
+    \KodPazar\Domain\Xlsx::write($lockedFile,[$lockedHeader,[$remote['sku'],'Updated central fixture','','1','25','Central fixture',(string)$globalLeaf,(string)$sharedBrandId]]);
+    $transferResult=$lockedTransfer->import(1,$lockedFile,'xlsx',true);
+    check($transferResult['updated']===1&&!$transferResult['errors']&&(int)$globalProduct->read(1,$imported)['brand']['id']===$sharedBrandId,'locked XLSX preserves central category and brand');
+    \KodPazar\Domain\Xlsx::write($lockedFile,[$lockedHeader,[$remote['sku'],'Invalid central fixture','','1','25','Central fixture',(string)$globalLeaf,'999999999']]);
+    $transferResult=$lockedTransfer->import(1,$lockedFile,'xlsx',true);
+    check($transferResult['updated']===0&&count($transferResult['errors'])===1&&$db->one('SELECT name FROM products WHERE tenant_id=1 AND id=?',[$imported])['name']==='Updated central fixture','invalid central brand workbook rolls back whole row');
+    unlink($lockedFile);
 }finally{$db->pdo->rollBack();}
 $sharedMapping->revoke($sharedId);
 $cutoverState=(new \KodPazar\Domain\GlobalCatalogCutover($db))->readiness();
