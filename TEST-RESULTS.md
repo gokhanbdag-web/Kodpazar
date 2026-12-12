@@ -641,3 +641,6 @@ Predecessor e31a2b1e: Push 49021009013 18/18; PR 49021012923 9/18 at inspection,
 
 ### Core expansion 01/08 — initial schema, 2026-12-12
 Accepted predecessor exact head 6efff62dfc9e752a3cc451b900044af017ac172a Push 49021952006 18/18 and PR 49021955599 18/18. Main unchanged (deployment hook status unavailable). PR #9 initial schema tests in existing MySQL/free SaaS suites: empty registry, disabled/pending default, app-scoped uniqueness and cross-app FK rejection. Rest of S01–S10 pending; no claims of runtime provisioning or new exact-head CI acceptance.
+
+### 01/08 fixture regression fix and internal services
+Predecessor f101013f: personal/paid SQL suite FK failure (Push PHP 8.5 personal 150790174848 warehouses, paid 150790174893 subscriptions). Initial schema fixture consumed tenant AUTO_INCREMENT despite rollback, breaking pre-existing fixed fixture IDs. Move schema test to end and reuse existing tenant rows. Added internal registry, existing-owner binding and sector policy; no public endpoint. Runtime automatic free provisioning, concurrency, populated migration/restore, full S01–S10 remain open. Exact new head CI pending.

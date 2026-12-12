@@ -56,8 +56,6 @@ try{
     try{$defs->value($textAttr,'Invalid');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'text attribute rejects enum value');
 }finally{$db->pdo->rollBack();}
 
-require __DIR__.'/core-app-schema.php';
-checkCoreApplicationSchema($db);
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Test',100,5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}
@@ -2308,4 +2306,6 @@ try{
     check((int)$db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=1 AND product_id=?',[$matched])['category_id']===$globalLeaf&&(int)$db->one('SELECT category_id FROM products WHERE tenant_id=1 AND id=?',[$matched])['category_id']===$localLeaf,'legacy category page preserves original identity');
     check($matcher->legacy(1,true,$unmatched,1)['matched']===0,'legacy category page replay does not overwrite');
 }finally{$db->pdo->rollBack();}
+require __DIR__.'/core-app-schema.php';
+checkCoreApplicationSchema($db);
 echo "MySQL integration suite passed: $mode\n";
