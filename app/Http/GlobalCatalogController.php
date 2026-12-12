@@ -1,0 +1,48 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Http;
+
+use KodPazar\Core\{Auth,Audit,Database,HttpError};
+
+final class GlobalCatalogController
+{
+    public static function handle(Database $db,array $user,array $menu,bool $post,bool $personal=false): void
+    {
+        Auth::requireRole($user,$personal?['owner']:['platform_admin']);
+        if($post){
+            $action=$_POST['action']??'';
+            if($action==='brand-create'){
+                $name=$_POST['name']??null;
+                if(!is_string($name))throw new HttpError(422,'Marka adı gerekli.');
+                $id=(new \KodPazar\Domain\GlobalCatalogBrands($db))->create($name);
+                Audit::record($db,$user,'global_catalog.brand_create','id='.$id);
+                View::redirect('global-catalog',['q'=>$name]);
+            }
+            if($action==='rule-save'){
+                $category=ApiInput::integer($_POST['category_id']??null,'category_id');
+                $attribute=ApiInput::integer($_POST['attribute_id']??null,'attribute_id');
+                (new \KodPazar\Domain\GlobalCatalogRules($db))->save($category,$attribute,($_POST['required']??'')==='1',($_POST['variation']??'')==='1');
+                Audit::record($db,$user,'global_catalog.rule','category='.$category.'; attribute='.$attribute);
+                View::redirect('global-catalog',['category_id'=>$category]);
+            }
+            if($action!=='candidate-add')throw new HttpError(405,'İşlem desteklenmiyor.');
+            $category=ApiInput::integer($_POST['category_id']??null,'category_id');
+            $provider=$_POST['provider']??null;$external=$_POST['external_id']??null;$provenance=$_POST['provenance']??null;
+            $id=(new \KodPazar\Domain\GlobalCatalogMappings($db))->candidate($category,$provider,$external,$provenance);
+            Audit::record($db,$user,'global_catalog.mapping_candidate','id='.$id);
+            View::redirect('global-catalog',['category_id'=>$category]);
+        }
+        $q=$_GET['q']??'';
+        if(!is_string($q)||strlen($q)>255)throw new HttpError(422,'Geçersiz arama.');
+        $after=ApiInput::integer($_GET['after']??'0','after',0);
+        $category=ApiInput::integer($_GET['category_id']??'0','category_id',0);
+        $rows=$db->all("SELECT c.id,c.name,c.source_key,c.active,c.selectable,p.name parent_name FROM global_catalog_categories c LEFT JOIN global_catalog_categories p ON p.id=c.parent_id WHERE c.id>? AND (?='' OR LOCATE(?,c.name)>0 OR CAST(c.source_key AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin=CONVERT(? USING utf8mb4) COLLATE utf8mb4_bin) ORDER BY c.id LIMIT 101",[$after,$q,$q,$q]);
+        $next=count($rows)>100?(int)$rows[99]['id']:null;
+        $rows=array_slice($rows,0,100);
+        $selected=$category?$db->one('SELECT id,name,active,selectable FROM global_catalog_categories WHERE id=?',[$category]):null;
+        if($category&&!$selected)throw new HttpError(404,'Kategori bulunamadı.');
+        $attributes=$selected?$db->all('SELECT a.id,a.name,a.data_type,r.required,r.variation,r.active,(SELECT COUNT(*) FROM global_catalog_values v WHERE v.attribute_id=a.id AND v.active=1) value_count FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id WHERE r.category_id=? ORDER BY a.name',[$category]):[];
+        $mappings=$selected?$db->all('SELECT provider,external_id,status,provenance FROM global_catalog_provider_categories WHERE category_id=? ORDER BY provider,id LIMIT 100',[$category]):[];
+        View::render('global_catalog',['title'=>'Merkezi katalog','brands'=>(new \KodPazar\Domain\GlobalCatalogBrands($db))->search($q),'releases'=>$db->all('SELECT source,source_version,locale,status,created_at FROM global_catalog_releases ORDER BY id DESC LIMIT 30'),'rows'=>$rows,'query'=>$q,'next'=>$next,'selected'=>$selected,'attributes'=>$attributes,'mappings'=>$mappings],$menu,$user);
+    }
+}

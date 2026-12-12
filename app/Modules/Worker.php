@@ -88,7 +88,15 @@ final class Worker {
                 unset($variant);
                 $payload['channel_overrides']=(new \KodPazar\Domain\ListingOperations($this->db,$this->registry))->overrides($tenant,(int)$p['id'],(int)$c['id']);
                 $payload=(new \KodPazar\Domain\ChannelPolicies($this->db,$this->registry))->apply($tenant,(int)$p['id'],(int)$c['id'],$payload,$job['operation']);
+                if((!empty($manifest['product_fields'])||!empty($manifest['variant_fields'])||($manifest['category_schemas']??false)||($manifest['central_catalog']??false))&&in_array($job['operation'],['publish_product','update_product','republish_product'],true))$payload=(new \KodPazar\Domain\ProviderProductFields($this->db,$this->registry))->payload($tenant,(int)$p['id'],(int)$c['id'],$manifest,$payload);
                 $payload['mappings']=$this->db->all('SELECT kind,local_id,external_id FROM mappings WHERE tenant_id=? AND connection_id=?',[$tenant,$c['id']]);
+                if(in_array($job['operation'],['publish_product','update_product','republish_product'],true)){
+                    $central=(new \KodPazar\Domain\GlobalCatalogPublication($this->db))->snapshot($tenant,(int)$p['id'],(int)$c['id'],$manifest);
+                    if($central!==null){
+                        $payload['central_catalog']=$central;
+                        $payload['mappings']=array_values(array_filter($payload['mappings'],static fn($m)=>in_array($m['kind'],['warehouse','carrier'],true)));
+                    }
+                }
             }
             if(in_array($job['operation'],['create_document','create_shipment','create_return_shipment','create_partial_shipment'],true)) {
                 $payload['order']=$this->db->one('SELECT * FROM orders WHERE tenant_id=? AND id=?',[$tenant,$payload['order_id']]);
@@ -98,6 +106,11 @@ final class Worker {
             }
             $payload=(new \KodPazar\Domain\ReturnShipments($this->db,$this->registry))->payload($job,$payload);
             $payload=(new \KodPazar\Domain\PartialShipments($this->db,$this->registry))->payload($job,$payload);
+            if(($manifest['public_product_images']??false)&&isset($payload['images']))$payload['images']=(new \KodPazar\Domain\ProviderProductMedia($this->db,$this->registry,$this->config['key']))->urls($tenant,(int)$c['id'],$payload['images']);
+            if($manifest['provider_context']??false){
+                $payload['_core_connection']=['id'=>(int)$c['id'],'webhook_url'=>ProviderContext::callback((int)$c['id'])];
+                if($manifest['type']==='marketplace')$payload['_core_connection']['logistics_mappings']=(new \KodPazar\Domain\Mappings($this->db,$this->registry))->logistics($tenant,$manifest['id'],(int)$c['id']);
+            }
             if(($manifest['state_version']??0)>0){
                 $payload['module_state']=(new ModuleState($this->db,$this->config['key']))->read($tenant,(int)$c['id'],$manifest['state_version']);
             }
@@ -105,7 +118,7 @@ final class Worker {
                 $result=(new AuthorizedDispatch($this->db,$this->registry))->run($job,$c,$manifest,$payload,function()use($m,$job,$credentials,$payload){
                     $adapter=require PackageManager::location($m['id'],$m['version']).'/adapter.php';
                     if(!$adapter instanceof Adapter)throw new \RuntimeException('Adapter contract invalid');
-                    return $adapter->execute($job['operation'],$credentials,$payload,$job['dedupe_key']);
+                    return $adapter->execute($job['operation'],$credentials,!Actions::systemOperation($job['operation'])?ActionFiles::open($payload,$this->config['key']):$payload,$job['dedupe_key']);
                 });
             }catch(DispatchDenied $e){
                 $this->db->transaction(function()use($job){
@@ -129,6 +142,7 @@ final class Worker {
                 }
                 (new MetricRegistry($this->db))->record($job,$manifest,$result);
                 (new Actions($this->db,$this->registry))->record($job,$manifest,$result);
+                (new ActionArtifacts($this->db,$this->registry,$this->config['key']))->record($job,$manifest,$result);
                 (new \KodPazar\Domain\Inbound($this->db,$this->config,$this->registry))->stage($job,$result);
                 $channelRecords=new \KodPazar\Domain\ChannelRecords($this->db,$this->registry);
                 $channelRecords->stage($job,$result);$channelRecords->applyAnswer($job,$payload,$result);
@@ -155,7 +169,9 @@ final class Worker {
                 (new \KodPazar\Domain\ShippingProviderObservations($this->db,$this->registry))->record($job,$payload,$result);
                 (new \KodPazar\Domain\ShippingQuotes($this->db,$this->registry))->apply($job,$result);
                 (new ImportPagination($this->db))->advance($job,$result,$manifest);
-                $this->db->execute('UPDATE jobs SET status=\'done\',error=NULL WHERE id=?',[$job['id']]);
+                (new WebhookOrderRefresh($this->db,$this->registry))->enqueue($job,$manifest,$result);
+                if(!Actions::systemOperation($job['operation'])&&isset($payload['_core_action_files']))$this->db->execute("UPDATE jobs SET payload=JSON_REMOVE(payload,'$._core_action_files') WHERE id=?",[$job['id']]);
+                $this->db->execute("UPDATE jobs SET status='done',error=NULL WHERE id=?",[$job['id']]);
             });
         }catch(\Throwable $e){
             if($e instanceof SafeRetry&&(int)$job['attempts']+1<5){

@@ -25,5 +25,5 @@
     <?php if(count($rows)===50):?><a class="btn btn-outline-secondary" href="<?=V::e(V::url('products',['before'=>$rows[49]['id'],'q'=>$_GET['q']??'','category_id'=>$_GET['category_id']??'','brand_id'=>$_GET['brand_id']??'','active'=>$_GET['active']??'','warehouse_id'=>$_GET['warehouse_id']??'','connection_id'=>$_GET['connection_id']??'']))?>Sonraki 50 ürün</a><?php endif;?>
 </section>
 
-<?php if($write):?><section id="new-product" data-workspace-create class="panel mb-4 mt-4"><h2>Yeni ürün</h2><form method="post"><?=V::csrf()?><?php require __DIR__.'/product_fields.php';require __DIR__.'/targets.php';?><button class="btn btn-primary">Ürünü kaydet</button></form></section><?php endif;?>
+<?php if($write):?><section id="new-product" data-workspace-create class="panel mb-4 mt-4"><h2>Yeni ürün</h2><?php require __DIR__.'/global_create_search.php';?><form method="post"><?=V::csrf()?><?php require __DIR__.'/product_fields.php';require __DIR__.'/global_create_select.php';require __DIR__.'/targets.php';?><button class="btn btn-primary">Ürünü kaydet</button></form></section><?php endif;?>
 <?php require __DIR__.'/catalog_transfer.php';?>

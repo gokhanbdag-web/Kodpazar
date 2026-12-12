@@ -1,5 +1,9 @@
 name: Core checks
 on: [push, pull_request]
+# Preserve independent full Push and PR matrices; supersede only the same event/ref.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tests:
     runs-on: ubuntu-24.04
@@ -57,6 +61,16 @@ jobs:
           MYSQL_USER: root
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: kodpazar_test
+      - name: Real pinned Turkish taxonomy import (isolated database)
+        if: ${{ matrix.php == '8.4' && matrix.mode == 'personal' }}
+        run: |
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          base=https://github.com/Shopify/product-taxonomy/releases/download/v2026-08
+          for name in categories attributes; do
+            curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --max-time 300 --max-filesize 134217728 "$base/$name.tr.json.gz" -o "$tmp/$name.tr.json.gz"
+          done
+          php -d memory_limit=1536M tests/global-catalog-upstream.php "$tmp/categories.tr.json.gz" "$tmp/attributes.tr.json.gz"
       - name: Session 9 financial contract and cash acceptance
         run: php tests/session9.php
       - name: Session 10 notification, layout and PDF acceptance
@@ -64,7 +78,15 @@ jobs:
           KODPAZAR_MAIL_FROM: 'test@example.invalid'
         run: |
           php -d "sendmail_path=php $PWD/tests/fixtures/capture-mail.php" tests/session10.php
-          if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
+          if ! command -v pdftotext >/dev/null || ! command -v pdfinfo >/dev/null; then
+            # Ubuntu packages only; unrelated runner vendor repositories can return 403.
+            test -s /etc/apt/sources.list.d/ubuntu.sources
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+            sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends poppler-utils
+          fi
+          command -v pdftotext
+          command -v pdfinfo
           pdftotext "$KODPAZAR_STORAGE/session10-report.pdf" "$KODPAZAR_STORAGE/session10-report.txt"
           grep -F 'Şişli' "$KODPAZAR_STORAGE/session10-report.txt"
           grep -F 'İşletme' "$KODPAZAR_STORAGE/session10-report.txt"

@@ -26,6 +26,18 @@ final class Manifest {
         $data['events']=array_values(array_unique($data['events']));
         $data['state_version']=$data['state_version']??0;
         if(!is_int($data['state_version'])||$data['state_version']<0||$data['state_version']>1000000)throw new \InvalidArgumentException('Geçersiz modül veri sürümü.');
+        foreach(['public_product_images','webhook_order_refresh','provider_context','category_schemas','central_catalog'] as $flag){
+            if(isset($data[$flag])&&!is_bool($data[$flag]))throw new \InvalidArgumentException('Geçersiz modül sözleşmesi seçeneği.');
+        }
+        if(($data['public_product_images']??false)&&($data['type']!=='marketplace'||!in_array('publish_product',$data['capabilities'],true)))throw new \InvalidArgumentException('Görsel yayınlama yeteneği gerekli.');
+        if(($data['webhook_order_refresh']??false)&&($data['type']!=='marketplace'||array_diff(['webhook_event','import_orders'],$data['capabilities'])))throw new \InvalidArgumentException('Webhook sipariş aktarım yeteneği gerekli.');
+        if(($data['category_schemas']??false)&&($data['type']!=='marketplace'||array_diff(['discover_categories','publish_product'],$data['capabilities'])))throw new \InvalidArgumentException('Category discovery and publication capabilities required.');
+        if(($data['central_catalog']??false)&&($data['type']!=='marketplace'||!in_array('publish_product',$data['capabilities'],true)))throw new \InvalidArgumentException('Central catalog publication capability required.');
+        foreach(['product_fields','variant_fields'] as $fieldType){
+            if(!isset($data[$fieldType]))continue;
+            if(!is_array($data[$fieldType])||$data['type']!=='marketplace'||!in_array('publish_product',$data['capabilities'],true))throw new \InvalidArgumentException('Invalid provider product field declaration.');
+            \KodPazar\Domain\ProviderProductFields::validate($data[$fieldType]);
+        }
         $data['reports']=MetricRegistry::validate($data['reports']??[]);
         $data['actions']=Actions::validate($data['actions']??[],$data['capabilities']);
         $data['pages']=Pages::validate($data['pages']??[],$data['actions'],$data['reports']);

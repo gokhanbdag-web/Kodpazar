@@ -32,7 +32,40 @@ final class Migrations
         if($this->mode===Mode::SAAS)$definitions['3.60.0-saas']=KP_ROOT.'/db/migrations/3.60.0-saas.sql';
         if($this->mode===Mode::SAAS)$definitions['3.61.0-saas']=KP_ROOT.'/db/migrations/3.61.0-saas.sql';
         if($this->mode===Mode::SAAS)$definitions['3.62.0-saas']=KP_ROOT.'/db/migrations/3.62.0-saas.sql';
+        $definitions['3.63.0-core']=KP_ROOT.'/db/migrations/3.63.0-core.sql';
+        $definitions['3.64.0-core']=KP_ROOT.'/db/migrations/3.64.0-core.sql';
+        $definitions['3.65.0-core']=KP_ROOT.'/db/migrations/3.65.0-core.sql';
+        $definitions['3.66.0-core']=KP_ROOT.'/db/migrations/3.66.0-core.sql';
+        $definitions['3.67.0-core']=KP_ROOT.'/db/migrations/3.67.0-core.sql';
+        $definitions['3.68.0-core']=KP_ROOT.'/db/migrations/3.68.0-core.sql';
+        $definitions['3.69.0-core']=KP_ROOT.'/db/migrations/3.69.0-core.sql';
+        $definitions['3.70.0-core']=KP_ROOT.'/db/migrations/3.70.0-core.sql';
+        $definitions['3.71.0-core']=KP_ROOT.'/db/migrations/3.71.0-core.sql';
+        $definitions['3.72.0-core']=KP_ROOT.'/db/migrations/3.72.0-core.sql';
+        $definitions['3.73.0-core']=KP_ROOT.'/db/migrations/3.73.0-core.sql';
+        $definitions['3.74.0-core']=KP_ROOT.'/db/migrations/3.74.0-core.sql';
+        $definitions['3.75.0-core']=KP_ROOT.'/db/migrations/3.75.0-core.sql';
+        $definitions['3.76.0-core']=KP_ROOT.'/db/migrations/3.76.0-core.sql';
+        $definitions['3.77.0-core']=KP_ROOT.'/db/migrations/3.77.0-core.sql';
+        $definitions['3.78.0-core']=KP_ROOT.'/db/migrations/3.78.0-core.sql';
+        $definitions['3.79.0-core']=KP_ROOT.'/db/migrations/3.79.0-core.sql';
+        $definitions['3.80.0-core']=KP_ROOT.'/db/migrations/3.80.0-core.sql';
         return $definitions;
+    }
+
+    private function allowMultipleCustodyClaims(): void
+    {
+        $indexes=$this->db->all("SELECT INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) columns_list FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='provider_cancellation_shipment_holds' GROUP BY INDEX_NAME,NON_UNIQUE");
+        $columns='tenant_id,shipment_kind,shipment_id,item_id';$lookup=false;$unique=[];
+        foreach($indexes as $index)if($index['columns_list']===$columns){
+            if((int)$index['NON_UNIQUE']===1)$lookup=true;
+            else $unique[]=$index['INDEX_NAME'];
+        }
+        if(!$lookup)$this->db->pdo->exec('CREATE INDEX kp_custody_package_lookup ON provider_cancellation_shipment_holds(tenant_id,shipment_kind,shipment_id,item_id)');
+        foreach($unique as $name){
+            if(!preg_match('/^[A-Za-z0-9_]+$/D',$name)||$name==='PRIMARY')throw new \RuntimeException('Unexpected custody index.');
+            $this->db->pdo->exec('ALTER TABLE provider_cancellation_shipment_holds DROP INDEX '.chr(96).$name.chr(96));
+        }
     }
 
     public function pending(): array
@@ -55,6 +88,8 @@ final class Migrations
             foreach ($this->pending() as $version => $file) {
                 if($version==='3.42.0-core') (new AccountIdentityMigration($this->db))->apply();
                 if($version==='3.54.0-core') (new PerformanceIndexes($this->db))->apply();
+                if($version==='3.69.0-core') (new ProviderObservationGuards($this->db))->install();
+                if($version==='3.72.0-core')$this->allowMultipleCustodyClaims();
                 if($version==='3.59.0-saas') (new \KodPazar\Domain\PublicSitePreviewSeed($this->db))->apply();
                 if($version==='3.60.0-saas') (new \KodPazar\Domain\PublicSiteMediaRefresh($this->db))->apply();
                 if($version==='3.61.0-saas') (new \KodPazar\Domain\PublicSiteBrandSeed($this->db))->apply();
@@ -65,7 +100,11 @@ final class Migrations
                 }
                 // MySQL DDL implicitly commits. Migration statements must be restartable.
                 foreach (explode(';',$sql) as $statement) {
-                    if (trim($statement) !== '') $this->db->pdo->exec($statement);
+                    $statement=trim($statement);
+                    // PHP-backed migrations have a SELECT 1 sentinel, not executable DDL.
+                    // PDO::exec on a result-producing statement can leave MySQL's cursor active.
+                    if($statement===''||strcasecmp($statement,'SELECT 1')===0)continue;
+                    $this->db->pdo->exec($statement);
                 }
                 $this->db->execute('INSERT INTO schema_versions(version) VALUES(?)',[$version]);
                 $done[] = $version;

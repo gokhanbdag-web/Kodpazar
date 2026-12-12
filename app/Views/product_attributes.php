@@ -1,4 +1,4 @@
-<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; ?>
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; if(!empty($centralLocked))return; ?>
 <section class="panel mb-4">
     <h2>Ürün nitelikleri</h2>
     <?php $definitions=array_values(array_filter($attributeDefinitions,fn($a)=>!$a['variation'])); ?>

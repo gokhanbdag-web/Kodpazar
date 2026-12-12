@@ -12,9 +12,11 @@ final class OrderReturns
      * Record an externally confirmed refund. This does not move money or issue a tax document.
      * Stock is restored only if the operator confirms the item was physically received.
      */
-    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference,?int $request=null,?string $amount=null,?int $actor=null): int
+    public function record(int $tenant,int $order,int $item,int $quantity,bool $restock,string $reference,?int $request=null,?string $amount=null,?int $actor=null,bool $batchChild=false): int
     {
         $reference=trim($reference);
+        if(str_starts_with($reference,ProviderCancellationBatch::PREFIX)!==$batchChild)throw new HttpError(422,'Dahili iade referansı kullanılamaz.');
+        if($batchChild&&(!$this->db->pdo->inTransaction()||$actor===null||$request!==null))throw new HttpError(409,'Kalem dağılımı işlemi gerekli.');
         if($quantity<1||$reference===''||strlen($reference)>190)throw new \InvalidArgumentException('İade miktarı ve doğrulama referansı gerekli.');
         return $this->db->transaction(function()use($tenant,$order,$item,$quantity,$restock,$reference,$request,$amount,$actor){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
@@ -28,6 +30,10 @@ final class OrderReturns
                 if($amount!==null&&$amount!==''&&Money::minor($amount)!==Money::minor($previous['refund_amount']))throw new HttpError(409,'İade referansı farklı tutarla kullanılmış.');
                 return (int)$previous['id'];
             }
+            $packageReference=$this->db->one('SELECT request_id FROM provider_return_package_evidence WHERE tenant_id=? AND refund_reference=? FOR UPDATE',[$tenant,$reference]);
+            if($packageReference&&($request===null||(int)$packageReference['request_id']!==$request))throw new HttpError(409,'Ödeme referansı başka paket iadesine bağlı.');
+            $legacyReference=$this->db->one('SELECT return_request_id FROM provider_custody_return_links WHERE tenant_id=? AND refund_reference=? FOR UPDATE',[$tenant,$reference]);
+            if($legacyReference&&($request===null||(int)$legacyReference['return_request_id']!==$request))throw new HttpError(409,'Ödeme referansı eski taşıyıcı iadesine bağlı.');
             $current=$this->db->one('SELECT status FROM orders WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$order]);
             if(!$current||$current['status']!=='paid')throw new HttpError(409,'İade yalnız ödenmiş siparişe kaydedilebilir.');
             $line=$this->db->one('SELECT i.quantity,i.unit_price,i.variant_id,d.warehouse_id,d.unit_cost,d.vat_rate,COALESCE(a.discount,0) discount FROM order_items i JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id LEFT JOIN order_line_adjustments a ON a.item_id=i.id AND a.tenant_id=i.tenant_id AND a.order_id=i.order_id WHERE i.tenant_id=? AND i.order_id=? AND i.id=?',[$tenant,$order,$item]);

@@ -940,6 +940,14 @@
           },
           "specs": {
             "$ref": "#/components/schemas/Specs"
+          },
+          "global_category_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Platform merkezi son kategori kimliği; eski category_id alanı geçiş sürecinde korunur."
+          },
+          "global_brand_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Platform central brand identity; distinct from legacy tenant brand_id."
           }
         },
         "required": [
@@ -979,6 +987,14 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "global_category_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Platform merkezi son kategori kimliği; eski category_id alanı geçiş sürecinde korunur."
+          },
+          "global_brand_id": {
+            "$ref": "#/components/schemas/Id",
+            "description": "Platform central brand identity; distinct from legacy tenant brand_id."
           }
         },
         "required": [
@@ -1186,6 +1202,13 @@
             "propertyNames": {
               "pattern": "^[1-9][0-9]*$"
             }
+          },
+          "global_variant_values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs."
           }
         },
         "required": [
@@ -1251,6 +1274,13 @@
             "propertyNames": {
               "pattern": "^[1-9][0-9]*$"
             }
+          },
+          "global_variant_values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs."
           }
         },
         "required": [
@@ -1683,6 +1713,14 @@
           },
           "brand_id": {
             "$ref": "#/components/schemas/NullableId"
+          },
+          "global_category_id": {
+            "$ref": "#/components/schemas/NullableId",
+            "description": "Platform merkezi son kategori kimliği; eski category_id alanı geçiş sürecinde korunur."
+          },
+          "global_brand_id": {
+            "$ref": "#/components/schemas/NullableId",
+            "description": "Platform central brand identity; distinct from legacy tenant brand_id."
           }
         },
         "required": [
@@ -1879,6 +1917,13 @@
           "attributes": {
             "type": "string",
             "description": "JSON-encoded attributes as returned by MySQL"
+          },
+          "global_variant_values": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs."
           }
         },
         "required": [

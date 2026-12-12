@@ -6,17 +6,18 @@ use KodPazar\Core\{Database,HttpError};
 
 final class Pages
 {
+    public const MAX_PAGES=60;
     public function __construct(private Database $db,private Registry $registry) {}
 
     public static function validate($pages,array $actions,array $reports): array
     {
-        if(!is_array($pages)||count($pages)>20)throw new \InvalidArgumentException('Geçersiz modül sayfaları.');
+        if(!is_array($pages)||count($pages)>self::MAX_PAGES)throw new \InvalidArgumentException('Geçersiz modül sayfaları.');
         $actionKeys=array_column($actions,'operation');$reportKeys=array_column($reports,'key');$seen=[];
         foreach($pages as $page){
             if(!is_array($page)||!is_string($page['id']??null)||!preg_match('/^[a-z][a-z0-9-]{1,39}$/D',$page['id'])||isset($seen[$page['id']])||!is_string($page['label']??null)||trim($page['label'])===''||strlen($page['label'])>120)throw new \InvalidArgumentException('Geçersiz modül sayfası.');
             foreach(['actions'=>$actionKeys,'reports'=>$reportKeys] as $key=>$allowed){
                 $values=$page[$key]??[];
-                if(!is_array($values)||count($values)>40)throw new \InvalidArgumentException('Geçersiz sayfa içeriği.');
+                if(!is_array($values)||count($values)>Actions::MAX_ACTIONS)throw new \InvalidArgumentException('Geçersiz sayfa içeriği.');
                 foreach($values as $value)if(!is_string($value)||!in_array($value,$allowed,true))throw new \InvalidArgumentException('Tanımsız modül sayfası içeriği.');
             }
             $seen[$page['id']]=true;

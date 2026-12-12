@@ -23,7 +23,7 @@ $manager=new PackageManager($db);
 
 if($phase==='setup'){
     $modules=[
-        'accept-market'=>['marketplace',['discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','import_returns','import_settlements','deliver_invoice','webhook_event'],['discover_categories']],
+        'accept-market'=>['marketplace',['publish_product','discover_categories','discover_brands','import_questions','answer_question','import_campaigns','import_products','import_orders','import_returns','import_settlements','deliver_invoice','webhook_event','accept_file_echo'],['discover_categories']],
         'accept-invoice'=>['invoice',['create_document','import_documents','dispute_document','document_exchange_status','create_return_document'],['import_documents']],
         'accept-carrier'=>['shipping',['create_shipment','shipment_status','cancel_shipment','create_partial_shipment','partial_shipment_status','cancel_partial_shipment','create_return_shipment','return_shipment_status','cancel_return_shipment','shipping_quote'],[]],
     ];
@@ -41,7 +41,7 @@ if($phase==='setup'){
         foreach($modules as $id=>[$type,$caps,$paging]){
             $path=$storage.'/'.$id.'.zip';
             $zip=new ZipArchive();checkSession($zip->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE)===true,'Test archive open failed');
-            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>$type==='marketplace'?['fixture_secret'=>['label'=>'Test secret','type'=>'password','required'=>true]]:[],'auto_pagination'=>$paging,'reports'=>$type==='shipping'?[['key'=>'accept_billed','label'=>'Acceptance billed','aggregate'=>'sum','format'=>'money'],['key'=>'accept_balance','label'=>'Acceptance balance','aggregate'=>'latest','format'=>'money']]:[]],JSON_THROW_ON_ERROR));
+            $zip->addFromString('manifest.json',json_encode(['id'=>$id,'name'=>$id,'type'=>$type,'version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>$caps,'fields'=>$type==='marketplace'?['fixture_secret'=>['label'=>'Test secret','type'=>'password','required'=>true]]:[],'auto_pagination'=>$paging,'category_schemas'=>$type==='marketplace','webhook_order_refresh'=>$type==='marketplace','actions'=>$type==='marketplace'?[['operation'=>'accept_file_echo','label'=>'Acceptance file','fields'=>['proof'=>['label'=>'Proof','type'=>'file','mimes'=>['image/png']]],'artifact_mimes'=>['application/zpl']]]:[],'pages'=>$type==='marketplace'?[['id'=>'accept-files','label'=>'Acceptance files','actions'=>['accept_file_echo']]]:[],'reports'=>$type==='shipping'?[['key'=>'accept_billed','label'=>'Acceptance billed','aggregate'=>'sum','format'=>'money'],['key'=>'accept_balance','label'=>'Acceptance balance','aggregate'=>'latest','format'=>'money']]:[]],JSON_THROW_ON_ERROR));
             $zip->addFile(__DIR__.'/fixtures/session-adapter.php','adapter.php');$zip->close();
             $signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($path),sodium_crypto_sign_secretkey($pair)));
             $manager->install($path,$signature);$manager->change($id,'activate');
@@ -108,6 +108,25 @@ if($phase==='snapshot'){
     $state['badJobs']=$db->all("SELECT operation,status,error FROM jobs WHERE tenant_id=? AND connection_id IN (?,?,?) AND status<>'done'",[$tenant,$m['accept-market'],$m['accept-invoice'],$m['accept-carrier']]);
     echo json_encode($state,JSON_THROW_ON_ERROR);exit;
 }
+if($phase==='extended-contract'){
+    $job=$db->one("SELECT id,status,payload FROM jobs WHERE tenant_id=? AND connection_id=? AND operation='accept_file_echo' ORDER BY id DESC LIMIT 1",[$tenant,$m['accept-market']]);
+    checkSession($job&&$job['status']==='done'&&!str_contains($job['payload'],'_core_action_files'),'Successful upload payload not erased');
+    $artifact=$db->one('SELECT name,encrypted_content FROM module_action_artifacts WHERE job_id=?',[$job['id']]);
+    checkSession($artifact&&$artifact['name']==='test-label'&&!str_contains($artifact['encrypted_content'],'^XA'),'Output must be encrypted');
+    $check=$db->one('SELECT state,difference FROM provider_settlement_checks WHERE tenant_id=? AND connection_id=? AND external_id=?',[$tenant,$m['accept-market'],'ACCEPT-SETTLEMENT']);
+    checkSession($check&&$check['state']==='review'&&$check['difference']==='-2.00','Settlement difference must remain review');
+    echo json_encode(['job'=>(int)$job['id'],'artifact'=>$artifact['name']],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='webhook-refresh-check'){
+    $receipt=$db->one('SELECT job_id FROM webhook_receipts WHERE tenant_id=? AND connection_id=? AND event_hash=?',[$tenant,$m['accept-market'],hash('sha256','SESSION11-EVENT')]);
+    checkSession($receipt!==null,'Receipt missing');
+    $key=hash('sha256','webhook-order-refresh|'.$tenant.'|'.$m['accept-market'].'|'.$receipt['job_id']);
+    $job=$db->one('SELECT status FROM jobs WHERE tenant_id=? AND dedupe_key=?',[$tenant,$key]);
+    checkSession($job&&$job['status']==='done','Verified order refresh missing');
+    $count=$db->one("SELECT COUNT(*) n FROM orders WHERE tenant_id=? AND source=? AND external_id='ACCEPT-IMPORT-ORDER'",[$tenant,'connection:'.$m['accept-market']]);
+    checkSession((int)$count['n']===1,'Webhook refresh duplicated order');
+    echo json_encode(['ok'=>true],JSON_THROW_ON_ERROR);exit;
+}
 if($phase==='dashboard'){
     $period=\KodPazar\Domain\ReportPeriod::fromQuery(['days'=>30]);
     $sales=(new \KodPazar\Domain\FinancialReports($db))->daily($tenant,$period->start,$period->end);
@@ -125,6 +144,62 @@ if($phase==='verify'){
     checkSession((int)$db->one('SELECT COUNT(*) n FROM document_exchanges WHERE tenant_id=? AND connection_id IN (?,?) AND state="completed"',[$tenant,$m['accept-invoice'],$m['accept-market']])['n']===3,'Document exchange results incomplete');
     checkSession((int)$db->one("SELECT COUNT(*) n FROM jobs WHERE tenant_id=? AND connection_id IN (?,?,?) AND status<>'done'",[$tenant,$m['accept-market'],$m['accept-invoice'],$m['accept-carrier']])['n']===0,'Acceptance jobs did not all complete');
     echo json_encode(['passed'=>true],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='partial-fixture'){
+    $product=(new Catalog($db,$config))->create($tenant,['name'=>'Partial cancellation fixture','sku'=>'ACCEPT-PARTIAL-SKU','price'=>'20','cost'=>'10','category_id'=>$state['category'],'brand_id'=>$state['brand']]);
+    $variant=(int)$db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$product])['id'];
+    (new WarehouseOperations($db))->countStock($tenant,$variant,$state['warehouse'],4,(int)$owner['id']);
+    echo json_encode(['product'=>$product,'variant'=>$variant],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='partial-check'){
+    $row=$db->one("SELECT i.id,i.local_id,i.status,s.job_id,s.state FROM inbound_records i JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id WHERE i.tenant_id=? AND i.connection_id=? AND i.kind='order' AND i.external_id='ACCEPT-PARTIAL-ORDER'",[$tenant,$m['accept-market']]);
+    checkSession($row!==null,'Partial cancellation snapshot missing');
+    $variant=(int)$db->one("SELECT id FROM variants WHERE tenant_id=? AND sku='ACCEPT-PARTIAL-SKU'",[$tenant])['id'];
+    $stock=(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$variant,$state['warehouse']])['quantity'];
+    $returns=(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=? AND order_id=?',[$tenant,$row['local_id']])['n'];
+    echo json_encode(['record'=>(int)$row['id'],'job'=>(int)$row['job_id'],'state'=>$row['state'],'stock'=>$stock,'returns'=>$returns],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='multi-check'){
+    $row=$db->one("SELECT i.id,i.local_id,s.job_id,s.state,o.status,o.total FROM inbound_records i JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.local_id WHERE i.tenant_id=? AND i.connection_id=? AND i.kind='order' AND i.external_id='ACCEPT-MULTI-ORDER'",[$tenant,$m['accept-market']]);
+    checkSession($row!==null,'Multi-line snapshot missing');
+    $items=$db->all('SELECT i.id,v.sku,i.quantity,i.unit_price,d.vat_rate FROM order_items i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE i.tenant_id=? AND i.order_id=? ORDER BY i.id',[$tenant,$row['local_id']]);
+    $stock=$db->all("SELECT v.sku,i.quantity,i.reserved FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id WHERE i.tenant_id=? AND i.warehouse_id=? AND v.sku IN ('ACCEPT-SKU','ACCEPT-PARTIAL-SKU') ORDER BY v.sku",[$tenant,$state['warehouse']]);
+    $observations=$db->all("SELECT job_id,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id='ACCEPT-MULTI-ORDER' ORDER BY job_id",[$tenant,$m['accept-market']]);
+    $key=[$tenant,$m['accept-market'],'ACCEPT-MULTI-ORDER',$observations[0]['job_id']];
+    foreach(['UPDATE provider_order_observations SET state=state WHERE tenant_id=? AND connection_id=? AND external_id=? AND job_id=?','DELETE FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id=? AND job_id=?'] as $mutation){
+        $blocked=false;
+        try{$db->execute($mutation,$key);}catch(PDOException $e){$blocked=$e->getCode()==='45000';}
+        checkSession($blocked,'Observation SQL mutation must fail');
+    }
+    checkSession(count($db->all("SELECT job_id,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id='ACCEPT-MULTI-ORDER'",[$tenant,$m['accept-market']]))===count($observations),'Observation count unchanged after direct SQL attempts');
+    echo json_encode(['record'=>(int)$row['id'],'job'=>(int)$row['job_id'],'state'=>$row['state'],'status'=>$row['status'],'total'=>$row['total'],'items'=>$items,'stock'=>$stock,'observations'=>count($observations)],JSON_THROW_ON_ERROR);exit;
+}
+if(in_array($phase,['pending-check','expiry-check','expire-revised'],true)){
+    $external=$phase==='pending-check'?'ACCEPT-PENDING-ORDER':'ACCEPT-EXPIRY-ORDER';
+    $row=$db->one("SELECT i.id,i.local_id,s.job_id,s.state,o.status,o.total FROM inbound_records i JOIN provider_order_snapshots s ON s.tenant_id=i.tenant_id AND s.connection_id=i.connection_id AND s.external_id=i.external_id JOIN orders o ON o.tenant_id=i.tenant_id AND o.id=i.local_id WHERE i.tenant_id=? AND i.connection_id=? AND i.kind='order' AND i.external_id=?",[$tenant,$m['accept-market'],$external]);
+    checkSession($row!==null,'Pending revision snapshot missing');
+    $orderId=(int)$row['local_id'];
+    if($phase==='expire-revised'){
+        $db->execute('UPDATE order_reservation_deadlines SET expires_at=DATE_SUB(NOW(),INTERVAL 1 MINUTE) WHERE tenant_id=? AND order_id=?',[$tenant,$orderId]);
+        $expiry=new \KodPazar\Domain\ReservationExpiry($db);
+        checkSession($expiry->due($tenant,$orderId)&&!$expiry->due($tenant,$orderId),'Expiry must release once');
+        try{(new \KodPazar\Domain\Orders($db))->transition($tenant,$orderId,'pay');throw new RuntimeException('Expired order paid');}catch(\KodPazar\Core\HttpError $e){checkSession($e->status===409,'Expired payment rejected');}
+        echo json_encode(['ok'=>true],JSON_THROW_ON_ERROR);exit;
+    }
+    $variant=(int)$db->one("SELECT id FROM variants WHERE tenant_id=? AND sku='ACCEPT-PARTIAL-SKU'",[$tenant])['id'];
+    $stock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$variant,$state['warehouse']]);
+    $observations=$db->all('SELECT payload,payload_hash FROM provider_order_observations WHERE tenant_id=? AND connection_id=? AND external_id=? ORDER BY job_id',[$tenant,$m['accept-market'],$external]);
+    foreach($observations as $observation)checkSession(hash_equals($observation['payload_hash'],hash('sha256',$observation['payload'])),'Observation hash mismatch');
+    $count=(int)$db->one('SELECT COUNT(*) n FROM provider_pending_revisions WHERE tenant_id=? AND connection_id=? AND external_id=?',[$tenant,$m['accept-market'],$external])['n'];
+    $units=(int)$db->one('SELECT SUM(quantity) n FROM order_items WHERE tenant_id=? AND order_id=?',[$tenant,$orderId])['n'];
+    echo json_encode(['record'=>(int)$row['id'],'job'=>(int)$row['job_id'],'state'=>$row['state'],'status'=>$row['status'],'total'=>$row['total'],'units'=>$units,'stock'=>(int)$stock['quantity'],'reserved'=>(int)$stock['reserved'],'observations'=>count($observations),'revisions'=>$count],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='category-payload'){
+    $p=(int)$db->one("SELECT id FROM products WHERE tenant_id=? AND sku='ACCEPT-PARTIAL-SKU'",[$tenant])['id'];
+    $manifest=json_decode($registry->require($tenant,'accept-market')['manifest'],true,512,JSON_THROW_ON_ERROR);
+    $payload=(new \KodPazar\Domain\ProviderProductFields($db,$registry))->payload($tenant,$p,$m['accept-market'],$manifest,['variants'=>$db->all('SELECT id FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$p])]);
+    checkSession($payload['provider_product_fields']['origin']==='de','Category payload incorrect');
+    echo json_encode(['ok'=>true],JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='api-setup'){
     $tokens=new \KodPazar\Core\ApiTokens($db);

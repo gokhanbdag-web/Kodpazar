@@ -13,6 +13,33 @@ function check(bool $v,string $m):void{if(!$v)throw new RuntimeException($m);ech
 $mode=$argv[1]??'personal';$storage=getenv('KODPAZAR_STORAGE')?:sys_get_temp_dir().'/kodpazar-test-'.bin2hex(random_bytes(8));putenv('KODPAZAR_STORAGE='.$storage);
 $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('MYSQL_PORT')?:3306,'database'=>getenv('MYSQL_DATABASE')?:'kodpazar_test','username'=>getenv('MYSQL_USER')?:'root','db_password'=>getenv('MYSQL_PASSWORD')?:'root','email'=>'owner@example.invalid','admin_password'=>'TestPassword123!','company'=>'Test company'];
 (new Installer())->install($base);$config=Config::read();$db=new Database($config);$tables=array_map(fn($r)=>array_values($r)[0],$db->all('SHOW TABLES'));check(in_array('plans',$tables,true)===($mode==='saas'),'mode-specific tables');
+
+$installedMigrations=new \KodPazar\Core\Migrations($db,$mode);
+check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
+foreach(['global_catalog_releases','global_catalog_categories','global_catalog_attributes','global_catalog_values','global_catalog_category_attributes','global_catalog_provider_categories','global_catalog_provider_attributes','global_catalog_provider_values'] as $globalTable)check(in_array($globalTable,$tables,true),'shared catalog migration: '.$globalTable);
+check((int)$db->one("SELECT COUNT(*) n FROM schema_versions WHERE version='3.76.0-core'")['n']===1,'global catalog migration recorded');
+check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']===0,'global catalog does not invent provider or taxonomy records');
+
+$taxRoot='gid://shopify/TaxonomyCategory/test-root';$taxLeaf='gid://shopify/TaxonomyCategory/test-leaf';$taxAttr='gid://shopify/TaxonomyAttribute/999999';$taxValue='gid://shopify/TaxonomyValue/999999';
+$taxLeafRow=['id'=>$taxLeaf,'name'=>'Tişört','parent_id'=>$taxRoot,'attributes'=>[['id'=>$taxAttr]]];
+$taxRootRow=['id'=>$taxRoot,'name'=>'Giyim','parent_id'=>null,'attributes'=>[]];
+$taxCategories=['version'=>'2026-08','verticals'=>[['categories'=>[$taxLeafRow,$taxRootRow]]]];
+$taxAttributeRow=['id'=>$taxAttr,'name'=>'Renk','values'=>[['id'=>$taxValue,'name'=>'Siyah']]];
+$taxAttributes=['version'=>'2026-08','attributes'=>[$taxAttributeRow]];
+$taxImport=new \KodPazar\Domain\GlobalCatalogImport($db);
+$taxDigest=hash('sha256','fixture-only');
+$taxResult=$taxImport->install($taxCategories,$taxAttributes,$taxDigest);
+check($taxResult['categories']===2&&$taxResult['attributes']===1&&$taxResult['values']===1,'central taxonomy imports parent/child and values');
+check((int)$db->one('SELECT selectable FROM global_catalog_categories WHERE source_key=?',[$taxRoot])['selectable']===0&&(int)$db->one('SELECT selectable FROM global_catalog_categories WHERE source_key=?',[$taxLeaf])['selectable']===1,'only taxonomy leaves selectable');
+check($taxImport->install($taxCategories,$taxAttributes,$taxDigest)['already_installed'],'central taxonomy import idempotent');
+try{$taxImport->install($taxCategories,$taxAttributes,hash('sha256','changed'));$denied=false;}catch(\RuntimeException $e){$denied=true;}check($denied,'same release with different digest rejected');
+$taxBad=$taxCategories;$taxBad['verticals'][0]['categories'][1]['parent_id']=$taxLeaf;
+try{\KodPazar\Domain\GlobalCatalogImport::normalize($taxBad,$taxAttributes);$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}check($denied,'taxonomy cycle rejected');
+check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_provider_categories')['n']===0,'taxonomy never manufactures provider mapping IDs');
+
+(new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
+check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Test',100,5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}
 check(in_array('subscription_payments',$tables,true)===($mode==='saas'),'billing tables are SaaS only');
 check(in_array('support_tickets',$tables,true)===($mode==='saas'),'support tables are SaaS only');
@@ -68,10 +95,147 @@ if($mode==='saas'){
     try{$support->reply(1,$ticket,'Closed');$denied=false;}catch(Throwable $e){$denied=true;}
     check($denied,'closed ticket rejects replies');
 }
-$cat=new Catalog($db,$config);$product=$cat->create(1,['name'=>'Fixture item','sku'=>'X1','cost'=>'10','price'=>'20']);$v=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1')['id'];$db->execute("INSERT INTO warehouses(tenant_id,name) VALUES(1,'A'),(1,'B'),(2,'Other')");$inv=new Inventory($db);$inv->adjust(1,$v,1,10,'test');$inv->transfer(1,$v,1,2,3);$orders=new Orders($db);$a=$orders->record(1,'manual','O1',$v,1,2,'20');$b=$orders->record(1,'manual','O1',$v,1,2,'20');check($a===$b&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===5,'duplicate order does not double decrement');
+$cat=new Catalog($db,$config);$product=$cat->create(1,['name'=>'Fixture item','sku'=>'X1','cost'=>'10','price'=>'20']);
+$globalProduct=new \KodPazar\Domain\GlobalProductCatalog($db);
+$globalLeaf=(int)$db->one('SELECT id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf])['id'];
+$globalRoot=(int)$db->one('SELECT id FROM global_catalog_categories WHERE source_key=?',[$taxRoot])['id'];
+$globalAttr=(int)$db->one('SELECT id FROM global_catalog_attributes WHERE source_key=?',[$taxAttr])['id'];
+$globalValue=(int)$db->one('SELECT id FROM global_catalog_values WHERE source_key=?',[$taxValue])['id'];
+try{$globalProduct->assign(1,$product,$globalRoot);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'central parent cannot classify product');
+try{$globalProduct->assign(2,$product,$globalLeaf);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central classification tenant isolation');
+$globalProduct->assign(1,$product,$globalLeaf);
+$globalProduct->saveValue(1,$product,$globalAttr,(string)$globalValue);
+$centralRead=$globalProduct->read(1,$product,'Tişört');
+check($centralRead['current']['path']==='Giyim / Tişört'&&(int)$centralRead['attributes'][0]['value_id']===$globalValue&&count($centralRead['choices'])===1,'central leaf and value selected with hierarchy');
+$matcher=new \KodPazar\Domain\GlobalCatalogMatcher($db);
+$matchResult=$matcher->provider('fixture-module',[['external_id'=>'remote-test','path'=>['Giyim','Tişört']],['external_id'=>'wrong-test','path'=>['Farklı','Tişört']]],'fixture',false);
+check($matchResult['matched']===1&&$matchResult['unmatched']===1&&$matchResult['candidates'][0]['category_id']===$globalLeaf,'exact full path mapping candidates without invented IDs');
+check(!$db->one('SELECT id FROM global_catalog_provider_categories LIMIT 1'),'mapping preview does not publish or write');
+
+check(count($globalProduct->search($taxLeaf))===1&&$globalProduct->search('şğüçöı')===[],'Unicode search and ASCII source identifier coexist');
+try{$cat->create(1,['name'=>'Invalid central fixture','sku'=>'INVALID-CENTRAL','cost'=>'1','price'=>'2','global_category_id'=>$globalRoot]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+check($denied&&!$db->one("SELECT id FROM products WHERE tenant_id=1 AND sku='INVALID-CENTRAL'"),'invalid central category rolls back entire create');
+
+check($db->one('SELECT category_id FROM products WHERE tenant_id=1 AND id=?',[$product])['category_id']===null,'central assignment preserves legacy category');
+try{$globalProduct->saveValue(1,$product,$globalAttr,'999999999');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'unlisted central enum rejected');
+$legacyValues=new \KodPazar\Domain\GlobalCatalogLegacyValues($db);
+$legacyAttrs=new \KodPazar\Domain\Attributes($db);
+$legacyAttr=$legacyAttrs->create(1,'Renk',false);
+$legacyValue=$legacyAttrs->value(1,$legacyAttr,'Siyah');
+$legacyAttrs->saveProduct(1,$product,[$legacyAttr=>$legacyValue]);
+$legacyPreview=$legacyValues->reconcile(1,$product,false);
+check($legacyPreview['ready']&&$legacyPreview['product_values']===1,'legacy product value exact reconciliation preview');
+check($legacyValues->reconcile(1,$product,true)['ready']&&isset($legacyAttrs->selected(1,$product)[$legacyAttr]),'legacy value reconciliation retains original IDs');
+$legacyAttrs->saveProduct(1,$product,[]);
+$legacyAttrs->remove(1,'attribute_value',$legacyValue);
+$legacyAttrs->remove(1,'attribute',$legacyAttr);
+$globalProduct->saveValue(1,$product,$globalAttr,'');
+check(!$db->one('SELECT attribute_id FROM global_catalog_product_values WHERE tenant_id=1 AND product_id=?',[$product]),'central value selection cleared without deleting definition');
+$globalRules=new \KodPazar\Domain\GlobalCatalogRules($db);
+$globalRules->save($globalLeaf,$globalAttr,false,true);
+$globalVariantId=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1 AND product_id=?',[$product])['id'];
+$globalVariants=new \KodPazar\Domain\GlobalVariantCatalog($db);
+$globalVariants->save(1,$product,$globalVariantId,[$globalAttr=>$globalValue]);
+check($globalVariants->selections(1,$product)[$globalVariantId][$globalAttr]===$globalValue,'central variant enum selection saved');
+try{$globalVariants->save(2,$product,$globalVariantId,[$globalAttr=>$globalValue]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central variant tenant isolation');
+try{$globalRules->save($globalLeaf,$globalAttr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'central rule change preserves existing variant values');
+$globalVariants->save(1,$product,$globalVariantId,[]);
+$globalGenerator=new \KodPazar\Domain\GlobalVariantGenerator($db,$cat);
+check($globalGenerator->generate(1,$product,[$globalAttr=>[$globalValue]])===1,'central variant generator uses safe base');
+check($globalGenerator->generate(1,$product,[$globalAttr=>[$globalValue]])===0,'central variant generator replay is idempotent');
+$globalVariants->save(1,$product,$globalVariantId,[]);
+$globalRules->save($globalLeaf,$globalAttr,false,false);
+$db->transaction(function()use($db,$cat,$globalLeaf){
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+    try{(new \KodPazar\Domain\Categories($db))->save(1,null,'Blocked central cutover',null);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked central policy rejects tenant category definition');
+    try{(new \KodPazar\Domain\Attributes($db))->create(1,'Blocked central cutover',false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked central policy rejects tenant attribute definition');
+    try{$cat->create(1,['name'=>'No central category','sku'=>'NO-CENTRAL','cost'=>'1','price'=>'2']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'locked central policy requires product category');
+    (new \KodPazar\Domain\GlobalCatalogPolicy($db))->assertCreate($globalLeaf,null);
+    try{(new \KodPazar\Domain\GlobalCatalogPolicy($db))->mapping('category');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked central policy rejects tenant category mapping');
+    (new \KodPazar\Domain\GlobalCatalogPolicy($db))->mapping('warehouse');
+    try{(new \KodPazar\Domain\GlobalCatalogPolicy($db))->assertVariantWrite(['attributes'=>'{"Renk":"Serbest"}'],['Renk'=>'Serbest']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked catalog rejects arbitrary variant definitions');
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=0 WHERE id=1');
+});
+
+
+$v=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1')['id'];$db->execute("INSERT INTO warehouses(tenant_id,name) VALUES(1,'A'),(1,'B'),(2,'Other')");$inv=new Inventory($db);$inv->adjust(1,$v,1,10,'test');$inv->transfer(1,$v,1,2,3);$orders=new Orders($db);$a=$orders->record(1,'manual','O1',$v,1,2,'20');$b=$orders->record(1,'manual','O1',$v,1,2,'20');check($a===$b&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===5,'duplicate order does not double decrement');
 try{$inv->adjust(1,$v,3,1,'wrong');$denied=false;}catch(Throwable $e){$denied=true;}check($denied,'cross-tenant warehouse rejected by FK');
 $pair=sodium_crypto_sign_keypair();file_put_contents($storage.'/module-public.key',base64_encode(sodium_crypto_sign_publickey($pair)));$archive=$storage.'/fixture.zip';$z=new ZipArchive();$z->open($archive,ZipArchive::CREATE);$z->addFromString('manifest.json',json_encode(['id'=>'fixture-module','name'=>'Fixture only','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product','sync_stock','sync_price','test_connection','lookup_remote'],'actions'=>[['operation'=>'lookup_remote','label'=>'Sorgula','fields'=>['query'=>['label'=>'Kimlik','type'=>'text']]]],'reports'=>[['key'=>'published_count','label'=>'Yayınlanan','aggregate'=>'sum','format'=>'number']],'fields'=>['token'=>['label'=>'Token']]]));$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array {return $operation==="publish_product"?["status"=>"published","external_id"=>"fixture-id","metrics"=>["published_count"=>1]]:["status"=>"completed","data"=>["Result"=>"OK"]];}};');$z->close();$signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($archive),sodium_crypto_sign_secretkey($pair)));$manager=new PackageManager($db);$registry=new Registry($db,$config);
 check($registry->available(1)===[],'no uninstalled module');$manager->install($archive,$signature);check($registry->available(1)===[],'installed but inactive not visible');$manager->change('fixture-module','activate');if($mode==='saas')$db->execute("INSERT INTO plan_modules(plan_id,module_id) VALUES(1,'fixture-module')");$registry->toggle(1,'fixture-module',true);check(count($registry->available(1))===1&&$registry->available(2)===[],'activation is tenant-scoped');$registry->addConnection(1,'fixture-module','A',['token'=>'private']);$registry->addConnection(1,'fixture-module','B',['token'=>'private']);$targets=array_column($registry->connections(1),'id');check((new Publishing($db,$registry))->queue(1,$product,$targets)===2,'multi-store publication queued');$worker=new Worker($db,$config);check($worker->runOne()&&$worker->runOne(),'adapter fixture processed');check((int)$db->one("SELECT COUNT(*) n FROM listings WHERE status='published'")['n']===2,'independent listing results');
+$sharedPublish=new \KodPazar\Domain\GlobalCatalogPublication($db);
+$sharedMapping=new \KodPazar\Domain\GlobalCatalogMappings($db);
+$sharedId=$sharedMapping->candidate($globalLeaf,'fixture-module','fixture-central-category','fixture-only');
+$sharedManifest=['central_catalog'=>true];
+try{$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'unverified central candidate cannot publish');
+$globalProduct->saveValue(1,$product,$globalAttr,(string)$globalValue);
+$sharedMapping->approve($sharedId,[],[['attribute_id'=>$globalAttr,'external_id'=>'fixture-color','values'=>[$globalValue=>'fixture-black']]],hash('sha256','fixture-evidence'));
+$sharedSnapshot=$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);
+check($sharedSnapshot['category_external_id']==='fixture-central-category'&&$sharedSnapshot['product_attributes'][0]['value_external_id']==='fixture-black','verified shared category and value translated');
+check($sharedPublish->snapshot(1,$product,(int)$targets[1],$sharedManifest)===$sharedSnapshot,'shared mapping reused across authorized stores');
+$sharedBrands=new \KodPazar\Domain\GlobalCatalogBrands($db);
+$sharedBrandId=$sharedBrands->create('Merkezi test marka');
+$sharedBrands->approve($sharedBrandId,'fixture-module','fixture-brand',hash('sha256','brand-fixture'));
+$db->transaction(function()use($db,$sharedBrands,$sharedBrandId,$sharedPublish,$product,$targets,$sharedManifest){
+    $sharedBrands->assign(1,$product,$sharedBrandId);
+    check($sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest)['brand_external_id']==='fixture-brand','central brand translated at publication');
+    check($sharedBrands->reverse('fixture-module','fixture-brand')===$sharedBrandId,'central brand reverse lookup');
+    try{$sharedBrands->assign(2,$product,$sharedBrandId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central brand tenant isolation');
+    $db->execute('DELETE FROM global_catalog_product_brands WHERE tenant_id=1 AND product_id=?',[$product]);
+});
+$sharedInbound=new \KodPazar\Domain\GlobalCatalogInbound($db);
+$sharedRemote=['sku'=>'X1','central_catalog'=>['category_external_id'=>'fixture-central-category','brand_external_id'=>'fixture-brand','product_attributes'=>[['attribute_external_id'=>'fixture-color','value_external_id'=>'fixture-black']]]];
+$sharedTranslated=$sharedInbound->translate('fixture-module',$sharedRemote);
+check($sharedTranslated['category_id']===$globalLeaf&&$sharedTranslated['brand_id']===$sharedBrandId&&$sharedTranslated['values'][$globalAttr]===(string)$globalValue,'reverse central product mapping uses reviewed remote IDs');
+$invalidRemote=$sharedRemote;$invalidRemote['central_catalog']['product_attributes'][0]['value_external_id']='missing-value';
+try{$sharedInbound->translate('fixture-module',$invalidRemote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'unmapped incoming value rejected');
+$db->pdo->beginTransaction();
+try{
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+    $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true,512,JSON_THROW_ON_ERROR);
+    $manifest['central_catalog']=true;
+    if(!in_array('import_products',$manifest['capabilities'],true))$manifest['capabilities'][]='import_products';
+    $db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode($manifest,JSON_THROW_ON_ERROR)]);
+    $connection=(int)$targets[0];
+    $inbound=new \KodPazar\Domain\Inbound($db,$config,$registry);
+    $remote=$sharedRemote;$remote['sku']='CENTRAL-IMPORT-FIXTURE';$remote['name']='Central import fixture';$remote['price']='25.00';
+    $remote['external_id']='central-import-fixture';
+    $policies=new \KodPazar\Domain\InboundPolicies($db,$config,$registry);
+    $policies->save(1,'fixture-module',$connection,'product','create_or_match',0);
+    $stageCentral=function(array $data,string $key)use($db,$inbound,$connection){
+        $db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status) VALUES(1,?,'import_products','{}',?,'done')",[$connection,hash('sha256',$key)]);
+        $job=['id'=>$db->id(),'tenant_id'=>1,'connection_id'=>$connection,'operation'=>'import_products'];
+        $inbound->stage($job,['status'=>'completed','records'=>[$data]]);
+        return $db->one("SELECT id,status,local_id FROM inbound_records WHERE tenant_id=1 AND connection_id=? AND kind='product' AND external_id=?",[$connection,$data['external_id']]);
+    };
+    $first=$stageCentral($remote,'central-stage-first');
+    check($first['status']==='applied'&&$first['local_id']!==null,'automatic central inbound policy applied');
+    $record=(int)$first['id'];$imported=(int)$first['local_id'];
+    $repeat=$stageCentral($remote,'central-stage-replay');
+    check((int)$repeat['local_id']===$imported&&(int)$db->one("SELECT COUNT(*) n FROM products WHERE tenant_id=1 AND sku='CENTRAL-IMPORT-FIXTURE'")['n']===1,'automatic central inbound replay preserves product');
+    check($imported===$inbound->apply(1,'fixture-module',$record),'locked inbound import replay idempotent');
+    $read=$globalProduct->read(1,$imported);
+    check((int)$read['current']['id']===$globalLeaf&&(int)$read['brand']['id']===$sharedBrandId&&(int)$read['attributes'][0]['value_id']===$globalValue,'locked inbound product category brand and value persisted');
+    $bad=$remote;$bad['sku']='CENTRAL-IMPORT-BAD';$bad['central_catalog']['brand_external_id']='unmapped-brand';
+    $bad['external_id']='central-import-bad';
+    $badRecord=$stageCentral($bad,'central-stage-unmapped');
+    $badId=(int)$badRecord['id'];
+    check($badRecord['status']==='pending'&&$db->one('SELECT reason FROM inbound_policy_errors WHERE record_id=?',[$badId])!==null,'automatic central inbound records mapping review error');
+    try{$inbound->apply(1,'fixture-module',$badId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+    check($denied&&!$db->one("SELECT id FROM products WHERE sku='CENTRAL-IMPORT-BAD'")&&$db->one('SELECT status FROM inbound_records WHERE id=?',[$badId])['status']==='pending','unmapped import remains pending without partial product');
+    try{(new \KodPazar\Domain\Brands($db))->save(1,null,'Forbidden tenant brand');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'locked catalog rejects legacy brand creation');
+    try{(new \KodPazar\Http\ApiResources($db,$config))->mutate(1,'attributes','POST',['name'=>'Forbidden API definition']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'locked REST rejects legacy attribute creation');
+    try{(new \KodPazar\Domain\VariantGenerator($db,$cat))->generate(1,$product,[]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'locked legacy generator rejected');
+    try{(new \KodPazar\Domain\Mappings($db,$registry))->save(1,'fixture-module',$connection,'brand',1,'forbidden');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'locked tenant mapping write rejected');
+}finally{$db->pdo->rollBack();}
+$sharedMapping->revoke($sharedId);
+$cutoverState=(new \KodPazar\Domain\GlobalCatalogCutover($db))->readiness();
+check(!$cutoverState['ready']&&$cutoverState['adapters_blocked']>0,'cutover refuses legacy publishing adapter');
+try{$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'stale central mapping cannot publish');
+$globalProduct->saveValue(1,$product,$globalAttr,'');
 $reservations=new \KodPazar\Domain\Reservations($db);
 $reservations->adjust(1,$v,1,3);
 try{$inv->adjust(1,$v,1,-3,'over-reserved');$denied=false;}catch(Throwable $e){$denied=true;}
@@ -822,9 +986,19 @@ $stageRemote('import_returns',[['external_id'=>'remote-return-1','order_external
 check($localReturn===$applyRemote->apply(1,'fixture-module',(int)$remoteReturn['id'])&&$db->one('SELECT status FROM return_requests WHERE id=?',[$localReturn])['status']==='requested','remote refund does not imply physical receipt');
 $remoteSettleOrder=$orders->record(1,'connection:'.$targets[0],'REMOTE-SETTLEMENT-FIXTURE',$v,1,1,'20');
 $stageRemote('import_settlements',[['external_id'=>'remote-settlement-1','order_external_id'=>'REMOTE-SETTLEMENT-FIXTURE','expected_amount'=>'18.00','due_date'=>'2026-01-01','status'=>'settled','receipts'=>[['reference'=>'provider-receipt','amount'=>'17.50','paid_on'=>'2026-01-02']]]]);
-$remoteSettlement=$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='settlement'");
-$settled=$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id']);
-check($settled===$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'])&&$db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settled])['paid_amount']==='17.50','remote settlement reconciliation idempotent');
+$remoteSettlement=$db->one("SELECT id,payload FROM channel_records WHERE tenant_id=1 AND kind='settlement'");
+try{$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'],0,'bank-proof',hash('sha256',$remoteSettlement['payload']),$documentActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied&&!$db->one('SELECT id FROM settlement_records WHERE tenant_id=1 AND order_id=?',[$remoteSettleOrder]),'inconsistent settled total rejected even with proof');
+$stageRemote('import_settlements',[['external_id'=>'remote-settlement-1','order_external_id'=>'REMOTE-SETTLEMENT-FIXTURE','expected_amount'=>'18.00','due_date'=>'2026-01-01','status'=>'settled','receipts'=>[['reference'=>'provider-receipt','amount'=>'18.00','paid_on'=>'2026-01-02']]]]);
+$remoteSettlement=$db->one("SELECT id,payload FROM channel_records WHERE tenant_id=1 AND kind='settlement'");
+try{$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'net discrepancy requires owner proof');
+$hash=hash('sha256',$remoteSettlement['payload']);
+try{$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'],0,'bank-proof',str_repeat('0',64),$documentActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'stale settlement evidence rejected');
+$settled=$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'],0,'bank-proof',$hash,$documentActor);
+check($settled===$applyRemote->apply(1,'fixture-module',(int)$remoteSettlement['id'],0,'bank-proof',$hash,$documentActor)&&$db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settled])['paid_amount']==='18.00','remote settlement reconciliation idempotent');
+check((int)$db->one('SELECT COUNT(*) n FROM settlement_receipts WHERE tenant_id=1 AND settlement_id=?',[$settled])['n']===1,'settlement receipt recorded only once');
 $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true);
 $manifest['capabilities']=array_values(array_unique(array_merge($manifest['capabilities'],['import_products','import_orders'])));
 $db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode(\KodPazar\Modules\Manifest::validate($manifest))]);
@@ -858,6 +1032,356 @@ check(count($orderPolicyAudits)===2&&auditPair($orderPolicyChange['policy'],'aut
 check(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.inbound_order_policy'])===[],'inbound policy audit tenant isolated');
 $stageInbound('import_orders',['external_id'=>'auto-off','status'=>'pending','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']]]);
 check(!$db->one("SELECT id FROM orders WHERE tenant_id=1 AND external_id='auto-off'"),'disabled order policy stays in review');
+$manager->install($shippingArchive,base64_encode(sodium_crypto_sign_detached(file_get_contents($shippingArchive),sodium_crypto_sign_secretkey($pair))));
+$manager->change('shipping-fixture','activate');
+$registry->toggle(1,'shipping-fixture',true);
+$settings->toggle(1,'shipping-fixture',$shipAccount,true);
+$db->pdo->beginTransaction();
+try {
+$inv->adjust(1,$v,1,4,'fixture');
+$deliveredRecord=['external_id'=>'DELIVERED-CANCEL-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>4,'price'=>'20','vat_rate'=>'0']],'details'=>['customer_name'=>'Fixture','customer_phone'=>'123','shipping_address'=>'Address','shipping_city'=>'City','shipping_district'=>'District'],'provider_order'=>['packages'=>[['id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>4]]]]]];
+$stageInbound('import_orders',$deliveredRecord);
+$deliveredInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='DELIVERED-CANCEL-FIXTURE'")['id'];
+$deliveredOrder=$inbound->apply(1,'fixture-module',$deliveredInbound,1);
+$deliveredItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['id'];
+$deliveredPart=$parts->create(1,'shipping-fixture',$shipAccount,$deliveredOrder,[$deliveredItem=>2],'1','0');
+$deliveredJob=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$deliveredPart]);
+$db->transaction(function()use($db,$parts,$deliveredJob,$deliveredOrder,$deliveredPart){
+    $parts->apply($deliveredJob,['order_id'=>$deliveredOrder,'record_id'=>$deliveredPart],['status'=>'in_transit','external_id'=>'DELIVERED-CANCEL-CARRIER']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$deliveredJob['id']]);
+});
+$otherPart=$parts->create(1,'shipping-fixture',$shipAccount,$deliveredOrder,[$deliveredItem=>1],'1','0');
+$otherJob=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$otherPart]);
+$db->transaction(function()use($db,$parts,$otherJob,$deliveredOrder,$otherPart){
+    $parts->apply($otherJob,['order_id'=>$deliveredOrder,'record_id'=>$otherPart],['status'=>'delivered','external_id'=>'OTHER-DELIVERED-CARRIER']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$otherJob['id']]);
+});
+$deliveredRecord['provider_order']=['packages'=>[['id'=>'whole','status'=>'superseded','lines'=>[['sku'=>$remoteSku,'quantity'=>4]]],['id'=>'kept','parent_id'=>'whole','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'returned','parent_id'=>'whole','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]],'cancellations'=>[['id'=>'delivered-claim','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND','refund_amount'=>'20'],['id'=>'delivered-claim-2','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND-2','refund_amount'=>'20'],['id'=>'delivered-claim-3','package_id'=>'returned','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'DELIVERED-CANCEL-REFUND-3','refund_amount'=>'20']]];
+$stageInbound('import_orders',$deliveredRecord);
+$snapshotJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='DELIVERED-CANCEL-FIXTURE'")['job_id'];
+$cancelService=new \KodPazar\Domain\ProviderCancellation($db,$registry);
+try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'in-transit cancellation cannot restore stock without physical return');
+$beforeCustody=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND','WRONG-CARRIER');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'wrong carrier package cannot create custody hold');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND','DELIVERED-CANCEL-CARRIER')===0,'verified carrier custody hold recorded');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND','DELIVERED-CANCEL-CARRIER')===0,'custody hold replay idempotent');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim-2','DELIVERED-CANCEL-REFUND-2','DELIVERED-CANCEL-CARRIER')===0,'second partial claim fits same carrier package');
+try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim-3','DELIVERED-CANCEL-REFUND-3','DELIVERED-CANCEL-CARRIER');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'cumulative custody claims cannot exceed carrier package capacity');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim-3','DELIVERED-CANCEL-REFUND-3','OTHER-DELIVERED-CARRIER')===0,'third claim independently binds another delivered package');
+
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$beforeCustody&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===0,'custody hold leaves stock and refund unchanged');
+try{$cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'in-transit hold cannot finalize');
+$stageRemote('import_returns',[['external_id'=>'delivered-return','order_external_id'=>'DELIVERED-CANCEL-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>'DELIVERED-CANCEL-REFUND']]);
+$deliveredReturnRecord=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='delivered-return'")['id'];
+$deliveredRequest=$applyRemote->apply(1,'fixture-module',$deliveredReturnRecord);
+$physicalReturns=new \KodPazar\Domain\ReturnRequests($db);
+$physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'approve',false);
+try{$physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'receive',true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'physical receipt cannot be confirmed while carrier custody remains in transit');
+$carrierStatusJob=$parts->queue(1,'shipping-fixture',$deliveredPart,'partial_shipment_status');
+$carrierStatus=$db->one('SELECT * FROM jobs WHERE id=?',[$carrierStatusJob]);
+$db->transaction(function()use($db,$parts,$carrierStatus,$deliveredOrder,$deliveredPart){
+    $parts->apply($carrierStatus,['order_id'=>$deliveredOrder,'record_id'=>$deliveredPart],['status'=>'returned','external_id'=>'DELIVERED-CANCEL-CARRIER']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$carrierStatus['id']]);
+});
+
+$physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$deliveredRequest,(int)$documentActor['id'],'complete',true,'DELIVERED-CANCEL-REFUND','20');
+$deliveredRefund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$deliveredRequest])['resolution_id'];
+check((int)$db->one("SELECT l.return_request_id FROM provider_custody_return_links l JOIN provider_cancellation_shipment_holds h ON h.tenant_id=l.tenant_id AND h.connection_id=l.connection_id AND h.external_id=l.external_id AND h.claim_id=l.claim_id WHERE l.tenant_id=1 AND l.refund_reference='DELIVERED-CANCEL-REFUND' AND h.shipment_id=?",[$deliveredPart])['return_request_id']===$deliveredRequest,'partial package return attributed to exact carrier instead of other delivered package');
+
+$beforeLink=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND')===$deliveredRefund,'completed delivered return reconciled with cancellation');
+check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim','DELIVERED-CANCEL-REFUND')===$deliveredRefund,'delivered reconciliation replay returns original refund');
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$beforeLink&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===1,'delivered reconciliation never duplicates stock or refund');
+foreach([2,3] as $number){
+    $refundRef='DELIVERED-CANCEL-REFUND-'.$number;$remoteReturn='delivered-return-'.$number;
+    $stageRemote('import_returns',[['external_id'=>$remoteReturn,'order_external_id'=>'DELIVERED-CANCEL-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>$refundRef]]);
+    $remoteId=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id=?",[$remoteReturn])['id'];
+    $request=$applyRemote->apply(1,'fixture-module',$remoteId);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'approve',false);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'receive',true);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'complete',true,$refundRef,'20');
+    $refund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$request])['resolution_id'];
+    check($cancelService->apply($documentActor,'fixture-module',$deliveredInbound,$snapshotJob,'delivered-claim-'.$number,$refundRef)===$refund,'distinct physical return reconciles exact carrier claim');
+    $link=$db->one('SELECT h.shipment_id,l.return_request_id FROM provider_custody_return_links l JOIN provider_cancellation_shipment_holds h ON h.tenant_id=l.tenant_id AND h.connection_id=l.connection_id AND h.external_id=l.external_id AND h.claim_id=l.claim_id WHERE l.tenant_id=1 AND l.refund_reference=?',[$refundRef]);
+    check((int)$link['return_request_id']===$request&&(int)$link['shipment_id']===($number===2?$deliveredPart:$otherPart),'distinct physical return linked to expected package');
+}
+check((int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$deliveredOrder])['n']===3,'three package claims reconcile without duplicate refund');
+
+// A single refund claim explicitly spans two physical carrier packages.
+$inv->adjust(1,$v,1,6,'fixture');
+$multiCarrier=['external_id'=>'MULTI-CARRIER-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>3,'price'=>'20','vat_rate'=>'0']],'details'=>$deliveredRecord['details'],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$stageInbound('import_orders',$multiCarrier);
+$multiRecord=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='MULTI-CARRIER-FIXTURE'")['id'];
+$multiOrder=$inbound->apply(1,'fixture-module',$multiRecord,1);
+$multiItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$multiOrder])['id'];
+$multiCarrierParts=[];
+foreach(['MULTI-A'=>'in_transit','MULTI-B'=>'delivered','MULTI-C'=>'delivered'] as $reference=>$status){
+    $partId=$parts->create(1,'shipping-fixture',$shipAccount,$multiOrder,[$multiItem=>1],'1','0');
+    $multiCarrierParts[$reference]=$partId;
+    $job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$partId]);
+    $db->transaction(function()use($db,$parts,$job,$multiOrder,$partId,$reference,$status){
+        $parts->apply($job,['order_id'=>$multiOrder,'record_id'=>$partId],['status'=>$status,'external_id'=>$reference]);
+        $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+    });
+}
+$multiCarrier['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]],'cancellations'=>[['id'=>'multi-carrier-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>2,'refund_reference'=>'MULTI-CARRIER-REFUND','refund_amount'=>'40']]];
+$stageInbound('import_orders',$multiCarrier);
+$multiSnapshot=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='MULTI-CARRIER-FIXTURE'")['job_id'];
+$distribution='[{"reference":"MULTI-B","quantity":1},{"reference":"MULTI-A","quantity":1}]';
+check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND',$distribution)===0,'single claim binds two carrier packages');
+check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND',$distribution)===0,'multi-package claim replay idempotent');
+check((int)$db->one("SELECT COUNT(*) n FROM provider_custody_packages WHERE tenant_id=1 AND external_id='MULTI-CARRIER-FIXTURE'")['n']===2,'two exact allocation records');
+$stageRemote('import_returns',[['external_id'=>'multi-carrier-return','order_external_id'=>'MULTI-CARRIER-FIXTURE','sku'=>$remoteSku,'quantity'=>2,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'40','refund_reference'=>'MULTI-CARRIER-REFUND','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'MULTI-B','quantity'=>1],['reference'=>'MULTI-A','quantity'=>1]]]]);
+$multiRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='multi-carrier-return'")['id'];
+$multiRequest=$applyRemote->apply(1,'fixture-module',$multiRemote);
+$physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'approve',false);
+try{$physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'receive',true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'one delivered package cannot authorize receipt of the whole multi-package claim');
+$partId=$multiCarrierParts['MULTI-A'];
+$jobId=$parts->queue(1,'shipping-fixture',$partId,'partial_shipment_status');
+$job=$db->one('SELECT * FROM jobs WHERE id=?',[$jobId]);
+$db->transaction(function()use($db,$parts,$job,$multiOrder,$partId){
+    $parts->apply($job,['order_id'=>$multiOrder,'record_id'=>$partId],['status'=>'returned','external_id'=>'MULTI-A']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+});
+$physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$multiRequest,(int)$documentActor['id'],'complete',true,'MULTI-CARRIER-REFUND','40');
+$multiRefund=(int)$db->one('SELECT resolution_id FROM return_requests WHERE id=?',[$multiRequest])['resolution_id'];
+check($cancelService->apply($documentActor,'fixture-module',$multiRecord,$multiSnapshot,'multi-carrier-claim','MULTI-CARRIER-REFUND')===$multiRefund,'all carrier allocations terminal before one exact physical refund is linked');
+check((int)$db->one('SELECT COUNT(*) n FROM provider_return_package_evidence WHERE tenant_id=1 AND request_id=?',[$multiRequest])['n']===0,'legacy matching new evidence is not double allocated');
+$stageRemote('import_returns',[['external_id'=>'multi-carrier-new-return','order_external_id'=>'MULTI-CARRIER-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>'MULTI-CARRIER-NEW-REF','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'MULTI-C','quantity'=>1]]]]);
+$newMultiRecord=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='multi-carrier-new-return'")['id'];
+$newMultiRequest=$applyRemote->apply(1,'fixture-module',$newMultiRecord);
+$physicalReturns->advance(1,$newMultiRequest,(int)$documentActor['id'],'approve',false);
+$physicalReturns->advance(1,$newMultiRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$newMultiRequest,(int)$documentActor['id'],'complete',true,'MULTI-CARRIER-NEW-REF','20');
+check((int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$multiOrder])['n']===2,'legacy and new package allocation coexist on one local line');
+
+
+// A historical completed return can be linked without reissuing its refund or stock.
+$legacyOrder=$orders->recordMany(1,'connection:'.$targets[0],'LEGACY-RETURN-FIXTURE',[['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'20','vat_rate'=>'0'],['variant_id'=>$v,'warehouse_id'=>1,'quantity'=>1,'price'=>'21','vat_rate'=>'10']],[],'paid');
+$legacyItem=(int)$db->one("SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price='21.00'",[$legacyOrder])['id'];
+$legacyRequest=$physicalReturns->create(1,$legacyItem,1,'withdrawal','Historical receipt');
+$physicalReturns->advance(1,$legacyRequest,(int)$documentActor['id'],'approve',false);
+$physicalReturns->advance(1,$legacyRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$legacyRequest,(int)$documentActor['id'],'complete',true,'LEGACY-RETURN-REF','21');
+$stageRemote('import_returns',[['external_id'=>'legacy-return-record','order_external_id'=>'LEGACY-RETURN-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'21','refund_reference'=>'LEGACY-RETURN-REF','line_terms'=>['price'=>'21','vat_rate'=>'10']]]);
+$legacyRecord=$db->one("SELECT id,payload FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='legacy-return-record'");
+$legacyStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+try{$applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'legacy linking requires explicit current owner evidence');
+$legacyHash=hash('sha256',$legacyRecord['payload']);
+try{$applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id'],0,'receipt-evidence',str_repeat('0',64),$documentActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'stale legacy evidence denied');
+check($applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id'],$legacyItem,'receipt-evidence',$legacyHash,$documentActor)===$legacyRequest,'legacy mixed-price return linked to existing request');
+check($applyRemote->apply(1,'fixture-module',(int)$legacyRecord['id'])===$legacyRequest&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$legacyStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$legacyOrder])['n']===1,'legacy linkage replay does not duplicate refund or stock');
+
+// One externally confirmed unshipped refund spans two local lines with identical terms.
+$inv->adjust(1,$v,1,5,'fixture');
+$batchRecord=['external_id'=>'BATCH-CANCEL-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0'],['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0'],['sku'=>$remoteSku,'quantity'=>1,'price'=>'20','vat_rate'=>'0']],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$stageInbound('import_orders',$batchRecord);
+$batchInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='BATCH-CANCEL-FIXTURE'")['id'];
+$batchOrder=$inbound->apply(1,'fixture-module',$batchInbound,1);
+$batchItems=array_map('intval',array_column($db->all('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? ORDER BY id',[$batchOrder]),'id'));
+$batchRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]],'cancellations'=>[['id'=>'batch-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>2,'refund_reference'=>'BATCH-CANCEL-REF','refund_amount'=>'40']]];
+$stageInbound('import_orders',$batchRecord);
+$batchJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='BATCH-CANCEL-FIXTURE'")['job_id'];
+$batchPlan=[['item_id'=>$batchItems[0],'quantity'=>1,'refund_amount'=>'20'],['item_id'=>$batchItems[1],'quantity'=>1,'refund_amount'=>'20']];
+$batchBefore=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$badBatch=$batchPlan;$badBatch[0]['refund_amount']='19';$badBatch[1]['refund_amount']='21';
+try{$cancelService->apply($documentActor,'fixture-module',$batchInbound,$batchJob,'batch-claim','BATCH-CANCEL-REF',null,0,json_encode($badBatch));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+check($denied&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$batchBefore&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$batchOrder])['n']===0,'batch rolls back first line when second exceeds refund ceiling');
+$batchReturn=$cancelService->apply($documentActor,'fixture-module',$batchInbound,$batchJob,'batch-claim','BATCH-CANCEL-REF',null,0,json_encode($batchPlan));
+$batchAfter=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+check((int)$batchAfter['quantity']===(int)$batchBefore['quantity']+2&&(int)$db->one('SELECT COUNT(*) n FROM provider_cancellation_batch_items WHERE tenant_id=1 AND external_id=?',['BATCH-CANCEL-FIXTURE'])['n']===2,'atomic batch restores both original lines');
+check($cancelService->apply($documentActor,'fixture-module',$batchInbound,$batchJob,'batch-claim','BATCH-CANCEL-REF',null,0,json_encode(array_reverse($batchPlan)))===$batchReturn&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$batchAfter,'batch replay never repeats refund or stock');
+$badBatch=$batchPlan;$badBatch[1]['item_id']=$batchItems[2];
+try{$cancelService->apply($documentActor,'fixture-module',$batchInbound,$batchJob,'batch-claim','BATCH-CANCEL-REF',null,0,json_encode($badBatch));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'batch replay rejects changed item distribution');
+
+$inv->adjust(1,$v,1,2,'fixture');
+$oldRecord=['external_id'=>'OLD-DIRECT-RETURN','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>2,'price'=>'20','vat_rate'=>'0']],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]]]];
+$stageInbound('import_orders',$oldRecord);
+$oldInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='OLD-DIRECT-RETURN'")['id'];
+$oldOrder=$inbound->apply(1,'fixture-module',$oldInbound,1);
+$oldItem=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=?',[$oldOrder])['id'];
+$oldReturn=(new \KodPazar\Domain\OrderReturns($db))->record(1,$oldOrder,$oldItem,1,true,'OLD-DIRECT-REF',null,'20',(int)$documentActor['id']);
+$oldRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]]],'cancellations'=>[['id'=>'old-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>1,'refund_reference'=>'OLD-DIRECT-REF','refund_amount'=>'20']]];
+$stageInbound('import_orders',$oldRecord);
+$oldJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='OLD-DIRECT-RETURN'")['job_id'];
+$oldStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+check($cancelService->apply($documentActor,'fixture-module',$oldInbound,$oldJob,'old-claim','OLD-DIRECT-REF')===$oldReturn&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$oldStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$oldOrder])['n']===1,'historical unshipped direct refund linked without synthetic receipt or duplicate stock');
+
+// Exact provider refund parts for two already received local lines with different financial terms.
+$inv->adjust(1,$v,1,4,'fixture');
+$splitRecord=['external_id'=>'SPLIT-FINANCIAL-CARRIER','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>2,'price'=>'20','vat_rate'=>'20'],['sku'=>$remoteSku,'quantity'=>1,'price'=>'21','vat_rate'=>'10']],'details'=>$deliveredRecord['details'],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$stageInbound('import_orders',$splitRecord);
+$splitInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='SPLIT-FINANCIAL-CARRIER'")['id'];
+$splitOrder=$inbound->apply(1,'fixture-module',$splitInbound,1);
+$splitPlan=[];$splitEvidence=[];
+foreach([['price'=>'20','vat_rate'=>'20'],['price'=>'21','vat_rate'=>'10']] as $idx=>$terms){
+    $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price=?',[$splitOrder,$terms['price']])['id'];
+    $ref='SPLIT-PAYMENT-'.$idx;$carrier='SPLIT-CARRIER-'.$idx;$remoteRef='split-return-'.$idx;
+    $partId=$parts->create(1,'shipping-fixture',$shipAccount,$splitOrder,[$item=>1],'1','0');
+    $job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$partId]);
+    $db->transaction(function()use($db,$parts,$job,$splitOrder,$partId,$carrier){
+        $parts->apply($job,['order_id'=>$splitOrder,'record_id'=>$partId],['status'=>'delivered','external_id'=>$carrier]);
+        $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+    });
+    $stageRemote('import_returns',[['external_id'=>$remoteRef,'order_external_id'=>'SPLIT-FINANCIAL-CARRIER','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>$terms['price'],'refund_reference'=>$ref,'line_terms'=>$terms]]);
+    $remote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id=?",[$remoteRef])['id'];
+    $request=$applyRemote->apply(1,'fixture-module',$remote);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'approve',false);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'receive',true);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'complete',true,$ref,$terms['price']);
+    $splitPlan[]=['item_id'=>$item,'quantity'=>1,'refund_amount'=>$terms['price'],'refund_reference'=>$ref];
+    $splitEvidence[]=['refund_reference'=>$ref,'quantity'=>1,'refund_amount'=>$terms['price'],'line_terms'=>$terms,'carrier_reference'=>$carrier];
+}
+$splitRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]],'cancellations'=>[['id'=>'split-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>2,'refund_reference'=>'SPLIT-PAYMENT-0','refund_amount'=>'41','line_parts'=>$splitEvidence]]];
+$stageInbound('import_orders',$splitRecord);
+$splitJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='SPLIT-FINANCIAL-CARRIER'")['job_id'];
+$splitStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$badSplit=$splitPlan;$badSplit[0]['item_id']=$splitPlan[1]['item_id'];$badSplit[1]['item_id']=$splitPlan[0]['item_id'];
+try{$cancelService->apply($documentActor,'fixture-module',$splitInbound,$splitJob,'split-claim','SPLIT-PAYMENT-0',null,0,json_encode($badSplit));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'wrong financial line allocation denied');
+$splitResult=$cancelService->apply($documentActor,'fixture-module',$splitInbound,$splitJob,'split-claim','SPLIT-PAYMENT-0',null,0,json_encode($splitPlan));
+check($cancelService->apply($documentActor,'fixture-module',$splitInbound,$splitJob,'split-claim','SPLIT-PAYMENT-0',null,0,json_encode(array_reverse($splitPlan)))===$splitResult,'mixed delivered reconciliation replay stable');
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$splitStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$splitOrder])['n']===2&&(int)$db->one("SELECT COUNT(*) n FROM provider_cancellation_batch_items WHERE tenant_id=1 AND external_id='SPLIT-FINANCIAL-CARRIER'")['n']===2,'two physical returns linked without new stock or refund');
+
+// Two financial lines, two packages per line. One is a legacy physical receipt,
+// the other is bound before receipt and remains blocked while one parcel is in transit.
+$inv->adjust(1,$v,1,6,'fixture');
+$packageRecord=['external_id'=>'EXACT-PACKAGE-RETURN','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>3,'price'=>'20','vat_rate'=>'20'],['sku'=>$remoteSku,'quantity'=>2,'price'=>'21','vat_rate'=>'10']],'details'=>$deliveredRecord['details'],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>5]]]]]];
+$stageInbound('import_orders',$packageRecord);
+$packageInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='EXACT-PACKAGE-RETURN'")['id'];
+$packageOrder=$inbound->apply(1,'fixture-module',$packageInbound,1);
+$packagePlan=[];$packageEvidence=[];
+foreach([['price'=>'20','vat_rate'=>'20'],['price'=>'21','vat_rate'=>'10']] as $idx=>$terms){
+    $item=(int)$db->one('SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price=?',[$packageOrder,$terms['price']])['id'];
+    $ref='EXACT-PAYMENT-'.$idx;$remoteRef='exact-return-'.$idx;$allocations=[];$transit=0;
+    foreach([0,1] as $parcel){
+        $carrier='EXACT-CARRIER-'.$idx.'-'.$parcel;$status=$idx===1&&$parcel===0?'in_transit':'delivered';
+        $partId=$parts->create(1,'shipping-fixture',$shipAccount,$packageOrder,[$item=>1],'1','0');
+        if($status==='in_transit')$transit=$partId;
+        $job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$partId]);
+        $db->transaction(function()use($db,$parts,$job,$packageOrder,$partId,$carrier,$status){
+            $parts->apply($job,['order_id'=>$packageOrder,'record_id'=>$partId],['status'=>$status,'external_id'=>$carrier]);
+            $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+        });
+        $allocations[]=['reference'=>$carrier,'quantity'=>1];
+    }
+    $amount=\KodPazar\Domain\Money::decimal(\KodPazar\Domain\Money::minor($terms['price'])*2);
+    $remoteData=['external_id'=>$remoteRef,'order_external_id'=>'EXACT-PACKAGE-RETURN','sku'=>$remoteSku,'quantity'=>2,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>$amount,'refund_reference'=>$ref,'line_terms'=>$terms];
+    if($idx===1)$remoteData['carrier_packages']=array_reverse($allocations);
+    $stageRemote('import_returns',[$remoteData]);
+    $remote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id=?",[$remoteRef])['id'];
+    $request=$applyRemote->apply(1,'fixture-module',$remote);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'approve',false);
+    if($idx===1){
+        check((int)$db->one('SELECT COUNT(*) n FROM provider_return_package_allocations WHERE tenant_id=1 AND request_id=?',[$request])['n']===2,'two carrier allocations bound before receipt');
+        try{$physicalReturns->advance(1,$request,(int)$documentActor['id'],'receive',true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+        check($denied,'one parcel in transit prevents receipt of the exact two-package return');
+        $jobId=$parts->queue(1,'shipping-fixture',$transit,'partial_shipment_status');
+        $job=$db->one('SELECT * FROM jobs WHERE id=?',[$jobId]);
+        $carrier=$allocations[0]['reference'];
+        $db->transaction(function()use($db,$parts,$job,$packageOrder,$transit,$carrier){
+            $parts->apply($job,['order_id'=>$packageOrder,'record_id'=>$transit],['status'=>'returned','external_id'=>$carrier]);
+            $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+        });
+    }
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'receive',true);
+    $physicalReturns->advance(1,$request,(int)$documentActor['id'],'complete',true,$ref,$amount);
+    if($idx===0){
+        $remoteData['carrier_packages']=$allocations;
+        $stageRemote('import_returns',[$remoteData]);
+        try{$applyRemote->apply(1,'fixture-module',$remote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+        check($denied,'historical package link requires current owner evidence');
+    }
+    $packagePlan[]=['item_id'=>$item,'quantity'=>2,'refund_amount'=>$amount,'refund_reference'=>$ref];
+    $packageEvidence[]=['refund_reference'=>$ref,'quantity'=>2,'refund_amount'=>$amount,'line_terms'=>$terms,'carrier_packages'=>$allocations];
+}
+$packageRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>4]]]],'cancellations'=>[['id'=>'exact-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>4,'refund_reference'=>'EXACT-PAYMENT-0','refund_amount'=>'82','line_parts'=>$packageEvidence]]];
+$stageInbound('import_orders',$packageRecord);
+$packageJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='EXACT-PACKAGE-RETURN'")['job_id'];
+$packageStock=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$packageResolution=$cancelService->apply($documentActor,'fixture-module',$packageInbound,$packageJob,'exact-claim','EXACT-PAYMENT-0',null,0,json_encode($packagePlan));
+check($cancelService->apply($documentActor,'fixture-module',$packageInbound,$packageJob,'exact-claim','EXACT-PAYMENT-0',null,0,json_encode(array_reverse($packagePlan)))===$packageResolution,'multi-package mixed financial claim replay stable');
+check((int)$db->one('SELECT COUNT(*) n FROM provider_return_package_allocations a JOIN provider_return_package_evidence e ON e.tenant_id=a.tenant_id AND e.request_id=a.request_id WHERE e.tenant_id=1 AND e.order_id=?',[$packageOrder])['n']===4,'four exact package allocations including historical evidence');
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$packageStock&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$packageOrder])['n']===2,'historical and prebound package reconciliation adds no refund or stock');
+
+// Reject an unreceived allocation, keep its evidence, then reuse the same carrier
+// capacity with a different provider refund reference. No money or stock movement.
+$inv->adjust(1,$v,1,5,'fixture');
+$releaseRecord=['external_id'=>'RELEASE-PACKAGE-FIXTURE','status'=>'paid','lines'=>[['sku'=>$remoteSku,'quantity'=>2,'price'=>'20','vat_rate'=>'0'],['sku'=>$remoteSku,'quantity'=>1,'price'=>'21','vat_rate'=>'10']],'details'=>$deliveredRecord['details'],'provider_order'=>['packages'=>[['id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>3]]]]]];
+$stageInbound('import_orders',$releaseRecord);
+$releaseInbound=(int)$db->one("SELECT id FROM inbound_records WHERE tenant_id=1 AND external_id='RELEASE-PACKAGE-FIXTURE'")['id'];
+$releaseOrder=$inbound->apply(1,'fixture-module',$releaseInbound,1);
+$releaseItem=(int)$db->one("SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price='20.00'",[$releaseOrder])['id'];
+$directItem=(int)$db->one("SELECT id FROM order_items WHERE tenant_id=1 AND order_id=? AND unit_price='21.00'",[$releaseOrder])['id'];
+$releasePart=$parts->create(1,'shipping-fixture',$shipAccount,$releaseOrder,[$releaseItem=>1],'1','0');
+$job=$db->one("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='create_partial_shipment' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.record_id'))=? ORDER BY id DESC LIMIT 1",[$shipAccount,(string)$releasePart]);
+$db->transaction(function()use($db,$parts,$job,$releaseOrder,$releasePart){
+    $parts->apply($job,['order_id'=>$releaseOrder,'record_id'=>$releasePart],['status'=>'delivered','external_id'=>'RELEASE-CARRIER']);
+    $db->execute("UPDATE jobs SET status='done' WHERE id=?",[$job['id']]);
+});
+$releaseData=['external_id'=>'release-old','order_external_id'=>'RELEASE-PACKAGE-FIXTURE','sku'=>$remoteSku,'quantity'=>1,'reason'=>'withdrawal','status'=>'refunded','refund_amount'=>'20','refund_reference'=>'RELEASE-OLD-REF','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'RELEASE-CARRIER','quantity'=>1]]];
+$stageRemote('import_returns',[$releaseData]);
+$oldRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='release-old'")['id'];
+$oldRequest=$applyRemote->apply(1,'fixture-module',$oldRemote);
+$overflowData=$releaseData;$overflowData['external_id']='release-overflow';$overflowData['refund_reference']='RELEASE-OVERFLOW-REF';
+$stageRemote('import_returns',[$overflowData]);
+$overflowRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='release-overflow'")['id'];
+try{$applyRemote->apply(1,'fixture-module',$overflowRemote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied&&$db->one('SELECT local_id FROM channel_records WHERE tenant_id=1 AND id=?',[$overflowRemote])['local_id']===null,'concurrent capacity reuse denied and request link rolled back');
+$beforeReject=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$physicalReturns->advance(1,$oldRequest,(int)$documentActor['id'],'reject',false);
+check($db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$beforeReject&&(int)$db->one('SELECT COUNT(*) n FROM provider_return_package_allocations WHERE tenant_id=1 AND request_id=?',[$oldRequest])['n']===1,'rejection releases capacity while preserving evidence and stock');
+$reuseData=$releaseData;$reuseData['external_id']='release-reused-ref';
+$stageRemote('import_returns',[$reuseData]);
+$reuseRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='release-reused-ref'")['id'];
+try{$applyRemote->apply(1,'fixture-module',$reuseRemote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'released allocation does not release unique financial reference');
+try{(new \KodPazar\Domain\OrderReturns($db))->record(1,$releaseOrder,$directItem,1,true,'RELEASE-OLD-REF',null,'20',(int)$documentActor['id']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'rejected package financial reference cannot be reused by direct refund');
+$releaseData['external_id']='release-new';$releaseData['refund_reference']='RELEASE-NEW-REF';
+$stageRemote('import_returns',[$releaseData]);
+$newRemote=(int)$db->one("SELECT id FROM channel_records WHERE tenant_id=1 AND kind='return' AND external_id='release-new'")['id'];
+$newRequest=$applyRemote->apply(1,'fixture-module',$newRemote);
+$physicalReturns->advance(1,$newRequest,(int)$documentActor['id'],'approve',false);
+$physicalReturns->advance(1,$newRequest,(int)$documentActor['id'],'receive',true);
+$physicalReturns->advance(1,$newRequest,(int)$documentActor['id'],'complete',true,'RELEASE-NEW-REF','20');
+try{$physicalReturns->advance(1,$oldRequest,(int)$documentActor['id'],'receive',true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+check($denied,'rejected request cannot consume released capacity again');
+// A completed physical part and a never-shipped financial line may be reconciled
+// atomically; only the outstanding line adds a new refund/stock movement.
+$releaseRecord['provider_order']=['packages'=>[['id'=>'root','status'=>'superseded'],['id'=>'keep','parent_id'=>'root','status'=>'active','lines'=>[['sku'=>$remoteSku,'quantity'=>1]]],['id'=>'cancel','parent_id'=>'root','status'=>'cancelled','lines'=>[['sku'=>$remoteSku,'quantity'=>2]]]],'cancellations'=>[['id'=>'release-claim','package_id'=>'cancel','sku'=>$remoteSku,'quantity'=>2,'refund_reference'=>'RELEASE-NEW-REF','refund_amount'=>'41','line_parts'=>[['refund_reference'=>'RELEASE-NEW-REF','quantity'=>1,'refund_amount'=>'20','line_terms'=>['price'=>'20','vat_rate'=>'0'],'carrier_packages'=>[['reference'=>'RELEASE-CARRIER','quantity'=>1]]],['refund_reference'=>'RELEASE-DIRECT-REF','quantity'=>1,'refund_amount'=>'21','line_terms'=>['price'=>'21','vat_rate'=>'10']]]]]];
+$stageInbound('import_orders',$releaseRecord);
+$releaseJob=(int)$db->one("SELECT job_id FROM provider_order_snapshots WHERE tenant_id=1 AND external_id='RELEASE-PACKAGE-FIXTURE'")['job_id'];
+$releasePlan=[['item_id'=>$releaseItem,'quantity'=>1,'refund_amount'=>'20','refund_reference'=>'RELEASE-NEW-REF'],['item_id'=>$directItem,'quantity'=>1,'refund_amount'=>'21','refund_reference'=>'RELEASE-DIRECT-REF']];
+$releaseBefore=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+$releaseResult=$cancelService->apply($documentActor,'fixture-module',$releaseInbound,$releaseJob,'release-claim','RELEASE-NEW-REF',null,0,json_encode($releasePlan));
+$releaseAfter=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+check((int)$releaseAfter['quantity']===(int)$releaseBefore['quantity']+1&&(int)$db->one('SELECT COUNT(*) n FROM order_returns WHERE tenant_id=1 AND order_id=?',[$releaseOrder])['n']===2,'partly completed claim restores only the outstanding unshipped line');
+check($cancelService->apply($documentActor,'fixture-module',$releaseInbound,$releaseJob,'release-claim','RELEASE-NEW-REF',null,0,json_encode($releasePlan))===$releaseResult&&$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])===$releaseAfter,'partially completed claim replay is idempotent');
+
+
+
+
+
+
+} finally {
+    if($db->pdo->inTransaction())$db->pdo->rollBack();
+}
+$settings->toggle(1,'shipping-fixture',$shipAccount,false);
+$manager->change('shipping-fixture','deactivate');
+$manager->change('shipping-fixture','uninstall');
+
 $connectionHealth=new \KodPazar\Modules\ConnectionHealth($db,$registry);
 $healthConnection=(int)$targets[0];
 $baseline=array_column($connectionHealth->rows(1,'fixture-module'),null,'connection_id')[$healthConnection];
@@ -1366,6 +1890,9 @@ try{
         check(\KodPazar\Core\Config::read()['key']===$config['key'],'backup preserves application encryption key');
         check($restored->one('SELECT COUNT(*) n FROM products')===$db->one('SELECT COUNT(*) n FROM products'),'restored product count matches');
         check($restored->one('SELECT COUNT(*) n FROM order_items')===$db->one('SELECT COUNT(*) n FROM order_items'),'restored order rows match');
+        (new \KodPazar\Core\ProviderObservationGuards($restored))->verifyBackup();
+        check($restored->all('SELECT tenant_id,connection_id,external_id,job_id,payload_hash FROM provider_order_observations ORDER BY tenant_id,connection_id,external_id,job_id')===$db->all('SELECT tenant_id,connection_id,external_id,job_id,payload_hash FROM provider_order_observations ORDER BY tenant_id,connection_id,external_id,job_id'),'restored observations preserve identities and hashes with database guards');
+
         check($restored->one('SELECT content FROM fulfillment_files LIMIT 1')===$db->one('SELECT content FROM fulfillment_files LIMIT 1'),'binary document archive preserved');
         check(is_file($restoreStorage.'/module-public.key'),'module public verification key restored');
         check(\KodPazar\Core\Maintenance::enabled(),'restored instance stays in maintenance');

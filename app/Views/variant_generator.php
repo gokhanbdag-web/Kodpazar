@@ -1,4 +1,4 @@
-<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; ?>
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; if(!empty($centralLocked))return; ?>
 <?php $axes=array_values(array_filter($attributeDefinitions,fn($a)=>$a['variation']&&$a['values']));if($axes&&Permissions::allows($user,'product',true)):?>
 <section class="panel mb-4">
     <h2>Otomatik varyasyon oluştur</h2>
