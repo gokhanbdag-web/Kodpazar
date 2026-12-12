@@ -644,3 +644,10 @@ Accepted predecessor exact head 6efff62dfc9e752a3cc451b900044af017ac172a Push 49
 
 ### 01/08 fixture regression fix and internal services
 Predecessor f101013f: personal/paid SQL suite FK failure (Push PHP 8.5 personal 150790174848 warehouses, paid 150790174893 subscriptions). Initial schema fixture consumed tenant AUTO_INCREMENT despite rollback, breaking pre-existing fixed fixture IDs. Move schema test to end and reuse existing tenant rows. Added internal registry, existing-owner binding and sector policy; no public endpoint. Runtime automatic free provisioning, concurrency, populated migration/restore, full S01–S10 remain open. Exact new head CI pending.
+
+### 01/08 automatic free provisioning
+Predecessor b530d36d449a5ebc7083e4275ee7df69942f70d3: Push 49024034230 18/18 + PR 49024038083 18/18. Added internal approved free-mode provisioning, no interactive account, idempotent replay, changed digest/owner role/implicit tenant takeover/mode denials and policy revocation fixtures. Trust boundary is an internal verified-principal contract, not real authentication; session 02 owns that. New exact head pending. No production activation.
+
+01/08 candidate acceptance evidence added: internal connection scope and existing module/plan entitlement negative fixtures; session13 two concurrent identical binding calls in each mode and two automatic free calls in isolated DB; session12 populated restored database simulates interrupted additive migration with preserved row counts and FK integrity. All are pending exact-head CI. Actual callback delivery, authentication and provider capability discovery remain later sessions. No new scope.
+
+01/08 registry immutable key/revision metadata update, approved HTTPS origin metadata and hashed binding request correlation fixtures included; no callback network delivery. Paid inactive subscription denial fixture added. Await exact CI.

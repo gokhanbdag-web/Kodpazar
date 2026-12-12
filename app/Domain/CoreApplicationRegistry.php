@@ -48,6 +48,31 @@ final class CoreApplicationRegistry
         });
     }
 
+    public function update(array $actor,int $app,int $revision,string $name,string $version): void
+    {
+        $version=$this->key($version,32);$name=trim($name);
+        if(!preg_match('/^.{1,180}$/usD',$name)||preg_match('/[\x00-\x1f\x7f]/',$name))throw new HttpError(422,'Geçersiz uygulama adı.');
+        $this->db->transaction(function()use($actor,$app,$revision,$name,$version){
+            $admin=$this->operator($actor);
+            if($this->db->execute("UPDATE hub_applications SET name=?,contract_version=?,revision=revision+1 WHERE id=? AND revision=? AND status<>'revoked'",[$name,$version,$app,$revision])->rowCount()!==1)throw new HttpError(409,'Uygulama veya sürüm geçersiz.');
+            Audit::record($this->db,$admin,'core_app.update','app='.$app.'; revision='.($revision+1));
+        });
+    }
+
+    /** Metadata only. Actual callback delivery/security is a later session. */
+    public function origin(array $actor,int $app,int $revision,string $origin,bool $active): void
+    {
+        if(strlen($origin)>255||!preg_match('~^https://([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+)(?::([1-9][0-9]{0,4}))?$~D',$origin,$parts)||filter_var($parts[1],FILTER_VALIDATE_IP)||!filter_var($parts[1],FILTER_VALIDATE_DOMAIN,FILTER_FLAG_HOSTNAME)||(isset($parts[2])&&(int)$parts[2]>65535))throw new HttpError(422,'Geçersiz HTTPS callback origin.');
+        $origin=strtolower($origin);
+        if(str_ends_with($origin,':443'))$origin=substr($origin,0,-4);
+        $this->db->transaction(function()use($actor,$app,$revision,$origin,$active){
+            $admin=$this->operator($actor);
+            if($this->db->execute("UPDATE hub_applications SET revision=revision+1 WHERE id=? AND revision=? AND status<>'revoked'",[$app,$revision])->rowCount()!==1)throw new HttpError(409,'Uygulama veya sürüm geçersiz.');
+            $this->db->execute('INSERT INTO hub_application_origins(app_id,origin,active) VALUES(?,?,?) ON DUPLICATE KEY UPDATE active=VALUES(active)',[$app,$origin,(int)$active]);
+            Audit::record($this->db,$admin,'core_app.origin','app='.$app.'; active='.(int)$active.'; revision='.($revision+1));
+        });
+    }
+
     public function sector(array $actor,string $namespace,string $version): int
     {
         $namespace=$this->key($namespace);$version=$this->key($version,32);

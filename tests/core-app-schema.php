@@ -5,7 +5,7 @@ use KodPazar\Core\Database;
 /** Disposable CI schema evidence; no public application provisioning is enabled. */
 function checkCoreApplicationSchema(Database $db): void
 {
-    foreach(['hub_applications','hub_sector_profiles','hub_application_sectors','hub_tenant_bindings','hub_binding_sectors','hub_provisioning_requests','hub_connection_bindings'] as $table){
+    foreach(['hub_applications','hub_sector_profiles','hub_application_sectors','hub_tenant_bindings','hub_binding_sectors','hub_provisioning_requests','hub_connection_bindings','hub_auto_provisioning','hub_service_tenants','hub_application_origins'] as $table){
         if((int)$db->one('SELECT COUNT(*) n FROM '.$table)['n']!==0)throw new RuntimeException('Unexpected initial app registry data: '.$table);
     }
     $db->pdo->beginTransaction();
@@ -65,12 +65,24 @@ function checkCoreApplicationServices(Database $db): void
         $food=$registry->sector($operator,'fixture-food','1');
         $denied(fn()=>$registry->register($operator,'fixture-service-a','Duplicate','1'),409);
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-1'),403);
-        $registry->status($operator,$app,1,'active');
+        $registry->update($operator,$app,1,'Fixture A revised','2');
+        $denied(fn()=>$registry->update($operator,$app,1,'Stale','3'),409);
+        $denied(fn()=>$registry->origin($operator,$app,2,'https://user@fixture.invalid/path',true),422);
+        $registry->origin($operator,$app,2,'https://fixture.invalid:443',true);
+        if(!$db->one("SELECT app_id FROM hub_application_origins WHERE app_id=? AND origin='https://fixture.invalid' AND active=1",[$app]))throw new RuntimeException('Approved callback origin metadata missing.');
+        $registry->status($operator,$app,3,'active');
         $registry->grant($operator,$app,$sector,true);
         $id=$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-1');
         if($bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-1')!==$id)throw new RuntimeException('Binding replay created another identity.');
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-2',(int)$owner['id'],'request-1'),409);
         $denied(fn()=>$bindings->bind($operator,$app,$food,'external-1',(int)$owner['id'],'request-2'),403);
+        if($paid){
+            $status=$db->one('SELECT status FROM subscriptions WHERE tenant_id=?',[$tenant])['status'];
+            $db->execute("UPDATE subscriptions SET status='expired' WHERE tenant_id=?",[$tenant]);
+            $denied(fn()=>$bindings->bind($operator,$app,$sector,'unpaid-fixture',(int)$owner['id'],'unpaid-1'),403);
+            $db->execute('UPDATE subscriptions SET status=? WHERE tenant_id=?',[$status,$tenant]);
+        }
+        if(!$db->one("SELECT id FROM audit_log WHERE user_id=? AND action='core_app.bind' AND detail LIKE ? AND created_at IS NOT NULL",[$operator['id'],'%request='.hash('sha256','request-1')]))throw new RuntimeException('Binding audit correlation missing.');
         $revision=(int)$db->one('SELECT revision FROM hub_applications WHERE id=?',[$app])['revision'];
         $policy->requireSector($app,$id,$tenant,$sector,$revision,1);
         $denied(fn()=>$policy->requireSector($other,$id,$tenant,$sector,$revision,1),403);
@@ -85,8 +97,49 @@ function checkCoreApplicationServices(Database $db): void
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-1'),409);
         if($bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-3')!==$id)throw new RuntimeException('Explicit reauthorization changed binding.');
         $policy->requireSector($app,$id,$tenant,$sector,$revision,1);
-        $bindings->suspend($operator,$app,$id,1);
-        $denied(fn()=>$policy->requireSector($app,$id,$tenant,$sector,$revision,1),403);
+        $provision=new \KodPazar\Domain\CoreApplicationProvisioning($db);
+        $principal=['app_id'=>$app,'external_tenant_id'=>'automatic-fixture','subject'=>'owner-fixture','role'=>'owner','active'=>true];
+        if($saas&&!$paid){
+            $denied(fn()=>$provision->provision($principal,$sector,'Automatic fixture','auto-1'),403);
+            $provision->approve($operator,$app,true);
+            $db->execute('UPDATE registration_settings SET enabled=1 WHERE id=1');
+            $denied(fn()=>$provision->provision(array_replace($principal,['role'=>'staff']),$sector,'Automatic fixture','auto-1'),403);
+            $accounts=(int)$db->one('SELECT COUNT(*) n FROM account_identities')['n'];
+            $auto=$provision->provision($principal,$sector,'Automatic fixture','auto-1');
+            if($provision->provision($principal,$sector,'Automatic fixture','auto-1')!==$auto||$provision->provision($principal,$sector,'Automatic fixture','auto-2')!==$auto)throw new RuntimeException('Automatic tenant replay changed identity.');
+            $autoTenant=(int)$db->one('SELECT tenant_id FROM hub_service_tenants WHERE binding_id=?',[$auto])['tenant_id'];
+            if((int)$db->one('SELECT COUNT(*) n FROM account_identities')['n']!==$accounts||$autoTenant===$tenant)throw new RuntimeException('Automatic provisioning created interactive account or reused tenant.');
+            $denied(fn()=>$provision->provision($principal,$sector,'Different company','auto-1'),409);
+            $denied(fn()=>$provision->provision(array_replace($principal,['external_tenant_id'=>'external-1']),$sector,'Automatic fixture','auto-3'),409);
+            $revision=(int)$db->one('SELECT revision FROM hub_applications WHERE id=?',[$app])['revision'];
+            $policy->requireSector($app,$auto,$autoTenant,$sector,$revision,1);
+            $provision->approve($operator,$app,false);
+            $revision=(int)$db->one('SELECT revision FROM hub_applications WHERE id=?',[$app])['revision'];
+            $denied(fn()=>$policy->requireSector($app,$auto,$autoTenant,$sector,$revision,1),403);
+        }else{
+            $denied(fn()=>$provision->approve($operator,$app,true),403);
+            $denied(fn()=>$provision->provision($principal,$sector,'Automatic fixture','auto-1'),403);
+        }
+        $connections=new \KodPazar\Domain\CoreApplicationConnections($db);
+        $denied(fn()=>$connections->attach($operator,$app,$id,$sector,999999999),403);
+        $db->execute("INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES('core-app-test','Fixture','marketplace','1.0.0','{}',1,1)");
+        $db->execute("INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,'core-app-test',1)",[$tenant]);
+        if($paid){
+            $plan=(int)$db->one('SELECT plan_id FROM subscriptions WHERE tenant_id=?',[$tenant])['plan_id'];
+            $db->execute("INSERT INTO plan_modules(plan_id,module_id) VALUES(?,'core-app-test')",[$plan]);
+        }
+        $db->execute("INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,'core-app-test','Fixture','',1)",[$tenant]);$connection=$db->id();
+        $denied(fn()=>$connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,1),403);
+        $connections->attach($operator,$app,$id,$sector,$connection);
+        $connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,2);
+        $denied(fn()=>$connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,1),403);
+        $db->execute('UPDATE connections SET active=0 WHERE id=?',[$connection]);
+        $denied(fn()=>$connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,2),403);
+        $db->execute('UPDATE connections SET active=1 WHERE id=?',[$connection]);
+        $db->execute("UPDATE tenant_modules SET active=0 WHERE tenant_id=? AND module_id='core-app-test'",[$tenant]);
+        $denied(fn()=>$connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,2),403);
+        $bindings->suspend($operator,$app,$id,2);
+        $denied(fn()=>$policy->requireSector($app,$id,$tenant,$sector,$revision,3),403);
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-4'),409);
     }finally{$db->pdo->rollBack();}
     echo "PASS internal app registry, idempotent binding, sector isolation, revision and revocation gates\n";

@@ -32,7 +32,7 @@ final class CoreApplicationBindings
             }else $id=(int)$old['id'];
             $this->db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1) ON DUPLICATE KEY UPDATE active=1,revision=revision+1',[$app,$id,$sector]);
             $this->db->execute("INSERT INTO hub_provisioning_requests(app_id,request_key,payload_sha256,binding_id,status,expires_at) VALUES(?,?,?,?,'complete',DATE_ADD(NOW(),INTERVAL 1 DAY))",[$app,$request,$digest,$id]);
-            Audit::record($this->db,$admin,'core_app.bind','app='.$app.'; binding='.$id.'; sector='.$sector);
+            Audit::record($this->db,$admin,'core_app.bind','app='.$app.'; binding='.$id.'; sector='.$sector.'; request='.hash('sha256',$request));
             return $id;
         });
     }

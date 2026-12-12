@@ -78,6 +78,31 @@ try{
     $plan=$db->all('EXPLAIN SELECT id FROM catalog_attributes WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',[$tenant,0]);
     check13(str_contains((string)$plan[0]['possible_keys'],'kp_attribute_cursor'),'Cursor index not available to optimizer');
     check13((int)$db->one("SELECT COUNT(*) n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND INDEX_NAME='kp_job_recovery'")['n']===3,'Recovery index missing');
+    $operator=$db->one('SELECT id,tenant_id,role FROM account_identities WHERE role=? AND active=1 ORDER BY id LIMIT 1',[Mode::saas($config)?'platform_admin':'owner']);
+    if(!$operator)throw new RuntimeException('Core race operator missing');
+    if(Mode::saas($config)){
+        $owner=(new \KodPazar\Core\AccountCredentials($db))->createOwner($tenant,'core-race@example.invalid','RaceFixturePassword123!');
+        if(Mode::packages($config)){
+            $db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Core race plan',100,5,2)");$plan=$db->id();
+            $db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(?,?,'active')",[$tenant,$plan]);
+        }
+    }else $owner=(int)$operator['id'];
+    $apps=new \KodPazar\Domain\CoreApplicationRegistry($db);
+    $app=$apps->register($operator,'core-race','Core race','1');
+    $sector=$apps->sector($operator,'race-sector','1');
+    $apps->status($operator,$app,1,'active');$apps->grant($operator,$app,$sector,true);
+    $task=['action'=>'core-app-bind','operator'=>$operator,'app'=>$app,'sector'=>$sector,'external'=>'race-business','owner'=>$owner,'request'=>'same-request'];
+    $race=ConcurrentProcesses::run([$task,$task]);
+    check13(count(array_filter($race,fn($r)=>$r['ok']))===2&&count(array_unique(array_column($race,'result')))===1,'Concurrent binding must return one identity');
+    if(Mode::saas($config)&&!Mode::packages($config)){
+        $db->execute('UPDATE registration_settings SET enabled=1 WHERE id=1');
+        (new \KodPazar\Domain\CoreApplicationProvisioning($db))->approve($operator,$app,true);
+        $count=(int)$db->one('SELECT COUNT(*) n FROM tenants')['n'];
+        $task=['action'=>'core-app-provision','principal'=>['app_id'=>$app,'external_tenant_id'=>'race-auto','subject'=>'verified-owner','role'=>'owner','active'=>true],'sector'=>$sector,'company'=>'Race auto','request'=>'same-auto-request'];
+        $race=ConcurrentProcesses::run([$task,$task]);
+        check13(count(array_filter($race,fn($r)=>$r['ok']))===2&&count(array_unique(array_column($race,'result')))===1&&(int)$db->one('SELECT COUNT(*) n FROM tenants')['n']===$count+1,'Concurrent automatic tenant must create exactly one identity');
+    }
+    echo "PASS Core concurrent initial binding and mode-specific provisioning\n";
     echo 'PASS session 13 concurrent orders, reservations, payments, quota, tenant isolation, worker leases and index/cursor acceptance; seconds='.round(microtime(true)-$start,2)."\n";
 }finally{
     putenv('KODPAZAR_STORAGE='.$storage);
