@@ -56,3 +56,5 @@ Product create/update accepts global_category_id and global_brand_id; reads incl
 Central catalog request handling is a session-authenticated SaaS owner/platform web workflow, not an API-token taxonomy mutation endpoint. Locked catalog browser reads only active shared definitions, and export/import differentiates global_category_id/global_brand_id from historical tenant IDs. An invalid central brand rejects the entire affected workbook row. The shared definitions remain read-only for tenant tokens.
 
 The locked web product search uses global_category_filter/global_brand_filter (name or #ID); historical category_id/brand_id filters are not accepted there. This does not add a new REST filter contract. Catalog source upgrade is server-operator CLI only; tenant API tokens cannot approve releases.
+
+Central catalog projection is an internal adapter/worker contract; REST historical identity reads are unchanged. Bulk price operations reject malformed product identities rather than coercing them; locked duplicate refuses unreconciled historical brand. No new tenant taxonomy mutation endpoint.

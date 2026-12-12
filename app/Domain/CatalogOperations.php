@@ -62,8 +62,7 @@ final class CatalogOperations
 
     public function price(int $tenant,array $ids,string $price,?int $actor=null): void
     {
-        $ids=array_values(array_unique(array_map('intval',$ids)));
-        if(!$ids||count($ids)>50)throw new \InvalidArgumentException('1–50 ürün seçiniz.');
+        $ids=BulkCatalog::ids($ids);
         $price=Catalog::money($price);
         sort($ids);
         $this->db->transaction(function()use($tenant,$ids,$price,$actor){
