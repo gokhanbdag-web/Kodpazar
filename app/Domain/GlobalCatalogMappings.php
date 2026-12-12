@@ -38,13 +38,14 @@ final class GlobalCatalogMappings
         $schema=ProviderCategorySchema::normalize($schema);
         $json=json_encode($schema,JSON_THROW_ON_ERROR);
         $this->db->transaction(function()use($id,$json,$attributes,$evidence){
-            $row=$this->db->one('SELECT category_id,provider FROM global_catalog_provider_categories WHERE id=?',[$id]);
+            $row=$this->db->one('SELECT category_id,provider,external_id FROM global_catalog_provider_categories WHERE id=?',[$id]);
             if(!$row)throw new HttpError(404,'Aday bulunamadı.');
+            if(!$this->db->one("SELECT id FROM modules WHERE id=? AND type='marketplace' AND installed=1 FOR UPDATE",[$row['provider']]))throw new HttpError(409,'Kurulu pazaryeri gerekli.');
             $category=(int)$row['category_id'];
             if(!$this->db->one('SELECT id FROM global_catalog_categories WHERE id=? AND active=1 AND selectable=1 FOR UPDATE',[$category]))throw new HttpError(409,'Kategori etkin değil.');
             $row=$this->db->one('SELECT * FROM global_catalog_provider_categories WHERE id=? FOR UPDATE',[$id]);
             if(!$row||$row['status']!=='candidate')throw new HttpError(409,'Yalnız bekleyen aday onaylanabilir.');
-            if($this->db->one("SELECT id FROM global_catalog_provider_categories WHERE provider=? AND category_id=? AND status='verified' AND id<>? FOR UPDATE",[$row['provider'],$category,$id]))throw new HttpError(409,'Bu pazaryeri için başka onaylı eşleştirme var.');
+            if($this->db->one("SELECT id FROM global_catalog_provider_categories WHERE provider=? AND (category_id=? OR external_id=?) AND status='verified' AND id<>? FOR UPDATE",[$row['provider'],$category,$row['external_id'],$id]))throw new HttpError(409,'Bu pazaryeri için başka onaylı eşleştirme var.');
             $seen=[];$remoteSeen=[];
             foreach($attributes as $entry){
                 if(!is_array($entry)||!is_array($entry['values']??null)||count($entry['values'])>10000)throw new HttpError(422,'Geçersiz nitelik eşleştirmesi.');

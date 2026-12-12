@@ -20,6 +20,7 @@ final class ApiResources
 
     public function rows(int $tenant,string $resource,int $after): array
     {
+        if($resource==='brands'&&(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked())return $this->db->all('SELECT id,name FROM global_catalog_brands WHERE active=1 AND id>? ORDER BY id LIMIT 100',[$after]);
         if($resource==='categories'&&(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked())return $this->db->all('SELECT id,name,parent_id,selectable,source_key FROM global_catalog_categories WHERE active=1 AND id>? ORDER BY id LIMIT 100',[$after]);
         $sql=[
             'products'=>'SELECT p.id,p.sku,p.name,p.description,p.price,p.active,p.category_id,p.brand_id,g.category_id global_category_id,b.brand_id global_brand_id FROM products p LEFT JOIN global_catalog_product_categories g ON g.tenant_id=p.tenant_id AND g.product_id=p.id LEFT JOIN global_catalog_product_brands b ON b.tenant_id=p.tenant_id AND b.product_id=p.id WHERE p.tenant_id=? AND p.id>? ORDER BY p.id LIMIT 100',
@@ -93,6 +94,7 @@ final class ApiResources
     public function mutate(int $tenant,string $resource,string $method,array $input,?int $apiToken=null): array
     {
         if($method==='GET'||!in_array($method,self::METHODS[$resource]??[],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
+        if(in_array($resource,['categories','attributes','brands'],true))(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $input=ApiMutationInput::validate($resource,$input);
         return $this->db->transaction(function()use($tenant,$resource,$method,$input,$apiToken){
             if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(403,'Aktif firma gerekli.');

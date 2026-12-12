@@ -10,7 +10,7 @@ final class CatalogRemoval
 
     public function named(int $tenant,string $table,int $id): void
     {
-        if($table==='categories')(new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
+        if(in_array($table,['categories','brands'],true))(new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $dependencies=[
             'categories'=>[['products','category_id'],['category_parents','parent_id']],
             'brands'=>[['products','brand_id']],

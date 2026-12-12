@@ -796,3 +796,7 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 - Merkezi inbound sözleşmesi: uzak kategori/marka/nitelik/değer kimliklerinin yalnız onaylı tekil ilişkiler üzerinden ters çözümü, zorunlu nitelik ve varyasyon SKU/kombinasyon doğrulaması, atomik yeni ürün ve mevcut ürünün eşitlik kontrolü. Eksik/çelişkili aktarım pending kalır. Kodlandı; adapter ve uçtan uca gerçek aktarım kabulü açık.
 
 - Merkezi marka yönetim ekranı, ürün detayında ortak marka seçimi, REST global_brand_id ve kopyalama desteği. Gerçek Shopify aktarımı CI kabulünde izole boş veritabanında kalıcı kilit aktivasyonu, tekrar aktivasyon, kategorisiz ürün ve eski tanım reddi sınanır. Canlı aktivasyon yok; mevcut ürün verileri ve sağlayıcı modülleri ayrıca kabul edilmelidir.
+
+- Kilitli katalog marka tanımı/bağlantı yazmaları ve eski varyasyon üretimi sunucu tarafında engellenir; merkezi marka yeni ürün formu ve REST okuması, tekil iki yönlü kategori eşleştirme onayı ve import adaptör uyumluluğu kontrolü eklendi. Kilitli inbound ürün kaydı/tekrar/eksik marka geri alma ve REST yasakları için MySQL fixture eklendi; yeni CI bekleniyor.
+
+- Kilitli otomatik inbound policy kabulü gerçek stage/apply yolunu fixture ile sınar: create_or_match, replay, mapping hatası ve pending hata kaydı. Kilitli kategori/marka/nitelik POST/API işlemleri girişte reddedilir; çoklu varyasyon boş kombinasyonu ve zorunlu nitelik silinmesi engellenir. Yeni head CI bekleniyor.

@@ -31,6 +31,11 @@ final class GlobalVariantCatalog
                 if($a===null||$v===null||!$this->db->one("SELECT r.attribute_id FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id JOIN global_catalog_values v ON v.attribute_id=a.id WHERE r.category_id=? AND r.attribute_id=? AND v.id=? AND r.active=1 AND r.variation=1 AND a.active=1 AND a.data_type='enum' AND v.active=1 FOR UPDATE",[$category,$a,$v]))throw new HttpError(422,'Yalnız kategoriye bağlı tanımlı varyasyon değeri seçilebilir.');
                 $selected[$a]=$v;
             }
+            if((new GlobalCatalogPolicy($this->db))->locked()){
+                $required=$this->db->all('SELECT attribute_id FROM global_catalog_category_attributes WHERE category_id=? AND active=1 AND variation=1 AND required=1',[$category]);
+                foreach($required as $rule)if(!isset($selected[(int)$rule['attribute_id']]))throw new HttpError(422,'Zorunlu merkezi varyasyon niteliği eksik.');
+                if(!$selected&&(int)$this->db->one('SELECT COUNT(*) n FROM variants WHERE tenant_id=? AND product_id=?',[$tenant,$product])['n']>1)throw new HttpError(422,'Çoklu varyasyonda merkezi seçim zorunlu.');
+            }
             ksort($selected,SORT_NUMERIC);
             if($selected)foreach($this->selections($tenant,$product) as $other=>$values){
                 ksort($values,SORT_NUMERIC);

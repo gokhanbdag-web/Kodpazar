@@ -26,6 +26,7 @@ final class VariantGenerator
 
     public function generate(int $tenant,int $product,array $axes): int
     {
+        (new GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $combinations=self::combinations(array_filter($axes));
         return $this->db->transaction(function()use($tenant,$product,$combinations){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);

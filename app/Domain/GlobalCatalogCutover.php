@@ -40,7 +40,7 @@ final class GlobalCatalogCutover
         $unsupported=0;
         foreach($this->db->all("SELECT manifest FROM modules WHERE installed=1 AND active=1 AND type='marketplace'") as $row){
             $manifest=json_decode($row['manifest'],true,512,JSON_THROW_ON_ERROR);
-            if(in_array('publish_product',$manifest['capabilities']??[],true)&&!($manifest['central_catalog']??false))$unsupported++;
+            if(array_intersect(['publish_product','import_products','update_product','republish_product'],$manifest['capabilities']??[])&&!($manifest['central_catalog']??false))$unsupported++;
         }
         if($unsupported)$issues[]=$unsupported.' etkin adaptör merkezi katalog sözleşmesini desteklemiyor.';
         return ['ready'=>!$issues,'products_checked'=>$checked,'products_blocked'=>$blocked,'products_pending'=>$pending,'listings_blocked'=>$listingBlocked,'adapters_blocked'=>$unsupported,'issues'=>$issues];

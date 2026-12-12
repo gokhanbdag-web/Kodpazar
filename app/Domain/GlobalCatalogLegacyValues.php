@@ -69,6 +69,7 @@ final class GlobalCatalogLegacyValues
                     if(isset($values[$a])&&$values[$a]!==$v){$out['issues'][]='Varyasyon niteliği çakışıyor: '.$id.' / '.$name;continue;}
                     $values[$a]=$v;
                 }
+                if(count($variants)>1&&!$values)$out['issues'][]='Çoklu varyasyonda merkezi seçim eksik: '.$id;
                 ksort($values,SORT_NUMERIC);
                 if($values){
                     $signature=json_encode($values,JSON_THROW_ON_ERROR);

@@ -79,9 +79,10 @@ final class GlobalProductCatalog
         $this->db->transaction(function()use($tenant,$product,$attribute,$value){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $this->product($tenant,$product,true);
-            $row=$this->db->one('SELECT c.category_id,a.data_type FROM global_catalog_product_categories c JOIN global_catalog_categories g ON g.id=c.category_id JOIN global_catalog_category_attributes r ON r.category_id=c.category_id JOIN global_catalog_attributes a ON a.id=r.attribute_id WHERE c.tenant_id=? AND c.product_id=? AND r.attribute_id=? AND g.active=1 AND g.selectable=1 AND r.active=1 AND a.active=1 AND r.variation=0 FOR UPDATE',[$tenant,$product,$attribute]);
+            $row=$this->db->one('SELECT c.category_id,a.data_type,r.required FROM global_catalog_product_categories c JOIN global_catalog_categories g ON g.id=c.category_id JOIN global_catalog_category_attributes r ON r.category_id=c.category_id JOIN global_catalog_attributes a ON a.id=r.attribute_id WHERE c.tenant_id=? AND c.product_id=? AND r.attribute_id=? AND g.active=1 AND g.selectable=1 AND r.active=1 AND a.active=1 AND r.variation=0 FOR UPDATE',[$tenant,$product,$attribute]);
             if(!$row)throw new HttpError(422,'Nitelik seçili ürün kategorisine ait değil.');
             if($value===''){
+                if($row['required']&&(new GlobalCatalogPolicy($this->db))->locked())throw new HttpError(422,'Zorunlu merkezi nitelik kaldırılamaz.');
                 $this->db->execute('DELETE FROM global_catalog_product_values WHERE tenant_id=? AND product_id=? AND attribute_id=?',[$tenant,$product,$attribute]);
                 return;
             }

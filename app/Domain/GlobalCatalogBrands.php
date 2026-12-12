@@ -10,7 +10,7 @@ final class GlobalCatalogBrands
     public function search(string $query=''): array
     {
         if(strlen($query)>255)throw new HttpError(422,'Marka araması çok uzun.');
-        return $this->db->all('SELECT id,name FROM global_catalog_brands WHERE active=1 AND LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_bin,name)>0 ORDER BY name,id LIMIT 30',[$query]);
+        return $this->db->all('SELECT id,name FROM global_catalog_brands WHERE active=1 AND (?=\'\' OR LOCATE(CONVERT(? USING utf8mb4) COLLATE utf8mb4_bin,name)>0) ORDER BY name,id LIMIT 30',[$query,$query]);
     }
 
     public function create(string $name): int
@@ -26,7 +26,7 @@ final class GlobalCatalogBrands
     {
         if(!preg_match('/^[a-z][a-z0-9-]{1,79}$/D',$provider)||$external===''||trim($external)!==$external||strlen($external)>190||preg_match('/[\x00-\x1f\x7f]/',$external)||!preg_match('/^[a-f0-9]{64}$/D',$digest))throw new HttpError(422,'Geçersiz marka kanıtı.');
         $this->db->transaction(function()use($brand,$provider,$external,$digest){
-            if(!$this->db->one('SELECT id FROM global_catalog_brands WHERE id=? AND active=1 FOR UPDATE',[$brand])||!$this->db->one("SELECT id FROM modules WHERE id=? AND type='marketplace' AND installed=1",[$provider]))throw new HttpError(404,'Etkin marka ve kurulu modül gerekli.');
+            if(!$this->db->one("SELECT id FROM modules WHERE id=? AND type='marketplace' AND installed=1 FOR UPDATE",[$provider])||!$this->db->one('SELECT id FROM global_catalog_brands WHERE id=? AND active=1 FOR UPDATE',[$brand]))throw new HttpError(404,'Etkin marka ve kurulu modül gerekli.');
             $old=$this->db->one('SELECT brand_id,external_id FROM global_catalog_provider_brands WHERE provider=? AND (brand_id=? OR external_id=?) FOR UPDATE',[$provider,$brand,$external]);
             if($old&&((int)$old['brand_id']!==$brand||$old['external_id']!==$external))throw new HttpError(409,'Marka eşleştirmesi çakışıyor.');
             $this->db->execute("INSERT INTO global_catalog_provider_brands(brand_id,provider,external_id,status,evidence_sha256,verified_at) VALUES(?,?,?,'verified',?,NOW()) ON DUPLICATE KEY UPDATE status='verified',evidence_sha256=VALUES(evidence_sha256),verified_at=NOW()",[$brand,$provider,$external,$digest]);

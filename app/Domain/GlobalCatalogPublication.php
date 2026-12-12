@@ -64,6 +64,7 @@ final class GlobalCatalogPublication
             $variantSelected[$id][(int)$row['attribute_id']]=true;
             $variantValues[$id][]=$this->translate($mappingId,$category,$row,true);
         }
+        if(count($variants)>1)foreach($variantValues as $values)if(!$values)throw new HttpError(422,'Çoklu varyasyonda merkezi seçim zorunlu.');
         foreach($rules as $rule){
             if(!$rule['required'])continue;
             $id=(int)$rule['attribute_id'];

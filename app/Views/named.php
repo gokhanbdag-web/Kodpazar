@@ -1,4 +1,4 @@
-<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; $write=Permissions::allows($user,$route,true); ?>
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; $write=($route!=='brands'||empty($centralLocked))&&Permissions::allows($user,$route,true); ?>
 <?=\KodPazar\Http\WorkspacePresentation::intro('box','Katalog yönetimi','Marka kayıtları',$write?'Katalogdaki markaları yönetin.':'Katalogdaki markaları görüntüleyin.',$write?['#new-name'=>'+ Yeni kayıt']:[])?>
 <section class="panel workspace-list" data-workspace-list><h2>Kayıtlar</h2>
 <?php if(!$rows):?><div class="empty-state">Henüz kayıt yok.</div><?php endif;foreach($rows as $r):?>

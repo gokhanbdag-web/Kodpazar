@@ -188,6 +188,49 @@ $sharedTranslated=$sharedInbound->translate('fixture-module',$sharedRemote);
 check($sharedTranslated['category_id']===$globalLeaf&&$sharedTranslated['brand_id']===$sharedBrandId&&$sharedTranslated['values'][$globalAttr]===(string)$globalValue,'reverse central product mapping uses reviewed remote IDs');
 $invalidRemote=$sharedRemote;$invalidRemote['central_catalog']['product_attributes'][0]['value_external_id']='missing-value';
 try{$sharedInbound->translate('fixture-module',$invalidRemote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'unmapped incoming value rejected');
+$db->pdo->beginTransaction();
+try{
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+    $manifest=json_decode($db->one("SELECT manifest FROM modules WHERE id='fixture-module'")['manifest'],true,512,JSON_THROW_ON_ERROR);
+    $manifest['central_catalog']=true;
+    if(!in_array('import_products',$manifest['capabilities'],true))$manifest['capabilities'][]='import_products';
+    $db->execute("UPDATE modules SET manifest=? WHERE id='fixture-module'",[json_encode($manifest,JSON_THROW_ON_ERROR)]);
+    $connection=(int)$targets[0];
+    $inbound=new \KodPazar\Domain\Inbound($db,$config,$registry);
+    $remote=$sharedRemote;$remote['sku']='CENTRAL-IMPORT-FIXTURE';$remote['name']='Central import fixture';$remote['price']='25.00';
+    $remote['external_id']='central-import-fixture';
+    $policies=new \KodPazar\Domain\InboundPolicies($db,$config,$registry);
+    $policies->save(1,'fixture-module',$connection,'product','create_or_match',0);
+    $stageCentral=function(array $data,string $key)use($db,$inbound,$connection){
+        $db->execute("INSERT INTO jobs(tenant_id,connection_id,operation,payload,dedupe_key,status) VALUES(1,?,'import_products','{}',?,'done')",[$connection,hash('sha256',$key)]);
+        $job=['id'=>$db->id(),'tenant_id'=>1,'connection_id'=>$connection,'operation'=>'import_products'];
+        $inbound->stage($job,['status'=>'completed','records'=>[$data]]);
+        return $db->one("SELECT id,status,local_id FROM inbound_records WHERE tenant_id=1 AND connection_id=? AND kind='product' AND external_id=?",[$connection,$data['external_id']]);
+    };
+    $first=$stageCentral($remote,'central-stage-first');
+    check($first['status']==='applied'&&$first['local_id']!==null,'automatic central inbound policy applied');
+    $record=(int)$first['id'];$imported=(int)$first['local_id'];
+    $repeat=$stageCentral($remote,'central-stage-replay');
+    check((int)$repeat['local_id']===$imported&&(int)$db->one("SELECT COUNT(*) n FROM products WHERE tenant_id=1 AND sku='CENTRAL-IMPORT-FIXTURE'")['n']===1,'automatic central inbound replay preserves product');
+    check($imported===$inbound->apply(1,'fixture-module',$record),'locked inbound import replay idempotent');
+    $read=$globalProduct->read(1,$imported);
+    check((int)$read['current']['id']===$globalLeaf&&(int)$read['brand']['id']===$sharedBrandId&&(int)$read['attributes'][0]['value_id']===$globalValue,'locked inbound product category brand and value persisted');
+    $bad=$remote;$bad['sku']='CENTRAL-IMPORT-BAD';$bad['central_catalog']['brand_external_id']='unmapped-brand';
+    $bad['external_id']='central-import-bad';
+    $badRecord=$stageCentral($bad,'central-stage-unmapped');
+    $badId=(int)$badRecord['id'];
+    check($badRecord['status']==='pending'&&$db->one('SELECT reason FROM inbound_policy_errors WHERE record_id=?',[$badId])!==null,'automatic central inbound records mapping review error');
+    try{$inbound->apply(1,'fixture-module',$badId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+    check($denied&&!$db->one("SELECT id FROM products WHERE sku='CENTRAL-IMPORT-BAD'")&&$db->one('SELECT status FROM inbound_records WHERE id=?',[$badId])['status']==='pending','unmapped import remains pending without partial product');
+    try{(new \KodPazar\Domain\Brands($db))->save(1,null,'Forbidden tenant brand');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'locked catalog rejects legacy brand creation');
+    try{(new \KodPazar\Http\ApiResources($db,$config))->mutate(1,'attributes','POST',['name'=>'Forbidden API definition']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'locked REST rejects legacy attribute creation');
+    try{(new \KodPazar\Domain\VariantGenerator($db,$cat))->generate(1,$product,[]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'locked legacy generator rejected');
+    try{(new \KodPazar\Domain\Mappings($db,$registry))->save(1,'fixture-module',$connection,'brand',1,'forbidden');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+    check($denied,'locked tenant mapping write rejected');
+}finally{$db->pdo->rollBack();}
 $sharedMapping->revoke($sharedId);
 $cutoverState=(new \KodPazar\Domain\GlobalCatalogCutover($db))->readiness();
 check(!$cutoverState['ready']&&$cutoverState['adapters_blocked']>0,'cutover refuses legacy publishing adapter');

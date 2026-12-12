@@ -59,7 +59,7 @@ final class BulkCatalog
             $draft=(bool)$this->db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$source]);
             $central=$this->db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[$tenant,$source]);
             $locked=(new GlobalCatalogPolicy($this->db))->locked();
-            $id=$catalog->create($tenant,['sku'=>$sku,'name'=>$p['name'],'description'=>$p['description'],'cost'=>$p['cost'],'price'=>$p['price'],'category_id'=>$locked?null:$p['category_id'],'global_category_id'=>$central['category_id']??null,'brand_id'=>$p['brand_id'],'specs'=>$specs->read($tenant,$source)],$draft);
+            $id=$catalog->create($tenant,['sku'=>$sku,'name'=>$p['name'],'description'=>$p['description'],'cost'=>$p['cost'],'price'=>$p['price'],'category_id'=>$locked?null:$p['category_id'],'global_category_id'=>$central['category_id']??null,'brand_id'=>$locked?null:$p['brand_id'],'specs'=>$specs->read($tenant,$source)],$draft);
             if(!$locked)$attrs->saveProduct($tenant,$id,$attrs->selected($tenant,$source));
             elseif($locked){
                 $state=(new GlobalCatalogLegacyValues($this->db))->reconcile($tenant,$source,false);

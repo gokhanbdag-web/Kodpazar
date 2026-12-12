@@ -12,7 +12,9 @@ final class Catalog {
         return $this->db->transaction(function()use($tenant,$input,$name,$sku,$cost,$price,$costDraft){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             if(Mode::packages($this->config)) {$limit=$this->db->one('SELECT p.product_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=? AND p.active=1 AND s.status IN (\'active\',\'trial\') AND (s.ends_at IS NULL OR s.ends_at>NOW())',[$tenant]);$count=$this->db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$tenant]);if(!$limit||($limit['product_limit']!==null&&(int)$count['n']>=(int)$limit['product_limit'])) throw new HttpError(403,'Ürün limiti veya abonelik durumu uygun değil.');}
-            (new GlobalCatalogPolicy($this->db))->assertCreate(GlobalProductCatalog::inputId($input['global_category_id']??null),$input['category_id']??null);
+            $policy=new GlobalCatalogPolicy($this->db);
+            $policy->assertCreate(GlobalProductCatalog::inputId($input['global_category_id']??null),$input['category_id']??null);
+            $policy->assertCategoryChange(null,$input['brand_id']??null);
             (new \KodPazar\Core\PlanLimits($this->db))->enforce($tenant,'variants');
             $this->db->execute('INSERT INTO products(tenant_id,category_id,brand_id,sku,name,description,cost,price) VALUES(?,?,?,?,?,?,?,?)',[$tenant,(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$sku,$name,DescriptionMarkup::sanitize((string)($input['description']??'')),$cost,$price]);$id=$this->db->id();
             $this->db->execute('INSERT INTO variants(tenant_id,product_id,sku,barcode,attributes,price) VALUES(?,?,?,?,?,?)',[$tenant,$id,$sku,trim((string)($input['barcode']??''))?:null,'{}',$price]);
@@ -110,7 +112,9 @@ final class Catalog {
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $before=$this->db->one('SELECT name,description,category_id,brand_id,cost,price FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$id]);
             if(!$before)throw new HttpError(404,'Ürün bulunamadı.');
-            (new GlobalCatalogPolicy($this->db))->assertCategoryChange($before['category_id'],$input['category_id']??null);
+            $policy=new GlobalCatalogPolicy($this->db);
+            $policy->assertCategoryChange($before['category_id'],$input['category_id']??null);
+            $policy->assertCategoryChange($before['brand_id'],$input['brand_id']??null);
             $this->db->execute('UPDATE products SET name=?,description=?,category_id=?,brand_id=?,cost=?,price=? WHERE tenant_id=? AND id=?',[$name,DescriptionMarkup::sanitize((string)$input['description']),(int)($input['category_id']??0)?:null,(int)($input['brand_id']??0)?:null,$preserveCost?$before['cost']:self::money($input['cost']),self::money($input['price']),$tenant,$id]);
             $newCategory=(int)($input['category_id']??0)?:null;
             if((int)$before['category_id']!==(int)$newCategory){
