@@ -38,6 +38,21 @@ $registration->configure(false,null,0);check(!$registration->enabled(),'registra
 $registration->configure(true,null,0);
 check($registration->enabled(),'free registration reopens without plan');
 $catalog=new Catalog($db,$config);
+$catalogRequests=new \KodPazar\Domain\GlobalCatalogRequests($db);
+$platformActor=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE role='platform_admin' AND active=1");
+$request=$catalogRequests->submit($user,'brand','Central request fixture','General brand');
+check($catalogRequests->submit($user,'brand','Central request fixture','General brand')===$request,'catalog request pending replay idempotent');
+check(count($catalogRequests->rows($user)['rows'])===1&&count($catalogRequests->rows($platformActor)['rows'])===1,'catalog request owner and platform listing');
+try{$catalogRequests->review($user,$request,'reviewed','Denied');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'tenant cannot review central catalog request');
+try{$catalogRequests->rows(array_replace($user,['role'=>'staff']));$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'staff cannot read owner catalog request');
+try{$catalogRequests->rows(array_replace($user,['tenant_id'=>$tenant+10000]));$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'catalog request substituted tenant rejected');
+$catalogRequests->review($platformActor,$request,'reviewed','Reviewed only');
+check($catalogRequests->rows($user)['rows'][0]['status']==='reviewed'&&!$db->one("SELECT id FROM global_catalog_brands WHERE name='Central request fixture'"),'catalog request review does not create brand or grant publication');
+try{$catalogRequests->review($platformActor,$request,'rejected','Changed');$denied=false;}catch(HttpError $e){$denied=$e->status===409;}
+check($denied,'terminal catalog request review immutable');
 $product=$catalog->create($tenant,['name'=>'Free fixture','sku'=>'FREE-1','price'=>'20','cost'=>'10']);
 $api=(new ApiTokens($db))->issue($tenant,'Free fixture',['products.read','products.write']);
 check((int)$db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$tenant])['n']===1,'catalog works without subscription');

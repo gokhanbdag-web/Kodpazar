@@ -32,6 +32,18 @@ const m=setup.modules;
         await page.locator('[name=password]').fill({personal:'ChangedPassword123!',saas:'BrowserPassword123!','saas-free':'FreePassword123!'}[mode]);
         await Promise.all([page.waitForURL(u=>['dashboard','profile'].includes(u.searchParams.get('r'))),page.getByRole('button',{name:'Giriş yap'}).click()]);
         await open('dashboard');
+        if(mode==='personal'){
+            await open('global-catalog-requests','',404);
+        }else{
+            await open('global-catalog-requests');
+            assert.ok(await page.locator('[data-catalog-request-create]').isVisible());
+            await post('global-catalog-requests',{action:'submit',kind:'attribute_value',label:'Browser catalog request',context:'General fixture attribute'});
+            await open('global-catalog-requests');
+            assert.ok(await page.locator('[data-catalog-request-row]').filter({hasText:'Browser catalog request'}).isVisible());
+            await post('global-catalog-requests',{action:'review',id:'1',status:'reviewed',note:'Unauthorized'},'',405);
+            await open('global-catalog','',403);
+        }
+        await open('dashboard');
         const navGroups=page.locator('#main-sidebar nav details.nav-group');
         assert.ok(await navGroups.count()>0,'Premium menu groups');
         const firstGroup=navGroups.first();
@@ -479,6 +491,7 @@ const m=setup.modules;
                 assert.equal(await staffPage.locator('.content form[method=post],.content [data-workspace-create],.content [data-record-actions]').count(),0,'Read-only catalog must not expose mutation controls '+route);
                 assert.equal((await staffContext.request.post(url(route),{form:{_csrf:readCsrf,action:'rename',id:'1',name:'Denied change'},maxRedirects:0})).status(),403,'Server-side catalog denial '+route);
             }
+            assert.equal((await staffPage.goto(url('global-catalog-requests'))).status(),403,'Staff catalog request route denied');
             await auditMenu(staffPage,'staff-'+mode,[{url:productUrl},{url:url('staff'),status:403}]);
         }finally{await staffContext.close();}
         phase('maintenance-on');
