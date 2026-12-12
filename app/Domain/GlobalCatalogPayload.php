@@ -24,7 +24,13 @@ final class GlobalCatalogPayload
         $payload['mappings']=array_values(array_filter($payload['mappings']??[],static fn($m)=>in_array($m['kind'],['warehouse','carrier'],true)));
         // Stock and price updates address an existing listing by remote ID and SKU.
         // They must not resend taxonomy or require a new taxonomy mapping to lower stock.
-        if(in_array($operation,['sync_stock','sync_price'],true))unset($payload['central_catalog'],$payload['provider_category'],$payload['provider_product_fields']);
+        if(in_array($operation,['sync_stock','sync_price'],true)){
+            unset($payload['central_catalog'],$payload['provider_category'],$payload['provider_product_fields']);
+            foreach($payload['variants']??[] as $index=>$variant){
+                unset($variant['provider_fields']);
+                $payload['variants'][$index]=$variant;
+            }
+        }
         return $payload;
     }
 

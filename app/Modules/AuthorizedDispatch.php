@@ -30,7 +30,13 @@ final class AuthorizedDispatch
                 $this->registry->lockEntitlements($tenant,$connection['module_id']);
                 $this->authorize($job,$connection['module_id'],$manifest,$payload);
                 $locked=(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked();
-                if(\KodPazar\Domain\GlobalCatalogPayload::required($job['operation'],$manifest,$locked))\KodPazar\Domain\GlobalCatalogPayload::assertIsolated($payload,$job['operation']);
+                if(\KodPazar\Domain\GlobalCatalogPayload::required($job['operation'],$manifest,$locked)){
+                    \KodPazar\Domain\GlobalCatalogPayload::assertIsolated($payload,$job['operation']);
+                    if(in_array($job['operation'],['sync_stock','sync_price'],true)){
+                        $listing=$this->db->one("SELECT external_id FROM listings WHERE tenant_id=? AND connection_id=? AND product_id=? AND status='published' FOR SHARE",[$tenant,$connection['id'],$payload['product_id']]);
+                        if(!$listing||$listing['external_id']!==($payload['external_id']??null))throw new HttpError(409,'Uzak listeleme kimliği gönderim öncesinde değişti.');
+                    }
+                }
                 if(in_array($job['operation'],['publish_product','update_product','republish_product'],true)&&(($manifest['central_catalog']??false)||$locked)){
                     $snapshot=(new \KodPazar\Domain\GlobalCatalogPublication($this->db))->snapshot($tenant,(int)$payload['product_id'],(int)$connection['id'],$manifest);
                     if($snapshot!==($payload['central_catalog']??null))throw new HttpError(409,'Merkezi katalog yayına gönderilmeden önce değişti.');

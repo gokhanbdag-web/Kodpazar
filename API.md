@@ -60,3 +60,5 @@ The locked web product search uses global_category_filter/global_brand_filter (n
 Central catalog projection is an internal adapter/worker contract; REST historical identity reads are unchanged. Bulk price operations reject malformed product identities rather than coercing them; locked duplicate refuses unreconciled historical brand. No new tenant taxonomy mutation endpoint.
 
 Mapping reapproval is CLI-only under maintenance; no tenant token or SaaS user may approve it. Exact prior evidence and unchanged provider/category/external identity are required. History is retained server-side and not exposed to tenant endpoints.
+
+Central stock/price dispatch rejects a stale published listing external identity before calling the adapter. This is an internal Core safety guard, not a new REST route or provider API contract.
