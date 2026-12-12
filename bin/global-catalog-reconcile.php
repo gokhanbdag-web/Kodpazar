@@ -47,7 +47,7 @@ try{
                 echo json_encode($result,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE).PHP_EOL;
                 exit(2);
             }
-        }elseif($mode==='approve-mapping'&&$argc===5&&$apply){
+        }elseif(in_array($mode,['approve-mapping','reapprove-mapping'],true)&&$argc===5&&$apply){
             $id=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[3]);
             $file=$argv[4];
             if($id===null||!is_file($file)||filesize($file)>16777216)throw new RuntimeException('Mapping metadata required.');
@@ -57,7 +57,10 @@ try{
             $db=new Database($config);
             $candidate=$db->one('SELECT provider,category_id,external_id FROM global_catalog_provider_categories WHERE id=?',[$id]);
             if(!$candidate||($metadata['provider']??null)!==$candidate['provider']||($metadata['external_id']??null)!==$candidate['external_id']||(string)($metadata['category_id']??'')!==(string)$candidate['category_id'])throw new RuntimeException('Evidence must identify the exact candidate.');
-            (new \KodPazar\Domain\GlobalCatalogMappings($db))->approve($id,$metadata['schema'],$metadata['attributes'],hash('sha256',$raw));
+            $previous=$metadata['previous_evidence_sha256']??null;
+            if($mode==='reapprove-mapping'&&!is_string($previous))throw new RuntimeException('Prior approved evidence digest required.');
+            if($mode==='approve-mapping'&&$previous!==null)throw new RuntimeException('Use explicit reapprove-mapping for prior evidence.');
+            (new \KodPazar\Domain\GlobalCatalogMappings($db))->approve($id,$metadata['schema'],$metadata['attributes'],hash('sha256',$raw),$previous);
             $result=['approved_candidate'=>$id,'evidence_sha256'=>hash('sha256',$raw),'live_api_verified'=>false];
         }elseif($mode==='revoke-mapping'&&$argc===4&&$apply){
             $id=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[3]);

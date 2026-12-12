@@ -306,6 +306,30 @@ $sharedMapping->revoke($sharedId);
 $cutoverState=(new \KodPazar\Domain\GlobalCatalogCutover($db))->readiness();
 check(!$cutoverState['ready']&&$cutoverState['adapters_blocked']>0,'cutover refuses legacy publishing adapter');
 try{$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'stale central mapping cannot publish');
+$db->pdo->beginTransaction();
+try{
+    $priorEvidence=hash('sha256','fixture-evidence');$newEvidence=hash('sha256','fixture-reapproval');
+    $priorAttributes=$db->all('SELECT * FROM global_catalog_provider_attributes WHERE mapping_id=? ORDER BY id',[$sharedId]);
+    $priorCategory=$db->one('SELECT * FROM global_catalog_provider_categories WHERE id=?',[$sharedId]);
+    $replacement=[['attribute_id'=>$globalAttr,'external_id'=>'fixture-color-new','values'=>[$globalValue=>'fixture-black-new']]];
+    try{$sharedMapping->approve($sharedId,[],$replacement,$newEvidence,str_repeat('a',64));$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+    check($denied,'mapping reapproval rejects wrong previous evidence');
+    $invalid=$replacement;$invalid[0]['values']=[999999999=>'unknown'];
+    try{$sharedMapping->approve($sharedId,[],$invalid,$newEvidence,$priorEvidence);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied&&$priorAttributes===$db->all('SELECT * FROM global_catalog_provider_attributes WHERE mapping_id=? ORDER BY id',[$sharedId])&&$priorCategory===$db->one('SELECT * FROM global_catalog_provider_categories WHERE id=?',[$sharedId])&&!$db->one('SELECT id FROM global_catalog_mapping_history WHERE mapping_id=?',[$sharedId]),'invalid reapproval restores complete stale mapping without partial archive');
+    $sharedMapping->approve($sharedId,[],$replacement,$newEvidence,$priorEvidence);
+    $history=$db->one('SELECT evidence_sha256,snapshot FROM global_catalog_mapping_history WHERE mapping_id=?',[$sharedId]);
+    $archived=json_decode($history['snapshot'],true,32,JSON_THROW_ON_ERROR);
+    check($history['evidence_sha256']===$priorEvidence&&$archived['attributes']===$priorAttributes&&$archived['category']===$priorCategory&&$archived['values'][0]['external_id']==='fixture-black','mapping reapproval preserves previous category attribute and value evidence');
+    $newSnapshot=$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);
+    check($newSnapshot['mapping_id']===$sharedId&&$newSnapshot['product_attributes'][0]['value_external_id']==='fixture-black-new','reapproved mapping uses only new reviewed values');
+    $updatedRemote=$sharedRemote;$updatedRemote['central_catalog']['product_attributes']=[['attribute_external_id'=>'fixture-color-new','value_external_id'=>'fixture-black-new']];
+    check($sharedInbound->translate('fixture-module',$updatedRemote)['values'][$globalAttr]===(string)$globalValue,'reapproved mapping reverse lookup preserves central identity');
+    try{$sharedInbound->translate('fixture-module',$sharedRemote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+    check($denied,'retired mapping child cannot import');
+    try{$sharedMapping->approve($sharedId,[],$replacement,hash('sha256','other'),$newEvidence);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+    check($denied,'verified mapping cannot be replaced without revocation');
+}finally{$db->pdo->rollBack();}
 $globalProduct->saveValue(1,$product,$globalAttr,'');
 $reservations=new \KodPazar\Domain\Reservations($db);
 $reservations->adjust(1,$v,1,3);

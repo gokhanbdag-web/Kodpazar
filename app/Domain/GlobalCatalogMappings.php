@@ -32,20 +32,24 @@ final class GlobalCatalogMappings
     }
 
     /** Explicit operator review of licensed, authoritative metadata; not a live API verification. */
-    public function approve(int $id,array $schema,array $attributes,string $evidence): void
+    public function approve(int $id,array $schema,array $attributes,string $evidence,?string $previousEvidence=null): void
     {
         if(!preg_match('/^[a-f0-9]{64}$/D',$evidence)||count($attributes)>200)throw new HttpError(422,'Kaynak özeti ve geçerli nitelik eşleştirmeleri gerekli.');
+        if($previousEvidence!==null&&(!preg_match('/^[a-f0-9]{64}$/D',$previousEvidence)||hash_equals($previousEvidence,$evidence)))throw new HttpError(422,'Yeniden onay için farklı ve geçerli kanıt gerekli.');
         $schema=ProviderCategorySchema::normalize($schema);
         $json=json_encode($schema,JSON_THROW_ON_ERROR);
-        $this->db->transaction(function()use($id,$json,$attributes,$evidence){
+        $this->db->transaction(function()use($id,$json,$attributes,$evidence,$previousEvidence){
             $row=$this->db->one('SELECT category_id,provider,external_id FROM global_catalog_provider_categories WHERE id=?',[$id]);
             if(!$row)throw new HttpError(404,'Aday bulunamadı.');
             if(!$this->db->one("SELECT id FROM modules WHERE id=? AND type='marketplace' AND installed=1 FOR UPDATE",[$row['provider']]))throw new HttpError(409,'Kurulu pazaryeri gerekli.');
             $category=(int)$row['category_id'];
             if(!$this->db->one('SELECT id FROM global_catalog_categories WHERE id=? AND active=1 AND selectable=1 FOR UPDATE',[$category]))throw new HttpError(409,'Kategori etkin değil.');
             $row=$this->db->one('SELECT * FROM global_catalog_provider_categories WHERE id=? FOR UPDATE',[$id]);
-            if(!$row||$row['status']!=='candidate')throw new HttpError(409,'Yalnız bekleyen aday onaylanabilir.');
+            if(!$row)throw new HttpError(404,'Aday bulunamadı.');
+            if($previousEvidence===null&&$row['status']!=='candidate')throw new HttpError(409,'Yalnız bekleyen aday onaylanabilir.');
+            if($previousEvidence!==null&&($row['status']!=='stale'||!hash_equals('operator-reviewed-sha256:'.$previousEvidence,$row['provenance'])))throw new HttpError(409,'İptal edilmiş eşleştirme ve önceki kanıt gerekli.');
             if($this->db->one("SELECT id FROM global_catalog_provider_categories WHERE provider=? AND (category_id=? OR external_id=?) AND status='verified' AND id<>? FOR UPDATE",[$row['provider'],$category,$row['external_id'],$id]))throw new HttpError(409,'Bu pazaryeri için başka onaylı eşleştirme var.');
+            if($previousEvidence!==null)$this->archive($id,$row,$previousEvidence);
             $seen=[];$remoteSeen=[];
             foreach($attributes as $entry){
                 if(!is_array($entry)||!is_array($entry['values']??null)||count($entry['values'])>10000)throw new HttpError(422,'Geçersiz nitelik eşleştirmesi.');
@@ -66,6 +70,17 @@ final class GlobalCatalogMappings
             }
             $this->db->execute("UPDATE global_catalog_provider_categories SET status='verified',schema_json=?,schema_hash=?,verified_at=NOW(),provenance=? WHERE id=?",[$json,hash('sha256',$json),'operator-reviewed-sha256:'.$evidence,$id]);
         });
+    }
+
+    /** Archive the complete old contract before atomically replacing stale children. */
+    private function archive(int $id,array $row,string $evidence): void
+    {
+        $attributes=$this->db->all('SELECT * FROM global_catalog_provider_attributes WHERE mapping_id=? ORDER BY id FOR UPDATE',[$id]);
+        $values=$this->db->all('SELECT v.* FROM global_catalog_provider_values v JOIN global_catalog_provider_attributes a ON a.id=v.mapping_id WHERE a.mapping_id=? ORDER BY v.mapping_id,v.value_id,v.external_id FOR UPDATE',[$id]);
+        $snapshot=json_encode(['category'=>$row,'attributes'=>$attributes,'values'=>$values],JSON_THROW_ON_ERROR);
+        $this->db->execute('INSERT INTO global_catalog_mapping_history(mapping_id,evidence_sha256,snapshot) VALUES(?,?,?)',[$id,$evidence,$snapshot]);
+        $this->db->execute('DELETE v FROM global_catalog_provider_values v JOIN global_catalog_provider_attributes a ON a.id=v.mapping_id WHERE a.mapping_id=?',[$id]);
+        $this->db->execute('DELETE FROM global_catalog_provider_attributes WHERE mapping_id=?',[$id]);
     }
 
     public function revoke(int $id): void
