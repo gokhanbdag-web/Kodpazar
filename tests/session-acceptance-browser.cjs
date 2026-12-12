@@ -43,7 +43,7 @@ const m=setup.modules;
             await post('global-catalog-requests',{action:'review',id:'1',status:'reviewed',note:'Unauthorized'},'',405);
             await open('global-catalog','',403);
         }
-        phase('catalog-lock-fixture-on');
+        const lockedFixture=phase('catalog-lock-fixture-on');
         try{
             for(const route of ['categories','brands','attributes']){
                 await open(route);
@@ -51,10 +51,18 @@ const m=setup.modules;
                 assert.equal(await page.locator('.content form[method=post]').count(),0,'Locked definitions read only '+route);
                 await post(route,{action:'rename',id:'1',name:'Forbidden locked mutation'},'',403);
             }
+            const filters='&global_category_filter='+encodeURIComponent('#'+lockedFixture.category)+'&global_brand_filter='+encodeURIComponent('#'+lockedFixture.brand);
+            await open('products',filters);
+            assert.ok(await page.locator('[data-central-product-filters]').isVisible());
+            assert.equal(await page.locator('.catalog-data-table tbody tr').count(),1);
+            assert.ok((await page.locator('.catalog-data-table tbody').innerText()).includes(lockedFixture.sku));
+            await open('products','&global_brand_filter=ImpossibleFixtureBrand');
+            assert.equal(await page.locator('.catalog-data-table tbody tr').count(),0);
+            await open('products','&category_id=1',422);
             const centralCsv=await ctx.request.get(url('products','&export=csv'));
             assert.equal(centralCsv.status(),200);
             assert.match((await centralCsv.text()).split('\n')[0],/global_category_id;global_brand_id/);
-            await auditScreens(page,'central-locked-'+mode,['categories','brands','attributes'].map(route=>({url:url(route)})));
+            await auditScreens(page,'central-locked-'+mode,[...['categories','brands','attributes'].map(route=>({url:url(route)})),{url:url('products',filters)}]);
         }finally{phase('catalog-lock-fixture-off');}
         await open('dashboard');
         const navGroups=page.locator('#main-sidebar nav details.nav-group');

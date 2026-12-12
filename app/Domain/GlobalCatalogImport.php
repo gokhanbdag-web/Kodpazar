@@ -30,9 +30,9 @@ final class GlobalCatalogImport
     }
 
     /** Validate identities, topology and links before any DB mutation. */
-    public static function normalize(array $categories,array $attributes): array
+    public static function normalize(array $categories,array $attributes,string $expectedVersion=self::VERSION): array
     {
-        if(($categories['version']??null)!==self::VERSION||($attributes['version']??null)!==self::VERSION)throw new \InvalidArgumentException('Unexpected taxonomy version.');
+        if(($categories['version']??null)!==$expectedVersion||($attributes['version']??null)!==$expectedVersion)throw new \InvalidArgumentException('Unexpected taxonomy version.');
         $a=[];$c=[];
         foreach(self::list($attributes['attributes']??null) as $row){
             $key=self::key($row['id']??null,'Attribute');

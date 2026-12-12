@@ -37,6 +37,27 @@ try{$taxImport->install($taxCategories,$taxAttributes,hash('sha256','changed'));
 $taxBad=$taxCategories;$taxBad['verticals'][0]['categories'][1]['parent_id']=$taxLeaf;
 try{\KodPazar\Domain\GlobalCatalogImport::normalize($taxBad,$taxAttributes);$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}check($denied,'taxonomy cycle rejected');
 check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_provider_categories')['n']===0,'taxonomy never manufactures provider mapping IDs');
+$upgradeCategories=$taxCategories;$upgradeAttributes=$taxAttributes;
+$upgradeCategories['version']=$upgradeAttributes['version']='2026-09';
+$upgradeCategories['verticals'][0]['categories'][]=['id'=>'gid://shopify/TaxonomyCategory/test-sibling','name'=>'Gömlek','parent_id'=>$taxRoot,'attributes'=>[['id'=>$taxAttr]]];
+$upgradeAttributes['attributes'][0]['values'][]=['id'=>'gid://shopify/TaxonomyValue/999998','name'=>'Beyaz'];
+$upgradeDigest=hash('sha256','additive-upgrade-fixture');
+$upgrade=new \KodPazar\Domain\GlobalCatalogUpgrade($db);
+$upgradePlan=$upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest);
+check($upgradePlan['ready']&&$upgradePlan['additions']['categories']===1&&$upgradePlan['additions']['values']===1&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1,'additive taxonomy preview is read only');
+$changedUpgrade=$upgradeCategories;$changedUpgrade['verticals'][0]['categories'][0]['name']='Changed';
+check(!$upgrade->run($changedUpgrade,$upgradeAttributes,'2026-09',$upgradeDigest)['ready'],'taxonomy upgrade blocks renamed or removed identities');
+\KodPazar\Core\Maintenance::set(true);
+$upgradeLock=\KodPazar\Core\Maintenance::exclusive();
+$db->pdo->beginTransaction();
+try{
+    try{$upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest,str_repeat('0',64));$denied=false;}catch(\RuntimeException $e){$denied=true;}
+    check($denied&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1,'taxonomy upgrade rejects wrong plan digest');
+    $priorLeaf=$db->one('SELECT id,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]);
+    $applied=$upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest,$upgradePlan['plan_sha256']);
+    check($applied['applied']&&$priorLeaf===$db->one('SELECT id,release_id FROM global_catalog_categories WHERE source_key=?',[$taxLeaf]),'additive taxonomy upgrade preserves existing identity and provenance');
+    check($upgrade->run($upgradeCategories,$upgradeAttributes,'2026-09',$upgradeDigest)['already_installed'],'taxonomy upgrade replay idempotent');
+}finally{$db->pdo->rollBack();fclose($upgradeLock);\KodPazar\Core\Maintenance::set(false);}
 
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
@@ -232,6 +253,13 @@ try{
     check($imported===$inbound->apply(1,'fixture-module',$record),'locked inbound import replay idempotent');
     $read=$globalProduct->read(1,$imported);
     check((int)$read['current']['id']===$globalLeaf&&(int)$read['brand']['id']===$sharedBrandId&&(int)$read['attributes'][0]['value_id']===$globalValue,'locked inbound product category brand and value persisted');
+    $filter=new \KodPazar\Domain\CatalogOperations($db);
+    $filtered=$filter->search(1,['global_category_filter'=>'#'.$globalLeaf,'global_brand_filter'=>'Merkezi test marka']);
+    check(count($filtered)===1&&(int)$filtered[0]['id']===$imported&&$filtered[0]['category']==='Tişört'&&$filtered[0]['brand']==='Merkezi test marka','locked product filters use central identities and labels');
+    check($filter->search(2,['global_category_filter'=>'#'.$globalLeaf,'global_brand_filter'=>'Merkezi test marka'])===[],'central product filtering tenant isolation');
+    try{$filter->search(1,['category_id'=>$globalLeaf]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied,'locked product filter rejects legacy identity');
+    check($filter->search(1,['global_brand_filter'=>'Merkezi test marka'],['mode'=>'warehouse','ids'=>[999999],'operations'=>[]])===[],'central filters preserve resource scope');
     $bad=$remote;$bad['sku']='CENTRAL-IMPORT-BAD';$bad['central_catalog']['brand_external_id']='unmapped-brand';
     $bad['external_id']='central-import-bad';
     $badRecord=$stageCentral($bad,'central-stage-unmapped');

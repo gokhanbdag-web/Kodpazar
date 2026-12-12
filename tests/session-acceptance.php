@@ -268,7 +268,24 @@ if($phase==='privacy-verify'){
 }
 if($phase==='catalog-lock-fixture-on'||$phase==='catalog-lock-fixture-off'){
     // Disposable CI database only; never expose a production unlock route.
-    $db->execute('UPDATE global_catalog_policy SET legacy_locked=? WHERE id=1',[(int)($phase==='catalog-lock-fixture-on')]);
+    if($phase==='catalog-lock-fixture-on'){
+        if(!$db->one("SELECT id FROM global_catalog_releases WHERE status='approved' LIMIT 1")){
+            $a='gid://shopify/TaxonomyAttribute/fixture-browser';$v='gid://shopify/TaxonomyValue/fixture-browser';
+            $c=['version'=>'2026-08','verticals'=>[['categories'=>[['id'=>'gid://shopify/TaxonomyCategory/fixture-browser','name'=>'Tarayıcı katalog kategorisi','parent_id'=>null,'attributes'=>[['id'=>$a]]]]]]];
+            $attributes=['version'=>'2026-08','attributes'=>[['id'=>$a,'name'=>'Tarayıcı niteliği','values'=>[['id'=>$v,'name'=>'Tarayıcı değeri']]]]];
+            (new \KodPazar\Domain\GlobalCatalogImport($db))->install($c,$attributes,hash('sha256','browser-fixture-only'));
+        }
+        $category=(int)$db->one('SELECT id FROM global_catalog_categories WHERE active=1 AND selectable=1 ORDER BY id LIMIT 1')['id'];
+        $brand=(new \KodPazar\Domain\GlobalCatalogBrands($db))->create('Tarayıcı merkezi marka');
+        $product=(int)$state['product'];
+        (new \KodPazar\Domain\GlobalProductCatalog($db))->assign($tenant,$product,$category);
+        (new \KodPazar\Domain\GlobalCatalogBrands($db))->assign($tenant,$product,$brand);
+        $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+        echo json_encode(['category'=>$category,'brand'=>$brand,'sku'=>$db->one('SELECT sku FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])['sku']],JSON_THROW_ON_ERROR);exit;
+    }
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=0 WHERE id=1');
+    $db->execute('DELETE FROM global_catalog_product_brands WHERE tenant_id=? AND product_id=?',[$tenant,$state['product']]);
+    $db->execute('DELETE FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[$tenant,$state['product']]);
     echo json_encode(['ok'=>true]);exit;
 }
 if($phase==='maintenance-on'||$phase==='maintenance-off'){
