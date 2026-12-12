@@ -50,10 +50,11 @@ final class CatalogController extends TenantContext
             \KodPazar\Core\Audit::record($db,$this->user,'catalog.global_variant_generate','product='.$id);
             return ['id'=>$id];
         }
-        if($route==='product'&&in_array($action,['global-category','global-value','global-variant-values'],true)){
+        if($route==='product'&&in_array($action,['global-category','global-value','global-variant-values','global-brand'],true)){
             $id=ApiInput::integer($p['id']??null,'id');
             $central=new \KodPazar\Domain\GlobalProductCatalog($db);
             if($action==='global-category')$central->assign($t,$id,ApiInput::integer($p['global_category_id']??null,'global_category_id'));
+            elseif($action==='global-brand')(new \KodPazar\Domain\GlobalCatalogBrands($db))->assign($t,$id,ApiInput::integer($p['global_brand_id']??null,'global_brand_id'));
             elseif($action==='global-value')$central->saveValue($t,$id,ApiInput::integer($p['attribute_id']??null,'attribute_id'),$p['global_value']??null);
             else{
                 $values=$p['global_variant_values']??[];

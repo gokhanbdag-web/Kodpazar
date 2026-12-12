@@ -5,7 +5,11 @@
 <?php foreach($releases as $release):?><p><?=V::e($release['source'].' '.$release['source_version'].' / '.$release['locale'].' — '.$release['status'])?></p><?php endforeach;?>
 </section>
 <section class="panel mb-4">
-<h2>Merkezi kategoriler</h2>
+<h2>Merkezi markalar</h2>
+<form method="post" action="<?=V::e(V::url('global-catalog'))?>"><?=V::csrf()?><input type="hidden" name="action" value="brand-create"><?=V::field('name','Marka adı')?><button class="btn btn-outline-primary">Marka tanımla</button></form>
+<p class="text-secondary">Aşağıdaki ortak markalar aramaya göre listelenir. Uzak kimlikler yalnız incelenmiş kaynakla yetkili operatör tarafından onaylanır.</p>
+<?php foreach($brands as $brand):?><span class="badge text-bg-light me-1"><?=V::e($brand['name'].' #'.$brand['id'])?></span><?php endforeach;?>
+</section><section class="panel mb-4"><h2>Merkezi kategoriler</h2>
 <form method="get" action="/panel/"><input type="hidden" name="r" value="global-catalog"><?=V::field('q','Kategori adı veya kaynak kimliği','text',$query,false)?><button class="btn btn-primary">Ara</button></form>
 <div class="table-responsive"><table class="table"><thead><tr><th>Kategori</th><th>Üst kategori</th><th>Durum</th></tr></thead><tbody>
 <?php foreach($rows as $row):?><tr><td><a href="<?=V::e(V::url('global-catalog',['category_id'=>$row['id'],'q'=>$query]))?>"><?=V::e($row['name'])?></a><div class="small text-secondary"><?=V::e($row['source_key'])?></div></td><td><?=V::e($row['parent_name']??'—')?></td><td><?=V::e(!$row['active']?'Pasif':($row['selectable']?'Son kategori':'Üst kategori'))?></td></tr><?php endforeach;?>

@@ -20,6 +20,20 @@ try{
             $after=isset($argv[4])?\KodPazar\Domain\GlobalProductCatalog::inputId($argv[4]):0;
             if($tenant===null||$after===null)throw new RuntimeException('Tenant and cursor required.');
             $result=(new \KodPazar\Domain\GlobalCatalogLegacyValues(new Database($config)))->batch($tenant,$after,$apply);
+        }elseif($mode==='brand-create'&&$argc===4&&$apply){
+            $result=['brand_id'=>(new \KodPazar\Domain\GlobalCatalogBrands(new Database($config)))->create($argv[3])];
+        }elseif($mode==='brand-approve'&&$argc===4&&$apply){
+            $file=$argv[3];
+            if(!is_file($file)||filesize($file)>1048576)throw new RuntimeException('Reviewed brand metadata required.');
+            $raw=(string)file_get_contents($file);$m=json_decode($raw,true,16,JSON_THROW_ON_ERROR);
+            $id=\KodPazar\Domain\GlobalProductCatalog::inputId($m['brand_id']??null);
+            if($id===null||!is_string($m['provider']??null)||!is_string($m['external_id']??null))throw new RuntimeException('Exact brand mapping identity required.');
+            (new \KodPazar\Domain\GlobalCatalogBrands(new Database($config)))->approve($id,$m['provider'],$m['external_id'],hash('sha256',$raw));
+            $result=['brand_id'=>$id,'live_api_verified'=>false];
+        }elseif($mode==='brand-legacy'&&$argc===5){
+            $tenant=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[3]);$product=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[4]);
+            if($tenant===null||$product===null)throw new RuntimeException('Tenant and product required.');
+            $result=['ready'=>(new \KodPazar\Domain\GlobalCatalogBrands(new Database($config)))->legacy($tenant,$product,$apply)];
         }elseif($mode==='activate'&&$argc===3){
             $cutover=new \KodPazar\Domain\GlobalCatalogCutover(new Database($config));
             $result=$apply?$cutover->activate():$cutover->readiness();

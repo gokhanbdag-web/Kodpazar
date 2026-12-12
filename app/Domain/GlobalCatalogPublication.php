@@ -70,7 +70,9 @@ final class GlobalCatalogPublication
             if(!$rule['variation']&&!isset($selected[$id]))throw new HttpError(422,'Zorunlu merkezi ürün niteliği eksik.');
             if($rule['variation'])foreach($variantValues as $variant=>$unused)if(!isset($variantSelected[$variant][$id]))throw new HttpError(422,'Zorunlu merkezi varyasyon niteliği eksik.');
         }
-        return ['mapping_id'=>$mappingId,'category_id'=>$category,'category_external_id'=>$mapping['external_id'],'schema_hash'=>$mapping['schema_hash'],'product_attributes'=>$productValues,'variant_attributes'=>$variantValues];
+        $provider=$this->connectionManifest($tenant,$connection)['id'];
+        $brand=(new GlobalCatalogBrands($this->db))->remote($tenant,$product,$provider);
+        return ['brand_external_id'=>$brand,'mapping_id'=>$mappingId,'category_id'=>$category,'category_external_id'=>$mapping['external_id'],'schema_hash'=>$mapping['schema_hash'],'product_attributes'=>$productValues,'variant_attributes'=>$variantValues];
     }
 
     public function connectionManifest(int $tenant,int $connection): array

@@ -40,6 +40,7 @@ final class ApiMutationInput
                 $input[$field]=ApiInput::integer($input[$field],$field,0);
             }
         }
+        if($resource==='products'&&array_key_exists('global_brand_id',$input))$input['global_brand_id']=ApiInput::integer($input['global_brand_id'],'global_brand_id');
         if($resource==='products'&&array_key_exists('global_category_id',$input))$input['global_category_id']=ApiInput::integer($input['global_category_id'],'global_category_id');
         if($resource==='products'&&array_key_exists('specs',$input)){
             if(!is_array($input['specs']))throw new HttpError(422,'specs nesne olmalıdır.');

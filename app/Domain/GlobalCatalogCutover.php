@@ -19,7 +19,7 @@ final class GlobalCatalogCutover
             foreach($rows as $row){
                 $cursor=(int)$row['id'];$checked++;
                 $result=$legacy->reconcile((int)$row['tenant_id'],$cursor,false);
-                if(!$result['ready'])$blocked++;
+                if(!$result['ready']||!(new GlobalCatalogBrands($this->db))->legacy((int)$row['tenant_id'],$cursor,false))$blocked++;
                 if($result['pending_writes'])$pending++;
             }
         }while(count($rows)===100);

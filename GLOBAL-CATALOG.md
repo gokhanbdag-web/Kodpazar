@@ -31,3 +31,9 @@ Yeni adaptör manifesti `central_catalog: true` ile merkezi yayın sözleşmesin
 Kalıcı geçiş: `php bin/global-catalog-reconcile.php activate --preview` tüm ürün ve etkin dış kanal listelemelerini denetler. `activate --apply` bakım kilidi altında yalnız tüm kontroller geçerse politikayı kalıcı açar; geri açma komutu yoktur. Canlı sağlayıcı uyumluluğu ve veritabanı kabulü ayrı zorunludur. Bu oturumda aktivasyon yapılmadı.
 
 Onay dosyası `provider`, `category_id`, `external_id`, `schema`, `attributes` alanlarıyla tam aday kimliğini belirtir. Kişisel kurulumda merkezi katalog menüsü işletme sahibine açıktır; SaaS firma hesaplarına kapalıdır.
+
+3.80 merkezi marka yönetimi operatör CLI: brand-create --apply NAME; brand-approve --apply FILE.json (brand_id, provider, external_id); brand-legacy --preview|--apply TENANT PRODUCT. Marka kanıtı operatör incelemesidir, gerçek API doğrulaması değildir.
+
+Merkezi inbound adapter payload'ı `central_catalog` içinde category_external_id, isteğe bağlı brand_external_id, product_attributes (attribute_external_id + value_external_id veya text_value) taşır. Her variants satırında central_attributes listesi gerekir. Varyasyon listesi ana SKU'yu içermelidir; eski serbest attributes kabul edilmez. Yerel ID kabul edilmez. Belirsiz eşleşmede kayıt beklemede kalır.
+
+Merkezi katalog ekranında marka tanımlama, ürün detayında mevcut ortak marka seçimi ve REST global_brand_id desteği vardır. İzole gerçek taksonomi CI testi boş kurulumda kalıcı geçişi sınar; bu canlı kurulumun geçtiği anlamına gelmez.

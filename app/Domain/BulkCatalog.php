@@ -65,6 +65,8 @@ final class BulkCatalog
                 $state=(new GlobalCatalogLegacyValues($this->db))->reconcile($tenant,$source,false);
                 if(!$state['ready']||$state['pending_writes'])throw new HttpError(409,'Eski ürün nitelikleri önce uzlaştırılmalı.');
             }
+            $brand=$this->db->one('SELECT brand_id FROM global_catalog_product_brands WHERE tenant_id=? AND product_id=?',[$tenant,$source]);
+            if($brand)(new GlobalCatalogBrands($this->db))->assign($tenant,$id,(int)$brand['brand_id']);
             if($central){
                 $service=new GlobalProductCatalog($this->db);
                 $service->assign($tenant,$id,(int)$central['category_id']);

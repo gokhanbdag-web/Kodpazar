@@ -790,3 +790,9 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 - Kalıcı merkezi geçiş için bakım kontrollü aktivasyon ve önizleme; tüm ürünlerde sınıflandırma/uzlaştırma, uygulanmamış seçimler ve etkin pazaryeri adaptör/listeleme uyumluluğu engel raporu. Kilit açıkken eski varyasyon tanımı ve seçim mutasyonları reddedilir; API kategori/nitelik okumaları merkezi katalogdan sağlanır. Kodlandı — CI ve gerçek veritabanı kabulü bekleniyor; üretim kilidi açılmadı. Gelen ürünlerin merkezi eşleştirme geçişi ve gerçek sağlayıcı adaptör testleri açık.
 
 - Kişisel kurulum sahibi merkezi yönetim ekranını kullanabilir; SaaS firmaları bu rotaya erişemez. İncelenen sağlayıcı dosyası kesin aday kimliğiyle bağlanır. Yeni kabul testi uyumsuz adaptörde cutover reddini denetler. Kodlandı, yeni CI bekleniyor.
+
+- 3.80.0-core: merkezi marka kimlikleri, operatör kanıtlı tekil uzak marka eşleştirmesi, ürün ataması ve yayın payload'ı, eski marka uzlaştırması ve cutover denetimi. Kodlandı; yeni CI bekleniyor. Marka yönetim arayüzü ve gerçek sağlayıcı doğrulaması açık.
+
+- Merkezi inbound sözleşmesi: uzak kategori/marka/nitelik/değer kimliklerinin yalnız onaylı tekil ilişkiler üzerinden ters çözümü, zorunlu nitelik ve varyasyon SKU/kombinasyon doğrulaması, atomik yeni ürün ve mevcut ürünün eşitlik kontrolü. Eksik/çelişkili aktarım pending kalır. Kodlandı; adapter ve uçtan uca gerçek aktarım kabulü açık.
+
+- Merkezi marka yönetim ekranı, ürün detayında ortak marka seçimi, REST global_brand_id ve kopyalama desteği. Gerçek Shopify aktarımı CI kabulünde izole boş veritabanında kalıcı kilit aktivasyonu, tekrar aktivasyon, kategorisiz ürün ve eski tanım reddi sınanır. Canlı aktivasyon yok; mevcut ürün verileri ve sağlayıcı modülleri ayrıca kabul edilmelidir.

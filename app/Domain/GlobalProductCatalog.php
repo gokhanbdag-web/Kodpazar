@@ -54,7 +54,10 @@ final class GlobalProductCatalog
         $attributes=$current?$this->db->all('SELECT a.id,a.name,a.data_type,r.required,r.variation,s.value_id,s.text_value FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id LEFT JOIN global_catalog_product_values s ON s.tenant_id=? AND s.product_id=? AND s.category_id=r.category_id AND s.attribute_id=r.attribute_id WHERE r.category_id=? AND r.active=1 AND a.active=1 ORDER BY a.name',[$tenant,$product,$current['id']]):[];
         foreach($attributes as &$attr)$attr['values']=$attr['data_type']==='enum'?$this->db->all('SELECT id,name FROM global_catalog_values WHERE attribute_id=? AND active=1 ORDER BY name,id',[$attr['id']]):[];
         unset($attr);
-        return ['current'=>$current,'choices'=>$choices,'attributes'=>$attributes,'variantSelections'=>(new GlobalVariantCatalog($this->db))->selections($tenant,$product),'query'=>$query,'available'=>(bool)$this->db->one("SELECT id FROM global_catalog_releases WHERE status='approved' LIMIT 1")];
+        $brand=$this->db->one('SELECT b.id,b.name FROM global_catalog_product_brands p JOIN global_catalog_brands b ON b.id=p.brand_id WHERE p.tenant_id=? AND p.product_id=?',[$tenant,$product]);
+        $brandChoices=(new GlobalCatalogBrands($this->db))->search($query);
+        if($brand&&!in_array((int)$brand['id'],array_map('intval',array_column($brandChoices,'id')),true))array_unshift($brandChoices,$brand);
+        return ['brand'=>$brand,'brandChoices'=>$brandChoices,'current'=>$current,'choices'=>$choices,'attributes'=>$attributes,'variantSelections'=>(new GlobalVariantCatalog($this->db))->selections($tenant,$product),'query'=>$query,'available'=>(bool)$this->db->one("SELECT id FROM global_catalog_releases WHERE status='approved' LIMIT 1")];
     }
 
     public function assign(int $tenant,int $product,int $category): void

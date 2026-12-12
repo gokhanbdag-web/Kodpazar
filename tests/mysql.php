@@ -172,6 +172,22 @@ $sharedMapping->approve($sharedId,[],[['attribute_id'=>$globalAttr,'external_id'
 $sharedSnapshot=$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);
 check($sharedSnapshot['category_external_id']==='fixture-central-category'&&$sharedSnapshot['product_attributes'][0]['value_external_id']==='fixture-black','verified shared category and value translated');
 check($sharedPublish->snapshot(1,$product,(int)$targets[1],$sharedManifest)===$sharedSnapshot,'shared mapping reused across authorized stores');
+$sharedBrands=new \KodPazar\Domain\GlobalCatalogBrands($db);
+$sharedBrandId=$sharedBrands->create('Merkezi test marka');
+$sharedBrands->approve($sharedBrandId,'fixture-module','fixture-brand',hash('sha256','brand-fixture'));
+$db->transaction(function()use($db,$sharedBrands,$sharedBrandId,$sharedPublish,$product,$targets,$sharedManifest){
+    $sharedBrands->assign(1,$product,$sharedBrandId);
+    check($sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest)['brand_external_id']==='fixture-brand','central brand translated at publication');
+    check($sharedBrands->reverse('fixture-module','fixture-brand')===$sharedBrandId,'central brand reverse lookup');
+    try{$sharedBrands->assign(2,$product,$sharedBrandId);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central brand tenant isolation');
+    $db->execute('DELETE FROM global_catalog_product_brands WHERE tenant_id=1 AND product_id=?',[$product]);
+});
+$sharedInbound=new \KodPazar\Domain\GlobalCatalogInbound($db);
+$sharedRemote=['sku'=>'X1','central_catalog'=>['category_external_id'=>'fixture-central-category','brand_external_id'=>'fixture-brand','product_attributes'=>[['attribute_external_id'=>'fixture-color','value_external_id'=>'fixture-black']]]];
+$sharedTranslated=$sharedInbound->translate('fixture-module',$sharedRemote);
+check($sharedTranslated['category_id']===$globalLeaf&&$sharedTranslated['brand_id']===$sharedBrandId&&$sharedTranslated['values'][$globalAttr]===(string)$globalValue,'reverse central product mapping uses reviewed remote IDs');
+$invalidRemote=$sharedRemote;$invalidRemote['central_catalog']['product_attributes'][0]['value_external_id']='missing-value';
+try{$sharedInbound->translate('fixture-module',$invalidRemote);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'unmapped incoming value rejected');
 $sharedMapping->revoke($sharedId);
 $cutoverState=(new \KodPazar\Domain\GlobalCatalogCutover($db))->readiness();
 check(!$cutoverState['ready']&&$cutoverState['adapters_blocked']>0,'cutover refuses legacy publishing adapter');

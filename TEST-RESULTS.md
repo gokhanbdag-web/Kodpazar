@@ -581,3 +581,12 @@ Exact 399859d1c128b95d9d604b99898d3b69ba8e03b4: Push 48876341395 success 18/18; 
 - Added one-way maintenance-gated cutover readiness/activation, legacy variation write guards, shared catalog API reads and locked UI restrictions. No live cutover performed. Remaining real-data and inbound/product acceptance must be completed before marking Core ready. New CI pending; main unchanged.
 
 - Added personal-owner central management route with SaaS rejection, exact candidate identity binding in approval CLI, new variant form correction and cutover refusal fixture. Latest combined commit requires its own 36 CI runs.
+
+### 8aba63a3 follow-up
+Push 48958010475 and PR 48958015141 still running on inspection: 4 successes, no completed failures, 32 pending. Added brand relation, explicit reviewed metadata mapping, publication and negative tenant fixture. New head requires exact CI.
+
+- Later exact-head observation: 8aba63a3 Push 18/18, PR 2/18, 16 running, no failures. Added reverse mapping and reject-unmapped-value fixture, central inbound bridge; full new CI and actual provider adapter still pending.
+
+- Added isolated positive cutover activation to real upstream import CI test, central brand UI/REST and copy support. This is a new test, not yet executed. No production activation, no real API data. Prior CI latest observed 27/36 success, 9 pending; exact final head needs all 36 jobs.
+
+Final exact-head confirmation for 8aba63a394bff5d3b61683e2c2a1ccfb89ae4aeb: Push 48958010475 18/18 success; PR 48958015141 18/18 success; 36/36. This verifies the previous commit, not the new combined brand/inbound/cutover changes. Real provider metadata and live API unavailable; no production cutover or merge. End-to-end new inbound adapter dispatch and complete locked-mode acceptance remain required.

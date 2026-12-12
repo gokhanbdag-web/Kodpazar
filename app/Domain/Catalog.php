@@ -22,6 +22,8 @@ final class Catalog {
             }
             $central=GlobalProductCatalog::inputId($input['global_category_id']??null);
             if($central!==null)(new GlobalProductCatalog($this->db))->assign($tenant,$id,$central);
+            $brand=GlobalProductCatalog::inputId($input['global_brand_id']??null);
+            if($brand!==null)(new GlobalCatalogBrands($this->db))->assign($tenant,$id,$brand);
             if(isset($input['specs']))(new ProductSpecs($this->db))->save($tenant,$id,$input['specs']);
             (new Events($this->db))->emit($tenant,'catalog.created',['product_id'=>$id]);return $id;
         });
@@ -118,6 +120,8 @@ final class Catalog {
             }
             $central=GlobalProductCatalog::inputId($input['global_category_id']??null);
             if($central!==null)(new GlobalProductCatalog($this->db))->assign($tenant,$id,$central);
+            $brand=GlobalProductCatalog::inputId($input['global_brand_id']??null);
+            if($brand!==null)(new GlobalCatalogBrands($this->db))->assign($tenant,$id,$brand);
             if(!$preserveCost)$this->db->execute('DELETE FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$id]);
             if(isset($input['specs']))(new ProductSpecs($this->db))->save($tenant,$id,$input['specs']);
             (new SyncQueue($this->db))->forProduct($tenant,$id,'sync_price');

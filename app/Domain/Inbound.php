@@ -85,13 +85,21 @@ final class Inbound
             $data=json_decode($row['payload'],true,512,JSON_THROW_ON_ERROR);
             if($row['kind']==='product'){
                 $sku=trim((string)($data['sku']??''));
+                $manifest=json_decode($this->registry->require($tenant,$module)['manifest'],true,512,JSON_THROW_ON_ERROR);
+                $central=(new GlobalCatalogPublication($this->db))->enabled($manifest)?(new GlobalCatalogInbound($this->db))->translate($module,$data):null;
                 if($existing){
                     $product=$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? AND sku=?',[$tenant,$existing,$sku]);
                     if(!$product)throw new HttpError(422,'Seçilen ürünün SKU bilgisi eşleşmiyor.');
                     $local=(int)$product['id'];
+                    if($central!==null)(new GlobalCatalogInbound($this->db))->assertExisting($tenant,$local,$central);
                 }else{
                     if($this->db->one('SELECT id FROM products WHERE tenant_id=? AND sku=?',[$tenant,$sku]))throw new HttpError(409,'Bu SKU mevcut. Ürünü açıkça seçerek eşleştirin.');
-                    $local=(new Catalog($this->db,$this->config))->create($tenant,['sku'=>$sku,'name'=>$data['name']??'','barcode'=>$data['barcode']??'','price'=>$data['price']??'','cost'=>$data['cost']??'0','description'=>$data['description']??'']);
+                    $local=(new Catalog($this->db,$this->config))->create($tenant,['sku'=>$sku,'name'=>$data['name']??'','barcode'=>$data['barcode']??'','price'=>$data['price']??'','cost'=>$data['cost']??'0','description'=>$data['description']??'','global_category_id'=>$central['category_id']??null]);
+                    if($central!==null){
+                        if($central['brand_id']!==null)(new GlobalCatalogBrands($this->db))->assign($tenant,$local,$central['brand_id']);
+                        $taxonomy=new GlobalProductCatalog($this->db);
+                        foreach($central['values'] as $attribute=>$value)$taxonomy->saveValue($tenant,$local,$attribute,$value);
+                    }
                 }
                 $variants=$data['variants']??[];
                 if(!is_array($variants)||count($variants)>100)throw new HttpError(422,'Geçersiz varyasyon listesi.');
@@ -107,10 +115,15 @@ final class Inbound
                     $attributes=$variant['attributes']??[];
                     if(!is_array($attributes))throw new HttpError(422,'Geçersiz varyasyon nitelikleri.');
                     $input=['sku'=>$variant['sku'],'barcode'=>$variant['barcode']??'','price'=>$variant['price']??$data['price'],'attributes'=>json_encode($attributes,JSON_THROW_ON_ERROR)];
+                    if($central!==null){
+                        $input['attributes']='{}';
+                        $input['global_variant_values']=$central['variants'][$variant['sku']];
+                    }
                     $catalog=new Catalog($this->db,$this->config);
                     if($localVariant)$catalog->updateVariant($tenant,$local,(int)$localVariant['id'],$input);
                     else $catalog->addVariant($tenant,$local,$input);
                 }
+                if($central!==null)(new GlobalCatalogInbound($this->db))->assertExisting($tenant,$local,$central);
                 $listing=$this->db->one('SELECT external_id FROM listings WHERE tenant_id=? AND product_id=? AND connection_id=?',[$tenant,$local,$row['connection_id']]);
                 if($listing&&$listing['external_id']!==$row['external_id'])throw new HttpError(409,'Ürünün farklı bir uzak kaydı bulunmaktadır.');
                 $duplicate=$this->db->one('SELECT product_id FROM listings WHERE tenant_id=? AND connection_id=? AND external_id=? AND product_id<>?',[$tenant,$row['connection_id'],$row['external_id'],$local]);
