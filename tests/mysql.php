@@ -111,22 +111,6 @@ $matcher=new \KodPazar\Domain\GlobalCatalogMatcher($db);
 $matchResult=$matcher->provider('fixture-module',[['external_id'=>'remote-test','path'=>['Giyim','Tişört']],['external_id'=>'wrong-test','path'=>['Farklı','Tişört']]],'fixture',false);
 check($matchResult['matched']===1&&$matchResult['unmatched']===1&&$matchResult['candidates'][0]['category_id']===$globalLeaf,'exact full path mapping candidates without invented IDs');
 check(!$db->one('SELECT id FROM global_catalog_provider_categories LIMIT 1'),'mapping preview does not publish or write');
-$db->pdo->beginTransaction();
-try{
-    $localCategories=new \KodPazar\Domain\Categories($db);
-    $localRoot=$localCategories->save(1,null,'Giyim',null);
-    $localLeaf=$localCategories->save(1,null,'Tişört',$localRoot);
-    $unmatched=$cat->create(1,['name'=>'Migration unmatched','sku'=>'MIGRATION-UNMATCHED','cost'=>'1','price'=>'2']);
-    $matched=$cat->create(1,['name'=>'Migration matched','sku'=>'MIGRATION-MATCHED','cost'=>'1','price'=>'2','category_id'=>$localLeaf]);
-    $page=$matcher->legacy(1,false,0,1);
-    check($page['unmatched']===1&&$page['next_after']===$unmatched,'legacy category cursor advances past unmatched product');
-    $page=$matcher->legacy(1,false,$unmatched,1);
-    check($page['matched']===1&&$page['next_after']===null&&$page['candidates'][0]['product_id']===$matched,'legacy category preview resumes on next page');
-    check(!$db->one('SELECT product_id FROM global_catalog_product_categories WHERE tenant_id=1 AND product_id=?',[$matched]),'legacy category preview is read only');
-    $matcher->legacy(1,true,$unmatched,1);
-    check((int)$db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=1 AND product_id=?',[$matched])['category_id']===$globalLeaf&&(int)$db->one('SELECT category_id FROM products WHERE tenant_id=1 AND id=?',[$matched])['category_id']===$localLeaf,'legacy category page preserves original identity');
-    check($matcher->legacy(1,true,$unmatched,1)['matched']===0,'legacy category page replay does not overwrite');
-}finally{$db->pdo->rollBack();}
 
 check(count($globalProduct->search($taxLeaf))===1&&$globalProduct->search('şğüçöı')===[],'Unicode search and ASCII source identifier coexist');
 try{$cat->create(1,['name'=>'Invalid central fixture','sku'=>'INVALID-CENTRAL','cost'=>'1','price'=>'2','global_category_id'=>$globalRoot]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
@@ -2193,4 +2177,25 @@ $db->transaction(function()use($db,$part2,$shipAccount,$obsJob,$obsPayload,$remo
 
 $settings->toggle(1,'shipping-fixture',$shipAccount,false);
 $manager->change('shipping-fixture','deactivate');$manager->change('shipping-fixture','uninstall');
+$db->pdo->beginTransaction();
+try{
+    $localCategories=new \KodPazar\Domain\Categories($db);
+    $localRoot=$localCategories->save(1,null,'Giyim',null);
+    $localLeaf=$localCategories->save(1,null,'Tişört',$localRoot);
+    $after=(int)$db->one('SELECT COALESCE(MAX(id),0) n FROM products')['n'];
+    // Isolate migration-only source rows from the subscription/operation fixtures.
+    $db->execute('INSERT INTO products(tenant_id,category_id,sku,name,description,cost,price) VALUES(1,NULL,?,?,?,?,?)',['MIGRATION-UNMATCHED','Migration unmatched','','1','2']);
+    $unmatched=$db->id();
+    $db->execute('INSERT INTO products(tenant_id,category_id,sku,name,description,cost,price) VALUES(1,?,?,?,?,?,?)',[$localLeaf,'MIGRATION-MATCHED','Migration matched','','1','2']);
+    $matched=$db->id();
+    foreach([$unmatched=>'MIGRATION-UNMATCHED',$matched=>'MIGRATION-MATCHED'] as $id=>$sku)$db->execute('INSERT INTO variants(tenant_id,product_id,sku,attributes,price) VALUES(1,?,?,?,?)',[$id,$sku,'{}','2']);
+    $page=$matcher->legacy(1,false,$after,1);
+    check($page['unmatched']===1&&$page['next_after']===$unmatched,'legacy category cursor advances past unmatched product');
+    $page=$matcher->legacy(1,false,$unmatched,1);
+    check($page['matched']===1&&$page['next_after']===null&&$page['candidates'][0]['product_id']===$matched,'legacy category preview resumes on next page');
+    check(!$db->one('SELECT product_id FROM global_catalog_product_categories WHERE tenant_id=1 AND product_id=?',[$matched]),'legacy category preview is read only');
+    $matcher->legacy(1,true,$unmatched,1);
+    check((int)$db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=1 AND product_id=?',[$matched])['category_id']===$globalLeaf&&(int)$db->one('SELECT category_id FROM products WHERE tenant_id=1 AND id=?',[$matched])['category_id']===$localLeaf,'legacy category page preserves original identity');
+    check($matcher->legacy(1,true,$unmatched,1)['matched']===0,'legacy category page replay does not overwrite');
+}finally{$db->pdo->rollBack();}
 echo "MySQL integration suite passed: $mode\n";
