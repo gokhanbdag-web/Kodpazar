@@ -572,3 +572,12 @@ At inspection Push 48874683854 and PR 48874698014 were still running/queued; 4/3
 - Added exact full-path matcher and preview regression, maintenance-gated operator migration/candidate CLI; no live provider data, no automatic approval. Existing CI not rerun on new head yet.
 
 Final exact-head confirmation for dfed916d119218c61495dd96518c06e83f55d037: Push 48874683854 completed success 18/18; PR 48874698014 completed success 18/18; 36/36, no failures. This verifies the previous Unicode correction only and does not carry over to the new combined changes. Central taxonomy transition lock is not activated; legacy attribute/value reconciliation and real provider publication mapping acceptance are open.
+
+### 399859d1 exact CI and legacy value reconciliation
+Exact 399859d1c128b95d9d604b99898d3b69ba8e03b4: Push 48876341395 success 18/18; PR 48876351255 success 18/18; 36/36. Added additive per-product legacy attribute and variant reconciliation, conflict reports and fixture tests. New head not yet tested. No live migration or verified provider data.
+
+- Added explicit opt-in central publication contract, operator-reviewed metadata approval/revocation, candidate/stale rejection and cross-store fixture translation. Queue and dispatch revalidate. No real provider credentials or metadata; fixture evidence is not API validation. New CI pending.
+
+- Added one-way maintenance-gated cutover readiness/activation, legacy variation write guards, shared catalog API reads and locked UI restrictions. No live cutover performed. Remaining real-data and inbound/product acceptance must be completed before marking Core ready. New CI pending; main unchanged.
+
+- Added personal-owner central management route with SaaS rejection, exact candidate identity binding in approval CLI, new variant form correction and cutover refusal fixture. Latest combined commit requires its own 36 CI runs.

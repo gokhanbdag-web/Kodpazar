@@ -26,7 +26,7 @@ final class ProviderProductFields
         $forms=[];
         foreach($this->registry->connections($tenant,'marketplace') as $c){
             $m=json_decode($this->registry->require($tenant,$c['module_id'])['manifest'],true,512,JSON_THROW_ON_ERROR);
-            if(empty($m['product_fields'])&&empty($m['variant_fields'])&&!($m['category_schemas']??false))continue;
+            if(empty($m['product_fields'])&&empty($m['variant_fields'])&&!($m['category_schemas']??false)&&!($m['central_catalog']??false))continue;
             try{$fields=(new ProviderCategorySchema($this->db))->resolve($tenant,$product,(int)$c['id'],$m);}
             catch(HttpError|\InvalidArgumentException $e){$forms[]=['connection'=>$c,'error'=>$e->getMessage()];continue;}
             $forms[]=['connection'=>$c,'values'=>$this->values($tenant,$product,(int)$c['id'])]+$fields;

@@ -20,6 +20,7 @@ final class ApiResources
 
     public function rows(int $tenant,string $resource,int $after): array
     {
+        if($resource==='categories'&&(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked())return $this->db->all('SELECT id,name,parent_id,selectable,source_key FROM global_catalog_categories WHERE active=1 AND id>? ORDER BY id LIMIT 100',[$after]);
         $sql=[
             'products'=>'SELECT p.id,p.sku,p.name,p.description,p.price,p.active,p.category_id,p.brand_id,g.category_id global_category_id FROM products p LEFT JOIN global_catalog_product_categories g ON g.tenant_id=p.tenant_id AND g.product_id=p.id WHERE p.tenant_id=? AND p.id>? ORDER BY p.id LIMIT 100',
             'orders'=>'SELECT id,source,external_id,status,total,created_at FROM orders WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
@@ -31,6 +32,15 @@ final class ApiResources
             'returns'=>'SELECT id,item_id,quantity,reason,status FROM return_requests WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
         ][$resource]??null;
         if($resource==='attributes'){
+            if((new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked()){
+                $rows=$this->db->all('SELECT id,name,data_type FROM global_catalog_attributes WHERE active=1 AND id>? ORDER BY id LIMIT 100',[$after]);
+                foreach($rows as &$row){
+                    $row['values']=$this->db->all('SELECT id,attribute_id,name FROM global_catalog_values WHERE attribute_id=? AND active=1 ORDER BY id',[$row['id']]);
+                    $row['category_rules']=$this->db->all('SELECT category_id,required,variation FROM global_catalog_category_attributes WHERE attribute_id=? AND active=1 ORDER BY category_id',[$row['id']]);
+                    $row['variation']=false;
+                }
+                unset($row);return $rows;
+            }
             return (new Attributes($this->db))->page($tenant,$after);
         }
         if(in_array($resource,['documents','shipments'],true)){

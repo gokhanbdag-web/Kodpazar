@@ -154,6 +154,12 @@ final class Attributes
     public function replace(int $tenant,int $id,array $ids,bool $variant): void
     {
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Attribute write requires transaction.');
+        if((new GlobalCatalogPolicy($this->db))->locked()){
+            $old=array_map('intval',$this->selected($tenant,$id,$variant));$new=array_map('intval',$ids);
+            ksort($old);ksort($new);
+            if($old!==$new)throw new HttpError(403,'Eski nitelik seçimleri salt okunurdur.');
+            return;
+        }
         $table=$variant?'variant_attribute_values':'product_attribute_values';
         $column=$variant?'variant_id':'product_id';
         $this->db->execute("DELETE FROM $table WHERE tenant_id=? AND $column=?",[$tenant,$id]);

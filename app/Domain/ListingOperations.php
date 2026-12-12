@@ -51,6 +51,8 @@ final class ListingOperations
             if(in_array($operation,['update_product','republish_product'],true)){
                 if(!$p['active']||$this->db->one('SELECT product_id FROM catalog_cost_drafts WHERE tenant_id=? AND product_id=?',[$tenant,$product]))throw new HttpError(409,'Ürün satış onayı bekliyor.');
                 (new Attributes($this->db))->validatePublication($tenant,$product);
+                $central=new GlobalCatalogPublication($this->db);
+                $central->snapshot($tenant,$product,$connection,$central->connectionManifest($tenant,$connection));
             }
             if(in_array($operation,['unpublish_product','update_product'],true)&&$row['status']!=='published')throw new HttpError(409,'Ürün yayında değil.');
             $busy=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND connection_id=? AND operation IN ('publish_product','listing_status','update_product','unpublish_product','republish_product') AND status IN ('queued','running','review') AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.product_id'))=? LIMIT 1",[$tenant,$connection,(string)$product]);

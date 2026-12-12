@@ -84,7 +84,7 @@ final class CatalogController extends TenantContext
             if($action==='update'&&!array_diff(array_keys($p),array_merge($fields,['name','description','category_id','brand_id','price'])))$catalog->update($t,$id,$p,(int)$this->user['id'],true);
             elseif($action==='variant-generate'&&!array_diff(array_keys($p),array_merge($fields,['axes']))) (new \KodPazar\Domain\VariantGenerator($db,$catalog))->generate($t,$id,$p['axes']??[]);
             elseif($action==='attribute-save'&&!array_diff(array_keys($p),array_merge($fields,['attribute_values']))) (new \KodPazar\Domain\Attributes($db))->saveProduct($t,$id,$p['attribute_values']??[]);
-            elseif(in_array($action,['variant-update','variant'],true)&&!array_diff(array_keys($p),array_merge($fields,['variant_id','sku','barcode','price','attributes','attribute_values']))){
+            elseif(in_array($action,['variant-update','variant'],true)&&!array_diff(array_keys($p),array_merge($fields,['variant_id','sku','barcode','price','attributes','attribute_values','global_variant_values']))){
                 if($action==='variant-update'){
                     $db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$t]);
                     $previous=$db->one('SELECT attributes FROM variants WHERE tenant_id=? AND product_id=? AND id=? FOR UPDATE',[$t,$id,(int)($p['variant_id']??0)]);

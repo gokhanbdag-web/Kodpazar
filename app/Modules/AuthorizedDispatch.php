@@ -29,6 +29,10 @@ final class AuthorizedDispatch
                 // The module and connection are locked before taking a consistent entitlement snapshot.
                 $this->registry->lockEntitlements($tenant,$connection['module_id']);
                 $this->authorize($job,$connection['module_id'],$manifest,$payload);
+                if(in_array($job['operation'],['publish_product','update_product','republish_product'],true)&&(($manifest['central_catalog']??false)||(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked())){
+                    $snapshot=(new \KodPazar\Domain\GlobalCatalogPublication($this->db))->snapshot($tenant,(int)$payload['product_id'],(int)$connection['id'],$manifest);
+                    if($snapshot!==($payload['central_catalog']??null))throw new HttpError(409,'Merkezi katalog yayına gönderilmeden önce değişti.');
+                }
             }catch(HttpError $e){throw new DispatchDenied('Authorization rejected before dispatch.',0,$e);}
             return $execute();
         });

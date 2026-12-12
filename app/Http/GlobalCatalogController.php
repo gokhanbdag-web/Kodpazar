@@ -6,9 +6,9 @@ use KodPazar\Core\{Auth,Audit,Database,HttpError};
 
 final class GlobalCatalogController
 {
-    public static function handle(Database $db,array $user,array $menu,bool $post): void
+    public static function handle(Database $db,array $user,array $menu,bool $post,bool $personal=false): void
     {
-        Auth::requireRole($user,['platform_admin']);
+        Auth::requireRole($user,$personal?['owner']:['platform_admin']);
         if($post){
             $action=$_POST['action']??'';
             if($action==='rule-save'){

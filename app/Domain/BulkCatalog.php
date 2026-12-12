@@ -61,7 +61,10 @@ final class BulkCatalog
             $locked=(new GlobalCatalogPolicy($this->db))->locked();
             $id=$catalog->create($tenant,['sku'=>$sku,'name'=>$p['name'],'description'=>$p['description'],'cost'=>$p['cost'],'price'=>$p['price'],'category_id'=>$locked?null:$p['category_id'],'global_category_id'=>$central['category_id']??null,'brand_id'=>$p['brand_id'],'specs'=>$specs->read($tenant,$source)],$draft);
             if(!$locked)$attrs->saveProduct($tenant,$id,$attrs->selected($tenant,$source));
-            elseif($attrs->selected($tenant,$source))throw new HttpError(409,'Eski ürün nitelikleri önce uzlaştırılmalı.');
+            elseif($locked){
+                $state=(new GlobalCatalogLegacyValues($this->db))->reconcile($tenant,$source,false);
+                if(!$state['ready']||$state['pending_writes'])throw new HttpError(409,'Eski ürün nitelikleri önce uzlaştırılmalı.');
+            }
             if($central){
                 $service=new GlobalProductCatalog($this->db);
                 $service->assign($tenant,$id,(int)$central['category_id']);
@@ -73,8 +76,10 @@ final class BulkCatalog
             foreach($rows as $i=>$v){
                 $input=['sku'=>$i===0?$sku:$sku.'-'.($i+1),'price'=>$v['price'],'attributes'=>$v['attributes'],'variant_cost'=>$v['variant_cost']??''];
                 $selection=$attrs->selected($tenant,(int)$v['id'],true);
-                if($selection)$input['attribute_values']=$selection;
-                if(isset($globalSelections[(int)$v['id']])&&!$selection)$input['global_variant_values']=$globalSelections[(int)$v['id']];
+                if(!$locked&&$selection)$input['attribute_values']=$selection;
+                if($locked)$input['attributes']='{}';
+                if(isset($globalSelections[(int)$v['id']])&&($locked||!$selection))$input['global_variant_values']=$globalSelections[(int)$v['id']];
+                if($locked&&$selection&&!isset($input['global_variant_values']))throw new HttpError(409,'Eski varyasyon nitelikleri önce uzlaştırılmalı.');
                 if($i===0)$catalog->updateVariant($tenant,$id,$base,$input);
                 else $catalog->addVariant($tenant,$id,$input);
             }

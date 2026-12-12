@@ -32,6 +32,7 @@ final class Catalog {
         $this->db->transaction(function()use($tenant,$product,$sku,$input,$attrs){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             if(!$this->db->one('SELECT id FROM products WHERE tenant_id=? AND id=? FOR UPDATE',[$tenant,$product]))throw new HttpError(404,'Ürün bulunamadı.');
+            (new GlobalCatalogPolicy($this->db))->assertVariantWrite($input,$attrs);
             $attributes=new Attributes($this->db);
             $selection=isset($input['attribute_values'])?$attributes->normalize($tenant,$product,$input['attribute_values'],true):null;
             if($selection)$attrs=$selection['labels'];
@@ -66,6 +67,13 @@ final class Catalog {
             $previous=$this->db->one('SELECT sku,barcode,price,attributes FROM variants WHERE tenant_id=? AND product_id=? AND id=? FOR UPDATE',[$tenant,$product,$variant]);
             if(!$previous)throw new HttpError(404,'Varyasyon bulunamadı.');
             $previous['variant_cost']=$this->db->one('SELECT cost FROM variant_costs WHERE tenant_id=? AND variant_id=?',[$tenant,$variant])['cost']??null;
+            $policy=new GlobalCatalogPolicy($this->db);
+            if($policy->locked()){
+                $legacy=json_decode($previous['attributes'],true,512,JSON_THROW_ON_ERROR);
+                $policy->assertVariantWrite($input,$attributes,$legacy);
+                $attributes=$legacy;
+                unset($input['attribute_values']);
+            }
             $service=new Attributes($this->db);
             $selection=isset($input['attribute_values'])?$service->normalize($tenant,$product,$input['attribute_values'],true):null;
             $managed=$service->selected($tenant,$variant,true);

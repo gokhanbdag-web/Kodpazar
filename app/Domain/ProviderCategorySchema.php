@@ -37,6 +37,12 @@ final class ProviderCategorySchema
 
     public function resolve(int $tenant,int $product,int $connection,array $manifest): array
     {
+        if($manifest['central_catalog']??false){
+            $row=(new GlobalCatalogPublication($this->db))->mapping($tenant,$product,$connection);
+            $schema=self::normalize(json_decode($row['schema_json'],true,32,JSON_THROW_ON_ERROR));
+            $fields=self::combine($manifest,$schema);
+            return $fields+['category_external_id'=>$row['external_id'],'schema_hash'=>hash('sha256',json_encode([$row['external_id'],$fields],JSON_THROW_ON_ERROR))];
+        }
         if(!($manifest['category_schemas']??false))return self::combine($manifest,[]);
         $row=$this->db->one("SELECT m.external_id,r.payload FROM products p JOIN mappings m ON m.tenant_id=p.tenant_id AND m.local_id=p.category_id AND m.connection_id=? AND m.kind='category' JOIN channel_records r ON r.tenant_id=m.tenant_id AND r.connection_id=m.connection_id AND r.external_id=m.external_id AND r.kind='category' WHERE p.tenant_id=? AND p.id=?",[$connection,$tenant,$product]);
         if(!$row)throw new HttpError(409,'Önce mağaza kategori eşleştirmesini yapın ve kategori şemasını getirin.');

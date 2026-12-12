@@ -118,6 +118,17 @@ check($denied&&!$db->one("SELECT id FROM products WHERE tenant_id=1 AND sku='INV
 
 check($db->one('SELECT category_id FROM products WHERE tenant_id=1 AND id=?',[$product])['category_id']===null,'central assignment preserves legacy category');
 try{$globalProduct->saveValue(1,$product,$globalAttr,'999999999');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'unlisted central enum rejected');
+$legacyValues=new \KodPazar\Domain\GlobalCatalogLegacyValues($db);
+$legacyAttrs=new \KodPazar\Domain\Attributes($db);
+$legacyAttr=$legacyAttrs->create(1,'Renk',false);
+$legacyValue=$legacyAttrs->value(1,$legacyAttr,'Siyah');
+$legacyAttrs->saveProduct(1,$product,[$legacyAttr=>$legacyValue]);
+$legacyPreview=$legacyValues->reconcile(1,$product,false);
+check($legacyPreview['ready']&&$legacyPreview['product_values']===1,'legacy product value exact reconciliation preview');
+check($legacyValues->reconcile(1,$product,true)['ready']&&isset($legacyAttrs->selected(1,$product)[$legacyAttr]),'legacy value reconciliation retains original IDs');
+$legacyAttrs->saveProduct(1,$product,[]);
+$legacyAttrs->remove(1,'attribute_value',$legacyValue);
+$legacyAttrs->remove(1,'attribute',$legacyAttr);
 $globalProduct->saveValue(1,$product,$globalAttr,'');
 check(!$db->one('SELECT attribute_id FROM global_catalog_product_values WHERE tenant_id=1 AND product_id=?',[$product]),'central value selection cleared without deleting definition');
 $globalRules=new \KodPazar\Domain\GlobalCatalogRules($db);
@@ -142,6 +153,7 @@ $db->transaction(function()use($db,$cat,$globalLeaf){
     (new \KodPazar\Domain\GlobalCatalogPolicy($db))->assertCreate($globalLeaf,null);
     try{(new \KodPazar\Domain\GlobalCatalogPolicy($db))->mapping('category');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked central policy rejects tenant category mapping');
     (new \KodPazar\Domain\GlobalCatalogPolicy($db))->mapping('warehouse');
+    try{(new \KodPazar\Domain\GlobalCatalogPolicy($db))->assertVariantWrite(['attributes'=>'{"Renk":"Serbest"}'],['Renk'=>'Serbest']);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}check($denied,'locked catalog rejects arbitrary variant definitions');
     $db->execute('UPDATE global_catalog_policy SET legacy_locked=0 WHERE id=1');
 });
 
@@ -150,6 +162,21 @@ $v=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1')['id'];$db->execute
 try{$inv->adjust(1,$v,3,1,'wrong');$denied=false;}catch(Throwable $e){$denied=true;}check($denied,'cross-tenant warehouse rejected by FK');
 $pair=sodium_crypto_sign_keypair();file_put_contents($storage.'/module-public.key',base64_encode(sodium_crypto_sign_publickey($pair)));$archive=$storage.'/fixture.zip';$z=new ZipArchive();$z->open($archive,ZipArchive::CREATE);$z->addFromString('manifest.json',json_encode(['id'=>'fixture-module','name'=>'Fixture only','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product','sync_stock','sync_price','test_connection','lookup_remote'],'actions'=>[['operation'=>'lookup_remote','label'=>'Sorgula','fields'=>['query'=>['label'=>'Kimlik','type'=>'text']]]],'reports'=>[['key'=>'published_count','label'=>'Yayınlanan','aggregate'=>'sum','format'=>'number']],'fields'=>['token'=>['label'=>'Token']]]));$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array {return $operation==="publish_product"?["status"=>"published","external_id"=>"fixture-id","metrics"=>["published_count"=>1]]:["status"=>"completed","data"=>["Result"=>"OK"]];}};');$z->close();$signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($archive),sodium_crypto_sign_secretkey($pair)));$manager=new PackageManager($db);$registry=new Registry($db,$config);
 check($registry->available(1)===[],'no uninstalled module');$manager->install($archive,$signature);check($registry->available(1)===[],'installed but inactive not visible');$manager->change('fixture-module','activate');if($mode==='saas')$db->execute("INSERT INTO plan_modules(plan_id,module_id) VALUES(1,'fixture-module')");$registry->toggle(1,'fixture-module',true);check(count($registry->available(1))===1&&$registry->available(2)===[],'activation is tenant-scoped');$registry->addConnection(1,'fixture-module','A',['token'=>'private']);$registry->addConnection(1,'fixture-module','B',['token'=>'private']);$targets=array_column($registry->connections(1),'id');check((new Publishing($db,$registry))->queue(1,$product,$targets)===2,'multi-store publication queued');$worker=new Worker($db,$config);check($worker->runOne()&&$worker->runOne(),'adapter fixture processed');check((int)$db->one("SELECT COUNT(*) n FROM listings WHERE status='published'")['n']===2,'independent listing results');
+$sharedPublish=new \KodPazar\Domain\GlobalCatalogPublication($db);
+$sharedMapping=new \KodPazar\Domain\GlobalCatalogMappings($db);
+$sharedId=$sharedMapping->candidate($globalLeaf,'fixture-module','fixture-central-category','fixture-only');
+$sharedManifest=['central_catalog'=>true];
+try{$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'unverified central candidate cannot publish');
+$globalProduct->saveValue(1,$product,$globalAttr,(string)$globalValue);
+$sharedMapping->approve($sharedId,[],[['attribute_id'=>$globalAttr,'external_id'=>'fixture-color','values'=>[$globalValue=>'fixture-black']]],hash('sha256','fixture-evidence'));
+$sharedSnapshot=$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);
+check($sharedSnapshot['category_external_id']==='fixture-central-category'&&$sharedSnapshot['product_attributes'][0]['value_external_id']==='fixture-black','verified shared category and value translated');
+check($sharedPublish->snapshot(1,$product,(int)$targets[1],$sharedManifest)===$sharedSnapshot,'shared mapping reused across authorized stores');
+$sharedMapping->revoke($sharedId);
+$cutoverState=(new \KodPazar\Domain\GlobalCatalogCutover($db))->readiness();
+check(!$cutoverState['ready']&&$cutoverState['adapters_blocked']>0,'cutover refuses legacy publishing adapter');
+try{$sharedPublish->snapshot(1,$product,(int)$targets[0],$sharedManifest);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'stale central mapping cannot publish');
+$globalProduct->saveValue(1,$product,$globalAttr,'');
 $reservations=new \KodPazar\Domain\Reservations($db);
 $reservations->adjust(1,$v,1,3);
 try{$inv->adjust(1,$v,1,-3,'over-reserved');$denied=false;}catch(Throwable $e){$denied=true;}

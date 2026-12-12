@@ -782,3 +782,11 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 - Geçiş kilidi açıkken firma kategori/nitelik düzenleme formları ve katalog eşleştirme formları gizlenir; yeni ürün merkezi kategori alanı zorunlu olur. Sunucu kontrolleri ayrı uygulanır. Henüz UI kabulü yapılmadı.
 
 - Global kategori tam-yol eşleştirme motoru ve CLI önizleme/uygulama: yetkili operatörün sağladığı gerçek uzak ID dosyasından yalnız benzersiz tam yol adayları, belirsiz/eksik yol sayımı; legacy ürün kategorisine ek bağlantı, mevcut eski kategori/veri silinmez. Uygulama bakım kilidi ister; adaylar doğrulanmış yayın eşleştirmesi değildir. Nitelik/değer legacy migrasyonu, gerçek sağlayıcı verileri, yayın payload geçişi ve kesin kilit aktivasyonu açık.
+
+- Merkezi nitelik/değer migrasyonu: benzersiz tam nitelik adı ve değer eşleşmesi, ürün/varyasyon kapsamı, eski JSON ve ilişkilerin karşılaştırılması, çakışma ve zorunlu alan raporu, 100 ürünlük sayfalı CLI önizleme/uygulama. Kaynak kayıtlar değiştirilmez; sorunlu ürünlerde hiçbir yeni seçim yazılmaz. Kodlandı; CI bekleniyor.
+
+- Merkezi yayın sözleşmesi (`central_catalog` modül manifesti): onaylı tekil kategori, nitelik ve değer eşleştirmesi, zorunlu alan kontrolü, kuyruk ve işçi kontrolü ve gönderim öncesi tekrar doğrulama. Operatör incelemesiyle kaynak SHA-256 kaydı ve iptal CLI; eski adaptörler kilit kapalıyken uyumludur, kilit açıkken yeni yayınları reddedilir. Gerçek sağlayıcı verisi ve adaptör uçtan uca kabulü yapılmadı. Marka eşleştirme ve tam cutover açık.
+
+- Kalıcı merkezi geçiş için bakım kontrollü aktivasyon ve önizleme; tüm ürünlerde sınıflandırma/uzlaştırma, uygulanmamış seçimler ve etkin pazaryeri adaptör/listeleme uyumluluğu engel raporu. Kilit açıkken eski varyasyon tanımı ve seçim mutasyonları reddedilir; API kategori/nitelik okumaları merkezi katalogdan sağlanır. Kodlandı — CI ve gerçek veritabanı kabulü bekleniyor; üretim kilidi açılmadı. Gelen ürünlerin merkezi eşleştirme geçişi ve gerçek sağlayıcı adaptör testleri açık.
+
+- Kişisel kurulum sahibi merkezi yönetim ekranını kullanabilir; SaaS firmaları bu rotaya erişemez. İncelenen sağlayıcı dosyası kesin aday kimliğiyle bağlanır. Yeni kabul testi uyumsuz adaptörde cutover reddini denetler. Kodlandı, yeni CI bekleniyor.
