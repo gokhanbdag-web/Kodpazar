@@ -66,6 +66,21 @@ check(count($registry->available($tenant,false))===1,'active installed module av
 $registry->toggle($tenant,'free-fixture',true);
 $registry->addConnection($tenant,'free-fixture','Free account',[]);
 $connection=(int)$registry->connections($tenant)[0]['id'];
+$db->pdo->beginTransaction();
+try{
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+    $resourceApi=new \KodPazar\Http\ApiResources($db,$config);
+    foreach(['categories','brands','attributes'] as $resource){
+        foreach(['POST','PATCH','DELETE'] as $method){
+            try{$resourceApi->mutate($tenant,$resource,$method,['id'=>1,'name'=>'Forbidden free fixture']);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+            check($denied,'free SaaS locked catalog rejects '.$resource.' '.$method);
+        }
+    }
+    try{(new \KodPazar\Domain\Mappings($db,$registry))->save($tenant,'free-fixture',$connection,'brand',1,'forbidden');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+    check($denied,'free SaaS locked catalog rejects tenant mapping');
+    try{$catalog->create($tenant,['name'=>'Unclassified free fixture','sku'=>'FREE-LOCKED','price'=>'2','cost'=>'1']);$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+    check($denied&&!$db->one('SELECT id FROM products WHERE tenant_id=? AND sku=?',[$tenant,'FREE-LOCKED']),'free SaaS locked catalog requires central classification');
+}finally{$db->pdo->rollBack();}
 check((new Publishing($db,$registry))->queue($tenant,$product,[$connection])===1,'free member can queue integration');
 check((new Worker($db,$config))->runOne(),'worker processes free member job');
 $healthRows=(new \KodPazar\Modules\ConnectionHealth($db,$registry))->rows($tenant,'free-fixture');

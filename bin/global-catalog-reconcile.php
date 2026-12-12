@@ -11,10 +11,11 @@ try{
     $lock=$apply?Maintenance::exclusive():Maintenance::enter();
     try{
         $matcher=new GlobalCatalogMatcher(new Database($config));
-        if($mode==='legacy'&&$argc===4){
+        if($mode==='legacy'&&in_array($argc,[4,5],true)){
             $tenant=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[3]);
-            if($tenant===null)throw new RuntimeException('Tenant ID required.');
-            $result=$matcher->legacy($tenant,$apply);
+            $after=isset($argv[4])?\KodPazar\Domain\GlobalProductCatalog::inputId($argv[4]):0;
+            if($tenant===null||$after===null)throw new RuntimeException('Tenant and cursor required.');
+            $result=$matcher->legacy($tenant,$apply,$after);
         }elseif($mode==='legacy-values'&&in_array($argc,[4,5],true)){
             $tenant=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[3]);
             $after=isset($argv[4])?\KodPazar\Domain\GlobalProductCatalog::inputId($argv[4]):0;
@@ -30,6 +31,11 @@ try{
             if($id===null||!is_string($m['provider']??null)||!is_string($m['external_id']??null))throw new RuntimeException('Exact brand mapping identity required.');
             (new \KodPazar\Domain\GlobalCatalogBrands(new Database($config)))->approve($id,$m['provider'],$m['external_id'],hash('sha256',$raw));
             $result=['brand_id'=>$id,'live_api_verified'=>false];
+        }elseif($mode==='brand-revoke'&&$argc===6&&$apply){
+            $id=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[3]);
+            if($id===null)throw new RuntimeException('Brand ID required.');
+            (new \KodPazar\Domain\GlobalCatalogBrands(new Database($config)))->revoke($id,$argv[4],$argv[5]);
+            $result=['revoked_brand_id'=>$id,'provider'=>$argv[4]];
         }elseif($mode==='brand-legacy'&&$argc===5){
             $tenant=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[3]);$product=\KodPazar\Domain\GlobalProductCatalog::inputId($argv[4]);
             if($tenant===null||$product===null)throw new RuntimeException('Tenant and product required.');
@@ -64,7 +70,7 @@ try{
             $rows=json_decode((string)file_get_contents($file),true,32,JSON_THROW_ON_ERROR);
             if(!is_array($rows)||array_values($rows)!==$rows)throw new RuntimeException('Expected a list of category records.');
             $result=$matcher->provider($argv[3],$rows,'operator-reviewed-json:'.hash_file('sha256',$file),$apply);
-        }else throw new RuntimeException('Usage: legacy --preview|--apply TENANT_ID; legacy-values --preview|--apply TENANT_ID [AFTER]; provider --preview|--apply MODULE_ID FILE.json');
+        }else throw new RuntimeException('Usage: legacy --preview|--apply TENANT_ID [AFTER]; legacy-values --preview|--apply TENANT_ID [AFTER]; provider --preview|--apply MODULE_ID FILE.json');
         echo json_encode($result,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE).PHP_EOL;
     }finally{fclose($lock);}
 }catch(Throwable $e){fwrite(STDERR,$e->getMessage().PHP_EOL);exit(1);}

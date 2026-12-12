@@ -37,3 +37,7 @@ Onay dosyası `provider`, `category_id`, `external_id`, `schema`, `attributes` a
 Merkezi inbound adapter payload'ı `central_catalog` içinde category_external_id, isteğe bağlı brand_external_id, product_attributes (attribute_external_id + value_external_id veya text_value) taşır. Her variants satırında central_attributes listesi gerekir. Varyasyon listesi ana SKU'yu içermelidir; eski serbest attributes kabul edilmez. Yerel ID kabul edilmez. Belirsiz eşleşmede kayıt beklemede kalır.
 
 Merkezi katalog ekranında marka tanımlama, ürün detayında mevcut ortak marka seçimi ve REST global_brand_id desteği vardır. İzole gerçek taksonomi CI testi boş kurulumda kalıcı geçişi sınar; bu canlı kurulumun geçtiği anlamına gelmez.
+
+Eski kategori uzlaştırması artık isteğe bağlı AFTER ürün ID'siyle en fazla 1000 sınıflandırılmamış ürünü tarar. Çıktıdaki next_after null olana kadar ilerleyin; eşleşmeyen ürünler sayılır ve değişmez, tarama sonunda ayrı inceleme gerekir. Önizleme yazmaz; apply bakım kilidi ister. Baştan tekrar taramak güvenlidir, merkezi ilişkisi olan ürünler atlanır. Katalog kilidini ancak tam readiness ve ayrı canlı kabul ile açın.
+
+Marka eşleştirmesini iptal etmek için yetkili bakım CLI: brand-revoke --apply BRAND_ID MODULE_ID EXTERNAL_ID. Tam kimlik eşleşmezse reddedilir; eski marka ve ürün bağlantıları silinmez, stale kayıt yayın/ters aktarımda reddedilir. Aynı kesin kimlik, yeni incelenmiş kanıtla brand-approve üzerinden yeniden onaylanabilir; farklı kimlik otomatik değiştirilmez. Bu bir canlı sağlayıcı doğrulaması değildir.

@@ -32,6 +32,16 @@ final class GlobalCatalogBrands
             $this->db->execute("INSERT INTO global_catalog_provider_brands(brand_id,provider,external_id,status,evidence_sha256,verified_at) VALUES(?,?,?,'verified',?,NOW()) ON DUPLICATE KEY UPDATE status='verified',evidence_sha256=VALUES(evidence_sha256),verified_at=NOW()",[$brand,$provider,$external,$digest]);
         });
     }
+    /** Revoke the exact reviewed identity without deleting historical product links. */
+    public function revoke(int $brand,string $provider,string $external): void
+    {
+        $this->db->transaction(function()use($brand,$provider,$external){
+            $this->db->one('SELECT id FROM modules WHERE id=? FOR UPDATE',[$provider]);
+            $this->db->one('SELECT id FROM global_catalog_brands WHERE id=? FOR UPDATE',[$brand]);
+            if($this->db->execute("UPDATE global_catalog_provider_brands SET status='stale' WHERE brand_id=? AND provider=? AND external_id=? AND status='verified'",[$brand,$provider,$external])->rowCount()!==1)throw new HttpError(409,'Onaylı marka eşleştirmesi bulunamadı.');
+        });
+    }
+
     public function assign(int $tenant,int $product,int $brand): void
     {
         $this->db->transaction(function()use($tenant,$product,$brand){

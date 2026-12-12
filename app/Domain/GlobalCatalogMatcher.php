@@ -61,16 +61,18 @@ final class GlobalCatalogMatcher
     }
 
     /** Match legacy category trees without overwriting any previous product or legacy identity. */
-    public function legacy(int $tenant,bool $apply=false): array
+    public function legacy(int $tenant,bool $apply=false,int $after=0,int $limit=1000): array
     {
-        return $this->db->transaction(function()use($tenant,$apply){
+        if($after<0||$limit<1||$limit>1000)throw new \InvalidArgumentException('Geçersiz migrasyon sayfası.');
+        return $this->db->transaction(function()use($tenant,$apply,$after,$limit){
             if(!$this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]))throw new HttpError(404,'Firma bulunamadı.');
             $index=$this->index();
             $legacy=$this->db->all('SELECT c.id,c.name,p.parent_id FROM categories c LEFT JOIN category_parents p ON p.tenant_id=c.tenant_id AND p.category_id=c.id WHERE c.tenant_id=?',[$tenant]);
             $map=array_column($legacy,null,'id');
-            $products=$this->db->all('SELECT p.id,p.category_id FROM products p LEFT JOIN global_catalog_product_categories g ON g.tenant_id=p.tenant_id AND g.product_id=p.id WHERE p.tenant_id=? AND g.product_id IS NULL ORDER BY p.id LIMIT 1001',[$tenant]);
-            if(count($products)>1000)throw new HttpError(409,'1000 ürün sınırı; önce parçalı migrasyon planı gerekli.');
-            $out=['matched'=>0,'ambiguous'=>0,'unmatched'=>0,'candidates'=>[]];
+            $products=$this->db->all('SELECT p.id,p.category_id FROM products p LEFT JOIN global_catalog_product_categories g ON g.tenant_id=p.tenant_id AND g.product_id=p.id WHERE p.tenant_id=? AND g.product_id IS NULL AND p.id>? ORDER BY p.id LIMIT '.($limit+1),[$tenant,$after]);
+            $next=count($products)>$limit?(int)$products[$limit-1]['id']:null;
+            $products=array_slice($products,0,$limit);
+            $out=['matched'=>0,'ambiguous'=>0,'unmatched'=>0,'candidates'=>[],'next_after'=>$next];
             foreach($products as $p){
                 $path=[];$seen=[];$cursor=$map[$p['category_id']]??null;
                 while($cursor){
