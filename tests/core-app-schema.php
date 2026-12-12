@@ -104,6 +104,8 @@ function checkCoreApplicationServices(Database $db): void
             $provision->approve($operator,$app,true);
             $db->execute('UPDATE registration_settings SET enabled=1 WHERE id=1');
             $denied(fn()=>$provision->provision(array_replace($principal,['role'=>'staff']),$sector,'Automatic fixture','auto-1'),403);
+            $denied(fn()=>$provision->provision(array_replace($principal,['role'=>'buyer']),$sector,'Automatic fixture','auto-1'),403);
+            $denied(fn()=>$provision->provision(array_replace($principal,['active'=>false]),$sector,'Automatic fixture','auto-1'),403);
             $accounts=(int)$db->one('SELECT COUNT(*) n FROM account_identities')['n'];
             $auto=$provision->provision($principal,$sector,'Automatic fixture','auto-1');
             if($provision->provision($principal,$sector,'Automatic fixture','auto-1')!==$auto||$provision->provision($principal,$sector,'Automatic fixture','auto-2')!==$auto)throw new RuntimeException('Automatic tenant replay changed identity.');
@@ -138,6 +140,35 @@ function checkCoreApplicationServices(Database $db): void
         $db->execute('UPDATE connections SET active=1 WHERE id=?',[$connection]);
         $db->execute("UPDATE tenant_modules SET active=0 WHERE tenant_id=? AND module_id='core-app-test'",[$tenant]);
         $denied(fn()=>$connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,2),403);
+        // S06: both synthetic sectors can use the same existing module only through
+        // their own explicit binding and isolated connection. No provider is executed.
+        $db->execute("UPDATE tenant_modules SET active=1 WHERE tenant_id=? AND module_id='core-app-test'",[$tenant]);
+        $registry->status($operator,$other,1,'active');
+        $registry->grant($operator,$other,$food,true);
+        $foodBinding=$bindings->bind($operator,$other,$food,'food-business',(int)$owner['id'],'food-request');
+        $foodRevision=(int)$db->one('SELECT revision FROM hub_applications WHERE id=?',[$other])['revision'];
+        $denied(fn()=>$connections->attach($operator,$other,$foodBinding,$food,$connection),409);
+        $db->execute("INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,'core-app-test','Food fixture','',1)",[$tenant]);$foodConnection=$db->id();
+        $connections->attach($operator,$other,$foodBinding,$food,$foodConnection);
+        $connections->requireConnection($other,$foodBinding,$tenant,$food,$foodConnection,$foodRevision,2);
+        $connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,2);
+        $denied(fn()=>$connections->requireConnection($other,$foodBinding,$tenant,$sector,$foodConnection,$foodRevision,2),403);
+        $denied(fn()=>$connections->requireConnection($app,$id,$tenant,$sector,$foodConnection,$revision,2),403);
+        $registry->grant($operator,$app,$food,true);
+        $revision=(int)$db->one('SELECT revision FROM hub_applications WHERE id=?',[$app])['revision'];
+        $denied(fn()=>$policy->requireSector($app,$id,$tenant,$food,$revision,2),403);
+        if($bindings->bind($operator,$app,$food,'external-1',(int)$owner['id'],'explicit-second-sector')!==$id)throw new RuntimeException('Explicit second sector changed binding identity.');
+        $policy->requireSector($app,$id,$tenant,$food,$revision,2);
+        $policy->requireSector($app,$id,$tenant,$sector,$revision,2);
+        $registry->status($operator,$other,$foodRevision,'revoked');
+        $denied(fn()=>$connections->requireConnection($other,$foodBinding,$tenant,$food,$foodConnection,$foodRevision+1,2),403);
+        $connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,2);
+        echo "PASS S06 shared module through isolated sector connections and explicit multi-sector grant\n";
+        if(!$saas){
+            $db->execute("INSERT INTO tenants(name) VALUES('Foreign personal fixture')");$foreignTenant=$db->id();
+            $foreignOwner=(new \KodPazar\Core\AccountCredentials($db))->createOwner($foreignTenant,'core-personal-foreign@example.invalid','FixturePassword123!');
+            $denied(fn()=>$bindings->bind($operator,$app,$sector,'foreign-personal',$foreignOwner,'foreign-personal-request'),403);
+        }
         $bindings->suspend($operator,$app,$id,2);
         $denied(fn()=>$policy->requireSector($app,$id,$tenant,$sector,$revision,3),403);
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-4'),409);
