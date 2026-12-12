@@ -41,10 +41,22 @@ const m=setup.modules;
             await open('global-catalog-requests');
             assert.ok(await page.locator('[data-catalog-request-row]').filter({hasText:'Browser catalog request'}).isVisible());
             await post('global-catalog-requests',{action:'review',id:'1',status:'reviewed',note:'Unauthorized'},'',405);
+            await post('global-catalog',{action:'category-create',name:'Forbidden category',parent_id:'0'},'',403);
             await open('global-catalog','',403);
         }
         const lockedFixture=phase('catalog-lock-fixture-on');
         try{
+            if(mode==='personal'){
+                await open('global-catalog');
+                assert.ok(await page.locator('[data-central-category-create]').isVisible());
+                const result=await post('global-catalog',{action:'category-create',name:'Local browser category',parent_id:'0'});
+                const category=new URL(result.headers().location,base).searchParams.get('category_id');
+                assert.ok(category);
+                await open('global-catalog','&category_id='+category);
+                assert.ok(await page.locator('[data-central-attribute-attach]').isVisible());
+                await post('global-catalog',{action:'category-create',name:'Local browser category',parent_id:'0'},'',409);
+                await auditScreens(page,'central-admin-'+mode,[{url:url('global-catalog','&category_id='+category)}]);
+            }
             for(const route of ['categories','brands','attributes']){
                 await open(route);
                 assert.ok(await page.locator('[data-central-catalog-browse]').isVisible(),'Locked shared catalog browse '+route);

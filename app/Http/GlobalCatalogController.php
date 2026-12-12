@@ -11,6 +11,23 @@ final class GlobalCatalogController
         Auth::requireRole($user,$personal?['owner']:['platform_admin']);
         if($post){
             $action=$_POST['action']??'';
+            if(in_array($action,['category-create','attribute-create','value-create','attribute-attach'],true)){
+                $definitions=new \KodPazar\Domain\GlobalCatalogDefinitions($db);
+                $category=0;$name=$_POST['name']??null;
+                if($action==='category-create'){
+                    $category=$definitions->category($name,ApiInput::integer($_POST['parent_id']??'0','parent_id',0));$id=$category;
+                }elseif($action==='attribute-create'){
+                    $id=$definitions->attribute($name,$_POST['data_type']??null);
+                }elseif($action==='value-create'){
+                    $id=$definitions->value(ApiInput::integer($_POST['attribute_id']??null,'attribute_id'),$name);
+                }else{
+                    $category=ApiInput::integer($_POST['category_id']??null,'category_id');
+                    $id=ApiInput::integer($_POST['attribute_id']??null,'attribute_id');
+                    $definitions->attach($category,$id);
+                }
+                Audit::record($db,$user,'global_catalog.'.$action,'id='.$id);
+                View::redirect('global-catalog',$category?['category_id'=>$category]:['q'=>is_string($name)?$name:'']);
+            }
             if($action==='brand-create'){
                 $name=$_POST['name']??null;
                 if(!is_string($name))throw new HttpError(422,'Marka adı gerekli.');
@@ -43,6 +60,6 @@ final class GlobalCatalogController
         if($category&&!$selected)throw new HttpError(404,'Kategori bulunamadı.');
         $attributes=$selected?$db->all('SELECT a.id,a.name,a.data_type,r.required,r.variation,r.active,(SELECT COUNT(*) FROM global_catalog_values v WHERE v.attribute_id=a.id AND v.active=1) value_count FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id WHERE r.category_id=? ORDER BY a.name',[$category]):[];
         $mappings=$selected?$db->all('SELECT provider,external_id,status,provenance FROM global_catalog_provider_categories WHERE category_id=? ORDER BY provider,id LIMIT 100',[$category]):[];
-        View::render('global_catalog',['title'=>'Merkezi katalog','brands'=>(new \KodPazar\Domain\GlobalCatalogBrands($db))->search($q),'releases'=>$db->all('SELECT source,source_version,locale,status,created_at FROM global_catalog_releases ORDER BY id DESC LIMIT 30'),'rows'=>$rows,'query'=>$q,'next'=>$next,'selected'=>$selected,'attributes'=>$attributes,'mappings'=>$mappings],$menu,$user);
+        View::render('global_catalog',['title'=>'Merkezi katalog','brands'=>(new \KodPazar\Domain\GlobalCatalogBrands($db))->search($q),'releases'=>$db->all('SELECT source,source_version,locale,status,created_at FROM global_catalog_releases ORDER BY id DESC LIMIT 30'),'definitions'=>$db->all("SELECT id,name,data_type FROM global_catalog_attributes WHERE active=1 AND (?='' OR LOCATE(?,name)>0) ORDER BY name,id LIMIT 30",[$q,$q]),'rows'=>$rows,'query'=>$q,'next'=>$next,'selected'=>$selected,'attributes'=>$attributes,'mappings'=>$mappings],$menu,$user);
     }
 }

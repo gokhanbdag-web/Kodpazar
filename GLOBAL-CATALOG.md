@@ -55,3 +55,5 @@ Merkezi sözleşmeye sahip adaptörlerde ve kilitli katalog stok/fiyat işlemler
 Stok/fiyat gönderiminde uzak listeleme kimliği dispatch transaction içinde yeniden okunur ve paylaşımlı kilitle korunur. Eski uzak kimlik ile hazırlanmış işlem gönderilmez. Varyasyonun sağlayıcıya özgü kategori alanları da stok/fiyat payload'ından çıkarılır. Tarihsel JSON kayıtları silinmez.
 
 **Sabit kaynak kararı (12 Aralık 2026):** Shopify yalnız başlangıç için alınan açık kaynak Türkçe katalog verisinin kaynağıdır. Shopify entegrasyonu, sürekli senkronizasyon veya yeni upstream sürümleri takip etme yoktur. KodPazar yerel merkezi katalog otoritesidir. İlk aktarım ve mevcut verilerin uzlaştırılması, merkezi katalog yönetimi ve gerçek sağlayıcı eşleştirmeleri korunur. Kullanıcı onayı dışında yeni kapsam açılmaz.
+
+Yetkili merkezi yönetim ekranında platform yöneticisi (kişisel modelde işletme sahibi) ilk sabit aktarım sonrasında yerel kategori, nitelik ve seçimli değer ekler; mevcut niteliği etkin son kategoriye bağlar. Kullanılan son kategori alt kategoriye dönüştürülemez; mevcut kimlikler korunur. Firma/personel tanım yazma yetkisi verilmez. Üretim geçişi ayrıca kabul edilir.

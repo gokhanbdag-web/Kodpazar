@@ -43,6 +43,19 @@ try{$taxImport->install($foreignCategories,$foreignAttributes,hash('sha256','for
 check($denied&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']===2,'initial taxonomy rejects another source version without mutation');
 check(!in_array('global_catalog_label_history',$tables,true),'fresh installation has no external taxonomy upgrade history table');
 
+$db->pdo->beginTransaction();
+try{
+    $defs=new \KodPazar\Domain\GlobalCatalogDefinitions($db);
+    $root=$defs->category('Yerel test üst');$leaf=$defs->category('Yerel test alt',$root);
+    $attr=$defs->attribute('Yerel test nitelik','enum');$value=$defs->value($attr,'Yerel test değer');
+    $defs->attach($leaf,$attr);$defs->attach($leaf,$attr);
+    check((int)$db->one('SELECT selectable FROM global_catalog_categories WHERE id=?',[$root])['selectable']===0&&$db->one('SELECT source FROM global_catalog_categories WHERE id=?',[$leaf])['source']==='kodpazar','local central categories preserve own identity and leaf hierarchy');
+    check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr])['n']===1&&(int)$db->one('SELECT attribute_id FROM global_catalog_values WHERE id=?',[$value])['attribute_id']===$attr,'local attribute and value creation plus idempotent category attachment');
+    try{$defs->category('Yerel test alt',$root);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'duplicate local category rejected');
+    $textAttr=$defs->attribute('Yerel test metin','text');
+    try{$defs->value($textAttr,'Invalid');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'text attribute rejects enum value');
+}finally{$db->pdo->rollBack();}
+
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
 if($mode==='saas'){$db->execute("INSERT INTO tenants(name) VALUES('Company A'),('Company B')");$db->execute("INSERT INTO plans(name,monthly_price,product_limit,connection_limit) VALUES('Test',100,5,2)");$db->execute("INSERT INTO subscriptions(tenant_id,plan_id,status) VALUES(1,1,'active'),(2,1,'active')");}else{$db->execute("INSERT INTO tenants(name) VALUES('Isolation test only')");}
