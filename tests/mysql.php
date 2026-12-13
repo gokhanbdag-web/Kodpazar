@@ -42,6 +42,22 @@ $foreignCategories['version']=$foreignAttributes['version']='2026-09';
 try{$taxImport->install($foreignCategories,$foreignAttributes,hash('sha256','foreign-release'));$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}
 check($denied&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']===2,'initial taxonomy rejects another source version without mutation');
 check(!in_array('global_catalog_label_history',$tables,true),'fresh installation has no external taxonomy upgrade history table');
+$cleanCutover=new \KodPazar\Domain\GlobalCatalogCutover($db);
+try{$cleanCutover->activate();$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied&&!(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked(),'catalog activation requires maintenance');
+\KodPazar\Core\Maintenance::set(true);
+$catalogLock=\KodPazar\Core\Maintenance::exclusive();
+$db->pdo->beginTransaction();
+try{
+    $activation=$cleanCutover->activate();
+    check($activation['activated']&&$activation['products_checked']===0&&(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked(),'clean disposable catalog activates under exclusive maintenance');
+    check($cleanCutover->activate()['already_locked'],'catalog activation replay is idempotent');
+}finally{
+    $db->pdo->rollBack();
+    fclose($catalogLock);
+    \KodPazar\Core\Maintenance::set(false);
+}
+check(!(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked(),'disposable activation fixture rolls back policy');
 
 $db->pdo->beginTransaction();
 try{
@@ -218,6 +234,18 @@ $globalVariantId=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1 AND pr
 $globalVariants=new \KodPazar\Domain\GlobalVariantCatalog($db);
 $globalVariants->save(1,$product,$globalVariantId,[$globalAttr=>$globalValue]);
 check($globalVariants->selections(1,$product)[$globalVariantId][$globalAttr]===$globalValue,'central variant enum selection saved');
+$transferProbe=new \KodPazar\Domain\CatalogTransfer($db,$config);
+$centralRows=$transferProbe->centralRows(1);
+check(count($centralRows)===2&&(int)json_decode($centralRows[1][4],true,32,JSON_THROW_ON_ERROR)[$globalAttr]===$globalValue,'central variant export uses shared IDs');
+$db->pdo->beginTransaction();
+try{
+    $globalVariants->save(1,$product,$globalVariantId,[]);
+    $legacyTransferAttribute=$legacyAttrs->create(1,'Legacy transfer axis',true);
+    $legacyTransferValue=$legacyAttrs->value(1,$legacyTransferAttribute,'Legacy transfer value');
+    $legacyAttrs->replace(1,$globalVariantId,[$legacyTransferAttribute=>$legacyTransferValue],true);
+    try{$transferProbe->centralRows(1);$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}
+    check($denied&&$legacyAttrs->selected(1,$globalVariantId,true)!==[],'central export rejects unresolved legacy IDs without deleting them');
+}finally{$db->pdo->rollBack();}
 try{$globalVariants->save(2,$product,$globalVariantId,[$globalAttr=>$globalValue]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central variant tenant isolation');
 try{$globalRules->save($globalLeaf,$globalAttr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'central rule change preserves existing variant values');
 $globalVariants->save(1,$product,$globalVariantId,[]);
@@ -570,6 +598,13 @@ $import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$xlsx,'xls
 check($import['updated']===1&&$db->one("SELECT price FROM variants WHERE tenant_id=1 AND sku='X2'")['price']==='13.00','variant XLSX update applied');
 $import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(2,$xlsx,'xlsx',true,true);
 check($import['updated']===0&&count($import['errors'])===1,'variant import tenant isolated');
+file_put_contents($csv,"sku;name;barcode;cost;price;description\nX2;First update;00123;5;12;Description\nX2;Duplicate update;99999;9;99;Description\n");
+$import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$csv,'csv',true);
+check($import['updated']===1&&count($import['errors'])===1&&$import['errors'][0]['line']===3&&$db->one("SELECT name FROM products WHERE tenant_id=1 AND sku='X2'")['name']==='First update','CSV duplicate update preserves first successful product row');
+\KodPazar\Domain\Xlsx::write($xlsx,[['product_sku','sku','barcode','price','attributes'],['X2','X2','00123','13','{}'],['X2','X2','99999','99','{}']]);
+$import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$xlsx,'xlsx',true,true);
+$variantAfterImport=$db->one("SELECT barcode,price FROM variants WHERE tenant_id=1 AND sku='X2'");
+check($import['updated']===1&&count($import['errors'])===1&&$import['errors'][0]['line']===3&&$variantAfterImport['barcode']==='00123'&&$variantAfterImport['price']==='13.00','XLSX duplicate update preserves first successful variant row');
 
 
 $inbound=new \KodPazar\Domain\Inbound($db,$config,$registry);

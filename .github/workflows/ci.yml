@@ -28,7 +28,7 @@ jobs:
       KP_SCREEN_MODE: ${{ matrix.mode }}
       KP_EXPECTED_PHP: ${{ matrix.php }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Verify exact source head
@@ -112,7 +112,7 @@ jobs:
         run: php tests/session12.php
       - name: Session 13 concurrent stock, quotas and index acceptance
         run: php tests/session13.php
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: ESLint and Stylelint mandatory quality gates
@@ -184,7 +184,7 @@ jobs:
 
       - name: Session 15 screen evidence (PHP 8.5 fixtures only)
         if: ${{ always() && matrix.php == '8.5' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: session15-screens-${{ matrix.mode }}
           path: /tmp/kp-screen-audit
