@@ -16,10 +16,13 @@ final class StockTransfer
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $seen=[];$items=[];
             foreach($rows as $i=>$r){
-                if(count($r)!==3||!ctype_digit($r[1]))throw new HttpError(422,'Geçersiz satır: '.($i+2));
-                if($warehouses!==null&&!in_array((int)$r[1],$warehouses,true))throw new HttpError(403,'Depo yetkisi yok; satır '.($i+2));
+                if(count($r)!==3)throw new HttpError(422,'Geçersiz satır: '.($i+2));
+                // Validate the original XLSX string before conversion or permission lookup.
+                // A huge number must never saturate to PHP_INT_MAX or alias a valid ID.
+                $warehouse=OrderCreation::integer($r[1],1,PHP_INT_MAX);
+                if($warehouses!==null&&!in_array($warehouse,$warehouses,true))throw new HttpError(403,'Depo yetkisi yok; satır '.($i+2));
                 $v=$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND sku=?',[$tenant,trim($r[0])]);
-                $w=$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,(int)$r[1]]);
+                $w=$this->db->one('SELECT id FROM warehouses WHERE tenant_id=? AND id=?',[$tenant,$warehouse]);
                 if(!$v||!$w)throw new HttpError(422,'SKU veya depo bulunamadı; satır '.($i+2));
                 $key=$v['id'].':'.$w['id'];
                 if(isset($seen[$key]))throw new HttpError(422,'Tekrarlanan stok satırı: '.($i+2));

@@ -22,6 +22,7 @@ check(Mode::saas($config)&&!Mode::packages($config),'fresh free SaaS installatio
 check((new \KodPazar\Core\Migrations($db,'saas'))->pending()===[],'all migrations applied');
 $installedMigrations=new \KodPazar\Core\Migrations($db,'saas');
 check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+require __DIR__.'/schema-update-fixture.php';schemaUpdateFixture($db,$config);
 check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
@@ -262,6 +263,11 @@ $importFile=$storage.'/scoped-import.xlsx';
 \KodPazar\Domain\Xlsx::write($importFile,[['sku','warehouse_id','quantity'],['FREE-1',(int)$auditWarehouse['id'],8],['FREE-1',2147483647,9]]);
 try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'forbidden Excel row rolls back entire import');
+foreach(['0','0'.(string)$auditWarehouse['id'],(string)$auditWarehouse['id'].'.0',(string)PHP_INT_MAX.'0'] as $invalidWarehouse){
+    \KodPazar\Domain\Xlsx::write($importFile,[['sku','warehouse_id','quantity'],['FREE-1',(int)$auditWarehouse['id'],8],['FREE-1',$invalidWarehouse,9]]);
+    try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+    check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'malformed XLSX warehouse rejects entire scoped import');
+}
 unlink($importFile);
 $previousPost=$_POST;
 $inventoryController=new \KodPazar\Http\InventoryController($db,$config,$combinedUser,[],$registry);

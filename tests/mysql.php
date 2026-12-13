@@ -16,6 +16,7 @@ $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('M
 
 $installedMigrations=new \KodPazar\Core\Migrations($db,$mode);
 check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+require __DIR__.'/schema-update-fixture.php';schemaUpdateFixture($db,$config);
 check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
 foreach(['global_catalog_releases','global_catalog_categories','global_catalog_attributes','global_catalog_values','global_catalog_category_attributes','global_catalog_provider_categories','global_catalog_provider_attributes','global_catalog_provider_values'] as $globalTable)check(in_array($globalTable,$tables,true),'shared catalog migration: '.$globalTable);
 check((int)$db->one("SELECT COUNT(*) n FROM schema_versions WHERE version='3.76.0-core'")['n']===1,'global catalog migration recorded');
@@ -1896,6 +1897,12 @@ check((bool)$db->one("SELECT id FROM domain_events WHERE tenant_id=2 AND event_t
 try{$stockTransfer->import(2,$stockFile,$warehouseActor);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid XLSX rolls back count');
 check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']))===count($importAudits),'invalid XLSX creates no count audit');
+foreach(['0','03','3.0',(string)PHP_INT_MAX.'0'] as $invalidWarehouse){
+    \KodPazar\Domain\Xlsx::write($stockFile,[['sku','warehouse_id','quantity'],[$avSku,3,6],[$avSku,$invalidWarehouse,7]]);
+    try{$stockTransfer->import(2,$stockFile,$warehouseActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid warehouse identifier rejects entire XLSX count');
+}
+check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']))===count($importAudits),'invalid warehouse identifiers create no stock audit');
 unlink($stockFile);
 $mfaEmail='mfa-fixture@example.invalid';$mfaPassword='MfaFixturePassword123!';
 $mfaUser=$accountCredentials->createStaff(2,$mfaEmail,$mfaPassword);
