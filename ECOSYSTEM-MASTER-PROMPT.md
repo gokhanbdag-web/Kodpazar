@@ -1,5 +1,5 @@
 # EKOSİSTEM MASTER PROMPT — ortak proje anayasası ve devamlılık
-Sürüm: 1.5 — 13 Aralık 2026. Kullanıcı tarafından ortak devamlılık belgesinin hazırlanması ve üç depoda saklanması onaylandı. Bu belge daha önce onaylanmış kararların ortak özetidir; yeni ücret, hukuki izin, teknik kabul veya çalışma oturumu onayı değildir.
+Sürüm: 1.6 — 13 Aralık 2026. Kullanıcı tarafından ortak devamlılık belgesinin hazırlanması ve üç depoda saklanması onaylandı. Bu belge daha önce onaylanmış kararların ortak özetidir; yeni ücret, hukuki izin, teknik kabul veya çalışma oturumu onayı değildir.
 
 ## 1. Vizyon ve ulaşılacak nokta
 Türkiye'deki ticari işletmelerin profesyonel dijitalleşmesini kolaylaştıran, ücretsiz ticari yazılımlar, merkezi entegrasyon ve birbirinden bağımsız pazaryerlerinden oluşan genişletilebilir bir ekosistem oluşturuyoruz. Sadece web sitesi değil; gerçek fiziksel ticaret, mağaza, depo, stok, POS, ERP, online satış, lojistik ve finans akışlarını bir araya getiren altyapı. İşletme profesyonel yazılım kullanabilmek için lisans/abonelik satın almak zorunda kalmasın; kendi satış kanallarını yönetebilsin. Kendi pazaryerlerimiz yeni tüketiciye ulaşma kanalı olsun; fiziksel ve harici kanal satışları üzerinden bizim platform komisyonumuz alınmasın. Ücretsiz yazılım, düşük komisyon, tüketiciye rekabetçi fiyat, satıcıya bağımsız fiyatlandırma ve kaliteli ürün/hizmet temel hedeftir; ticari başarı veya fiyat üstünlüğü garantisi değildir.
@@ -145,3 +145,74 @@ Aşağıdaki eşleştirme, ilgili çalışma dalının mevcut plan/FEATURES/AC/A
 | 55–60/60 | Veri bütünlüğü, pentest, yük/kurtarma, görsel, gerçek kuyumcu veri geçişi pilotu ve nihai kabul |
 
 Sabit 15 Core + 8 Hub + 80 Pazardayız + 60 Kuyumcu = 163 ana oturum, üçlü döngü, PHP uyumu, proje özel tüm gereksinimler, tasarımlar ve kabul/CI şartları değişmez. Gerçek sağlayıcı modül iş listesi bu ana oturum toplamından ayrı izlenir; tamamlanmamış gerçek bağımlılıklar kabul edilmiş gösterilmez. Yeni bir bağımsız ürün veya oturum sayısı onaylanmış değildir. Bu master güncellemesi yalnız ortak belge kapsamıdır; uygulama kodu, çalışma dalları, main, deploy, canlı katalog aktivasyonu veya gerçek sağlayıcı erişimi değiştirilmez.
+
+
+## 16. EKOSİSTEM-04 — Nihai tamamlanma, gerçek sağlayıcı ve fiziksel donanım programı (kullanıcı onayı, 13 Aralık 2026)
+
+163 sabit ana oturum ve üçlü döngü korunur. Kullanıcı tüm planlanan entegrasyonların, veri geçişlerinin, fiziksel cihazların ve gerçek üretim kabulünün plana eklenmesini onayladı. §15.4'teki ayrı iş listesi artık aşağıdaki bağlayıcı kapsam ve tahmini bütçeyle yürütülür. Sayı bitiş garantisi veya kapsam tavanı değildir. Önce envanter ve çelişki denetimi; her eksik için ID, sorumlu repo, bağımlılık, oturum, kabul kanıtı ve durum. Hiçbir sessiz kapsam daraltma, sahte başarı, otomatik merge/deploy veya ücretli satın alma yok.
+
+### 16.1 Bütçe ve ayrı iş paketleri
+| Paket | Oturum |
+|---|---:|
+| Core / Hub / Pazardayız / Kuyumcu | 15+8+80+60 = 163 |
+| 32 mevcut sağlayıcı | 86 |
+| Genel ERP | 56 |
+| Kurumsal ERP | 31 |
+| Ön muhasebe | 22 |
+| Kuyumculuk kaynak yazılımları | 77 |
+| Pazaryeri entegratörleri | 72 |
+| E-ticaret | 47 |
+| Kaynak POS yazılımları | 19 |
+| Kimliği belirsiz aday araştırması | 7 |
+| Ödeme 20, banka 20, Google 6, e-posta/SMS 6, genel veri okuyucuları 16 | 68 |
+| Envanter/kapsam doğrulama | 25 |
+| Fiziksel donanım programı | 154 |
+| Nihai ekosistem kabulü | 30 |
+| TOPLAM başlangıç bütçesi | 857 |
+
+Eski 725 bütçesindeki 22 cihaz oturumu yerine 154 konuldu. 694 ek oturum tahmini; fiziksel banka POS/ödeme, pilot ve ortak adaptör örtüşmeleri denetlenecek, çift sayım giderilecek. Oturum ID'leri ana planı değiştirmez. Yeni bulgular açık ek iş listesine alınır; kabul koşulu sağlanana kadar açık kalır.
+
+### 16.2 Sağlayıcı iş listesi
+Mevcut 32: E001–036 (her biri 3) Trendyol, N11, Pazarama, ÇiçekSepeti, idefix, Koçtaş, Teknosa, Beymen, Turkcell Pasaj, Trendruum, ToptanTR, Allesgo. E037–066 (her biri 3) Nilvera, NES e-Dönüşüm, İzibiz, QNB eSolutions/eFinans, Uyumsoft, Sovos Foriba, EDM Bilişim, Turkcell e-Şirket, Trendyol e-Faturam, BirFatura. E067–086 (her biri 2) Yurtiçi, Aras, DHL eCommerce/MNG, Sürat, PTT, hepsiJET, Kolay Gelsin, Scotty, Horoz, UPS Türkiye. Her grupta sıra sabit.
+§15.2 tam envanteri korunur; aşağıdaki ek planlama aileleri araştırma adaylarıdır, gerçek ürün/izin doğrulaması değildir:
+- ERP01–15: Logo GO/Tiger/Wings(6), Netsis(4), İşbaşı(2), Mikro Fly/Jump/Run(6), AKINSOFT WOLVOX/OctoPlus(5), Nebim V3/Winner(5), ETA(3), DİA(3), Zirve(3), Uyumsoft ERP(3), Link(3), Likom(3), caniasERP(4), Workcube(3), Vega/VegaWin(3).
+- ERP16–22: SAP Business One(5), diğer SAP ERP(5), Dynamics 365(5), NetSuite(4), IFS(4), Odoo(4), ERPNext(4).
+- MH01–08: Paraşüt(3), Bizim Hesap(3), Luca(3), KolayBi(3), Bilsoft(3), BirFatura kaynak veri(2), İşteFatura(2), BilgeERP(3).
+- KY01–22: M&L altı ürün ailesi(8), Pusula(4), CetaSoft(4), Goldist(3), Kuyumsoft/Kuyumex(4), Hasfiyat, ZarifSoft, Meadify, Softnorm, Terminal Gold, Ariyen, Carvell, Dezy, KuyumSmart, KuyumBase, KuyumHub, 360° Jewelry, Kuyumcu Programı, Kuyumcu Çözümleri, PAN Innovation, Diamags (her biri 3), BiSarraf(4).
+- EN01–24 (her biri 3): Sopyo, Entegra, Dopigo, Sentos, StockMount, PraPazar, Propars, JetStok, Platin360, Pobolapi, Omniens, Yengeç, Tam Entegre, Full Entegre, Entegroni, Entegi, Magenty, HamurLabs, BiFatura, Shopside, Akinon, Entegrasyoner, FastEntegre, Faprika.
+- ET01–15: WooCommerce, Shopify, ikas, Ticimax, IdeaSoft, T-Soft, OpenCart, PrestaShop (3'er), Magento/Adobe Commerce(4), PlatinMarket, Projesoft, ProTicaret, Qukasoft, ShopPHP (3'er), özel genel adaptör(4). Shopify eski API kapsam dışı kararı ile yeni adaylık çelişkisi açık karar kaydı gerektirir; kendiliğinden aktivasyon yok.
+- POS01–08: WOLVOX Hızlı Satış, Nebim POS, Vega POS, Logo perakende, Mikro perakende, Entegra POS (2'şer), NarPOS(3), yerel/özel barkodlu sistemler(4).
+- AR01–07 (1'er araştırma): Doğuş Teknoloji, Bilişim Sanayi, ATP, ARD Grup, Model Bilgi İşlem, Yaşar Bilgi İşlem, Ankara Bilgi Teknolojileri.
+Marka benzerliği birleştirme kanıtı değildir. Faprika tek modül; BirFatura/Uyumsoft ortak kimlik ama ayrı capability; ERP/POS sürüm profilleri ayrı test. §15.2 ile satır bazında union ve fark denetimi zorunlu; yukarıdaki liste hiçbir önceki adayı silmez. Banka, ödeme, cihaz ve sürüm envanteri resmi kaynaklardan kesinleştirilmeden bütçe dondurulmaz.
+
+### 16.3 Fiziksel donanım programı (HD001–154)
+| ID | İş paketi |
+|---|---|
+| HD001–006 | GİB güncel mevzuat, onaylı marka/model/firmware, mükellef ve cihaz türü kapsamı |
+| HD007–014 | Ortak yerel Windows cihaz SDK, imzalı sürücü/adapter, discovery, izin ve izolasyon |
+| HD015–022 | GMP-3 ve geçerli diğer yetkili protokoller, mali işlem durum makinesi |
+| HD023–062 | GİB onaylı ÖKC üretici/model adaptörleri |
+| HD063–078 | Fiziksel banka POS, yetkili ödeme ve terminal mutabakatı |
+| HD079–084 | 1D/2D/QR barkod okuyucu |
+| HD085–092 | Ticari market terazileri, dara ve ağırlıklı barkod |
+| HD093–100 | Kuyumcu hassas terazileri, gram/ayar/işçilik ve yasal metroloji |
+| HD101–106 | Barkod/etiket yazıcıları, kuyumcu kelebek etiketleri |
+| HD107–112 | Termal ve belge yazıcıları (mali belge taklidi yok) |
+| HD113–118 | RFID/NFC, envanter ve sayım |
+| HD119–122 | Para çekmecesi, müşteri ekranı |
+| HD123–128 | El terminali, elektronik raf etiketi, dokunmatik POS/fiyat ekranı |
+| HD129–134 | Dinamik cihaz yönetimi, bağlantı testi, güvenli eşleştirme, log |
+| HD135–146 | Gerçek cihaz laboratuvarı, Windows/sürücü/firmware matrisi |
+| HD147–156 | Yetkili servis, mali uygunluk |
+| HD157–164 | Gerçek mağaza ve kuyumcu pilotu |
+
+Düzeltme: yukarıdaki önceki 154 tahmini kalemlerin aritmetik toplamı 164'tür; HD001–164 doğru aralıktır. Toplam başlangıç bütçesi 867 (857+10), ek 704. Çakışma denetimi sonrası revize edilir.
+Araştırma adayları: Beko, Token, Ingenico, Verifone, Hugin, Vera, Profilo, Farex, inPOS, PAX, Paygo, Toshiba, NCR, Olivetti, Payport, Payera, Fusions, Telestar, Telefunken, Propay; güncel resmi GİB listesi ile tüm modeller ve yeni/çıkan markalar doğrulanır. Barkod Zebra/Honeywell/Datalogic/Newland/Sunmi/Perkon; terazi CAS/TEM/Dibal/Bizerba/Mettler Toledo/Digi/Ohaus/Sartorius/AND/Radwag; etiket Zebra/TSC/Godex/Argox/Brother/SATO; termal Epson/Star/Bixolon/Citizen/Xprinter. Aday marka, onay veya uyumluluk iddiası değildir.
+USB HID/serial, RS232, Bluetooth, Ethernet, üretici SDK, ZPL/EPL/TSPL/ESC-POS uygunluğu ayrı profiller; imzalı paket, least privilege, yerel cihaz erişimi, güvenli update/rollback. Fiziksel POS işlemi Hub'a gereksiz bağımlı olmaz; mali mevzuat ve yetkili cihaz zorunluluğu bypass edilmez. Kart PAN/CVV saklanmaz. Belirsiz ödeme/fiş sonucu sorgulanmadan tekrar tahsilat yok; iptal/iade, karma ödeme, fiş/fatura, gün sonu, kesinti, elektrik kaybı, yeniden başlatma, duplicate, stok/kasa/banka mutabakatı gerçek cihazla test edilir. Ticari terazide yasal muayene/metroloji ve stabil ölçüm; mali cihaz onayı yazılım entegrasyon onayı değildir. Gerekli üretici/servis/kurum izinleri dış bağımlılık olarak açık tutulur.
+
+### 16.4 Kabul ve unutmayı önleme
+Her sağlayıcı/cihaz için IA01–15: resmi kimlik/sürüm, erişim/izin, capability matrisi, gerçek kod, sır güvenliği, alan eşleme, ürün/stok, sipariş/iade, finans, migration/mutabakat, kesinti/retry, tenant izolasyonu, gerçek sağlayıcı/cihaz testi, exact-head CI, pilot ve kabul. Uygulanamaz özellik gerekçeli kanıtla işaretlenir; gerekli fakat erişilemeyen özellik BLOCKED, tamamlandı değil. Donanımda marka/model/firmware/driver/Windows sürümü/bağlantı/sertifika/üretici onayı/test kanıtı zorunlu. Simülatör gerçek cihaz kabulü değildir.
+25 envanter oturumu: tüm üç repo şartnamelerinin satır bazında izlenebilirlik matrisi; resmi sağlayıcı/model listeleri, rakip kapsamı, ödeme/banka/cihaz/lojistik/e-belge/Google/bildirim, güvenlik/KVKK/hukuk, erişilebilirlik, kurulum/güncelleme/destek, offline/DR, operasyon ve mali uygunluk; her gereksinim ID→repo→oturum→test→kanıt. Açık çelişki ve kapsam farkları kullanıcı kararına sunulur. Her oturum başı ve sonu fark denetimi; yeni mevzuat/ürün sürümü/sağlayıcı değişiklikleri kayıt altına alınır.
+NK01–30: 01–03 kapsam, 04–06 E2E, 07–09 regresyon, 10–12 pilot, 13–15 bağımsız güvenlik, 16–18 yük, 19–21 DR/mutabakat, 22–24 hukuk/mali/operasyon, 25–27 Windows/mobil/sunucu paketleri, 28 staging/yayın provası, 29 bağımsız nihai denetim, 30 açık kullanıcı onayıyla kontrollü yayın. Ana oturum kabul kapıları gevşetilmez; bağımlı oturumlar gerçek kanıt yoksa açık. Bilinen kritik/yüksek açık sıfır, onaylı kapsamın tümü kanıtlı, exact-head CI, gerçek pilot, restore, hukuk/mali izin ve imzalı paket olmadan nihai kabul yok. Yayın ayrı açık izin gerektirir.
+Kalıcı belgeler yetkili sırada oluşturulur: MASTER-COMPLETION-PLAN, PROVIDER-REGISTRY, PROVIDER-CAPABILITY-MATRIX, INTEGRATION-ROADMAP, INTEGRATION-ACCEPTANCE, DATA-MIGRATION-ACCEPTANCE, PRODUCTION-READINESS, DEPENDENCY-REGISTER, ECOSYSTEM-DASHBOARD, HARDWARE-MASTER-SPECIFICATION, GIB-FISCAL-COMPLIANCE, GMP3-INTEGRATION-SPECIFICATION, HARDWARE-DEVICE-REGISTRY, HARDWARE-SDK, HARDWARE-COMPATIBILITY-MATRIX, HARDWARE-ACCEPTANCE-CRITERIA, HARDWARE-DEVELOPMENT-PLAN (hepsi .md). Bu ortak madde bağlayıcı başlangıç kaydıdır; ayrı belgeler henüz oluşturulmuş sayılmaz.
+Pazardayız 06–08 tasarım/sözleşme, 49–64 yerel cihaz/POS, 65–68 Hub, 75–80 gerçek kabul; Kuyumcu 06/12 sözleşme, 17–26 domain, 27–38 Windows/cihaz, 49–54 entegrasyon, 55–60 pilot/kabul. KodPazar merkezi sağlayıcı/SDK ve sözleşme; yerel fiziksel cihaz yürütücüsü sektör uygulamalarında, ortak sürümlü sözleşme ve testler; ayrı DB, sırlar, tek stok yazarı, ücretsiz ERP/POS ve mevcut komisyon kuralları korunur. Çalışma dallarına yalnız kendi yetkili oturumunda yansıtılır. Bu belge güncellemesi kod/CI/üretim kabulü değildir.
