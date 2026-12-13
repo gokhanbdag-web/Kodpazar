@@ -147,6 +147,35 @@ try{$globalProduct->assign(1,$product,$globalRoot);$denied=false;}catch(\KodPaza
 try{$globalProduct->assign(2,$product,$globalLeaf);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central classification tenant isolation');
 $globalProduct->assign(1,$product,$globalLeaf);
 $globalProduct->saveValue(1,$product,$globalAttr,(string)$globalValue);
+// C15-B/B01: exercise a real database page boundary with an unresolved final row.
+// Fixture rows deliberately bypass subscription quotas, not the catalog reconciliation checks.
+$db->pdo->beginTransaction();
+try{
+    $cutoverProbe=new \KodPazar\Domain\GlobalCatalogCutover($db);
+    $before=$cutoverProbe->readiness();
+    $policyBefore=(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked();
+    $pageIds=[];
+    for($i=1;$i<=101;$i++){
+        $sku='C15-B01-PAGE-'.$i;
+        $db->execute('INSERT INTO products(tenant_id,sku,name,cost,price) VALUES(?,?,?,?,?)',[1,$sku,'C15 B01 page fixture','1.00','2.00']);
+        $id=$db->id();$pageIds[]=$id;
+        $db->execute('INSERT INTO variants(tenant_id,product_id,sku,attributes,price) VALUES(?,?,?,?,?)',[1,$id,$sku,'{}','2.00']);
+        if($i<=100){
+            $globalProduct->assign(1,$id,$globalLeaf);
+            $globalProduct->saveValue(1,$id,$globalAttr,(string)$globalValue);
+        }
+    }
+    $probe=new \KodPazar\Domain\GlobalCatalogLegacyValues($db);
+    $first=$probe->batch(1,$product,false);
+    $second=$probe->batch(1,(int)$first['next_after'],false);
+    check(array_column($first['products'],'product_id')===array_slice($pageIds,0,100)&&$first['next_after']===$pageIds[99],'C15 B01 first legacy page exact IDs and cursor');
+    check(array_column($second['products'],'product_id')===[$pageIds[100]]&&$second['next_after']===null,'C15 B01 final legacy page exact ID without duplication');
+    check(count(array_filter($first['products'],static fn($row)=>$row['ready']))===100&&!$second['products'][0]['ready'],'C15 B01 unresolved last product is not treated as ready');
+    $after=$cutoverProbe->readiness();
+    check($after['products_checked']===$before['products_checked']+101&&$after['products_blocked']===$before['products_blocked']+1&&!$after['ready'],'C15 B01 cutover scans all pages and counts late blocker');
+    check(!$db->one('SELECT product_id FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[1,$pageIds[100]])&&(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked()===$policyBefore,'C15 B01 readiness preview does not classify or activate');
+}finally{$db->pdo->rollBack();}
+check(!$db->one("SELECT id FROM products WHERE tenant_id=1 AND sku='C15-B01-PAGE-101'"),'C15 B01 isolated pagination fixture rolls back');
 $centralRead=$globalProduct->read(1,$product,'Tişört');
 check($centralRead['current']['path']==='Giyim / Tişört'&&(int)$centralRead['attributes'][0]['value_id']===$globalValue&&count($centralRead['choices'])===1,'central leaf and value selected with hierarchy');
 $matcher=new \KodPazar\Domain\GlobalCatalogMatcher($db);
