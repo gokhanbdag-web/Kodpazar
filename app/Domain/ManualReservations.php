@@ -37,9 +37,16 @@ final class ManualReservations
         });
     }
 
-    public function rows(int $tenant): array
+    public function rows(int $tenant,?array $warehouses=null): array
     {
-        return $this->db->all('SELECT r.*,v.sku,w.name warehouse FROM manual_reservations r JOIN variants v ON v.tenant_id=r.tenant_id AND v.id=r.variant_id JOIN warehouses w ON w.tenant_id=r.tenant_id AND w.id=r.warehouse_id WHERE r.tenant_id=? AND r.released_at IS NULL ORDER BY r.expires_at LIMIT 200',[$tenant]);
+        $sql='SELECT r.*,v.sku,w.name warehouse FROM manual_reservations r JOIN variants v ON v.tenant_id=r.tenant_id AND v.id=r.variant_id JOIN warehouses w ON w.tenant_id=r.tenant_id AND w.id=r.warehouse_id WHERE r.tenant_id=? AND r.released_at IS NULL';
+        $params=[$tenant];
+        if($warehouses!==null){
+            if(!$warehouses)return [];
+            $sql.=' AND r.warehouse_id IN ('.implode(',',array_fill(0,count($warehouses),'?')).')';
+            $params=array_merge($params,$warehouses);
+        }
+        return $this->db->all($sql.' ORDER BY r.expires_at,r.id LIMIT 200',$params);
     }
 
     public function tick(): int

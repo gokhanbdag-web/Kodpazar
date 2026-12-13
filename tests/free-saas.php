@@ -20,6 +20,12 @@ putenv('KODPAZAR_STORAGE='.$storage);
 $config=Config::read();$db=new Database($config);
 check(Mode::saas($config)&&!Mode::packages($config),'fresh free SaaS installation');
 check((new \KodPazar\Core\Migrations($db,'saas'))->pending()===[],'all migrations applied');
+$installedMigrations=new \KodPazar\Core\Migrations($db,'saas');
+check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
+(new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
+check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
+
 $registration=new Registration($db);
 check($registration->enabled(),'free registration without plan');
 $token=$registration->request('Free firm','free@example.invalid','FreePassword123!','127.0.0.1');
@@ -32,6 +38,21 @@ $registration->configure(false,null,0);check(!$registration->enabled(),'registra
 $registration->configure(true,null,0);
 check($registration->enabled(),'free registration reopens without plan');
 $catalog=new Catalog($db,$config);
+$catalogRequests=new \KodPazar\Domain\GlobalCatalogRequests($db);
+$platformActor=$db->one("SELECT id,tenant_id,role FROM account_identities WHERE role='platform_admin' AND active=1");
+$request=$catalogRequests->submit($user,'brand','Central request fixture','General brand');
+check($catalogRequests->submit($user,'brand','Central request fixture','General brand')===$request,'catalog request pending replay idempotent');
+check(count($catalogRequests->rows($user)['rows'])===1&&count($catalogRequests->rows($platformActor)['rows'])===1,'catalog request owner and platform listing');
+try{$catalogRequests->review($user,$request,'reviewed','Denied');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'tenant cannot review central catalog request');
+try{$catalogRequests->rows(array_replace($user,['role'=>'staff']));$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'staff cannot read owner catalog request');
+try{$catalogRequests->rows(array_replace($user,['tenant_id'=>$tenant+10000]));$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+check($denied,'catalog request substituted tenant rejected');
+$catalogRequests->review($platformActor,$request,'reviewed','Reviewed only');
+check($catalogRequests->rows($user)['rows'][0]['status']==='reviewed'&&!$db->one("SELECT id FROM global_catalog_brands WHERE name='Central request fixture'"),'catalog request review does not create brand or grant publication');
+try{$catalogRequests->review($platformActor,$request,'rejected','Changed');$denied=false;}catch(HttpError $e){$denied=$e->status===409;}
+check($denied,'terminal catalog request review immutable');
 $product=$catalog->create($tenant,['name'=>'Free fixture','sku'=>'FREE-1','price'=>'20','cost'=>'10']);
 $api=(new ApiTokens($db))->issue($tenant,'Free fixture',['products.read','products.write']);
 check((int)$db->one('SELECT COUNT(*) n FROM products WHERE tenant_id=?',[$tenant])['n']===1,'catalog works without subscription');
@@ -60,6 +81,21 @@ check(count($registry->available($tenant,false))===1,'active installed module av
 $registry->toggle($tenant,'free-fixture',true);
 $registry->addConnection($tenant,'free-fixture','Free account',[]);
 $connection=(int)$registry->connections($tenant)[0]['id'];
+$db->pdo->beginTransaction();
+try{
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+    $resourceApi=new \KodPazar\Http\ApiResources($db,$config);
+    foreach(['categories','brands','attributes'] as $resource){
+        foreach(['POST','PATCH','DELETE'] as $method){
+            try{$resourceApi->mutate($tenant,$resource,$method,['id'=>1,'name'=>'Forbidden free fixture']);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+            check($denied,'free SaaS locked catalog rejects '.$resource.' '.$method);
+        }
+    }
+    try{(new \KodPazar\Domain\Mappings($db,$registry))->save($tenant,'free-fixture',$connection,'brand',1,'forbidden');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+    check($denied,'free SaaS locked catalog rejects tenant mapping');
+    try{$catalog->create($tenant,['name'=>'Unclassified free fixture','sku'=>'FREE-LOCKED','price'=>'2','cost'=>'1']);$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+    check($denied&&!$db->one('SELECT id FROM products WHERE tenant_id=? AND sku=?',[$tenant,'FREE-LOCKED']),'free SaaS locked catalog requires central classification');
+}finally{$db->pdo->rollBack();}
 check((new Publishing($db,$registry))->queue($tenant,$product,[$connection])===1,'free member can queue integration');
 check((new Worker($db,$config))->runOne(),'worker processes free member job');
 $healthRows=(new \KodPazar\Modules\ConnectionHealth($db,$registry))->rows($tenant,'free-fixture');
@@ -227,6 +263,13 @@ $importFile=$storage.'/scoped-import.xlsx';
 try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'forbidden Excel row rolls back entire import');
 unlink($importFile);
+$previousPost=$_POST;
+$inventoryController=new \KodPazar\Http\InventoryController($db,$config,$combinedUser,[],$registry);
+try{
+    $_POST=['action'=>'adjust','variant_id'=>(string)$auditVariant['id'],'warehouse_id'=>(string)$auditWarehouse['id'],'delta'=>'2.7'];
+    try{$inventoryController->mutate('inventory');$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+    check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'free SaaS malformed quantity cannot change stock');
+}finally{$_POST=$previousPost;}
 // Exercise the no-cost mutation without changing inherited or explicit costs.
 $catalog->update($tenant,$product,['name'=>'Free fixture','description'=>'','price'=>'20'],(int)$user['id'],true);
 check((float)$db->one('SELECT cost FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])['cost']===10.0,'cost-preserving product update');
@@ -248,12 +291,17 @@ $dispatchConnection=$db->one('SELECT * FROM connections WHERE id=?',[$connection
 $dispatchPayload=json_decode($queuedJob['payload'],true);
 $otherDispatchDb=new Database($config);$otherDispatchDb->pdo->exec('SET SESSION innodb_lock_wait_timeout=1');
 $otherRegistry=new Registry($otherDispatchDb,$config);
-$db->execute("UPDATE jobs SET status='running',claimed_at=NOW() WHERE id=?",[$jobId]);
+// Mirror Worker::runLocked: the dispatch snapshot precedes the atomic claim increment.
+$db->execute("UPDATE jobs SET status='running',attempts=attempts+1,claimed_at=NOW() WHERE id=? AND status='queued' AND attempts=?",[$jobId,$queuedJob['attempts']]);
 $called=0;
 check(\KodPazar\Modules\AuthorizedDispatch::sameManifest($manifest,json_decode($db->one("SELECT manifest FROM modules WHERE id='free-fixture'")['manifest'],true)),'JSON object key order is not a manifest change');
 $changedManifest=$manifest;$changedManifest['version']='99.0.0';
 try{(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$changedManifest,$dispatchPayload,function()use(&$called){$called++;return [];});$denied=false;}catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
 check($denied&&$called===0,'changed manifest rejected before adapter');
+$staleDispatchJob=$queuedJob;
+$staleDispatchJob['attempts']=(int)$queuedJob['attempts']-1;
+try{(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($staleDispatchJob,$dispatchConnection,$manifest,$dispatchPayload,function()use(&$called){$called++;return [];});$denied=false;}catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
+check($denied&&$called===0,'stale claim rejected in free SaaS before adapter');
 (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$manifest,$dispatchPayload,function()use($otherDispatchDb,$otherRegistry,$user,$combinedStaff,&$called){
     $called++;
     try{(new \KodPazar\Core\StaffModulePages($otherDispatchDb,$otherRegistry))->save($user,$combinedStaff,'free-fixture','read');$blocked=false;}
@@ -436,4 +484,21 @@ $scopeVariants=$scopedOrders->localVariants($tenant,$localScope);
 check($scopeVariants&&!(new \KodPazar\Domain\ScopedOrders($db))->localVariants($tenant,$combinedScope),'local variant selector requires explicit local order scope');
 try{$db->transaction(fn()=>$scopedOrders->validateLocalCreation($tenant,$localScope,['external_id'=>'FORGED-WAREHOUSE','lines'=>[['warehouse_id'=>(string)$auditWarehouse['id'].'x','variant_id'=>$auditVariant['id']]]]));$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
 check($denied,'noncanonical warehouse ID rejected');
+$db->pdo->beginTransaction();
+try{
+    $db->execute("INSERT INTO tenants(name) VALUES('Catalog request isolation fixture')");
+    $otherTenant=$db->id();
+    $otherId=(new \KodPazar\Core\AccountCredentials($db))->createOwner($otherTenant,'catalog-request-isolation@example.invalid','FixturePassword123!');
+    $other=['id'=>$otherId,'tenant_id'=>$otherTenant,'role'=>'owner'];
+    check($catalogRequests->rows($other)['rows']===[],'valid second owner cannot read first tenant requests');
+    $otherRequest=$catalogRequests->submit($other,'brand','Central request fixture','General brand');
+    check($otherRequest!==$request&&count($catalogRequests->rows($other)['rows'])===1,'identical requests stay tenant isolated');
+    check(!in_array($otherRequest,array_map('intval',array_column($catalogRequests->rows($user)['rows'],'id')),true),'first owner cannot read second tenant request');
+    for($i=0;$i<19;$i++)$catalogRequests->submit($other,'category','Rate fixture '.$i,'General category');
+    try{$catalogRequests->submit($other,'category','Rate overflow','General category');$denied=false;}catch(HttpError $e){$denied=$e->status===429;}
+    check($denied&&$catalogRequests->submit($other,'brand','Central request fixture','General brand')===$otherRequest,'catalog request limit and pending replay');
+    $db->execute('UPDATE account_identities SET active=0 WHERE id=?',[$otherId]);
+    try{$catalogRequests->submit($other,'brand','Disabled actor','General brand');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
+    check($denied,'revoked owner cannot submit catalog request');
+}finally{$db->pdo->rollBack();}
 echo "Free SaaS integration suite passed\n";

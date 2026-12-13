@@ -10,7 +10,10 @@ final class CatalogOperations
 
     public function search(int $tenant,array $filters,?array $scope=null): array
     {
-        $sql='SELECT p.*,EXISTS(SELECT 1 FROM catalog_cost_drafts d WHERE d.tenant_id=p.tenant_id AND d.product_id=p.id) cost_pending,c.name category,b.name brand,(SELECT COUNT(*) FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id) variant_count FROM products p LEFT JOIN categories c ON c.tenant_id=p.tenant_id AND c.id=p.category_id LEFT JOIN brands b ON b.tenant_id=p.tenant_id AND b.id=p.brand_id WHERE p.tenant_id=?';
+        $locked=(new GlobalCatalogPolicy($this->db))->locked();
+        $names=$locked?'gc.name category,gb.name brand':'c.name category,b.name brand';
+        $joins=$locked?' LEFT JOIN global_catalog_product_categories pc ON pc.tenant_id=p.tenant_id AND pc.product_id=p.id LEFT JOIN global_catalog_categories gc ON gc.id=pc.category_id AND gc.active=1 LEFT JOIN global_catalog_product_brands pb ON pb.tenant_id=p.tenant_id AND pb.product_id=p.id LEFT JOIN global_catalog_brands gb ON gb.id=pb.brand_id AND gb.active=1':' LEFT JOIN categories c ON c.tenant_id=p.tenant_id AND c.id=p.category_id LEFT JOIN brands b ON b.tenant_id=p.tenant_id AND b.id=p.brand_id';
+        $sql='SELECT p.*,EXISTS(SELECT 1 FROM catalog_cost_drafts d WHERE d.tenant_id=p.tenant_id AND d.product_id=p.id) cost_pending,'.$names.',(SELECT COUNT(*) FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id) variant_count FROM products p'.$joins.' WHERE p.tenant_id=?';
         $args=[$tenant];
         [$resourceWhere,$resourceArgs]=CatalogResourceFilter::condition($filters,$scope);$sql.=$resourceWhere;$args=array_merge($args,$resourceArgs);
         $q=trim((string)($filters['q']??''));
@@ -20,7 +23,23 @@ final class CatalogOperations
             $sql.=' AND (p.sku LIKE ? OR p.name LIKE ? OR EXISTS(SELECT 1 FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id AND (v.sku LIKE ? OR v.barcode LIKE ?)'.$variantWhere.'))';
             array_push($args,$q,$q,$q,$q,...$variantArgs);
         }
-        foreach(['category_id','brand_id'] as $field)if((int)($filters[$field]??0)>0){$sql.=" AND p.$field=?";$args[]=(int)$filters[$field];}
+        foreach(['category_id','brand_id'] as $field){
+            $raw=$filters[$field]??'';
+            if($raw===''||$raw===0||$raw==='0')continue;
+            if($locked)throw new HttpError(422,'Eski firma katalog filtresi kullanılamaz.');
+            $sql.=" AND p.$field=?";$args[]=GlobalProductCatalog::inputId($raw);
+        }
+        foreach(['global_category_filter'=>'gc','global_brand_filter'=>'gb'] as $field=>$alias){
+            $raw=$filters[$field]??'';
+            if(!is_string($raw)||strlen($raw)>255)throw new HttpError(422,'Geçersiz merkezi katalog filtresi.');
+            $value=trim($raw);if($value==='')continue;
+            if(!$locked)throw new HttpError(422,'Merkezi katalog filtresi kilitli katalogda kullanılabilir.');
+            if(preg_match('/^#[1-9][0-9]*$/D',$value)){
+                $sql.=" AND $alias.id=?";$args[]=GlobalProductCatalog::inputId(substr($value,1));
+            }else{
+                $sql.=" AND LOCATE(?,$alias.name)>0";$args[]=$value;
+            }
+        }
         if(in_array($filters['active']??'',['0','1'],true)){$sql.=' AND p.active=?';$args[]=(int)$filters['active'];}
         if((int)($filters['before']??0)>0){$sql.=' AND p.id<?';$args[]=(int)$filters['before'];}
         return $this->db->all($sql.' ORDER BY p.id DESC LIMIT 50',$args);
@@ -43,8 +62,7 @@ final class CatalogOperations
 
     public function price(int $tenant,array $ids,string $price,?int $actor=null): void
     {
-        $ids=array_values(array_unique(array_map('intval',$ids)));
-        if(!$ids||count($ids)>50)throw new \InvalidArgumentException('1–50 ürün seçiniz.');
+        $ids=BulkCatalog::ids($ids);
         $price=Catalog::money($price);
         sort($ids);
         $this->db->transaction(function()use($tenant,$ids,$price,$actor){

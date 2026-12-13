@@ -25,10 +25,22 @@ final class AuthorizedDispatch
                 $current=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1 FOR SHARE',[$tenant,$job['connection_id']]);
                 $module=$this->db->one('SELECT manifest FROM modules WHERE id=? AND installed=1 AND active=1 FOR SHARE',[$connection['module_id']]);
                 if(!$current||!$module||$current['module_id']!==$connection['module_id']||$current['credentials']!==$connection['credentials']||!self::sameManifest(json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR),$manifest))throw new HttpError(403,'Bağlantı veya modül değişti.');
-                if(!$this->db->one("SELECT id FROM jobs WHERE id=? AND tenant_id=? AND status='running' FOR UPDATE",[$job['id'],$tenant]))throw new HttpError(403,'İş artık çalıştırılabilir değil.');
+                if(!$this->db->one("SELECT id FROM jobs WHERE id=? AND tenant_id=? AND connection_id=? AND operation=? AND dedupe_key=? AND status='running' AND attempts=? FOR UPDATE",[$job['id'],$tenant,$job['connection_id'],$job['operation'],$job['dedupe_key'],(int)$job['attempts']+1]))throw new HttpError(403,'İş artık çalıştırılabilir değil.');
                 // The module and connection are locked before taking a consistent entitlement snapshot.
                 $this->registry->lockEntitlements($tenant,$connection['module_id']);
                 $this->authorize($job,$connection['module_id'],$manifest,$payload);
+                $locked=(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked();
+                if(\KodPazar\Domain\GlobalCatalogPayload::required($job['operation'],$manifest,$locked)){
+                    \KodPazar\Domain\GlobalCatalogPayload::assertIsolated($payload,$job['operation']);
+                    if(in_array($job['operation'],['sync_stock','sync_price'],true)){
+                        $listing=$this->db->one("SELECT external_id FROM listings WHERE tenant_id=? AND connection_id=? AND product_id=? AND status='published' FOR SHARE",[$tenant,$connection['id'],$payload['product_id']]);
+                        if(!$listing||$listing['external_id']!==($payload['external_id']??null))throw new HttpError(409,'Uzak listeleme kimliği gönderim öncesinde değişti.');
+                    }
+                }
+                if(in_array($job['operation'],['publish_product','update_product','republish_product'],true)&&(($manifest['central_catalog']??false)||$locked)){
+                    $snapshot=(new \KodPazar\Domain\GlobalCatalogPublication($this->db))->snapshot($tenant,(int)$payload['product_id'],(int)$connection['id'],$manifest);
+                    if($snapshot!==($payload['central_catalog']??null))throw new HttpError(409,'Merkezi katalog yayına gönderilmeden önce değişti.');
+                }
             }catch(HttpError $e){throw new DispatchDenied('Authorization rejected before dispatch.',0,$e);}
             return $execute();
         });

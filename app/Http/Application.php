@@ -22,7 +22,7 @@ final class Application {
                 }
             }
             if($panel&&RouteUrl::isPublic($route))throw new HttpError(404,'Sayfa bulunamadı.');
-            if(in_array($route,['webhook','billing-webhook'],true)||str_starts_with($route,'api/')){
+            if(in_array($route,['webhook','billing-webhook','provider-media'],true)||str_starts_with($route,'api/')){
                 if(!$config){http_response_code(503);header('Content-Type: application/json');echo '{"error":"Not installed"}';return;}
                 (new ApiController(new Database($config),$config))->dispatch($route,$method);
                 return;

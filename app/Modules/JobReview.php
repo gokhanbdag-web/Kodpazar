@@ -37,13 +37,14 @@ final class JobReview
                     $row=$this->db->one("SELECT status FROM $table WHERE tenant_id=? AND connection_id=? AND $key=? FOR UPDATE",[$tenant,$job['connection_id'],$id]);
                     if(!$row||$row['status']!=='review')throw new HttpError(409,'Kayıt durumu değişmiş; eski iş ile güncellenemez.');
                     $this->db->execute("UPDATE $table SET status=?,external_id=COALESCE(?,external_id) WHERE tenant_id=? AND connection_id=? AND $key=?",[$state,$decision==='confirmed'?$external:null,$tenant,$job['connection_id'],$id]);
-                }elseif($decision==='not_applied'&&in_array($operation,['dispute_document','create_return_document','deliver_invoice'],true)){
+                }elseif($decision==='not_applied'&&in_array($operation,['dispute_document','create_return_document','deliver_invoice','withdraw_invoice_delivery'],true)){
                     $exchange=$this->db->one("SELECT id,state,provider_reference FROM document_exchanges WHERE tenant_id=? AND connection_id=? AND id=? AND job_id=? FOR UPDATE",[$tenant,$job['connection_id'],$payload['exchange_id'],$jobId]);
                     if(!$exchange||$exchange['state']!=='queued'||$exchange['provider_reference']!==null)throw new HttpError(409,'Belge işlemi durumu değişmiş; sağlayıcı mutabakatı gerekli.');
                     $this->db->execute("UPDATE document_exchanges SET state='rejected' WHERE tenant_id=? AND id=?",[$tenant,$exchange['id']]);
                 }elseif($decision==='confirmed'&&!in_array($operation,self::READ_ONLY,true)){
                     throw new HttpError(422,'Bu işlemin sonucu sağlayıcı sorgusu ile işlenmelidir.');
                 }
+                if(!Actions::systemOperation($operation)&&isset($payload['_core_action_files']))$this->db->execute("UPDATE jobs SET payload=JSON_REMOVE(payload,'$._core_action_files') WHERE id=?",[$jobId]);
                 $this->db->execute("UPDATE jobs SET status='resolved',error=NULL WHERE id=?",[$jobId]);
             }else throw new HttpError(422,'Geçersiz mutabakat kararı.');
             Audit::record($this->db,$user,'job.review.'.$decision,'job='.$jobId.'; reference='.$reference);

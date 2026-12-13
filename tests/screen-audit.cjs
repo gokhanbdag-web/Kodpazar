@@ -1,6 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const {captureContext}=require('./screen-evidence.cjs');
 const widths=[360,768,1440];
 const dir=process.env.KP_SCREEN_CAPTURE==='1'?'/tmp/kp-screen-audit':null;
 
@@ -8,13 +9,15 @@ const dir=process.env.KP_SCREEN_CAPTURE==='1'?'/tmp/kp-screen-audit':null;
 // Existing mutation and tenant/role tests remain the source of functional coverage.
 async function auditScreens(page,group,entries){
  const old=page.viewportSize();
+ const evidence=dir?captureContext():null;
+ const browserVersion=dir?page.context().browser().version():null;
  const problems=[],report=[];
  const errors=[];
  const handle=error=>errors.push(error.message);
  page.on('pageerror',handle);
  try{
   for(const [index,entry] of entries.entries()){
-   const {url,status=200,label=url,prepare}=entry;
+   const {url,status=200,label=url,prepare,focus}=entry;
    await page.setViewportSize({width:1440,height:900});
    const response=await page.goto(url);
    if(!response||response.status()!==status){
@@ -68,7 +71,9 @@ async function auditScreens(page,group,entries){
        duplicates:[...new Set(ids.filter((id,i)=>ids.indexOf(id)!==i))],
        missingLabels:Array.from(document.querySelectorAll('label[for]')).filter(label=>!label.control).map(label=>label.htmlFor)};
     });
-    report.push({url,label,status,viewport:width,...result});
+    const name=group+'-'+String(index).padStart(2,'0')+'-'+width;
+    report.push({url,label,status,viewport:width,...result,capture_index:index,focus:focus??null,
+      capture_files:dir?[name+'.png',...(focus?[name+'-focus.png']:[])]:[],evidence,browser_version:browserVersion});
     if(result.scrollWidth>result.width+1)problems.push(group+' '+url+' '+width+'px overflow '+result.scrollWidth+' '+JSON.stringify(result.overflowingElements));
     if(result.tableScrollFailures.length)problems.push(group+' '+url+' unscrollable wide table: '+result.tableScrollFailures.join(', '));
     if(result.narrowOrderInputs.length)problems.push(group+' '+url+' '+width+'px narrow order inputs: '+result.narrowOrderInputs.join(', '));
@@ -86,8 +91,31 @@ async function auditScreens(page,group,entries){
     if(result.duplicates.length||result.missingLabels.length)problems.push(group+' '+url+' invalid ID/label association: '+JSON.stringify([result.duplicates,result.missingLabels]));
     if(dir){
      fs.mkdirSync(dir,{recursive:true});
-     const name=group+'-'+String(index).padStart(2,'0')+'-'+width;
      await page.screenshot({path:path.join(dir,name+'.png'),animations:'disabled'});
+    }
+    if(focus){
+     const target=page.locator(focus);
+     assert.equal(await target.count(),1,'Focused screen evidence selector '+focus);
+     await target.scrollIntoViewIfNeeded();
+     const box=await target.boundingBox();
+     assert.ok(box&&box.x<width&&box.x+box.width>0&&box.y<900&&box.y+box.height>0,'Focused screen evidence in viewport '+focus);
+     if(focus==='[data-central-rule-save]'||focus==='[data-central-rule-inactive]'){
+      const ruleLabel=target.locator('[data-central-rule-context]');
+      assert.equal(await ruleLabel.count(),1,'Catalog rule retains attribute identity');
+      const attribute=await target.locator('xpath=ancestor::tr[1]/td[1]').innerText();
+      assert.equal(await ruleLabel.textContent(),attribute,'Catalog rule context matches its row');
+      if(width<992){
+       assert.ok(await ruleLabel.isVisible(),'Mobile rule context visible');
+       const bounds=await ruleLabel.evaluate(e=>{
+        const r=e.getBoundingClientRect(),p=e.closest('.table-responsive').getBoundingClientRect();
+        return {left:r.left,right:r.right,clipLeft:Math.max(0,p.left),clipRight:Math.min(innerWidth,p.right),height:r.height};
+       });
+       assert.ok(bounds.height>0&&bounds.left>=bounds.clipLeft-1&&bounds.right<=bounds.clipRight+1,'Mobile rule identity fully within the scrolled table '+JSON.stringify(bounds));
+      }else assert.equal(await ruleLabel.isVisible(),false,'Desktop uses the existing attribute column');
+     }
+     if(dir)await page.screenshot({path:path.join(dir,group+'-'+String(index).padStart(2,'0')+'-'+width+'-focus.png'),animations:'disabled'});
+     await page.evaluate(()=>window.scrollTo(0,0));
+     await page.locator('.table-responsive').evaluateAll(nodes=>nodes.forEach(n=>n.scrollLeft=0));
     }
    }
   }

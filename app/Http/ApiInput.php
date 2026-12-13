@@ -22,6 +22,14 @@ final class ApiInput
         return $number;
     }
 
+    public static function signedInteger($value,string $field,int $minimum,int $maximum): int
+    {
+        if((!is_int($value)&&!is_string($value))||!preg_match('/^-?(0|[1-9][0-9]*)$/D',(string)$value))throw new HttpError(422,$field.' tam sayı olmalıdır.');
+        $number=filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>$minimum,'max_range'=>$maximum]]);
+        if($number===false)throw new HttpError(422,$field.' geçerli aralıkta olmalıdır.');
+        return $number;
+    }
+
     public static function orderLines(array $input): array
     {
         $lines=$input['lines']??null;

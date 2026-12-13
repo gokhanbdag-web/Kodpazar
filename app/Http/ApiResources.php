@@ -20,8 +20,10 @@ final class ApiResources
 
     public function rows(int $tenant,string $resource,int $after): array
     {
+        if($resource==='brands'&&(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked())return $this->db->all('SELECT id,name FROM global_catalog_brands WHERE active=1 AND id>? ORDER BY id LIMIT 100',[$after]);
+        if($resource==='categories'&&(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked())return $this->db->all('SELECT id,name,parent_id,selectable,source_key FROM global_catalog_categories WHERE active=1 AND id>? ORDER BY id LIMIT 100',[$after]);
         $sql=[
-            'products'=>'SELECT id,sku,name,description,price,active,category_id,brand_id FROM products WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
+            'products'=>'SELECT p.id,p.sku,p.name,p.description,p.price,p.active,p.category_id,p.brand_id,g.category_id global_category_id,b.brand_id global_brand_id FROM products p LEFT JOIN global_catalog_product_categories g ON g.tenant_id=p.tenant_id AND g.product_id=p.id LEFT JOIN global_catalog_product_brands b ON b.tenant_id=p.tenant_id AND b.product_id=p.id WHERE p.tenant_id=? AND p.id>? ORDER BY p.id LIMIT 100',
             'orders'=>'SELECT id,source,external_id,status,total,created_at FROM orders WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
             'stock'=>'SELECT v.id,v.sku,COALESCE(SUM(GREATEST(0,i.quantity-i.reserved)),0) available FROM variants v LEFT JOIN inventory i ON i.tenant_id=v.tenant_id AND i.variant_id=v.id WHERE v.tenant_id=? AND v.id>? GROUP BY v.id,v.sku ORDER BY v.id LIMIT 100',
             'categories'=>'SELECT c.id,c.name,p.parent_id FROM categories c LEFT JOIN category_parents p ON p.tenant_id=c.tenant_id AND p.category_id=c.id WHERE c.tenant_id=? AND c.id>? ORDER BY c.id LIMIT 100',
@@ -31,6 +33,15 @@ final class ApiResources
             'returns'=>'SELECT id,item_id,quantity,reason,status FROM return_requests WHERE tenant_id=? AND id>? ORDER BY id LIMIT 100',
         ][$resource]??null;
         if($resource==='attributes'){
+            if((new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->locked()){
+                $rows=$this->db->all('SELECT id,name,data_type FROM global_catalog_attributes WHERE active=1 AND id>? ORDER BY id LIMIT 100',[$after]);
+                foreach($rows as &$row){
+                    $row['values']=$this->db->all('SELECT id,attribute_id,name FROM global_catalog_values WHERE attribute_id=? AND active=1 ORDER BY id',[$row['id']]);
+                    $row['category_rules']=$this->db->all('SELECT category_id,required,variation FROM global_catalog_category_attributes WHERE attribute_id=? AND active=1 ORDER BY category_id',[$row['id']]);
+                    $row['variation']=false;
+                }
+                unset($row);return $rows;
+            }
             return (new Attributes($this->db))->page($tenant,$after);
         }
         if(in_array($resource,['documents','shipments'],true)){
@@ -41,7 +52,14 @@ final class ApiResources
             return $this->db->all("SELECT id,order_id,connection_id,status,external_id FROM $resource WHERE tenant_id=? AND id>? AND connection_id IN ($marks) ORDER BY id LIMIT 100",[$tenant,$after,...$ids]);
         }
         if(!$sql)throw new HttpError(404,'API kaynağı bulunamadı.');
-        return $this->db->all($sql,[$tenant,$after]);
+        $rows=$this->db->all($sql,[$tenant,$after]);
+        if($resource==='variants'){
+            foreach($rows as &$row){
+                $row['global_variant_values']=(object)array_column($this->db->all('SELECT attribute_id,value_id FROM global_catalog_variant_values WHERE tenant_id=? AND variant_id=?',[$tenant,$row['id']]),'value_id','attribute_id');
+            }
+            unset($row);
+        }
+        return $rows;
     }
 
     public function readAuthorized(int $tenant,string $resource,int $after,int $token): array
@@ -76,6 +94,7 @@ final class ApiResources
     public function mutate(int $tenant,string $resource,string $method,array $input,?int $apiToken=null): array
     {
         if($method==='GET'||!in_array($method,self::METHODS[$resource]??[],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
+        if(in_array($resource,['categories','attributes','brands'],true))(new \KodPazar\Domain\GlobalCatalogPolicy($this->db))->denyLegacyWrite();
         $input=ApiMutationInput::validate($resource,$input);
         return $this->db->transaction(function()use($tenant,$resource,$method,$input,$apiToken){
             if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(403,'Aktif firma gerekli.');
@@ -99,7 +118,7 @@ final class ApiResources
                 }elseif($method==='PATCH'){
                     $row=$this->row($tenant,'products',$id);
                     if(isset($input['specs']))$input['specs']+=(new \KodPazar\Domain\ProductSpecs($this->db))->read($tenant,$id);
-                    $catalog->update($tenant,$id,array_intersect_key($input,array_flip(['name','description','category_id','brand_id','cost','price','specs']))+$row);
+                    $catalog->update($tenant,$id,array_intersect_key($input,array_flip(['name','description','category_id','brand_id','cost','price','specs','global_category_id','global_brand_id']))+$row);
                     if(array_key_exists('active',$input)){
                         if(!is_bool($input['active']))throw new HttpError(422,'active boolean olmalı.');
                         (new CatalogOperations($this->db))->active($tenant,$id,$input['active']);

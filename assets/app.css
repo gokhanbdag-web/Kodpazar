@@ -351,3 +351,6 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
   .site-shell .btn:hover{transform:none}
   .site-menu-toggle[aria-expanded="true"] + .navbar-collapse .site-nav-links,.site-menu-toggle[aria-expanded="true"] + .navbar-collapse .site-nav-actions{animation:none}
 }
+
+/* Keep rule identity visible when a small viewport scrolls to the last catalog column. */
+.central-rule-context{max-width:12rem;white-space:normal;overflow-wrap:anywhere;color:var(--kp-ink)}

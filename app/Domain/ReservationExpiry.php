@@ -13,7 +13,7 @@ final class ReservationExpiry
     {
         $raw=$details['reservation_minutes']??'';
         if($raw==='')return null;
-        if(!in_array($source,['manual','api'],true)||$status!=='pending')throw new \InvalidArgumentException('Süre yalnız yerel bekleyen siparişler için tanımlanabilir.');
+        if((!in_array($source,['manual','api'],true)&&!preg_match('/^connection:[1-9][0-9]*$/D',$source))||$status!=='pending')throw new \InvalidArgumentException('Süre yalnız bekleyen siparişler için tanımlanabilir.');
         if(!is_scalar($raw)||!ctype_digit((string)$raw)||(int)$raw<5||(int)$raw>10080)throw new \InvalidArgumentException('Rezervasyon süresi 5–10080 dakika olmalıdır.');
         return (int)$raw;
     }
@@ -32,17 +32,17 @@ final class ReservationExpiry
     {
         return $this->db->transaction(function()use($tenant,$order){
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
-            $row=$this->db->one("SELECT d.order_id FROM order_reservation_deadlines d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id WHERE d.tenant_id=? AND d.order_id=? AND d.expires_at<=NOW() AND o.status='pending' AND o.source IN ('manual','api') FOR UPDATE",[$tenant,$order]);
+            $row=$this->db->one("SELECT d.order_id FROM order_reservation_deadlines d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id WHERE d.tenant_id=? AND d.order_id=? AND d.expires_at<=NOW() AND o.status='pending' AND (o.source IN ('manual','api') OR o.source LIKE 'connection:%') FOR UPDATE",[$tenant,$order]);
             if(!$row)return false;
             (new Orders($this->db))->transition($tenant,$order,'cancel',null,'expiry');
-            (new OrderOperations($this->db))->history($tenant,$order,null,'reservation.expired','Rezervasyon süresi doldu; yerel bekleyen sipariş iptal edildi.');
+            (new OrderOperations($this->db))->history($tenant,$order,null,'reservation.expired','Rezervasyon süresi doldu; bekleyen siparişin yerel rezervasyonu kapatıldı.');
             return true;
         });
     }
 
     public function tick(): int
     {
-        $rows=$this->db->all("SELECT d.tenant_id,d.order_id FROM order_reservation_deadlines d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id WHERE d.expires_at<=NOW() AND o.status='pending' AND o.source IN ('manual','api') ORDER BY d.expires_at LIMIT 100");
+        $rows=$this->db->all("SELECT d.tenant_id,d.order_id FROM order_reservation_deadlines d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id WHERE d.expires_at<=NOW() AND o.status='pending' AND (o.source IN ('manual','api') OR o.source LIKE 'connection:%') ORDER BY d.expires_at LIMIT 100");
         $count=0;
         foreach($rows as $row){
             try{if($this->due((int)$row['tenant_id'],(int)$row['order_id']))$count++;}

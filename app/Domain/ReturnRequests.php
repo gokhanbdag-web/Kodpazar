@@ -42,6 +42,13 @@ final class ReturnRequests
             $next=['requested'=>['approve'=>'approved','reject'=>'rejected'],'approved'=>['receive'=>'received','reject'=>'rejected'],'received'=>['complete'=>'completed']][$r['status']][$action]??null;
             if(!$next)throw new HttpError(409,'Geçersiz iade durum geçişi.');
             if($next==='received'){
+                $remote=$this->db->all("SELECT c.payload,o.external_id,v.sku,i.unit_price,d.vat_rate FROM channel_records c JOIN orders o ON o.tenant_id=c.tenant_id AND o.id=? AND o.source=CONCAT('connection:',c.connection_id) JOIN order_items i ON i.tenant_id=o.tenant_id AND i.order_id=o.id AND i.id=? JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE c.tenant_id=? AND c.kind='return' AND c.local_id=? FOR UPDATE",[$r['order_id'],$r['item_id'],$tenant,$id]);
+                $linked=$this->db->all("SELECT id FROM channel_records WHERE tenant_id=? AND kind='return' AND local_id=? FOR UPDATE",[$tenant,$id]);
+                if($linked){
+                    if(count($linked)!==1||count($remote)!==1)throw new HttpError(409,'Tekil sağlayıcı iade bağlantısı gerekli.');
+                    $evidence=json_decode($remote[0]['payload'],true,32,JSON_THROW_ON_ERROR);
+                    if(($evidence['order_external_id']??null)!==$remote[0]['external_id']||($evidence['sku']??null)!==$remote[0]['sku']||(int)($evidence['quantity']??0)!==(int)$r['quantity']||in_array($evidence['status']??null,['cancelled','rejected'],true)||!ProviderReturnLine::matches($remote[0],$evidence['line_terms']??null))throw new HttpError(409,'Fiziksel teslim öncesi sağlayıcı iade kanıtı değişmiş.');
+                }
                 (new ShipmentCoverage($this->db))->lock($tenant,(int)$r['order_id']);
                 (new ShipmentCoverage($this->db))->returnUnits($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],$id);
             }
@@ -51,6 +58,14 @@ final class ReturnRequests
                 (new DamagedInventory($this->db))->receiveReturn($tenant,$id,(int)$line['variant_id'],(int)$line['warehouse_id'],(int)$r['quantity'],$user);
             }
             $resolution=null;
+            if($next==='completed'){
+                $remote=$this->db->one("SELECT c.payload,o.external_id,v.sku,i.unit_price,d.vat_rate FROM channel_records c LEFT JOIN orders o ON o.tenant_id=c.tenant_id AND o.id=? AND o.source=CONCAT('connection:',c.connection_id) LEFT JOIN order_items i ON i.tenant_id=o.tenant_id AND i.order_id=o.id AND i.id=? LEFT JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id LEFT JOIN order_line_details d ON d.tenant_id=i.tenant_id AND d.order_id=i.order_id AND d.item_id=i.id WHERE c.tenant_id=? AND c.kind='return' AND c.local_id=? FOR UPDATE",[$r['order_id'],$r['item_id'],$tenant,$id]);
+                if($remote){
+                    $data=json_decode($remote['payload'],true,32,JSON_THROW_ON_ERROR);
+                    if(!ProviderReturnLine::matches($remote,$data['line_terms']??null))throw new HttpError(409,'İade fiyat veya KDV kanıtı değişmiş.');
+                    if(($data['order_external_id']??null)!==$remote['external_id']||($data['sku']??null)!==$remote['sku']||(int)($data['quantity']??0)!==(int)$r['quantity']||($data['status']??null)!=='refunded'||!isset($data['refund_amount'])||($data['refund_reference']??'')===''||!hash_equals($data['refund_reference'],trim($reference))||$amount===null||$amount===''||Money::minor($amount)!==Money::minor($data['refund_amount']))throw new HttpError(409,'Uzak ödeme iadesi, tutar ve referans doğrulanmadan yerel iade tamamlanamaz.');
+                }
+            }
             if($next==='completed')$resolution=(new OrderReturns($this->db))->record($tenant,(int)$r['order_id'],(int)$r['item_id'],(int)$r['quantity'],(bool)$r['restock'],$reference,$id,$amount,$user);
             $this->db->execute('UPDATE return_requests SET status=?,restock=?,resolution_id=? WHERE tenant_id=? AND id=?',[$next,$next==='received'?(int)$restock:$r['restock'],$resolution,$tenant,$id]);
             $after=['status'=>$next,'quantity'=>$r['quantity'],'reason'=>$r['reason'],'restock'=>$next==='received'?(int)$restock:$r['restock'],'resolution_id'=>$resolution];

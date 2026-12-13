@@ -41,10 +41,15 @@ final class StockTransfer
         Xlsx::download('kodpazar-stok-sayimi',$rows);
     }
 
-    public function movements(int $tenant,array $filters): array
+    public function movements(int $tenant,array $filters,?array $warehouses=null): array
     {
         $sql='SELECT m.*,v.sku,w.name warehouse FROM stock_movements m JOIN variants v ON v.tenant_id=m.tenant_id AND v.id=m.variant_id JOIN warehouses w ON w.tenant_id=m.tenant_id AND w.id=m.warehouse_id WHERE m.tenant_id=?';
         $params=[$tenant];
+        if($warehouses!==null){
+            if(!$warehouses)return [];
+            $sql.=' AND m.warehouse_id IN ('.implode(',',array_fill(0,count($warehouses),'?')).')';
+            $params=array_merge($params,$warehouses);
+        }
         foreach(['variant_id','warehouse_id'] as $field)if((int)($filters[$field]??0)>0){$sql.=" AND m.$field=?";$params[]=(int)$filters[$field];}
         if(($filters['date_from']??'')!==''){$sql.=' AND m.created_at>=?';$params[]=Settlements::date($filters['date_from']);}
         if(($filters['date_to']??'')!==''){$sql.=' AND m.created_at<DATE_ADD(?, INTERVAL 1 DAY)';$params[]=Settlements::date($filters['date_to']);}

@@ -6,7 +6,8 @@ use KodPazar\Core\{Database,HttpError};
 
 final class Actions
 {
-    private const RESERVED=['publish_product','sync_stock','sync_price','create_document','create_shipment','webhook_event','test_connection','import_products','import_orders','document_status','cancel_document','shipment_status','cancel_shipment','domain_event','listing_status','update_product','unpublish_product','republish_product','create_return_shipment','return_shipment_status','cancel_return_shipment','taxpayer_lookup','create_partial_shipment','partial_shipment_status','cancel_partial_shipment','discover_categories','discover_brands','import_questions','import_campaigns','import_returns','import_settlements','answer_question','import_documents','dispute_document','create_return_document','deliver_invoice','document_exchange_status','shipping_quote'];
+    public const MAX_ACTIONS=160;
+    private const RESERVED=['publish_product','sync_stock','sync_price','create_document','create_shipment','webhook_event','test_connection','import_products','import_orders','document_status','cancel_document','shipment_status','cancel_shipment','domain_event','listing_status','update_product','unpublish_product','republish_product','create_return_shipment','return_shipment_status','cancel_return_shipment','taxpayer_lookup','create_partial_shipment','partial_shipment_status','cancel_partial_shipment','discover_categories','discover_brands','import_questions','import_campaigns','import_returns','import_settlements','answer_question','import_documents','dispute_document','create_return_document','deliver_invoice','withdraw_invoice_delivery','document_exchange_status','shipping_quote'];
 
     public function __construct(private Database $db,private Registry $registry) {}
 
@@ -17,23 +18,23 @@ final class Actions
 
     public static function validate($actions,array $capabilities): array
     {
-        if(!is_array($actions)||count($actions)>40)throw new \InvalidArgumentException('Geçersiz modül işlemleri.');
+        if(!is_array($actions)||count($actions)>self::MAX_ACTIONS)throw new \InvalidArgumentException('Geçersiz modül işlemleri.');
         $keys=[];
         foreach($actions as $action){
             $operation=$action['operation']??null;
             if(!is_array($action)||!is_string($operation)||isset($keys[$operation])||!in_array($operation,$capabilities,true)||in_array($operation,self::RESERVED,true)||!is_string($action['label']??null)||trim($action['label'])===''||strlen($action['label'])>120)throw new \InvalidArgumentException('Geçersiz modül işlem tanımı.');
             $fields=$action['fields']??[];
             WarehouseActionScope::validate($action);
-            if(!is_array($fields)||count($fields)>20)throw new \InvalidArgumentException('Geçersiz işlem alanı.');
-            foreach($fields as $key=>$field){
-                if(!is_string($key)||!preg_match('/^[a-z][a-z0-9_]{1,39}$/D',$key)||!is_array($field)||!is_string($field['label']??null)||strlen($field['label'])>120||!in_array($field['type']??'text',['text','number','date'],true))throw new \InvalidArgumentException('Geçersiz işlem alanı.');
-            }
+            if(!is_array($fields))throw new \InvalidArgumentException('Geçersiz işlem alanı.');
+            ActionFields::validate($fields);
+            $mimes=$action['artifact_mimes']??[];
+            if(!is_array($mimes)||count($mimes)>4||count(array_filter($mimes,static fn($mime)=>!is_string($mime)||!in_array($mime,ActionFiles::MIMES,true))))throw new \InvalidArgumentException('Geçersiz çıktı dosyası türü.');
             $keys[$operation]=true;
         }
         return array_values($actions);
     }
 
-    public function queue(int $tenant,string $module,int $connection,string $operation,array $values,?array $scope=null,?array $actor=null,?string $page=null): int
+    public function queue(int $tenant,string $module,int $connection,string $operation,array $values,?array $scope=null,?array $actor=null,?string $page=null,array $uploads=[]): int
     {
         $manifest=json_decode($this->registry->require($tenant,$module)['manifest'],true,512,JSON_THROW_ON_ERROR);
         $allowed=false;
@@ -44,17 +45,9 @@ final class Actions
         else foreach($manifest['actions']??[] as $action)if($action['operation']===$operation)$definition=$action;
         if($definition===null)throw new HttpError(404,'Modül işlemi bulunamadı.');
         WarehouseActionScope::enforce($this->db,$tenant,$definition,$values,$scope);
-        $payload=[];
-        foreach($definition['fields']??[] as $key=>$field){
-            $value=trim((string)($values[$key]??''));
-            if((($field['required']??true)&&$value==='')||strlen($value)>4096)throw new \InvalidArgumentException('Geçersiz işlem alanı: '.$field['label']);
-            if($value!==''&&($field['type']??'text')==='number'&&!preg_match('/^-?\d{1,12}(\.\d{1,4})?$/D',$value))throw new \InvalidArgumentException('Geçersiz sayı.');
-            if($value!==''&&($field['type']??'text')==='date'){
-                $date=\DateTimeImmutable::createFromFormat('!Y-m-d',$value);
-                if(!$date||$date->format('Y-m-d')!==$value)throw new \InvalidArgumentException('Geçersiz tarih.');
-            }
-            $payload[$key]=$value;
-        }
+        $payload=ActionFields::normalize($definition['fields']??[],$values);
+        $files=ActionFiles::capture($definition['fields']??[],$uploads);
+        if($files)$payload['_core_action_files']=ActionFiles::seal($files);
         $key=hash('sha256',$tenant.'|'.$connection.'|'.$operation.'|'.bin2hex(random_bytes(32)));
         return $this->db->transaction(function()use($tenant,$module,$connection,$operation,$payload,$key,$actor,$page,$manifest){
             if(($actor===null)!==($page===null)||($actor===null&&$operation!=='test_connection'))throw new HttpError(403,'Etkileşimli işlem için hesap yetkisi gerekli.');

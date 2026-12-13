@@ -1,0 +1,3884 @@
+{
+  "schema_version": 1,
+  "scope": "KodPazar Core15 open acceptance slice",
+  "code_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+  "parent_head": "008b7a00e7b86dc3d5d8e32f707cef1b13cb1307",
+  "branch": "feature/module-contract-expansion",
+  "pr": 8,
+  "main_observed": "963e5b689e3d328d207f9b6665f3665754c4179c",
+  "observed_date_istanbul": "2026-12-13",
+  "core15_accepted": false,
+  "hub_started": false,
+  "main_merge_authorized": false,
+  "production_accepted": false,
+  "ci": {
+    "push_run": 49115441869,
+    "pull_request_run": 49115445514,
+    "success_jobs": 36,
+    "source_checkout_verified_jobs": 36,
+    "jobs": [
+      {
+        "id": 151084569960,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.0, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084569960",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.0",
+        "php_actual": [
+          "8.0.30"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=84; elapsed_ms=391",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 712949,
+        "log_sha256": "c18d7daa5302c6f8afd1d0ded433d17ba12dae1ad462710307a130de432d9d00"
+      },
+      {
+        "id": 151084570116,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.0, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570116",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.0",
+        "php_actual": [
+          "8.0.30"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=111; elapsed_ms=471",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1303526,
+        "log_sha256": "cda527f4d79f43bd4916d84f1274539f8cc5f71474e9d52ca467bbd4fba508d8"
+      },
+      {
+        "id": 151084570164,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.0, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570164",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.0",
+        "php_actual": [
+          "8.0.30"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=79; elapsed_ms=352",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1195189,
+        "log_sha256": "3a75277951b858585e45fd99103b3f7c571e562f3682f698fc6e72654af131d0"
+      },
+      {
+        "id": 151084570205,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.1, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570205",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.1",
+        "php_actual": [
+          "8.1.34"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=103; elapsed_ms=382",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 712043,
+        "log_sha256": "a587b0265bac5b8edcb2faa7e7fea1c0a6f717e668d121854e9ca8519e0e3177"
+      },
+      {
+        "id": 151084570297,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.1, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570297",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.1",
+        "php_actual": [
+          "8.1.34"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=57; elapsed_ms=265",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1301689,
+        "log_sha256": "2e9a6a986753fe8376dbf22e3c95bba06871f642259f5afc5f26110e462f9f61"
+      },
+      {
+        "id": 151084570263,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.1, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570263",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.1",
+        "php_actual": [
+          "8.1.34"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=55; elapsed_ms=239",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1190983,
+        "log_sha256": "92d324ab0d6cdc6d6187a71798930d74c4a952ac1049b9325cc6d3ea3b4252b1"
+      },
+      {
+        "id": 151084570186,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.2, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570186",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.2",
+        "php_actual": [
+          "8.2.36"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=50; elapsed_ms=227",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 712548,
+        "log_sha256": "320156e1528d38c676540f6d09911433f2d0806560c634ee3f96ae1bd71758a3"
+      },
+      {
+        "id": 151084570221,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.2, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570221",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.2",
+        "php_actual": [
+          "8.2.36"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=87; elapsed_ms=278",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1304662,
+        "log_sha256": "d7926e2d2c46746bb45c7705fdd782733137935627b19fadf5d732c3a8f61151"
+      },
+      {
+        "id": 151084570146,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.2, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570146",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.2",
+        "php_actual": [
+          "8.2.36"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=76; elapsed_ms=252",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1197762,
+        "log_sha256": "9a99ce4ace0035887e7dd5ecfdb9aa615df67ec02c4207824cd703112c7c321e"
+      },
+      {
+        "id": 151084570180,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.3, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570180",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.3",
+        "php_actual": [
+          "8.3.37"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=91; elapsed_ms=371",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 712098,
+        "log_sha256": "fdf02abc44207d5a2be5806b1ddab1ec72eefe57521c4ee0d95624e1783bb5e2"
+      },
+      {
+        "id": 151084570370,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.3, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570370",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.3",
+        "php_actual": [
+          "8.3.37"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=109; elapsed_ms=469",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1302341,
+        "log_sha256": "9010e20080bf5fdd57555b0c87a29a80ee0fdded7d63363538b20288fa9f5c4e"
+      },
+      {
+        "id": 151084570249,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.3, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570249",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.3",
+        "php_actual": [
+          "8.3.37"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=72; elapsed_ms=283",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1191864,
+        "log_sha256": "5e4ef59fd8e752d43aa7df331a9b68a0f28b526eadf3762a6ebf71c8146e4694"
+      },
+      {
+        "id": 151084570339,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.4, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570339",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.4",
+        "php_actual": [
+          "8.4.28"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": true,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [
+          {
+            "release_id": 1,
+            "already_installed": false,
+            "categories": 14606,
+            "attributes": 8240,
+            "values": 74820,
+            "isolated_cutover_activated": true
+          }
+        ],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=77; elapsed_ms=395",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 715061,
+        "log_sha256": "5dbc359d43c5e61068eb13eea9cd4ddc1517ffb2a23e46e4b1decf0641ab6600"
+      },
+      {
+        "id": 151084570271,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.4, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570271",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.4",
+        "php_actual": [
+          "8.4.28"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=85; elapsed_ms=432",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1303202,
+        "log_sha256": "54fca1ed1128f1ac1c9dba31fba6e6c22f190c4cc8805bc45d3b5c4364ca5a14"
+      },
+      {
+        "id": 151084570424,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.4, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570424",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.4",
+        "php_actual": [
+          "8.4.28"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=55; elapsed_ms=244",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1196707,
+        "log_sha256": "1221e0d38078114cb76a8526e7603fb49ab6fc73ddc51012540ca82f34dea304"
+      },
+      {
+        "id": 151084570193,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.5, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570193",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.5",
+        "php_actual": [
+          "8.5.13"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": true,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": true
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3,
+          "node tests/screen-evidence.cjs": 1
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [
+          {
+            "head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+            "event": "pull_request",
+            "mode": "personal",
+            "php": "8.5.13",
+            "browser": "134.0.6998.35",
+            "groups": 8,
+            "viewport_records": 165,
+            "png_images": 171,
+            "focused_images": 6,
+            "files": 179
+          }
+        ],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=56; elapsed_ms=258",
+          "PASS session 14 personal schema, routes, forms and menu isolation",
+          "PASS exact-head screen evidence: {\"head\":\"4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc\",\"event\":\"pull_request\",\"mode\":\"personal\",\"php\":\"8.5.13\",\"browser\":\"134.0.6998.35\",\"groups\":8,\"viewport_records\":165,\"png_images\":171,\"focused_images\":6,\"files\":179}"
+        ],
+        "log_bytes": 715971,
+        "log_sha256": "f41d16ba35f218a37fd58429a9ab8e4452aea2c4c2a292b29aa38be5a478c1bc"
+      },
+      {
+        "id": 151084570130,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.5, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570130",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.5",
+        "php_actual": [
+          "8.5.13"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": true,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": true
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7,
+          "node tests/screen-evidence.cjs": 1
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [
+          {
+            "head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+            "event": "pull_request",
+            "mode": "saas",
+            "php": "8.5.13",
+            "browser": "134.0.6998.35",
+            "groups": 9,
+            "viewport_records": 249,
+            "png_images": 297,
+            "focused_images": 6,
+            "files": 309
+          }
+        ],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=105; elapsed_ms=401",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas",
+          "PASS exact-head screen evidence: {\"head\":\"4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc\",\"event\":\"pull_request\",\"mode\":\"saas\",\"php\":\"8.5.13\",\"browser\":\"134.0.6998.35\",\"groups\":9,\"viewport_records\":249,\"png_images\":297,\"focused_images\":6,\"files\":309}"
+        ],
+        "log_bytes": 1347531,
+        "log_sha256": "ab4244775edd8021520d2235f426bf45778062862c54aa92f91d13194104918d"
+      },
+      {
+        "id": 151084570235,
+        "run_id": 49115445514,
+        "event": "pull_request",
+        "name": "tests (8.5, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514/job/151084570235",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.5",
+        "php_actual": [
+          "8.5.13"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": true,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": true
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7,
+          "node tests/screen-evidence.cjs": 1
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [
+          {
+            "head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+            "event": "pull_request",
+            "mode": "saas-free",
+            "php": "8.5.13",
+            "browser": "134.0.6998.35",
+            "groups": 9,
+            "viewport_records": 234,
+            "png_images": 282,
+            "focused_images": 6,
+            "files": 291
+          }
+        ],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=91; elapsed_ms=411",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free",
+          "PASS exact-head screen evidence: {\"head\":\"4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc\",\"event\":\"pull_request\",\"mode\":\"saas-free\",\"php\":\"8.5.13\",\"browser\":\"134.0.6998.35\",\"groups\":9,\"viewport_records\":234,\"png_images\":282,\"focused_images\":6,\"files\":291}"
+        ],
+        "log_bytes": 1234246,
+        "log_sha256": "8441d9fe06c7ac4c7074991de675c509f7591a8d18877fddbc59f5b97f09178d"
+      },
+      {
+        "id": 151084558486,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.0, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558486",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.0",
+        "php_actual": [
+          "8.0.30"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=48; elapsed_ms=223",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 713461,
+        "log_sha256": "9c464a87a91754bcb2e131a0089fdd99314b320f9e1cd35f91ef70fe7f662a31"
+      },
+      {
+        "id": 151084558295,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.0, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558295",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.0",
+        "php_actual": [
+          "8.0.30"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=92; elapsed_ms=468",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1303242,
+        "log_sha256": "e69a6dda09b4f5a4d8a586d0714f75ecaeb947b9305ea95658befb5a76436de0"
+      },
+      {
+        "id": 151084558492,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.0, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558492",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.0",
+        "php_actual": [
+          "8.0.30"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=77; elapsed_ms=325",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1202117,
+        "log_sha256": "4881983c804f80a4e5cf1169273eea63f9d3c3ffdddcee221968110b35eb10f7"
+      },
+      {
+        "id": 151084558476,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.1, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558476",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.1",
+        "php_actual": [
+          "8.1.34"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=79; elapsed_ms=390",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 712161,
+        "log_sha256": "b3eccc149a747d9a1437b921363a064edcf2ac032f3a765146c7c4d5577ca25c"
+      },
+      {
+        "id": 151084558538,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.1, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558538",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.1",
+        "php_actual": [
+          "8.1.34"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=87; elapsed_ms=428",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1304406,
+        "log_sha256": "9096352e2ede997a61ddc403619d184876d9c1da378d83e834394c709d877dd7"
+      },
+      {
+        "id": 151084558551,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.1, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558551",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.1",
+        "php_actual": [
+          "8.1.34"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=122; elapsed_ms=325",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1193302,
+        "log_sha256": "a52dff6de9a693ceeba280d0790f2648c1682de741abade1306131dd3f59aaa9"
+      },
+      {
+        "id": 151084558600,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.2, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558600",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.2",
+        "php_actual": [
+          "8.2.36"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=84; elapsed_ms=286",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 712423,
+        "log_sha256": "4bd4faa3de6df8fe388550e5e4673aed733da8a9fd7d610b3e3f32614f80ec98"
+      },
+      {
+        "id": 151084558620,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.2, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558620",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.2",
+        "php_actual": [
+          "8.2.36"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=56; elapsed_ms=259",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1301528,
+        "log_sha256": "de1080e6fb371652b923e5be5cc9f942e2a6302a1c5945bb773c63cce37dabe2"
+      },
+      {
+        "id": 151084558570,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.2, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558570",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.2",
+        "php_actual": [
+          "8.2.36"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=533; elapsed_ms=959",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1194710,
+        "log_sha256": "c609c422396b47721c86e5fedfc3c843c032c5f6fbe2a9c0e19c643f2585cad1"
+      },
+      {
+        "id": 151084558474,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.3, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558474",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.3",
+        "php_actual": [
+          "8.3.37"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=47; elapsed_ms=216",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 712159,
+        "log_sha256": "2c51bc12e5f4a370bca73390ce608aad7200e048d8dc4d414a06a7d697c851ec"
+      },
+      {
+        "id": 151084558491,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.3, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558491",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.3",
+        "php_actual": [
+          "8.3.37"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=82; elapsed_ms=285",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1298921,
+        "log_sha256": "992a5bd70320d135c3888972ac97eff44007e2649e5c9179c950a8696c0dd6a9"
+      },
+      {
+        "id": 151084558550,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.3, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558550",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.3",
+        "php_actual": [
+          "8.3.37"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=50; elapsed_ms=234",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1192694,
+        "log_sha256": "924ef040c2a364ad03e3ba907df5ffd9497baf6b817e54c84c66a62cdf0c356b"
+      },
+      {
+        "id": 151084558519,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.4, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558519",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.4",
+        "php_actual": [
+          "8.4.28"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": true,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3
+        },
+        "taxonomy_results": [
+          {
+            "release_id": 1,
+            "already_installed": false,
+            "categories": 14606,
+            "attributes": 8240,
+            "values": 74820,
+            "isolated_cutover_activated": true
+          }
+        ],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=49; elapsed_ms=237",
+          "PASS session 14 personal schema, routes, forms and menu isolation"
+        ],
+        "log_bytes": 715490,
+        "log_sha256": "c0f4d621c3dff6ba32dd3a0587fe54932d6914066853d2b7e3cea3c4494eef3c"
+      },
+      {
+        "id": 151084558493,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.4, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558493",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.4",
+        "php_actual": [
+          "8.4.28"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=119; elapsed_ms=468",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas"
+        ],
+        "log_bytes": 1300692,
+        "log_sha256": "d1d745b6bdfecc86177fec6a7798515bc01e744dc0244e8c465a8ebc3b2d22bd"
+      },
+      {
+        "id": 151084558457,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.4, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558457",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.4",
+        "php_actual": [
+          "8.4.28"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": false,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": false
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)",
+          "Verify session 15 screen evidence provenance and completeness",
+          "Session 15 screen evidence (PHP 8.5 fixtures only)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=54; elapsed_ms=250",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free"
+        ],
+        "log_bytes": 1195004,
+        "log_sha256": "e6eba7b95cb6120485272797d881ec7ec53e190eb67797df3b89edb1194d2977"
+      },
+      {
+        "id": 151084558615,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.5, personal)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558615",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.5",
+        "php_actual": [
+          "8.5.13"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "personal",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": true,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": true
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"personal\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php personal; fi": 704,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 9,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 16,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 3,
+          "node tests/screen-evidence.cjs": 1
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [
+          {
+            "head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+            "event": "push",
+            "mode": "personal",
+            "php": "8.5.13",
+            "browser": "134.0.6998.35",
+            "groups": 8,
+            "viewport_records": 165,
+            "png_images": 171,
+            "focused_images": 6,
+            "files": 179
+          }
+        ],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: personal",
+          "PASS central personal strict rule flags and category ID lookup",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: personal",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: personal",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: personal",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: personal",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: personal",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: personal",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: personal",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: personal; count=64; p95_ms=86; elapsed_ms=393",
+          "PASS session 14 personal schema, routes, forms and menu isolation",
+          "PASS exact-head screen evidence: {\"head\":\"4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc\",\"event\":\"push\",\"mode\":\"personal\",\"php\":\"8.5.13\",\"browser\":\"134.0.6998.35\",\"groups\":8,\"viewport_records\":165,\"png_images\":171,\"focused_images\":6,\"files\":179}"
+        ],
+        "log_bytes": 715960,
+        "log_sha256": "fa63a6b34e28cccbf7898bcd4015e06e7bbb6a8b18ed67ff508553794e3bb4d6"
+      },
+      {
+        "id": 151084558567,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.5, saas)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558567",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.5",
+        "php_actual": [
+          "8.5.13"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": true,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": true
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas; fi": 745,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7,
+          "node tests/screen-evidence.cjs": 1
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [
+          {
+            "head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+            "event": "push",
+            "mode": "saas",
+            "php": "8.5.13",
+            "browser": "134.0.6998.35",
+            "groups": 9,
+            "viewport_records": 249,
+            "png_images": 297,
+            "focused_images": 6,
+            "files": 309
+          }
+        ],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS multi-line totals",
+          "PASS browser/HTTP acceptance: saas",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas; count=64; p95_ms=68; elapsed_ms=260",
+          "PASS session 8 paid checkout, activation, proration, lifecycle and grace HTTP acceptance",
+          "PASS central platform strict rule flags and category ID lookup: saas",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas",
+          "PASS exact-head screen evidence: {\"head\":\"4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc\",\"event\":\"push\",\"mode\":\"saas\",\"php\":\"8.5.13\",\"browser\":\"134.0.6998.35\",\"groups\":9,\"viewport_records\":249,\"png_images\":297,\"focused_images\":6,\"files\":309}"
+        ],
+        "log_bytes": 1342331,
+        "log_sha256": "2c680547a20ea8293717e1167d28ab4046a6a4a3508d0af455dd6ffcdb81cc1d"
+      },
+      {
+        "id": 151084558589,
+        "run_id": 49115441869,
+        "event": "push",
+        "name": "tests (8.5, saas-free)",
+        "job_url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869/job/151084558589",
+        "conclusion": "success",
+        "expected_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "actual_source_heads": [
+          "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc"
+        ],
+        "php_requested": "8.5",
+        "php_actual": [
+          "8.5.13"
+        ],
+        "mysql_versions_from_log": [
+          "8.0.46"
+        ],
+        "chromium_download_versions": [
+          "134.0.6998.35"
+        ],
+        "mode": "saas-free",
+        "mandatory_success_count": 27,
+        "conditional_execution": {
+          "Real pinned Turkish taxonomy import (isolated database)": false,
+          "Verify session 15 screen evidence provenance and completeness": true,
+          "Session 15 screen evidence (PHP 8.5 fixtures only)": true
+        },
+        "skipped_step_names": [
+          "Real pinned Turkish taxonomy import (isolated database)"
+        ],
+        "application_php_files": [
+          415
+        ],
+        "PASS_counts_by_command": {
+          "php tests/unit.php": 366,
+          "if [ \"saas-free\" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php saas-free; fi": 151,
+          "php tests/session9.php": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" tests/session10.php": 1,
+          "php tests/account-upgrade.php": 10,
+          "php tests/session12.php": 1,
+          "php tests/session13.php": 1,
+          "setup_storage=$(mktemp -d)": 2,
+          "php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &": 13,
+          "setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &": 1,
+          "php -d \"sendmail_path=php $PWD/tests/fixtures/capture-mail.php\" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &": 7,
+          "node tests/screen-evidence.cjs": 1
+        },
+        "taxonomy_results": [],
+        "screen_evidence_results": [
+          {
+            "head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+            "event": "push",
+            "mode": "saas-free",
+            "php": "8.5.13",
+            "browser": "134.0.6998.35",
+            "groups": 9,
+            "viewport_records": 234,
+            "png_images": 282,
+            "focused_images": 6,
+            "files": 291
+          }
+        ],
+        "browser_completion_lines": [
+          "PASS multi-line cancellation plan ordered and balanced",
+          "PASS free SaaS browser acceptance",
+          "PASS dynamic category, partial cancellation and financial evidence HTTP acceptance: saas-free",
+          "PASS unpaid revision, payment, expiry and immutable observation HTTP acceptance: saas-free",
+          "PASS multi-line and full SKU revision with direct SQL immutability checks: saas-free",
+          "PASS session 11 REST API and signed fixture webhook HTTP acceptance: saas-free",
+          "PASS session 10 dashboard, module charts, notification center and PDF HTTP acceptance: saas-free",
+          "PASS sessions 4–7 cross-module HTTP/browser acceptance: saas-free",
+          "PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: saas-free",
+          "PASS session 13 parallel HTTP load, security headers, stateless API, scope, method and CSRF: saas-free; count=64; p95_ms=80; elapsed_ms=402",
+          "PASS central platform strict rule flags and category ID lookup: saas-free",
+          "PASS session 14 site CMS, draft/publish/SEO/menu/role/mode isolation and responsive acceptance: saas-free",
+          "PASS exact-head screen evidence: {\"head\":\"4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc\",\"event\":\"push\",\"mode\":\"saas-free\",\"php\":\"8.5.13\",\"browser\":\"134.0.6998.35\",\"groups\":9,\"viewport_records\":234,\"png_images\":282,\"focused_images\":6,\"files\":291}"
+        ],
+        "log_bytes": 1234685,
+        "log_sha256": "3685c426f5698f35167e7f1d5f1d8afba2551b2b2d05228dff9642e13a0b8d97"
+      }
+    ]
+  },
+  "screens": {
+    "artifacts": [
+      {
+        "id": 16677270248,
+        "name": "session15-screens-personal",
+        "run_id": 49115441869,
+        "event": "push",
+        "zip_sha256": "342d3ab500bedf6eb365d3dd18f13360012a53c99051a81ce2924c9b68fb6487",
+        "zip_bytes": 19260154,
+        "expires_at": "2026-12-20T13:31:44Z",
+        "source": {
+          "source_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "expected_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "repository": "gokhanbdag-web/Kodpazar",
+          "run_id": "49115441869",
+          "run_attempt": "1",
+          "event": "push",
+          "event_sha": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "mode": "personal",
+          "requested_php": "8.5",
+          "php": "8.5.13",
+          "node": "v22.23.5"
+        },
+        "manifest_sha256": "19b58380408a1e66a1760ab38f61369131a686d059df3a80065ba4d7a22c4e80",
+        "browser_versions": [
+          "134.0.6998.35"
+        ],
+        "groups": [
+          {
+            "group": "central-admin-inactive-personal",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "central-admin-personal",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "central-locked-personal",
+            "routes": 4,
+            "viewport_records": 12
+          },
+          {
+            "group": "guest-personal",
+            "routes": 5,
+            "viewport_records": 15
+          },
+          {
+            "group": "maintenance-personal",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "owner-personal",
+            "routes": 31,
+            "viewport_records": 93
+          },
+          {
+            "group": "staff-personal",
+            "routes": 9,
+            "viewport_records": 27
+          },
+          {
+            "group": "uninstalled-personal",
+            "routes": 3,
+            "viewport_records": 9
+          }
+        ],
+        "viewport_records": 165,
+        "png_images": 171,
+        "jpeg_images": 0,
+        "focused_images": 6,
+        "all_file_hashes_reproduced": true,
+        "recorded_diagnostic_failures": 0
+      },
+      {
+        "id": 16675974957,
+        "name": "session15-screens-saas",
+        "run_id": 49115441869,
+        "event": "push",
+        "zip_sha256": "68111372b221523df09e1a1c92ea2469be8cb6e189244e615d1d2b0fe3bc855f",
+        "zip_bytes": 31477913,
+        "expires_at": "2026-12-20T13:31:54Z",
+        "source": {
+          "source_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "expected_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "repository": "gokhanbdag-web/Kodpazar",
+          "run_id": "49115441869",
+          "run_attempt": "1",
+          "event": "push",
+          "event_sha": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "mode": "saas",
+          "requested_php": "8.5",
+          "php": "8.5.13",
+          "node": "v22.23.5"
+        },
+        "manifest_sha256": "0c1c3e8bea53c3564ccbf1199e9c85a20b0c799267892fd07e0077477916518f",
+        "browser_versions": [
+          "134.0.6998.35"
+        ],
+        "groups": [
+          {
+            "group": "central-locked-saas",
+            "routes": 4,
+            "viewport_records": 12
+          },
+          {
+            "group": "central-platform-active-saas",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "central-platform-parent-saas",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "guest-saas",
+            "routes": 11,
+            "viewport_records": 33
+          },
+          {
+            "group": "maintenance-saas",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "owner-saas",
+            "routes": 33,
+            "viewport_records": 99
+          },
+          {
+            "group": "platform-saas",
+            "routes": 20,
+            "viewport_records": 60
+          },
+          {
+            "group": "staff-saas",
+            "routes": 9,
+            "viewport_records": 27
+          },
+          {
+            "group": "uninstalled-saas",
+            "routes": 3,
+            "viewport_records": 9
+          }
+        ],
+        "viewport_records": 249,
+        "png_images": 297,
+        "jpeg_images": 3,
+        "focused_images": 6,
+        "all_file_hashes_reproduced": true,
+        "recorded_diagnostic_failures": 0
+      },
+      {
+        "id": 16676453986,
+        "name": "session15-screens-saas-free",
+        "run_id": 49115441869,
+        "event": "push",
+        "zip_sha256": "7f23a861f3a4587a0d17142bf703df91d0f7a939d75ab5b99592053abb64f8a6",
+        "zip_bytes": 29247586,
+        "expires_at": "2026-12-20T13:32:24Z",
+        "source": {
+          "source_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "expected_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "repository": "gokhanbdag-web/Kodpazar",
+          "run_id": "49115441869",
+          "run_attempt": "1",
+          "event": "push",
+          "event_sha": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+          "mode": "saas-free",
+          "requested_php": "8.5",
+          "php": "8.5.13",
+          "node": "v22.23.5"
+        },
+        "manifest_sha256": "ffc893f5e95d806b55e8ce1017510f830f13223c5aa89be777464b34dfd5bd1c",
+        "browser_versions": [
+          "134.0.6998.35"
+        ],
+        "groups": [
+          {
+            "group": "central-locked-saas-free",
+            "routes": 4,
+            "viewport_records": 12
+          },
+          {
+            "group": "central-platform-active-saas-free",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "central-platform-parent-saas-free",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "guest-saas-free",
+            "routes": 9,
+            "viewport_records": 27
+          },
+          {
+            "group": "maintenance-saas-free",
+            "routes": 1,
+            "viewport_records": 3
+          },
+          {
+            "group": "owner-saas-free",
+            "routes": 34,
+            "viewport_records": 102
+          },
+          {
+            "group": "platform-saas-free",
+            "routes": 16,
+            "viewport_records": 48
+          },
+          {
+            "group": "staff-saas-free",
+            "routes": 9,
+            "viewport_records": 27
+          },
+          {
+            "group": "uninstalled-saas-free",
+            "routes": 3,
+            "viewport_records": 9
+          }
+        ],
+        "viewport_records": 234,
+        "png_images": 282,
+        "jpeg_images": 0,
+        "focused_images": 6,
+        "all_file_hashes_reproduced": true,
+        "recorded_diagnostic_failures": 0
+      }
+    ],
+    "manually_reviewed_png_count": 123,
+    "reviews": [
+      {
+        "mode": "personal",
+        "source_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+        "run_id": 49115441869,
+        "artifact_id": 16677270248,
+        "viewed_png_count": 39,
+        "widths": [
+          360,
+          768,
+          1440
+        ],
+        "method": "Actual image viewing of native-size three-viewport composites; original PNGs opened where detail required. All selected file hashes verified.",
+        "observations": [
+          {
+            "preview": "central-admin-inactive-personal.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Visible panels and inactive rule history remain legible. Tablet and desktop captures show a lower vertical section than mobile; these are viewport captures, not aligned full-page comparisons."
+          },
+          {
+            "preview": "central-admin-inactive-personal-focus.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "The targeted rule explicitly shows Pasif — salt okunur and retained Zorunlu / Varyasyon history. No editable rule checkboxes or rule-save button appear in the inactive row. Mobile contextual attribute name remains visible after table scrolling."
+          },
+          {
+            "preview": "central-admin-personal.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Catalog heading, source/brand/category forms and active rule table are legible in captured regions. Different vertical scroll offsets across widths limit whole-page comparison."
+          },
+          {
+            "preview": "central-admin-personal-focus.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "The active row shows attribute context, checked Zorunlu and Varyasyon controls, and Kaydet. Mobile/tablet context labels keep row identity visible while the table is scrolled horizontally. Desktop aligns rule controls with their row."
+          },
+          {
+            "preview": "central-locked-personal.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "The central category projection visibly states salt okunur. Search and category hierarchy/IDs are readable at all three widths; no create/edit controls are visible in this projection."
+          },
+          {
+            "preview": "guest-personal.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Customer/personnel tabs, email/password labels, two-step-verification disclosure and sign-in/recovery controls fit within the login panel. No authenticated navigation is visible."
+          },
+          {
+            "preview": "maintenance-personal.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "The 503 badge, maintenance explanation and return-to-login control are readable and contained at all widths; mobile wraps the long status title without visible collision."
+          },
+          {
+            "preview": "owner-personal.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Owner dashboard has a contained mobile header, responsive action links/date filters and aligned tablet/desktop metric cards. At 360px the first viewport ends before lower dashboard content, which remains outside this visual sample."
+          },
+          {
+            "preview": "staff-personal.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Staff workspace label and reduced visible navigation differ from owner. The desktop Products action is fully inside the banner, confirmed again in the original PNG. Visible chart/filter regions do not overlap."
+          },
+          {
+            "preview": "uninstalled-personal.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Personal installation choice, SaaS alternative, setup-key field and visible database fields have clear labels and fit their panels. Only the upper 900px is shown; remaining installation form is outside this sample."
+          },
+          {
+            "preview": "owner-personal-orders.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Order filters and New order action remain legible. Wide order grid is contained within its own viewport; tablet right-side columns are outside the current horizontal scroll position. Mobile first viewport contains filters and table header, not order rows."
+          },
+          {
+            "preview": "owner-personal-inventory.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Stock adjustment and warehouse-transfer forms stack on mobile and form columns at wider widths. Visible labels, inputs and primary actions are separated without visible collision. Lower reservation/history sections remain outside viewport captures."
+          },
+          {
+            "preview": "owner-personal-finance.png",
+            "viewports": [
+              360,
+              768,
+              1440
+            ],
+            "finding": "Expected-settlement and expense panels stack on narrow widths and align side by side on desktop. Primary labels/buttons are readable. A long collapsed order option is clipped at 360px; the full expanded option list was not inspected."
+          }
+        ],
+        "limitations": [
+          {
+            "id": "VIS-PERSONAL-01",
+            "kind": "readability_followup",
+            "file": "owner-personal-13-360.png",
+            "description": "The collapsed native order select clips the long order/account label at 360px. The primary ACCEPT-ORDER identifier remains visible, but this static image does not demonstrate reading the complete account suffix or the expanded choices."
+          },
+          {
+            "id": "VIS-PERSONAL-02",
+            "kind": "coverage_boundary",
+            "description": "The 900px viewport images do not show entire pages. Mobile order rows, lower stock/finance sections and lower installation form were not visually reviewed. Central active/inactive ordinary captures have different vertical offsets across viewport widths."
+          },
+          {
+            "id": "VIS-PERSONAL-03",
+            "kind": "coverage_boundary",
+            "description": "Only these 39 personal-mode PNG files were visually inspected, not all 171 personal PNG files or the combined three-mode corpus. No live device, provider, production, real-data migration or pilot acceptance is inferred."
+          },
+          {
+            "id": "VIS-PERSONAL-04",
+            "kind": "coverage_boundary",
+            "description": "Static images do not establish interactive keyboard/screen-reader behavior, complete security/business-rule correctness, or behavior in other browsers/devices. Existing automated evidence remains separate."
+          }
+        ],
+        "selected_files": [
+          {
+            "name": "central-admin-inactive-personal-00-360.png",
+            "sha256": "7210083d70656744db5029640c2a9b87e33f8294468026e4eb885f622880383b",
+            "bytes": 52300
+          },
+          {
+            "name": "central-admin-inactive-personal-00-768.png",
+            "sha256": "fd751c04a826922ce806cfea550137ddeec731714728002d6cc557479c665056",
+            "bytes": 57428
+          },
+          {
+            "name": "central-admin-inactive-personal-00-1440.png",
+            "sha256": "b2dee0ca1e33b2d955b36958117f5057cfe20b66f6c568f17cb6a35864a437c4",
+            "bytes": 168406
+          },
+          {
+            "name": "central-admin-inactive-personal-00-360-focus.png",
+            "sha256": "3c504111270f3944a78bf549e903e7abf22b28b50181be9383a583bdad671c03",
+            "bytes": 48824
+          },
+          {
+            "name": "central-admin-inactive-personal-00-768-focus.png",
+            "sha256": "bc3194f4d3357ddd2ae53aab92d102fb765068a5c46cb601bda1be69474406d7",
+            "bytes": 58188
+          },
+          {
+            "name": "central-admin-inactive-personal-00-1440-focus.png",
+            "sha256": "131ef664b7810f74de95f8a3f7ba3b17323ba1e0499229762c8e1bf1cfc7cd31",
+            "bytes": 168938
+          },
+          {
+            "name": "central-admin-personal-00-360.png",
+            "sha256": "7210083d70656744db5029640c2a9b87e33f8294468026e4eb885f622880383b",
+            "bytes": 52300
+          },
+          {
+            "name": "central-admin-personal-00-768.png",
+            "sha256": "7a21921b22a26f0668e1ce8be57fbf1f9337b45d60d8c529cb99e3fb29c1003b",
+            "bytes": 57708
+          },
+          {
+            "name": "central-admin-personal-00-1440.png",
+            "sha256": "3e78cf764a210040a130a984ca176ce9cca3029b09af8079faaf9dd88bc7a025",
+            "bytes": 167092
+          },
+          {
+            "name": "central-admin-personal-00-360-focus.png",
+            "sha256": "9eb1bd2e80d719d43ddb46c072f7d27fd9764b8776eb6317afd19aa9f7ff459f",
+            "bytes": 47976
+          },
+          {
+            "name": "central-admin-personal-00-768-focus.png",
+            "sha256": "ad9a4bb594446b1791864c34a36373579416ba7cc94788026bd1437ed9227d99",
+            "bytes": 57076
+          },
+          {
+            "name": "central-admin-personal-00-1440-focus.png",
+            "sha256": "f9e586fa155558a2f5d06a4dd96608927b31e8c0fdbbf5eea6653f2154e2f522",
+            "bytes": 169986
+          },
+          {
+            "name": "central-locked-personal-00-360.png",
+            "sha256": "7ab592460de375aa290f4da3caba1f0a3252e873d97ead632f6d03aa7e9c0991",
+            "bytes": 66446
+          },
+          {
+            "name": "central-locked-personal-00-768.png",
+            "sha256": "cd2b4a8c637dfb3bc8f8bd4f006d30a0ecb494b88987edfbca16f785a13a30c0",
+            "bytes": 93526
+          },
+          {
+            "name": "central-locked-personal-00-1440.png",
+            "sha256": "f4248428022fcb02f635c84a7100784e3f63f96d9676ce60a488e83037c11965",
+            "bytes": 226910
+          },
+          {
+            "name": "guest-personal-00-360.png",
+            "sha256": "1bb2c4b7423ce44bb42156d2bc926fd881de29a2b573abca87b0c78768b70079",
+            "bytes": 52826
+          },
+          {
+            "name": "guest-personal-00-768.png",
+            "sha256": "7ce312169e9e115b4fbb994e09a303c6ae84597dd843760bdaa5f3cb850c11a2",
+            "bytes": 83032
+          },
+          {
+            "name": "guest-personal-00-1440.png",
+            "sha256": "d188d41737864e00876a2e433ac43fc39a46359f3ecbb92cc6bd9d5994dad590",
+            "bytes": 148764
+          },
+          {
+            "name": "maintenance-personal-00-360.png",
+            "sha256": "0be45f0623e2e303a1acd4b4ed1dc9e59d972f4083e0133d7881c4c366915b7f",
+            "bytes": 61274
+          },
+          {
+            "name": "maintenance-personal-00-768.png",
+            "sha256": "3a251210bd4d12bf69f79e65466bbb6008534f2d35f825ee2aa053eb79383707",
+            "bytes": 97930
+          },
+          {
+            "name": "maintenance-personal-00-1440.png",
+            "sha256": "6344192057df56f2d0138293d269ff9a7dad6eb8aed4f9e6982fbe57bcfb3eb8",
+            "bytes": 161024
+          },
+          {
+            "name": "owner-personal-00-360.png",
+            "sha256": "11143994d17a75de1459a8524939b4e36c746a869af9367a44e04b537dff87cc",
+            "bytes": 78941
+          },
+          {
+            "name": "owner-personal-00-768.png",
+            "sha256": "6ca4cdb929da4aac60fd9da527058d847a433beaaa1cad6bdfaf69c5a2baa4af",
+            "bytes": 116934
+          },
+          {
+            "name": "owner-personal-00-1440.png",
+            "sha256": "7b4ec7e5d9e4ed41705afada50736bf23e0efef8ecd442e7ac2c11b8809389f7",
+            "bytes": 249137
+          },
+          {
+            "name": "staff-personal-00-360.png",
+            "sha256": "0b548b6a4727256d2c566c3ccdea9219571b9fca6ebc74c873945c00cf46f30e",
+            "bytes": 73240
+          },
+          {
+            "name": "staff-personal-00-768.png",
+            "sha256": "e3583c256f79662e94e1b06f55990a2e9d2af263f5e9a688298a7c5eeb128a0c",
+            "bytes": 99940
+          },
+          {
+            "name": "staff-personal-00-1440.png",
+            "sha256": "b9e2af5c817447d471ce988582fb895dd0dc603e5e103e300c7ed3028f4cf059",
+            "bytes": 219952
+          },
+          {
+            "name": "uninstalled-personal-00-360.png",
+            "sha256": "52d2baeb56e5b326d211d3620ff13f9d371c89e666ae20a5e3d776ec36af3613",
+            "bytes": 63531
+          },
+          {
+            "name": "uninstalled-personal-00-768.png",
+            "sha256": "8c395faac2255b70fea2d2c330d4b26f09e0f7c432c463abe3274408d801ead8",
+            "bytes": 131408
+          },
+          {
+            "name": "uninstalled-personal-00-1440.png",
+            "sha256": "a2c2d16875be712291b46d0552a7cd85ceaf174e7068e338c7b177465063d7c7",
+            "bytes": 324032
+          },
+          {
+            "name": "owner-personal-07-360.png",
+            "sha256": "e1cefee2d6a8126e8792d952cebc2722f4bd42d0fbace58892e310ca9da5a814",
+            "bytes": 66952
+          },
+          {
+            "name": "owner-personal-07-768.png",
+            "sha256": "42e8cab8165874f4cd1d1efc6032ed585b708aff3749a7c244859f2c63f24e78",
+            "bytes": 110225
+          },
+          {
+            "name": "owner-personal-07-1440.png",
+            "sha256": "2452d79cb663a25b93cdb1a9ddf518f606bbcda8e83d2a2a3cd32f580f29b3c5",
+            "bytes": 276162
+          },
+          {
+            "name": "owner-personal-11-360.png",
+            "sha256": "78b7fa6f260d0433b7e38538a4536bb43d09a804bb72d059c6a2ac2168e52270",
+            "bytes": 67776
+          },
+          {
+            "name": "owner-personal-11-768.png",
+            "sha256": "ec8e8c9c9e5f8c62a8a7068ad83c9b5621f1f0b66849c2601ff2132224ddaab3",
+            "bytes": 100255
+          },
+          {
+            "name": "owner-personal-11-1440.png",
+            "sha256": "47a4690ca02930f20de42f73fb0d1ea848f68b638b24b38e168bd69cf19c4a49",
+            "bytes": 239239
+          },
+          {
+            "name": "owner-personal-13-360.png",
+            "sha256": "6c772e1e28671f160f764bff11b61ee73ec036e4d5f831834c491501e164921d",
+            "bytes": 41702
+          },
+          {
+            "name": "owner-personal-13-768.png",
+            "sha256": "25b734be0bf6c7bdb5c6e1d98a72ebf86057e10a6c4573e2893252d39790556b",
+            "bytes": 48353
+          },
+          {
+            "name": "owner-personal-13-1440.png",
+            "sha256": "a0939f083bf34cf05ef6a6984beb8a12da13a4567671e2a75c584630d2a1f94a",
+            "bytes": 179756
+          }
+        ],
+        "complete_visual_acceptance": false,
+        "production_acceptance": false
+      },
+      {
+        "mode": "saas",
+        "source_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+        "run_id": 49115441869,
+        "artifact_id": 16675974957,
+        "viewed_png_count": 42,
+        "widths": [
+          360,
+          768,
+          1440
+        ],
+        "method": "Actual image viewing of native-size three-viewport composites; original PNGs opened where detail required. All selected file hashes verified.",
+        "observations": [
+          "Central categories remain visibly read-only for the company owner; platform active rule controls remain visible.",
+          "All six central focus frames show the correct attribute identity. Mobile/tablet repeat the attribute beside the rule; desktop uses its normal attribute column.",
+          "Parent category evidence is labelled read-only and has no save controls; the historical flags remain visible.",
+          "Mobile/tablet navigation is collapsed; desktop keeps role-specific navigation. Visible dashboard metrics, maintenance503 and pre-install forms do not overlap.",
+          "Orders, inventory and finance frames preserve distinct forms and labelled controls; wide order tables remain inside their horizontal scroll container.",
+          "Guest paid-SaaS fixture shows its paid-package calls to action and installed-module status text."
+        ],
+        "limitations": [
+          "This is a selected 42-image fixture review, not the entire297PNG SaaS corpus or all product states.",
+          "900px viewport frames do not show every below-fold control; screenshots alone do not prove mutations, permissions, accessibility certification or production acceptance.",
+          "Finance and provider values are disposable fixtures, not real commercial/production evidence.",
+          "At360px the collapsed native order selector clips the long account suffix; the primary order identifier remains visible. Expanded choice and keyboard/touch reading are an open follow-up, not proved by this frame."
+        ],
+        "selected_files": [
+          {
+            "name": "central-locked-saas-00-360.png",
+            "sha256": "cca9080774a137adcbc2b8ec8be043952ea27c04c824de29d875c06c33a20f3d",
+            "bytes": 61038
+          },
+          {
+            "name": "central-locked-saas-00-768.png",
+            "sha256": "09fe4fae2467412e59b5be484bedf9cf5275d2905e4154d58109f83c44ac330b",
+            "bytes": 87880
+          },
+          {
+            "name": "central-locked-saas-00-1440.png",
+            "sha256": "b55b68ab89106246b96f24afc9d940f0c4fcb1be1c6740c3e6b66cec8e1b5d32",
+            "bytes": 220705
+          },
+          {
+            "name": "central-platform-active-saas-00-360.png",
+            "sha256": "6bfd10a4f97669cccbd386e362c5b68b67f2c3f1cfdcd3831371c363e24b8d52",
+            "bytes": 51712
+          },
+          {
+            "name": "central-platform-active-saas-00-768.png",
+            "sha256": "b8b366e6fa3a6c616780ae9e37ff1b535575d7ba541245e82b4f8831abfe5426",
+            "bytes": 54008
+          },
+          {
+            "name": "central-platform-active-saas-00-1440.png",
+            "sha256": "2c64484e3712a186db4962417e2bd6d6678f3e391da8f30463333ec9007e7e6d",
+            "bytes": 174472
+          },
+          {
+            "name": "central-platform-active-saas-00-360-focus.png",
+            "sha256": "8eb355fca6fbdb73631e91449d67d3bfb25dee0ccf64a2d48261ef175d715e15",
+            "bytes": 48499
+          },
+          {
+            "name": "central-platform-active-saas-00-768-focus.png",
+            "sha256": "d917b9783bb25945c3ad91ec253fe980b8ad5015a2a91746fee4434808daa9d7",
+            "bytes": 57887
+          },
+          {
+            "name": "central-platform-active-saas-00-1440-focus.png",
+            "sha256": "81c25ec7e57ae28d6ab89a8345a0db72d23120598f1f707d6841a9fdf917abc7",
+            "bytes": 176024
+          },
+          {
+            "name": "central-platform-parent-saas-00-360.png",
+            "sha256": "6bfd10a4f97669cccbd386e362c5b68b67f2c3f1cfdcd3831371c363e24b8d52",
+            "bytes": 51712
+          },
+          {
+            "name": "central-platform-parent-saas-00-768.png",
+            "sha256": "7afff691afacb2ee7eb72d62b2fd63b876fa3ee4b543d6a93a26948c4b0feaba",
+            "bytes": 62686
+          },
+          {
+            "name": "central-platform-parent-saas-00-1440.png",
+            "sha256": "254e6fb71b62c931a2729735cd75cdd73a902a7acf17720ed3d51ecb0a94c1d8",
+            "bytes": 180134
+          },
+          {
+            "name": "central-platform-parent-saas-00-360-focus.png",
+            "sha256": "d13fa999c8c2c1fb5835fa3400fdbd55c5cf28cb2f6a45eb292ebcdd71085374",
+            "bytes": 52068
+          },
+          {
+            "name": "central-platform-parent-saas-00-768-focus.png",
+            "sha256": "7afff691afacb2ee7eb72d62b2fd63b876fa3ee4b543d6a93a26948c4b0feaba",
+            "bytes": 62686
+          },
+          {
+            "name": "central-platform-parent-saas-00-1440-focus.png",
+            "sha256": "0d2f2884c72255d17f31c73da661d2ca7b91def98e8754f37ff0108d9399630c",
+            "bytes": 180416
+          },
+          {
+            "name": "guest-saas-00-360.png",
+            "sha256": "132083dab1f2348a3cd688ed219aafb6bfe86e3c6de73bb254c5747811f9e06d",
+            "bytes": 49471
+          },
+          {
+            "name": "guest-saas-00-768.png",
+            "sha256": "bdeb798c83587fffa3361993597e545d75e0b8315cba0da8194aa19820060b0a",
+            "bytes": 63132
+          },
+          {
+            "name": "guest-saas-00-1440.png",
+            "sha256": "ff46bf667c21549356d929e0b8f089f59f6fe946edb9c90f015ea6927280a8f7",
+            "bytes": 75246
+          },
+          {
+            "name": "maintenance-saas-00-360.png",
+            "sha256": "0be45f0623e2e303a1acd4b4ed1dc9e59d972f4083e0133d7881c4c366915b7f",
+            "bytes": 61274
+          },
+          {
+            "name": "maintenance-saas-00-768.png",
+            "sha256": "3a251210bd4d12bf69f79e65466bbb6008534f2d35f825ee2aa053eb79383707",
+            "bytes": 97930
+          },
+          {
+            "name": "maintenance-saas-00-1440.png",
+            "sha256": "6344192057df56f2d0138293d269ff9a7dad6eb8aed4f9e6982fbe57bcfb3eb8",
+            "bytes": 161024
+          },
+          {
+            "name": "owner-saas-00-360.png",
+            "sha256": "29d1800ea4bb8b43c83f2083da46f9285d560c493727335add986dbf1124042d",
+            "bytes": 79070
+          },
+          {
+            "name": "owner-saas-00-768.png",
+            "sha256": "514245f63b96553c116afb845f538cc4a7edd88fe3326abe6ce3fafb4c8bdb5c",
+            "bytes": 117126
+          },
+          {
+            "name": "owner-saas-00-1440.png",
+            "sha256": "275c825c23f17580bb71e95fab3c0341b461a51a1fde74a628e708432df580c3",
+            "bytes": 248926
+          },
+          {
+            "name": "platform-saas-00-360.png",
+            "sha256": "065aeeec39dd832daad978e455cf8f475d0e1ade7771154043a6ebb5d4b2bd40",
+            "bytes": 84581
+          },
+          {
+            "name": "platform-saas-00-768.png",
+            "sha256": "18abe502fa1bbda2b94778e792c412e3bdf5bd88725ed0a727042797af961d73",
+            "bytes": 110831
+          },
+          {
+            "name": "platform-saas-00-1440.png",
+            "sha256": "8a5d8f84fa30ef25b5349a7c10333018f190d8dc5f3edf035f1792707c07815b",
+            "bytes": 266447
+          },
+          {
+            "name": "staff-saas-00-360.png",
+            "sha256": "5ac228349ef7a7c37ac23b444bbe973b95ce1bd681cb5b293a4901a068659b7b",
+            "bytes": 73553
+          },
+          {
+            "name": "staff-saas-00-768.png",
+            "sha256": "ca18048d36e70e677155eed7ae6947a08ca1e69e4915a6e82b3975554cfbc81b",
+            "bytes": 100190
+          },
+          {
+            "name": "staff-saas-00-1440.png",
+            "sha256": "c3abaf95a9c7692d943c2571b63b040acd0ce66200f05dbabb60ed98060c0080",
+            "bytes": 220108
+          },
+          {
+            "name": "uninstalled-saas-00-360.png",
+            "sha256": "52d2baeb56e5b326d211d3620ff13f9d371c89e666ae20a5e3d776ec36af3613",
+            "bytes": 63531
+          },
+          {
+            "name": "uninstalled-saas-00-768.png",
+            "sha256": "8c395faac2255b70fea2d2c330d4b26f09e0f7c432c463abe3274408d801ead8",
+            "bytes": 131408
+          },
+          {
+            "name": "uninstalled-saas-00-1440.png",
+            "sha256": "a2c2d16875be712291b46d0552a7cd85ceaf174e7068e338c7b177465063d7c7",
+            "bytes": 324032
+          },
+          {
+            "name": "owner-saas-07-360.png",
+            "sha256": "b734d25406213e675c573194232cd78bb6871c1c4fc9869523dcbe9645172834",
+            "bytes": 66932
+          },
+          {
+            "name": "owner-saas-07-768.png",
+            "sha256": "bffd694c67320b10b78c1a9ad379c0ca328c631b05cd68b2b4d371060d837dc8",
+            "bytes": 110105
+          },
+          {
+            "name": "owner-saas-07-1440.png",
+            "sha256": "707aca31a26a716318d8d9347bd784bd01ab890f7e0b1ef272d106350f3139c9",
+            "bytes": 275680
+          },
+          {
+            "name": "owner-saas-11-360.png",
+            "sha256": "9cd4bce17de5321d985cc271d5f300800206b8e5851dd059bd817d1c4276a4f8",
+            "bytes": 67758
+          },
+          {
+            "name": "owner-saas-11-768.png",
+            "sha256": "26528e0df3d040e0baf673d68063c734c34c441208c9519f36d03d69f83e64fe",
+            "bytes": 100232
+          },
+          {
+            "name": "owner-saas-11-1440.png",
+            "sha256": "ffbecb9e70d0eb154fea28e9dd45ee5389fc2cd0c7b71732d0e252251bd30aa7",
+            "bytes": 239032
+          },
+          {
+            "name": "owner-saas-13-360.png",
+            "sha256": "c22c09f4330d47d7d76967f63457acfdc7efedf9427b23ec59629d39425a5a34",
+            "bytes": 41685
+          },
+          {
+            "name": "owner-saas-13-768.png",
+            "sha256": "c8e2cd5097a2f83bee78765b545ec3a67e1ff96cca91ea16ddcfd060a5e9c3b6",
+            "bytes": 48329
+          },
+          {
+            "name": "owner-saas-13-1440.png",
+            "sha256": "e4b5523a86aea63bcfe222a9f05a85a4fd64984236e529465dda13246dd7f395",
+            "bytes": 179532
+          }
+        ],
+        "complete_visual_acceptance": false,
+        "production_acceptance": false
+      },
+      {
+        "mode": "saas-free",
+        "source_head": "4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc",
+        "run_id": 49115441869,
+        "artifact_id": 16676453986,
+        "viewed_png_count": 42,
+        "widths": [
+          360,
+          768,
+          1440
+        ],
+        "method": "Actual image viewing of native-size three-viewport composites; original PNGs opened where detail required. All selected file hashes verified.",
+        "observations": [
+          {
+            "area": "Responsive shell and forms",
+            "files": [
+              "owner-saas-free-00-360.png",
+              "owner-saas-free-00-768.png",
+              "owner-saas-free-00-1440.png",
+              "owner-saas-free-11-360.png",
+              "owner-saas-free-11-768.png",
+              "owner-saas-free-11-1440.png"
+            ],
+            "finding": "In the viewed portions, mobile/tablet navigation collapses to a menu control and desktop shows the sidebar. Cards and stock form fields stack or form columns without visible overlap. Owner dashboard filters and main actions remain legible."
+          },
+          {
+            "area": "Central authority distinction",
+            "files": [
+              "central-locked-saas-free-00-360.png",
+              "central-locked-saas-free-00-768.png",
+              "central-locked-saas-free-00-1440.png",
+              "central-platform-active-saas-free-00-360.png",
+              "central-platform-active-saas-free-00-768.png",
+              "central-platform-active-saas-free-00-1440.png",
+              "central-platform-active-saas-free-00-360-focus.png",
+              "central-platform-active-saas-free-00-768-focus.png",
+              "central-platform-active-saas-free-00-1440-focus.png",
+              "central-platform-parent-saas-free-00-360.png",
+              "central-platform-parent-saas-free-00-768.png",
+              "central-platform-parent-saas-free-00-1440.png",
+              "central-platform-parent-saas-free-00-360-focus.png",
+              "central-platform-parent-saas-free-00-768-focus.png",
+              "central-platform-parent-saas-free-00-1440-focus.png"
+            ],
+            "finding": "The company central-category view states that the shared catalog is read-only and shows search/list controls. Active platform focus captures show required/variation checkboxes and Save; parent captures show the upper-category read-only state instead. Marketplace mapping candidates visibly say provider/source verification is required. Fixture source labels are not evidence of real provider approval."
+          },
+          {
+            "area": "Free mode public/platform state",
+            "files": [
+              "guest-saas-free-00-360.png",
+              "guest-saas-free-00-768.png",
+              "guest-saas-free-00-1440.png",
+              "platform-saas-free-00-360.png",
+              "platform-saas-free-00-768.png",
+              "platform-saas-free-00-1440.png"
+            ],
+            "finding": "Public fixture home presents free application and login actions. Visible provider-logo cards state that modules are not installed. The free platform dashboard explicitly says paid membership is absent and presents company/module summaries, not paid subscription metrics."
+          },
+          {
+            "area": "Maintenance and setup",
+            "files": [
+              "maintenance-saas-free-00-360.png",
+              "maintenance-saas-free-00-768.png",
+              "maintenance-saas-free-00-1440.png",
+              "uninstalled-saas-free-00-360.png",
+              "uninstalled-saas-free-00-768.png",
+              "uninstalled-saas-free-00-1440.png"
+            ],
+            "finding": "Maintenance displays 503 with a readable maintenance message and return-to-login action in all three widths. Setup fields and mode choices are laid out within the shown viewport, with long form content continuing below it."
+          },
+          {
+            "area": "Staff shell",
+            "files": [
+              "staff-saas-free-00-360.png",
+              "staff-saas-free-00-768.png",
+              "staff-saas-free-00-1440.png"
+            ],
+            "finding": "The viewed personnel dashboard has a reduced menu/shortcut set. Its chart is not evidence of an authorization bypass: the disposable viewer fixture is explicitly assigned catalog.read, cost.read and dashboard.read in tests/session-acceptance.php. Runtime authorization acceptance remains in the functional suites."
+          },
+          {
+            "area": "Order and finance views",
+            "files": [
+              "owner-saas-free-07-360.png",
+              "owner-saas-free-07-768.png",
+              "owner-saas-free-07-1440.png",
+              "owner-saas-free-13-360.png",
+              "owner-saas-free-13-768.png",
+              "owner-saas-free-13-1440.png"
+            ],
+            "finding": "Order filters and desktop row actions are visible; narrow order tables occupy a bounded horizontal-scroll region. Finance labels/inputs and save action fit the shown column. At 360 pixels the long selected order label is visually truncated by the native select; opening that select and inspecting the complete label was not performed during this static review."
+          }
+        ],
+        "limitations": [
+          "Only these 42 of 282 PNG files were visually reviewed, via 14 actual image views. This is not a complete screen-by-screen acceptance of all 234 diagnostic rows or the full document.",
+          "The selected sample includes the 503 page but not manual inspection of 403/404 screenshots; their declared presence and behavior belong to automated inventory/HTTP checks.",
+          "At 360 pixels central focus tables show the target rule columns after horizontal scrolling, so earlier columns are outside the visible table region. Order tables likewise require inner scrolling at narrow widths. Associated diagnostic rows report no document overflow or table-scroll failures; static screenshots do not establish complete keyboard, screen-reader, touch, zoom, or WCAG acceptance.",
+          "All captures are 900-pixel-high viewports; lower-page content and interactions beyond the selected scroll positions were not visually reviewed.",
+          "Evidence is limited to Push run 49115441869, exact source 4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc, free SaaS, PHP 8.5.13 and Chromium 134.0.6998.35. It is not evidence for a later source SHA, other PHP visual outputs, PR-event captures, real providers, real data restore, legal/pilot/device approval or production activation.",
+          "No PHP, SQL, CSS, JavaScript product source or acceptance gates were changed by this review. Core 15 and its remaining acceptance gates stay open."
+        ],
+        "selected_files": [
+          {
+            "name": "central-locked-saas-free-00-360.png",
+            "sha256": "55ece96ce89f758b7954fa854fe63eb81d966f4f704753d10eb68504880edcc9",
+            "bytes": 59545
+          },
+          {
+            "name": "central-locked-saas-free-00-768.png",
+            "sha256": "2a55dbc659f8897fbe1be8a77a1e4bbc9efdcaa82fdfd223bbb09ce4089f73f7",
+            "bytes": 86293
+          },
+          {
+            "name": "central-locked-saas-free-00-1440.png",
+            "sha256": "4b46d54cbdf6c72e9a0d28e9df61e9c163465d15ba2a697b19b9645d15fb9cf5",
+            "bytes": 219389
+          },
+          {
+            "name": "central-platform-active-saas-free-00-360.png",
+            "sha256": "173e9c5fe4ee9a3e7b4cb2b43b35806219fd92736dce95a77aeee50fb19fce25",
+            "bytes": 50393
+          },
+          {
+            "name": "central-platform-active-saas-free-00-768.png",
+            "sha256": "e4140f389c6dbcb8538d488be5086dd7525581b0464862fc2263651ca7d3a21f",
+            "bytes": 54006
+          },
+          {
+            "name": "central-platform-active-saas-free-00-1440.png",
+            "sha256": "db88ff3db5ac4aebcfd77d03ba14ec0da140aadb22a303d478a5a75288dad993",
+            "bytes": 174033
+          },
+          {
+            "name": "central-platform-active-saas-free-00-360-focus.png",
+            "sha256": "206c60cc4a372ea9492c5e5ef899b5c659de5c15c11e819183c5f4c8368667ee",
+            "bytes": 48452
+          },
+          {
+            "name": "central-platform-active-saas-free-00-768-focus.png",
+            "sha256": "9fc85715b8bc42a7e47c840172f8c46b2cdc8a5999da05fc5c6d89d6c47e1d47",
+            "bytes": 57887
+          },
+          {
+            "name": "central-platform-active-saas-free-00-1440-focus.png",
+            "sha256": "506f9c390a2219532615b089ccf8a2623a918b294970209bcf98f77df0fa8d4b",
+            "bytes": 175957
+          },
+          {
+            "name": "central-platform-parent-saas-free-00-360.png",
+            "sha256": "173e9c5fe4ee9a3e7b4cb2b43b35806219fd92736dce95a77aeee50fb19fce25",
+            "bytes": 50393
+          },
+          {
+            "name": "central-platform-parent-saas-free-00-768.png",
+            "sha256": "13ae216abdf7e23e26a863d0d262aab1d8bd48dab9d245c0a6248e7652c2bc9f",
+            "bytes": 63533
+          },
+          {
+            "name": "central-platform-parent-saas-free-00-1440.png",
+            "sha256": "13dcba86a4de5f436001082b908f798f154133d10cb2193cfe4b5847807c96ef",
+            "bytes": 181258
+          },
+          {
+            "name": "central-platform-parent-saas-free-00-360-focus.png",
+            "sha256": "9dbbacd9cf73b2a9dba5bcd552f7a8eea5cb6c14977a9f3de15071acbbccb6d3",
+            "bytes": 52633
+          },
+          {
+            "name": "central-platform-parent-saas-free-00-768-focus.png",
+            "sha256": "13ae216abdf7e23e26a863d0d262aab1d8bd48dab9d245c0a6248e7652c2bc9f",
+            "bytes": 63533
+          },
+          {
+            "name": "central-platform-parent-saas-free-00-1440-focus.png",
+            "sha256": "ac683379398bd031eff28c841952965f78f8be062229cf0a5aaad79c43038934",
+            "bytes": 181785
+          },
+          {
+            "name": "guest-saas-free-00-360.png",
+            "sha256": "69598d36e1a05be88383b1faea8c7757252c63782e0c35420786b40c06fb1d53",
+            "bytes": 49495
+          },
+          {
+            "name": "guest-saas-free-00-768.png",
+            "sha256": "80e5c5a1cd23c8ca795a0d1db64c38b17ad32f257202e37109dcb4962cb07a44",
+            "bytes": 63380
+          },
+          {
+            "name": "guest-saas-free-00-1440.png",
+            "sha256": "9c4aca4a7af68fe3923e9a70bc0abfd8d46ce939bea6605427aee0ddbd6eaad2",
+            "bytes": 75404
+          },
+          {
+            "name": "maintenance-saas-free-00-360.png",
+            "sha256": "0be45f0623e2e303a1acd4b4ed1dc9e59d972f4083e0133d7881c4c366915b7f",
+            "bytes": 61274
+          },
+          {
+            "name": "maintenance-saas-free-00-768.png",
+            "sha256": "3a251210bd4d12bf69f79e65466bbb6008534f2d35f825ee2aa053eb79383707",
+            "bytes": 97930
+          },
+          {
+            "name": "maintenance-saas-free-00-1440.png",
+            "sha256": "6344192057df56f2d0138293d269ff9a7dad6eb8aed4f9e6982fbe57bcfb3eb8",
+            "bytes": 161024
+          },
+          {
+            "name": "owner-saas-free-00-360.png",
+            "sha256": "0a62ba29477a0f8d5102668c77e7b06ed662d3b87065464472e396769b93be4f",
+            "bytes": 78611
+          },
+          {
+            "name": "owner-saas-free-00-768.png",
+            "sha256": "558a05163c290b72e3176c30ed0e4ad3422ae61df0e6ca00b699a22e91e6281a",
+            "bytes": 115529
+          },
+          {
+            "name": "owner-saas-free-00-1440.png",
+            "sha256": "ca5267935479c80d9aae86f323dcf166a4f83a28102bf322554d853262779a29",
+            "bytes": 247658
+          },
+          {
+            "name": "platform-saas-free-00-360.png",
+            "sha256": "32c4a2bc835343dc475b2814cbf0a8ecd89ea0cfaaa0f6d9e8799fcf9f7ffc58",
+            "bytes": 83371
+          },
+          {
+            "name": "platform-saas-free-00-768.png",
+            "sha256": "846f288103dc765048ba692aa0a3782d7e48eae255ec1c81bd7bcb6600493618",
+            "bytes": 114516
+          },
+          {
+            "name": "platform-saas-free-00-1440.png",
+            "sha256": "9b953f65bdc5c33c8291b1da72ab837936ce6c7c3458a9d6ad0a7e600ec5bf12",
+            "bytes": 261612
+          },
+          {
+            "name": "staff-saas-free-00-360.png",
+            "sha256": "0b548b6a4727256d2c566c3ccdea9219571b9fca6ebc74c873945c00cf46f30e",
+            "bytes": 73240
+          },
+          {
+            "name": "staff-saas-free-00-768.png",
+            "sha256": "71921f44883d9353a5d89fb62eeeda2030a6c23b830e5595827da78bf51804ac",
+            "bytes": 99985
+          },
+          {
+            "name": "staff-saas-free-00-1440.png",
+            "sha256": "f556e43ff053a023114c06b43e32e74fa72b1651309f846b282bf65d8207e3a6",
+            "bytes": 220055
+          },
+          {
+            "name": "uninstalled-saas-free-00-360.png",
+            "sha256": "52d2baeb56e5b326d211d3620ff13f9d371c89e666ae20a5e3d776ec36af3613",
+            "bytes": 63531
+          },
+          {
+            "name": "uninstalled-saas-free-00-768.png",
+            "sha256": "8c395faac2255b70fea2d2c330d4b26f09e0f7c432c463abe3274408d801ead8",
+            "bytes": 131408
+          },
+          {
+            "name": "uninstalled-saas-free-00-1440.png",
+            "sha256": "a2c2d16875be712291b46d0552a7cd85ceaf174e7068e338c7b177465063d7c7",
+            "bytes": 324032
+          },
+          {
+            "name": "owner-saas-free-07-360.png",
+            "sha256": "5611335151df581ed23fd06ac381bc2a4c054606bc060d8fb76a8aefdf8793e1",
+            "bytes": 66896
+          },
+          {
+            "name": "owner-saas-free-07-768.png",
+            "sha256": "4108ebf313bdc5670fcb811ee61396fa4139fa09a39410034de7aed93586d0c3",
+            "bytes": 109990
+          },
+          {
+            "name": "owner-saas-free-07-1440.png",
+            "sha256": "5a0b5680362c9bdb44d02b5aade865032d8795807e9796b038aa46858a91646b",
+            "bytes": 278346
+          },
+          {
+            "name": "owner-saas-free-11-360.png",
+            "sha256": "cbe95d35d09b6819732d4a468b1ca4aefb58ecd456e3b4b96acb205c518f1f87",
+            "bytes": 67574
+          },
+          {
+            "name": "owner-saas-free-11-768.png",
+            "sha256": "95b36c000d7b555018b469d68dddfe0a93d09878ab129d015b872f98a2a8a049",
+            "bytes": 100298
+          },
+          {
+            "name": "owner-saas-free-11-1440.png",
+            "sha256": "238923d8cbba2cdd6ee0c2d8344e70b29b9275b1962119a6d91270299033e00a",
+            "bytes": 238791
+          },
+          {
+            "name": "owner-saas-free-13-360.png",
+            "sha256": "4706aa7d9ca61fb860219c346253ebfa75ba6d452b416ba6c50cdd25d52f263e",
+            "bytes": 41529
+          },
+          {
+            "name": "owner-saas-free-13-768.png",
+            "sha256": "6f9fd78be839128e92f29ffa7779a458122da79d07f39abf77ca41b5dab8045d",
+            "bytes": 48157
+          },
+          {
+            "name": "owner-saas-free-13-1440.png",
+            "sha256": "493a244ab9758563fadd7fd111a111c0a6c0223c7fd91f61e9b61b06a9576a8d",
+            "bytes": 179337
+          }
+        ],
+        "complete_visual_acceptance": false,
+        "production_acceptance": false
+      }
+    ]
+  },
+  "supplemental_validation": {
+    "local_runtime": {
+      "php": "8.4.27",
+      "mysql": "8.0.46",
+      "playwright": "1.51.1",
+      "chromium": "134.0.6998.35",
+      "node": "24.24.0"
+    },
+    "local_application_script_invocations_passed": 33,
+    "database_resets_not_counted_as_tests": 3,
+    "local_exact_head_claim": false,
+    "uncaught_error_probe": {
+      "actual_browser_events": 24,
+      "contexts": 6,
+      "cases": [
+        "primary page",
+        "auxiliary tab",
+        "popup initial script",
+        "late error after early clean checkpoint"
+      ],
+      "all_captured_and_final_assertion_rejected": true
+    },
+    "artifact_negative_probe": {
+      "fixture_kind": "Historical008b artifact bytes with explicit in-memory review metadata; not new browser captures",
+      "valid_mode_corpora": 3,
+      "rejected_cases_per_mode": [
+        "24-byte truncated PNG",
+        "deleted final owner route trio",
+        "missing mandatory focused images",
+        "stale source context"
+      ],
+      "negative_cases_total": 12
+    },
+    "temporary_php_setup_issue": "Extracted runtime session directory was unavailable; private scratch session.save_path fixed HTTP header warnings. Product and assertions unchanged."
+  },
+  "master": {
+    "version": "1.6",
+    "full_fresh_content_equal": true,
+    "utf8_bytes": 58591,
+    "blob": "744d773df594cc4bf4267a53b4ebaeb5c97d5843",
+    "sha256": "b4cdde63513001457b3b4b59d8caec20e3e57bd7ed0b3743279c5c2599163d28",
+    "read_full": true
+  },
+  "fixed_program": {
+    "main_sessions": 163,
+    "estimated_program": 867,
+    "core": 15,
+    "hub": 8,
+    "pazardayiz": 80,
+    "kuyumcu": 60
+  },
+  "open_acceptance": [
+    "Core15 comprehensive current visual and functional acceptance",
+    "Long collapsed native-select account suffix and expanded/keyboard/touch reading at360px",
+    "Below-fold states, all mutations, complete keyboard/screen-reader/security review",
+    "Real historical production-data reconciliation and restore",
+    "Real provider metadata/transport and ambiguous historical refund/package reconciliation",
+    "Independent production edge/capacity/security, real devices, legal and pilot evidence",
+    "Shopify fixed initial seed versus Master16 research-candidate scope decision; no API or subsequent version activation",
+    "Any future main-merge integration candidate requires its own acceptance"
+  ],
+  "next_authorized_slice_on_user_transition": "Pazardayiz06/80",
+  "following_memory_commit_policy": "This record proves only code_head above. A later memory-only commit must obtain its own36job source-checkout CI; final head and any fresh artifact equivalence or re-review are recorded in PR8 without pretending this file contains its own future SHA."
+}
