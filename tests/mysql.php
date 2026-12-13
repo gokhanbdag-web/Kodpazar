@@ -157,7 +157,7 @@ try{
     $pageIds=[];
     for($i=1;$i<=101;$i++){
         $sku='C15-B01-PAGE-'.$i;
-        $db->execute('INSERT INTO products(tenant_id,sku,name,cost,price) VALUES(?,?,?,?,?)',[1,$sku,'C15 B01 page fixture','1.00','2.00']);
+        $db->execute('INSERT INTO products(tenant_id,sku,name,description,cost,price) VALUES(?,?,?,?,?,?)',[1,$sku,'C15 B01 page fixture','','1.00','2.00']);
         $id=$db->id();$pageIds[]=$id;
         $db->execute('INSERT INTO variants(tenant_id,product_id,sku,attributes,price) VALUES(?,?,?,?,?)',[1,$id,$sku,'{}','2.00']);
         if($i<=100){
