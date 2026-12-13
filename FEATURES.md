@@ -1,5 +1,19 @@
 # KodPazar — tek yetkili özellik envanteri
 
+## Güncel Core 15/15 dilimi — 13.12.2026 / Master v1.6
+
+Yetkili PR #8, feature/module-contract-expansion; Core 14/15 kabul, 15 açık. Başlangıç head 6af392581b7a342765e5f8aa8b9e91c8d6ee8e2d, main 963e5b689e3d328d207f9b6665f3665754c4179c. Önceki Push49116556437 ve PR49116560295 job listeleri 18+18=36/36 yeniden doğrulandı; iki seçili logda actual checkout aynı tam kaynak SHA. Önceki PR kapsamlı 36-log kaydı korunur. Üç master v1.6 aynı blob 744d773df594cc4bf4267a53b4ebaeb5c97d5843; Kuyumcu SESSION-HANDOFF ve PR1 b8c0456c96f5d8d68454f7a4efb62a01d819b2ac bu Core dilimini gösterir. Kuyumcu son anlık kontrolde Push/PR spec ve MariaDB 3/4 success; bunların üç gerçek logunda actual head b8c0456c...; yeni signed tariff 44 farklı kontrol MariaDB işinin Python adımında geçti; ayrı DB snapshot transaction kabulü değildir. Windows çalışıyordu; 06 açık. Pazardayız PR1 head 18da02f3f15af68a47e1960287790610bc4c512e 6/80 prototip kabul, exact-head kayıtlı 4/4 ve güncel dört job success; 07 başlamadı. Hub PR9 19d61eb35d3e5e9eea6a50d604cc24f65b973cc5 0/8, Core'a bağımlı. Toplam 25/163 kabul, 867 tahmini program değişmez.
+
+Kaynak incelemesi: Xlsx::read hücre adresinin yalnız sütun kısmını kullanıyor, satır r ve hücre satırını karşılaştırmıyor; duplicate/reversed row ve sheetData dışı/nested satır/hücre yapısını kabul edebiliyordu. CatalogTransfer ve StockTransfer aynı reader'ı mutasyondan önce kullanır. Bu dilim worksheet/sheetData ve doğrudan row/c ilişkisini, kesin 1..1048576 satır adresini, row/c tutarlılığı ve kesin artan row sırasını doğrular; opsiyonel row r hücreden çıkarılır, boş satır ve aralıklar eski kompakt satır davranışını korur. Mevcut formül, duplicate cell, ZIP/XML boyut ve makro/dış bağlantı retleri kaldırılmadı. 19 bağımsız gerçek ZIP/XML regresyon senaryosu CI'a tüm 36 hücrede zorunlu adım olarak eklendi. Yerel PHP 8.4 mevcut fakat DOM/ZipArchive yok; yerel runtime başarı iddiası yok. Yeni head'in 18 Push + 18 PR exact-source CI sonuçları bu kayıt yazılırken bekleniyor. Yeni commit'in sonuçları PR #8 güncel açıklamasında kaynak SHA ile tamamlanır; geçmiş başarı taşınmaz.
+
+Bu sınırlı aktarım doğrulaması tam CSV/XLSX/worker/transition, görsel veya Core 15 nihai kabulü değildir. Mevcut kapsamlı UI, finans-stok/yetki, gerçek eski veri uzlaştırma/restore, gerçek sağlayıcı/cihaz, hukuk ve pilot açıkları korunur; gerçek kanıt olmayan kabul kapanmaz. Master §14 kaynak katılım yolları ve §12–16 bağımlılıkları korunur, Shopify yalnız sabit ilk kaynak davranışı değişmez. Core kabulünden önce Hub uygulaması yok. Main merge/deploy/force push/PR9 veya diğer depo değişikliği/canlı aktivasyon yok.
+
+Sonraki yetkili proje **Pazardayız 07/80**. Aşağıdaki eski 06/80 devir metinleri tarihsel; son yetkili devir talimatı ve PR #8 yeni head/CI kaydı esas alınır.
+
+
+> Aşağıdaki önceki dilimler tarihsel kayıtlardır.
+
+
 ## Güncel oturum — 13 Aralık 2026 / Master v1.6
 
 **Yetkili çalışma: PR #8, `feature/module-contract-expansion`, Core 15/15 AÇIK.** 1–14. oturumların aşağıdaki tarihli ve sınırlı kabul kayıtları korunur. Bu dilimin başlangıç head'i `008b7a00e7b86dc3d5d8e32f707cef1b13cb1307`, doğrulanmış kod head'i **`4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc`**. [Push 49115441869](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869) 18/18 ve [PR 49115445514](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514) 18/18 başarılı; 36 tam job logunda beklenen SHA ile gerçek checkout bu tam kod head'idir. Aşağıdaki eski bekleme/başarı günlükleri kendi kaynaklarına aittir. Premium UI 5/5 alt çalışması Core 15'in kapanışı değildir. Bu kanıtı kaydeden sonraki hafıza commit'i kendi 36 işini ayrıca geçmelidir; son head'in güncel kanıtı [PR #8 açıklamasında](https://github.com/gokhanbdag-web/Kodpazar/pull/8) tamamlanır, kod head'inin kabulü ona otomatik taşınmaz.

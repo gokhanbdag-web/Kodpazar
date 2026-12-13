@@ -60,6 +60,8 @@ jobs:
           /tmp/kp-quality/vendor/bin/phpcs --standard=phpcs.xml -s
       - run: php tests/architecture.php
       - run: php tests/unit.php
+      - name: Core 15 strict XLSX row and cell address acceptance
+        run: php tests/xlsx-structure.php
       - name: Independent OpenAPI 3.1 validation
         run: |
           python3 -m venv /tmp/kp-openapi

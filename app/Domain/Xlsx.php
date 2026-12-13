@@ -61,6 +61,12 @@ final class Xlsx
         return $doc;
     }
 
+    private static function rowNumber(string $value): int
+    {
+        if(!preg_match('/^[1-9][0-9]{0,6}$/D',$value)||(int)$value>1048576)throw new \InvalidArgumentException('Geçersiz XLSX satır adresi.');
+        return (int)$value;
+    }
+
     public static function read(string $path): array
     {
         if(!is_file($path)||filesize($path)>2*1024*1024)throw new \InvalidArgumentException('XLSX en fazla 2 MB olabilir.');
@@ -83,11 +89,21 @@ final class Xlsx
                 if(count($shared)>26026)throw new \InvalidArgumentException('XLSX metin sınırı aşıldı.');
             }
             $doc=self::document($zip,'xl/worksheets/sheet1.xml');
-            $rows=[];
+            $root=$doc->documentElement;
+            $dataNodes=$doc->getElementsByTagNameNS(self::NS,'sheetData');
+            $data=$dataNodes->item(0);
+            if($root===null||$root->namespaceURI!==self::NS||$root->localName!=='worksheet'||$dataNodes->length!==1||$data===null||!$data->parentNode->isSameNode($root))throw new \InvalidArgumentException('Geçersiz XLSX tablo yapısı.');
+            $rows=[];$previousRow=0;
             foreach($doc->getElementsByTagNameNS(self::NS,'row') as $row){
+                if(!$row->parentNode->isSameNode($data))throw new \InvalidArgumentException('Geçersiz XLSX satır yapısı.');
+                $rowNumber=$row->hasAttribute('r')?self::rowNumber($row->getAttribute('r')):null;
                 $cells=[];
                 foreach($row->getElementsByTagNameNS(self::NS,'c') as $cell){
+                    if(!$cell->parentNode->isSameNode($row))throw new \InvalidArgumentException('Geçersiz XLSX hücre yapısı.');
                     if(!preg_match('/^([A-Z])([1-9][0-9]*)$/D',$cell->getAttribute('r'),$match))throw new \InvalidArgumentException('XLSX en fazla 26 sütun destekler.');
+                    $cellRow=self::rowNumber($match[2]);
+                    if($rowNumber===null)$rowNumber=$cellRow;
+                    if($cellRow!==$rowNumber)throw new \InvalidArgumentException('XLSX hücre ve satır adresleri uyuşmuyor.');
                     $index=ord($match[1])-65;
                     if(isset($cells[$index])||$cell->getElementsByTagNameNS(self::NS,'f')->length)throw new \InvalidArgumentException('Formül veya yinelenen hücre desteklenmez.');
                     $type=$cell->getAttribute('t');
@@ -102,6 +118,11 @@ final class Xlsx
                     }elseif(!in_array($type,['','n','str','b'],true))throw new \InvalidArgumentException('Desteklenmeyen hücre tipi.');
                     $cells[$index]=$value;
                 }
+                // Row r is optional in OOXML. Infer it from cells, or advance an empty row.
+                // Never accept a duplicate, reversed or out-of-range logical row.
+                $rowNumber=$rowNumber??($previousRow+1);
+                if($rowNumber<=$previousRow||$rowNumber>1048576)throw new \InvalidArgumentException('Yinelenen veya sırasız XLSX satırı.');
+                $previousRow=$rowNumber;
                 if(!$cells)continue;
                 $values=array_fill(0,max(array_keys($cells))+1,'');
                 foreach($cells as $i=>$value)$values[$i]=$value;
