@@ -5,6 +5,50 @@ const {captureContext}=require('./screen-evidence.cjs');
 const widths=[360,768,1440];
 const dir=process.env.KP_SCREEN_CAPTURE==='1'?'/tmp/kp-screen-audit':null;
 
+// Resize/focus can leave a previous screenshot's scroll offset in the next
+// viewport. Reset the actual window and table scrollers before every top capture.
+async function resetCaptureOrigin(page){
+ await page.evaluate(async()=>{
+  const reset=()=>{
+   window.scrollTo({left:0,top:0,behavior:'instant'});
+   document.querySelectorAll('.table-responsive').forEach(node=>node.scrollTo({left:0,top:0,behavior:'instant'}));
+  };
+  reset();
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  reset();
+ });
+ await assertCaptureOrigin(page);
+}
+async function assertCaptureOrigin(page){
+ assert.deepEqual(await page.evaluate(()=>({x:window.scrollX,y:window.scrollY,tables:[...document.querySelectorAll('.table-responsive')].filter(node=>node.scrollLeft!==0||node.scrollTop!==0).length})),{x:0,y:0,tables:0},'Top viewport evidence starts at the actual origin');
+}
+async function auditSettlementSelection(page,width){
+ const wrapper=page.locator('[data-settlement-order]');
+ if(await wrapper.count()===0)return;
+ assert.equal(await wrapper.count(),1,'One settlement order selection');
+ const select=wrapper.locator('select'),label=wrapper.locator('[data-settlement-order-label]');
+ const current=await select.inputValue();
+ const match=async()=>{
+  const expected=await select.evaluate(el=>el.selectedOptions[0]?.textContent??'');
+  assert.equal(await label.textContent(),expected,'Full selected order and account identity');
+  const bounds=await label.evaluate(el=>{
+   const range=document.createRange();range.selectNodeContents(el);
+   return [...range.getClientRects()].map(r=>({left:r.left,right:r.right}));
+  });
+  assert.ok(bounds.length>0&&bounds.every(r=>r.left>=-1&&r.right<=width+1),'Selected identity is readable within viewport');
+ };
+ await match();
+ if(await select.locator('option').count()>1){
+  await select.selectOption({index:1});await match();
+  if(width===360){
+   await select.press('Home');
+   assert.equal(await select.evaluate(el=>el.selectedIndex),0,'Native settlement select supports keyboard selection');
+   await match();
+  }
+  await select.selectOption(current);await match();
+ }
+ await select.evaluate(el=>el.blur());
+}
 // Navigate only explicit GET pages or current authorized sidebar links.
 // Existing mutation and tenant/role tests remain the source of functional coverage.
 async function auditScreens(page,group,entries){
@@ -31,6 +75,8 @@ async function auditScreens(page,group,entries){
    if(prepare)await prepare(page);
    for(const width of widths){
     await page.setViewportSize({width,height:900});
+    await auditSettlementSelection(page,width);
+    await resetCaptureOrigin(page);
     const result=await page.evaluate(()=>{
      const root=document.documentElement;
      const ids=Array.from(document.querySelectorAll('[id]'),e=>e.id);
@@ -91,7 +137,9 @@ async function auditScreens(page,group,entries){
     if(result.duplicates.length||result.missingLabels.length)problems.push(group+' '+url+' invalid ID/label association: '+JSON.stringify([result.duplicates,result.missingLabels]));
     if(dir){
      fs.mkdirSync(dir,{recursive:true});
+     await assertCaptureOrigin(page);
      await page.screenshot({path:path.join(dir,name+'.png'),animations:'disabled'});
+     await assertCaptureOrigin(page);
     }
     if(focus){
      const target=page.locator(focus);
@@ -114,8 +162,7 @@ async function auditScreens(page,group,entries){
       }else assert.equal(await ruleLabel.isVisible(),false,'Desktop uses the existing attribute column');
      }
      if(dir)await page.screenshot({path:path.join(dir,group+'-'+String(index).padStart(2,'0')+'-'+width+'-focus.png'),animations:'disabled'});
-     await page.evaluate(()=>window.scrollTo(0,0));
-     await page.locator('.table-responsive').evaluateAll(nodes=>nodes.forEach(n=>n.scrollLeft=0));
+     await resetCaptureOrigin(page);
     }
    }
   }

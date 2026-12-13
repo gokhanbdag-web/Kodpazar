@@ -1896,6 +1896,12 @@ check((bool)$db->one("SELECT id FROM domain_events WHERE tenant_id=2 AND event_t
 try{$stockTransfer->import(2,$stockFile,$warehouseActor);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid XLSX rolls back count');
 check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']))===count($importAudits),'invalid XLSX creates no count audit');
+foreach(['0','03','3.0',(string)PHP_INT_MAX.'0'] as $invalidWarehouse){
+    \KodPazar\Domain\Xlsx::write($stockFile,[['sku','warehouse_id','quantity'],[$avSku,3,6],[$avSku,$invalidWarehouse,7]]);
+    try{$stockTransfer->import(2,$stockFile,$warehouseActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid warehouse identifier rejects entire XLSX count');
+}
+check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']))===count($importAudits),'invalid warehouse identifiers create no stock audit');
 unlink($stockFile);
 $mfaEmail='mfa-fixture@example.invalid';$mfaPassword='MfaFixturePassword123!';
 $mfaUser=$accountCredentials->createStaff(2,$mfaEmail,$mfaPassword);

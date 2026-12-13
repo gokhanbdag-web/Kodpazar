@@ -262,6 +262,11 @@ $importFile=$storage.'/scoped-import.xlsx';
 \KodPazar\Domain\Xlsx::write($importFile,[['sku','warehouse_id','quantity'],['FREE-1',(int)$auditWarehouse['id'],8],['FREE-1',2147483647,9]]);
 try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'forbidden Excel row rolls back entire import');
+foreach(['0','0'.(string)$auditWarehouse['id'],(string)$auditWarehouse['id'].'.0',(string)PHP_INT_MAX.'0'] as $invalidWarehouse){
+    \KodPazar\Domain\Xlsx::write($importFile,[['sku','warehouse_id','quantity'],['FREE-1',(int)$auditWarehouse['id'],8],['FREE-1',$invalidWarehouse,9]]);
+    try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+    check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'malformed XLSX warehouse rejects entire scoped import');
+}
 unlink($importFile);
 $previousPost=$_POST;
 $inventoryController=new \KodPazar\Http\InventoryController($db,$config,$combinedUser,[],$registry);

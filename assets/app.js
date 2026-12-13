@@ -189,3 +189,15 @@ document.querySelectorAll('[data-purchase-form]').forEach(form => {
   periods.addEventListener('change', update);
   update();
 });
+
+// Keep the complete order/account identity readable even when a native select
+// truncates its closed caption on narrow screens. The select remains native.
+document.querySelectorAll('[data-settlement-order]').forEach(wrapper => {
+  const select = wrapper.querySelector('select');
+  const label = wrapper.querySelector('[data-settlement-order-label]');
+  if (!select || !label) return;
+  select.setAttribute('aria-describedby', 'settlement-order-summary');
+  const update = () => { label.textContent = select.selectedOptions[0]?.textContent ?? ''; };
+  select.addEventListener('change', update);
+  update();
+});
