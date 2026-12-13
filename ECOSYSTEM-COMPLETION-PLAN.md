@@ -1,6 +1,8 @@
-# Ekosistem tamamlama programı — 852 kalan iş paketi
+# Ekosistem tamamlama programı — başlangıçta 852 kalan iş paketi
 13.12.2026 — kullanıcı yeni programla 001/852 başlangıcını onayladı. Kaynak Excel: Ekosistem_Tamamlama_Plani_852_Oturum.xlsx, SHA256 3c76d8f5985adf00dc5fc0a91c4938105f9b234d0fb03d954ce5b35c8e150f39; Oturumlar A2:H853, 852 benzersiz ID; İlk 12 adım A2:E13. Bu metin Excel'in kalıcı kapsam/ID/sıra özeti; ikili Excel ve tüm satır metinlerinin kopyası değildir. Tam satır ayrıntısı için aynı hash'li Excel kaynak alınır. Eski planlar ve bağlayıcı F/AC/D/K/KI/G/UH/UX/HD kodları silinmez.
- 
+
+**Master v1.9 §19 yürürlüktedir:** 852 iş paketi sohbet garantisi değildir. Paket kabulü olmadan proje geçişi yok. Güncel 26 kabul (25 tarihsel + C15-A), 851 kalan; canlı kanıtla güncellenir. İlk aktif paket C15-B; tamamlandıktan sonra P07, K06, C15-C; sonraki açık paketler mevcut bağımlılıklara göre. B01–B08, R07-01–10 ve A01–13 alt kontrol maddeleridir, yeni iş paketi değildir. Mevcut tüm ID, kapsam ve CI/kabul kriterleri korunur.
+
 | Paket | ID | Kalan |
 |---|---|---:|
 | Core kapanış | C15-A/B/C | 3 |
@@ -29,7 +31,7 @@
 
 163 eski ana kabul ID'si izlenir; C15 üç alt paket ve KP-POS ayrı. 867 eski tahmin tarihsel; 877 yeni bütçe, garanti değil. Kaynak/cihaz erişim, gerçek izin ve hukuk BLOCKED olarak görünür; sessiz kapsam azaltma, mükerrer adaptör veya uydurma kabul yok. İlerleme, 852 paketin gerçek kabulü ile sayılır, sıra numarası kabul sayısı değildir. I01–25 ayrı kayıtlı paketler; ilgili envanter kanıtı erken gerekebilir, bu bağımlılığın karşılanması I paketini otomatik kapatmaz.
 
-## İlk 12 geliştirme dilimi (Excel sırası)
+## İlk 12 geliştirme dilimi (tarihsel Excel sırası; güncel yürütme §19)
 | Sıra | ID | Teslim / kapı |
 |---|---|---|
 | 001 | P07 | ERD/API, Hub ortak sözleşme ve otorite matrisi; AC07 tasarım + exact-head 4/4, I01 izleri |
@@ -46,4 +48,4 @@
 | 012 | H01 | Güncel Core tabanına kontrollü PR9 delta; registry/binding/policy; C15-C kabul ve 36/36 |
 
 ## Kapanış sınırları
-P07/K06: teknik tasarım ve sonlu izole kanıtlar; gerçek dağıtık Hub E2E P65–68/K51, cihaz/üretim/uzman/pilot kendi oturumunda. Bu ayrım gerçek kabulü kaldırmaz. Core 15/A: sonlu kabul matrisi, 35/36 harici Chromium kurulum hatası, PR8/9 ortak sözleşme ve migration delta. 15/B: merkezi katalog/legacy, CSV/XLSX, worker/transition, rol/mod/tenant, stok/finans, güvenlik ve tüm rol ekranları; kritik/yüksek Core açıkları. 15/C: temiz/mevcut DB migration/restore, sürümlü API/SDK, 36/36, resmi kararlı taban. H01 başlamadan C15-C kabulü, kontrollü normal commit ile PR9 delta aktarımı; main merge/deploy/force yok. H01–H08 UH/UX tamamı, §12–15 çok hedefli kategori/tarife, üç kaynak yolu, migration ve kesinti kapsamı. Gerçek sağlayıcı ve cihaz kanıtları kendi paketlerinde. Core değişikliği gerekiyorsa somut Hub sözleşme ihtiyacı + geriye uyum + 36/36 ile izlenir; yeni Core oturum döngüsü başlatılmaz. Üçlü döngü korunur; bir iş açık kalırsa sonraki ilgili proje turunda aynı ID devam eder, bağımlı sonraki ID başlamaz; geçiş yalnız kullanıcı talebiyle. Kabul CI/kanıt olmadan verilmez.
+P07/K06: teknik tasarım ve sonlu izole kanıtlar; gerçek dağıtık Hub E2E P65–68/K51, cihaz/üretim/uzman/pilot kendi oturumunda. Bu ayrım gerçek kabulü kaldırmaz. Core 15/A: sonlu kabul matrisi, 35/36 harici Chromium kurulum hatası, PR8/9 ortak sözleşme ve migration delta. 15/B: merkezi katalog/legacy, CSV/XLSX, worker/transition, rol/mod/tenant, stok/finans, güvenlik ve tüm rol ekranları; kritik/yüksek Core açıkları. 15/C: temiz/mevcut DB migration/restore, sürümlü API/SDK, 36/36, resmi kararlı taban. H01 başlamadan C15-C kabulü, kontrollü normal commit ile PR9 delta aktarımı; main merge/deploy/force yok. H01–H08 UH/UX tamamı, §12–15 çok hedefli kategori/tarife, üç kaynak yolu, migration ve kesinti kapsamı. Gerçek sağlayıcı ve cihaz kanıtları kendi paketlerinde. Core değişikliği gerekiyorsa somut Hub sözleşme ihtiyacı + geriye uyum + 36/36 ile izlenir; yeni Core oturum döngüsü başlatılmaz. Üçlü sıra paket tamamlandıktan sonra uygulanır; bir iş açık kalırsa aynı ID ve aynı proje devam eder, bekleyen/başarısız CI'da geçiş yok. Gerçek dış bağımlılık istisnası yalnız §19.1 kapsamında kullanıcı açık izniyle; bağımlı sonraki ID başlamaz. Kabul CI/kanıt olmadan verilmez. Bu süreç düzeltmesi yeni ID, kapsam veya kabul oluşturmaz.
