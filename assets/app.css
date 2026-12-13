@@ -354,3 +354,7 @@ h2 {font-size:1.08rem;font-weight:710;margin-bottom:1rem;letter-spacing:-.02em}
 
 /* Keep rule identity visible when a small viewport scrolls to the last catalog column. */
 .central-rule-context{max-width:12rem;white-space:normal;overflow-wrap:anywhere;color:var(--kp-ink)}
+
+/* Native horizontal scrolling remains available to keyboard and touch users. */
+.central-scroll:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+@media(max-width:991px){.central-scroll{overscroll-behavior-x:contain}}
