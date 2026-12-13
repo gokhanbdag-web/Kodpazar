@@ -12,11 +12,17 @@ function state(){return JSON.parse(fixture('state'));}
 function request(url=base,r=route,options={}){
     return fetch(url+'?r='+encodeURIComponent(r),{redirect:'manual',signal:AbortSignal.timeout(45000),...options});
 }
+function assertPrivateCache(response){
+    const directives=(response.headers.get('cache-control')||'').split(',').map(v=>v.trim().toLowerCase());
+    for(const directive of ['no-store','no-cache','must-revalidate'])assert.ok(directives.includes(directive),'Missing private response cache directive: '+directive);
+    assert.ok(!directives.includes('public'),'Operator response must not be public-cacheable');
+}
 async function form(){
     const response=await request();
     assert.equal(response.status,200);
-    assert.equal(response.headers.get('cache-control'),'no-store');
+    assertPrivateCache(response);
     assert.equal(response.headers.get('referrer-policy'),'no-referrer');
+    assert.match(response.headers.get('strict-transport-security'),/max-age=31536000/);
     const cookie=response.headers.get('set-cookie');
     assert.ok(cookie.startsWith('kodpazar_schema_operator='));
     assert.match(cookie,/secure/i);assert.match(cookie,/httponly/i);assert.match(cookie,/samesite=lax/i);
@@ -42,16 +48,25 @@ async function held(phase,fn){
     const before=state();assert.deepEqual(before.pending,[]);
     assert.equal((await request(insecure,route,{headers:{'X-Forwarded-Proto':'https'}})).status,404);
     assert.equal((await request(disabled)).status,404);
-    assert.equal((await request(base,route,{method:'PUT'})).status,405);
+    const methodRejected=await request(base,route,{method:'PUT'});
+    assert.equal(methodRejected.status,405);
+    assert.equal(methodRejected.headers.get('allow'),'GET, HEAD, POST');
     const head=await request(base,route,{method:'HEAD'});
     assert.equal(head.status,200);assert.equal(head.headers.get('set-cookie'),null);
     const session=await form();
     const account=await request(base,'login');
     assert.equal(account.status,200);
-    assert.match(account.headers.get('set-cookie'),/^kodpazar_session=/);
+    const accountCookie=account.headers.get('set-cookie');
+    assert.match(accountCookie,/^kodpazar_session=/);
     const accountCsrf=(await account.text()).match(/name="_csrf" value="([a-f0-9]{64})"/);
     assert.ok(accountCsrf);
-    assert.equal((await post(session,{_csrf:accountCsrf[1]})).status,403);
+    const crossCsrf=await post(session,{_csrf:accountCsrf[1]});
+    assert.equal(crossCsrf.status,403);assertPrivateCache(crossCsrf);
+    // Replaying an actual account session identifier under the operator cookie name
+    // must not recover account-session data from a shared storage backend.
+    const renamedAccountCookie=accountCookie.split(';')[0].replace(/^kodpazar_session=/,'kodpazar_schema_operator=');
+    assert.equal((await post({cookie:renamedAccountCookie,csrf:accountCsrf[1]})).status,403);
+    assert.equal((await post({cookie:accountCookie.split(';')[0],csrf:accountCsrf[1]})).status,403);
     assert.equal((await post(session,{operator_token:'0'.repeat(64)})).status,403);
     assert.equal((await post(session,{_csrf:''})).status,403);
     const malformed=await request(base,route,{method:'POST',headers:{Cookie:session.cookie,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:session.csrf,'operator_token[]':token})});
@@ -61,9 +76,11 @@ async function held(phase,fn){
     assert.equal((await request(base,'login')).status,503);
     assert.equal((await request(base,'api/v1/products')).status,503);
     const pending=state();
+    const parallelSession=await form();
+    assert.notEqual(parallelSession.cookie,session.cookie);
     await held('hold',async()=>{
         const start=performance.now();
-        const responses=await Promise.all([post(session),post(await form())]);
+        const responses=await Promise.all([post(session),post(parallelSession)]);
         assert.ok(responses.every(r=>r.status===503));
         assert.ok(performance.now()-start<10000,'Exclusive maintenance contention must fail promptly');
     });
@@ -72,7 +89,8 @@ async function held(phase,fn){
         const start=performance.now();
         const response=await post(session);
         assert.equal(response.status,500);
-        assert.ok(performance.now()-start<25000,'Database lock wait must be bounded');
+        const elapsed=performance.now()-start;
+        assert.ok(elapsed>=8000&&elapsed<25000,'Database lock wait must actually reach the configured timeout; elapsed='+Math.round(elapsed));
     });
     assert.deepEqual(state(),pending);
     fixture('backup-failure');
@@ -83,7 +101,7 @@ async function held(phase,fn){
     assert.equal((await post(session)).status,503);
     fixture('recover-fixture');
     const result=await post(session);
-    assert.equal(result.status,200);const body=await result.text();
+    assert.equal(result.status,200);assertPrivateCache(result);const body=await result.text();
     assert.match(body,/1 migration uygulandı/);assert.ok(!body.includes(token));
     const after=state();assert.deepEqual(after.pending,[]);assert.equal(after.marker,false);assert.equal(after.audit,before.audit+1);assert.equal(after.accounts,before.accounts);assert.equal(after.archives,before.archives+1);
     assert.equal((await post(session)).status,200);assert.deepEqual(state(),after);

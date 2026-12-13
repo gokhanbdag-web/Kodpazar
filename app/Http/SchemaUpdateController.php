@@ -29,8 +29,12 @@ final class SchemaUpdateController
         // The recovery form must not share an account session or its CSRF namespace.
         $directory=Config::directory().'/schema-operator-sessions';
         if(is_link($directory)||(!is_dir($directory)&&!@mkdir($directory,0700)&&!is_dir($directory)))throw new \RuntimeException('Operator session storage unavailable.');
-        session_save_path($directory);
+        // Do not inherit a hosting-wide account session backend or cache policy.
+        if(ini_get('session.save_handler')!=='files'&&ini_set('session.save_handler','files')===false)throw new HttpError(503,'Operatör oturumu kullanılamıyor.');
+        if(session_save_path($directory)===false||session_save_path()!==$directory)throw new HttpError(503,'Operatör oturumu kullanılamıyor.');
         Security::start('kodpazar_schema_operator');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        if(session_status()!==PHP_SESSION_ACTIVE)throw new HttpError(503,'Operatör oturumu kullanılamıyor.');
         $result=null;
         if($method==='POST'){
             Security::verifyCsrf();
