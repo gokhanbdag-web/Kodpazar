@@ -22,20 +22,40 @@ final class InstallationBackup
     public function createLocked(string $name,string $key): string
     {
         if(PHP_SAPI!=='cli'||!Maintenance::enabled())throw new \RuntimeException('Exclusive maintenance required.');
+        return $this->archiveLocked($name,$key,false);
+    }
+
+    /** Used only by SchemaUpdate while holding the exclusive maintenance lock. */
+    public function createPendingLocked(string $name,string $key): string
+    {
+        if(!is_file(Config::directory().'/schema-update-incomplete.flag'))throw new \RuntimeException('Schema update marker required.');
+        return $this->archiveLocked($name,$key,true);
+    }
+
+    private function archiveLocked(string $name,string $key,bool $pendingSnapshot): string
+    {
         BackupCipher::key($key);
         if(!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$name))throw new \InvalidArgumentException('Invalid backup name.');
         $stage=null;$zip=null;
         try{
             $config=Config::read();if(!$config)throw new \RuntimeException('Not installed.');
             $db=new Database($config);
-            if((new Migrations($db,$config['mode']))->pending())throw new \RuntimeException('Run migrations before creating backup.');
+            $pending=array_keys((new Migrations($db,$config['mode']))->pending());
+            if(!$pendingSnapshot&&$pending)throw new \RuntimeException('Run migrations before creating backup.');
+            if($pendingSnapshot){
+                if(!$pending)throw new \RuntimeException('No pending schema to snapshot.');
+                // Recovery uses the existing isolated account/session schema and fresh-target restore.
+                $tables=array_map(static fn($row)=>array_values($row)[0],$db->all('SHOW TABLES'));
+                if(array_diff(['schema_versions','account_identities','users','tenants','user_sessions','personnel_sessions','admin_sessions','password_resets','personnel_password_resets','staff_invitations'],$tables))throw new \RuntimeException('Legacy schema needs a separate operator backup.');
+                (new BackupDatabase($db))->verifyReferences();
+            }
             $root=Config::directory();$dir=$root.'/backups';
             if(is_link($dir)||!is_dir($dir)&&!mkdir($dir,0700))throw new \RuntimeException('Backup directory unavailable.');
             $target=$dir.'/'.$name.'.kpb';
             if(file_exists($target))throw new \RuntimeException('Backup already exists.');
             $stage=self::stage();$plain=$stage.'/archive.zip';$zip=new \ZipArchive();
             if($zip->open($plain,\ZipArchive::CREATE|\ZipArchive::EXCL)!==true)throw new \RuntimeException('Cannot create backup ZIP.');
-            if(!$zip->addFromString('installation.json',json_encode(['format'=>2,'core_version'=>CoreVersion::current(),'mode'=>$config['mode'],'key'=>$config['key'],'packages_enabled'=>$config['packages_enabled']??true,'admin_login_path'=>$config['admin_login_path']??'/admin/login'],JSON_THROW_ON_ERROR)))throw new \RuntimeException('Backup metadata archive failed.');
+            if(!$zip->addFromString('installation.json',json_encode(['format'=>$pendingSnapshot?3:2,'core_version'=>CoreVersion::current(),'mode'=>$config['mode'],'key'=>$config['key'],'packages_enabled'=>$config['packages_enabled']??true,'admin_login_path'=>$config['admin_login_path']??'/admin/login']+($pendingSnapshot?['pending'=>$pending]:[]),JSON_THROW_ON_ERROR)))throw new \RuntimeException('Backup metadata archive failed.');
             (new BackupDatabase($db))->dump($zip,$stage);
             BackupFiles::add($zip,$root);
             if(!$zip->close())throw new \RuntimeException('Cannot finalize backup ZIP.');
@@ -67,8 +87,8 @@ final class InstallationBackup
             $zip=new \ZipArchive();
             if($zip->open($plain,\ZipArchive::RDONLY)!==true)throw new \RuntimeException('Invalid backup ZIP.');
             $meta=json_decode((string)$zip->getFromName('installation.json'),true,512,JSON_THROW_ON_ERROR);
-            if(!in_array($meta['format']??null,[1,2],true))throw new \RuntimeException('Unsupported backup format.');
-            if($meta['format']===2&&($meta['core_version']??null)!==CoreVersion::current())throw new \RuntimeException('Restore with the matching Core release.');
+            if(!in_array($meta['format']??null,[1,2,3],true))throw new \RuntimeException('Unsupported backup format.');
+            if(in_array($meta['format'],[2,3],true)&&($meta['core_version']??null)!==CoreVersion::current())throw new \RuntimeException('Restore with the matching Core release.');
             Mode::validate($meta['mode']);
             if(!is_string($meta['key']??null)||strlen((string)base64_decode($meta['key'],true))!==32)throw new \RuntimeException('Invalid installation key.');
             $restoreMarker=$root.'/restore-incomplete.flag';
@@ -78,7 +98,10 @@ final class InstallationBackup
             BackupFiles::restore($zip,$root);
             $target['mode']=$meta['mode'];$target['key']=$meta['key'];
             if(Mode::saas($target)){$target['packages_enabled']=(bool)($meta['packages_enabled']??true);$target['admin_login_path']=\KodPazar\Http\AdminLoginPath::validate($meta['admin_login_path']??'/admin/login');}
-            if((new Migrations($db,$target['mode']))->pending())throw new \RuntimeException('Restore with the matching Core version before migration.');
+            $pending=array_keys((new Migrations($db,$target['mode']))->pending());
+            if($meta['format']===3){
+                if(!$pending||$pending!==($meta['pending']??null))throw new \RuntimeException('Restore with the matching schema update source.');
+            }elseif($pending)throw new \RuntimeException('Restore with the matching Core version before migration.');
             // A restored snapshot must not resurrect previously issued browser sessions or recovery links.
             $db->transaction(function()use($db){
                 foreach(['user_sessions','personnel_sessions','admin_sessions'] as $table)$db->execute("UPDATE $table SET revoked_at=NOW() WHERE revoked_at IS NULL");

@@ -16,6 +16,7 @@ $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('M
 
 $installedMigrations=new \KodPazar\Core\Migrations($db,$mode);
 check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+require __DIR__.'/schema-update-fixture.php';schemaUpdateFixture($db,$config);
 check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
 foreach(['global_catalog_releases','global_catalog_categories','global_catalog_attributes','global_catalog_values','global_catalog_category_attributes','global_catalog_provider_categories','global_catalog_provider_attributes','global_catalog_provider_values'] as $globalTable)check(in_array($globalTable,$tables,true),'shared catalog migration: '.$globalTable);
 check((int)$db->one("SELECT COUNT(*) n FROM schema_versions WHERE version='3.76.0-core'")['n']===1,'global catalog migration recorded');

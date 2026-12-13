@@ -5,6 +5,9 @@
         <h2 class="h5 mb-0"><?=V::e($title??'İşlem tamamlanamadı')?></h2>
     </div>
     <div class="alert alert-warning" role="alert"><?=V::e($message)?></div>
+    <?php if(($status??0)===503&&str_starts_with($message,'Veritabanı güncellemesi gerekli.')&&\KodPazar\Http\SchemaUpdateController::enabled()):?>
+        <a class="btn btn-outline-primary mb-3" href="/index.php?r=schema-update">Güvenli veritabanı güncellemesi</a>
+    <?php endif;?>
     <?php if(!empty($reference)):?>
         <p class="small text-secondary">Hata referansı: <code><?=V::e($reference)?></code></p>
     <?php endif;?>

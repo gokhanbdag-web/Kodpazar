@@ -22,6 +22,7 @@ check(Mode::saas($config)&&!Mode::packages($config),'fresh free SaaS installatio
 check((new \KodPazar\Core\Migrations($db,'saas'))->pending()===[],'all migrations applied');
 $installedMigrations=new \KodPazar\Core\Migrations($db,'saas');
 check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+require __DIR__.'/schema-update-fixture.php';schemaUpdateFixture($db,$config);
 check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
