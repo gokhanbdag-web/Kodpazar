@@ -40,6 +40,7 @@ final class InstallationBackup
         try{
             $config=Config::read();if(!$config)throw new \RuntimeException('Not installed.');
             $db=new Database($config);
+            if($pendingSnapshot)$db->boundSchemaLockWait();
             $pending=array_keys((new Migrations($db,$config['mode']))->pending());
             if(!$pendingSnapshot&&$pending)throw new \RuntimeException('Run migrations before creating backup.');
             if($pendingSnapshot){

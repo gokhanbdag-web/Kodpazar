@@ -23,9 +23,14 @@ final class SchemaUpdateController
     {
         if(!self::enabled()||!Config::read())throw new HttpError(404,'Sayfa bulunamadı.');
         $method=$_SERVER['REQUEST_METHOD']??'GET';
-        if(!in_array($method,['GET','HEAD','POST'],true))throw new HttpError(405,'Yöntem desteklenmiyor.');
+        if(!in_array($method,['GET','HEAD','POST'],true)){header('Allow: GET, HEAD, POST');throw new HttpError(405,'Yöntem desteklenmiyor.');}
         header('Referrer-Policy: no-referrer');
-        Security::start();
+        if($method==='HEAD')return;
+        // The recovery form must not share an account session or its CSRF namespace.
+        $directory=Config::directory().'/schema-operator-sessions';
+        if(is_link($directory)||(!is_dir($directory)&&!@mkdir($directory,0700)&&!is_dir($directory)))throw new \RuntimeException('Operator session storage unavailable.');
+        session_save_path($directory);
+        Security::start('kodpazar_schema_operator');
         $result=null;
         if($method==='POST'){
             Security::verifyCsrf();

@@ -12,6 +12,7 @@ final class SchemaUpdate
             $config=Config::read();
             if(!$config)throw new \RuntimeException('Installation required.');
             $db=new Database($config);
+            $db->boundSchemaLockWait();
             $migrations=new Migrations($db,$config['mode']);
             $pending=array_keys($migrations->pending());
             if(!$pending)return ['applied'=>[],'backup'=>null];
