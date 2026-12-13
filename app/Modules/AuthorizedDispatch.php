@@ -25,7 +25,7 @@ final class AuthorizedDispatch
                 $current=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1 FOR SHARE',[$tenant,$job['connection_id']]);
                 $module=$this->db->one('SELECT manifest FROM modules WHERE id=? AND installed=1 AND active=1 FOR SHARE',[$connection['module_id']]);
                 if(!$current||!$module||$current['module_id']!==$connection['module_id']||$current['credentials']!==$connection['credentials']||!self::sameManifest(json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR),$manifest))throw new HttpError(403,'Bağlantı veya modül değişti.');
-                if(!$this->db->one("SELECT id FROM jobs WHERE id=? AND tenant_id=? AND status='running' FOR UPDATE",[$job['id'],$tenant]))throw new HttpError(403,'İş artık çalıştırılabilir değil.');
+                if(!$this->db->one("SELECT id FROM jobs WHERE id=? AND tenant_id=? AND connection_id=? AND operation=? AND dedupe_key=? AND status='running' AND attempts=? FOR UPDATE",[$job['id'],$tenant,$job['connection_id'],$job['operation'],$job['dedupe_key'],(int)$job['attempts']+1]))throw new HttpError(403,'İş artık çalıştırılabilir değil.');
                 // The module and connection are locked before taking a consistent entitlement snapshot.
                 $this->registry->lockEntitlements($tenant,$connection['module_id']);
                 $this->authorize($job,$connection['module_id'],$manifest,$payload);

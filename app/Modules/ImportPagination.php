@@ -22,6 +22,12 @@ final class ImportPagination
     {
         if(!in_array($job['operation'],self::OPERATIONS,true))return;
         $next=self::cursor($result['next_cursor']??'');
+        // Incoming documents have no separate inbound/channel result writer.
+        // Persist the confirmed cursor even for manual pagination or the final automatic page.
+        if($job['operation']==='import_documents'){
+            if(!$this->db->pdo->inTransaction()||($result['status']??null)!=='completed'||!is_array($result['records']??null))throw new \RuntimeException('Unconfirmed document page.');
+            $this->db->execute('INSERT INTO job_results(job_id,tenant_id,connection_id,result_json) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE result_json=VALUES(result_json)',[$job['id'],$job['tenant_id'],$job['connection_id'],json_encode(['Kayıt sayısı'=>count($result['records']),'Sonraki sayfa'=>$next],JSON_THROW_ON_ERROR)]);
+        }
         // Existing adapters keep their manual pagination unless explicitly opting in.
         if(!in_array($job['operation'],$manifest['auto_pagination']??[],true)||$next==='')return;
         if(!$this->db->pdo->inTransaction()||($result['status']??null)!=='completed')throw new \RuntimeException('Unconfirmed page.');

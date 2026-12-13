@@ -387,6 +387,16 @@ try{
     $running=$db->one('SELECT * FROM jobs WHERE id=?',[$priceJob]);
     $account=$db->one('SELECT * FROM connections WHERE tenant_id=1 AND id=?',[$connection]);
     $called=false;
+    // The worker snapshot is from before the increment at claim time.
+    try{
+        (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($running,$account,$manifest,['product_id'=>$imported,'external_id'=>'central-sync-fixture','mappings'=>[]],function()use(&$called){$called=true;return [];});
+        $denied=false;
+    }catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
+    check($denied&&!$called,'stale worker attempt cannot dispatch a current running job');
+    $running['attempts']=(int)$running['attempts']-1;
+    (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($running,$account,$manifest,['product_id'=>$imported,'external_id'=>'central-sync-fixture','mappings'=>[]],function()use(&$called){$called=true;return [];});
+    check($called,'current worker attempt may dispatch the correct remote identity');
+    $called=false;
     try{
         (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($running,$account,$manifest,['product_id'=>$imported,'external_id'=>'stale-external-id','mappings'=>[]],function()use(&$called){$called=true;return [];});
         $denied=false;
@@ -937,14 +947,29 @@ $pageRoot=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'imp
 $pageJob=$db->one('SELECT * FROM jobs WHERE id=?',[$pageRoot]);
 $pageManifest=['auto_pagination'=>['import_documents']];
 $pager=new \KodPazar\Modules\ImportPagination($db);
-$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));
-$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));
+$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','records'=>[],'next_cursor'=>'page-2'],$pageManifest));
+$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','records'=>[],'next_cursor'=>'page-2'],$pageManifest));
 $pages=$db->all("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='page-2'",[$taxAccount]);
 check(count($pages)===1,'continuation deduplicated');
 $pageChild=$pages[0];
 check($db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$pageChild['id']])===$db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$pageRoot]),'continuation inherits exact authorization revision');
-try{$db->transaction(fn()=>$pager->advance($pageChild,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));$denied=false;}catch(RuntimeException $e){$denied=true;}
+try{$db->transaction(fn()=>$pager->advance($pageChild,['status'=>'completed','records'=>[],'next_cursor'=>'page-2'],$pageManifest));$denied=false;}catch(RuntimeException $e){$denied=true;}
 check($denied,'cursor loop rejected');
+$manualPage=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents');
+$manualJob=$db->one('SELECT * FROM jobs WHERE id=?',[$manualPage]);
+$db->transaction(fn()=>$pager->advance($manualJob,['status'=>'completed','records'=>[],'next_cursor'=>'manual-resume'],[]));
+$manualResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$manualPage])['result_json'],true,32,JSON_THROW_ON_ERROR);
+check($manualResult['Sonraki sayfa']==='manual-resume'&&!$db->one("SELECT id FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='manual-resume'",[$taxAccount]),'manual document pagination retains cursor without auto enqueue');
+$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$manualPage]);
+$limitPage=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents',0,'','limit-current');
+$limitJob=$db->one('SELECT * FROM jobs WHERE id=?',[$limitPage]);
+$limitPayload=json_decode($limitJob['payload'],true,32,JSON_THROW_ON_ERROR);
+$limitPayload['_core_seen']=array_map(static fn($i)=>hash('sha256','prior-'.$i),range(1,499));
+$limitJob['payload']=json_encode($limitPayload,JSON_THROW_ON_ERROR);
+$db->transaction(fn()=>$pager->advance($limitJob,['status'=>'completed','records'=>[],'next_cursor'=>'limit-resume'],$pageManifest));
+$limitResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$limitPage])['result_json'],true,32,JSON_THROW_ON_ERROR);
+check($limitResult['Sonraki sayfa']==='limit-resume'&&!$db->one("SELECT id FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='limit-resume'",[$taxAccount]),'document page limit retains resumable cursor without auto enqueue');
+$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$limitPage]);
 $db->execute("UPDATE jobs SET status='done' WHERE id IN (?,?)",[$pageRoot,$pageChild['id']]);
 // A completed return document must reconcile the already confirmed refund atomically.
 $db->pdo->beginTransaction();
@@ -974,6 +999,9 @@ check($db->one('SELECT status FROM jobs WHERE id=?',[$workerRoot])['status']==='
 $workerNext=$db->one("SELECT id,status FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='worker-next'",[$taxAccount]);
 check($workerNext&&$workerNext['status']==='done','worker stages authorized continuation');
 check((int)$db->one("SELECT COUNT(*) n FROM incoming_documents WHERE tenant_id=1 AND connection_id=? AND external_id IN ('worker-root','worker-next')",[$taxAccount])['n']===2,'both incoming pages archived through worker');
+$rootPageResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$workerRoot])['result_json'],true,32,JSON_THROW_ON_ERROR);
+$nextPageResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$workerNext['id']])['result_json'],true,32,JSON_THROW_ON_ERROR);
+check($rootPageResult['Sonraki sayfa']==='worker-next'&&$nextPageResult['Sonraki sayfa']===''&&$rootPageResult['Kayıt sayısı']===1&&$nextPageResult['Kayıt sayısı']===1,'actual worker records confirmed document pagination results');
 check($db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$workerNext['id']])===$db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$workerRoot]),'worker continuation retains grant');
 try{$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents',0,'',"bad\ncursor");$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
 check($denied,'invalid incoming cursor rejected before enqueue');
