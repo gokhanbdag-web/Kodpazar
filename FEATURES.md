@@ -838,3 +838,6 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 
 
 - 13 Aralık 2026 — ikinci döngü Core 15/15: 93f766bd exact-head Push/PR 36/36; pasif kural regresyonu ve izole katalog geçişi, 636 yapı ölçümü ve 54 hedefli görsel inceleme doğrulandı. Etkin son kategori dışındaki tarihsel kurallar salt okunur; kategori/nitelik/üst kategori negatifleri, her iki SaaS platform yönetici gerçek tarayıcı tanım zinciri ve odaklı ekran kanıtı eklendi. Yeni CI ve nihai kabul açık. PR #9, üç kurulum, PHP 8.0–8.5, sabit kaynak ve canlı kilit değişmedi; sonraki Pazardayız 06/80.
+
+
+- 13 Aralık 2026 — üçüncü döngü Core 15/15: 8b9b64c2 exact-head Push/PR 36/36; 750 PNG/648 ekran ölçümü, 18 odaklı görüntü incelendi; iki SaaS modelinde platform yönetici tanım zinciri ve tarihsel üst kategori kuralı CI ile doğrulandı. Mobilde kaydırılan kural kolonunda nitelik adını görünür tutan bağlam etiketi ve regresyon eklendi. Yeni head CI ve nihai kabul açık; Master v1.2 EKOSİSTEM-02 merkezi katalog otoritesi korunur, kendi kanal dağıtımı/tarife Hub kapsamı, Core bitmeden başlanmaz. Canlı katalog/sağlayıcı/merge/deploy yok. Sıradaki Pazardayız 06/80.

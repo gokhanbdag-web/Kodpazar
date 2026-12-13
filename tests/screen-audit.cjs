@@ -95,6 +95,20 @@ async function auditScreens(page,group,entries){
      await target.scrollIntoViewIfNeeded();
      const box=await target.boundingBox();
      assert.ok(box&&box.x<width&&box.x+box.width>0&&box.y<900&&box.y+box.height>0,'Focused screen evidence in viewport '+focus);
+     if(focus==='[data-central-rule-save]'||focus==='[data-central-rule-inactive]'){
+      const ruleLabel=target.locator('[data-central-rule-context]');
+      assert.equal(await ruleLabel.count(),1,'Catalog rule retains attribute identity');
+      const attribute=await target.locator('xpath=ancestor::tr[1]/td[1]').innerText();
+      assert.equal(await ruleLabel.textContent(),attribute,'Catalog rule context matches its row');
+      if(width<992){
+       assert.ok(await ruleLabel.isVisible(),'Mobile rule context visible');
+       const bounds=await ruleLabel.evaluate(e=>{
+        const r=e.getBoundingClientRect(),p=e.closest('.table-responsive').getBoundingClientRect();
+        return {left:r.left,right:r.right,clipLeft:Math.max(0,p.left),clipRight:Math.min(innerWidth,p.right),height:r.height};
+       });
+       assert.ok(bounds.height>0&&bounds.left>=bounds.clipLeft-1&&bounds.right<=bounds.clipRight+1,'Mobile rule identity fully within the scrolled table '+JSON.stringify(bounds));
+      }else assert.equal(await ruleLabel.isVisible(),false,'Desktop uses the existing attribute column');
+     }
      if(dir)await page.screenshot({path:path.join(dir,group+'-'+String(index).padStart(2,'0')+'-'+width+'-focus.png'),animations:'disabled'});
      await page.evaluate(()=>window.scrollTo(0,0));
      await page.locator('.table-responsive').evaluateAll(nodes=>nodes.forEach(n=>n.scrollLeft=0));
