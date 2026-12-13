@@ -697,6 +697,14 @@ try{$orders->transition(1,$a,'cancel');$denied=false;}catch(Throwable $e){$denie
 check($denied,'cannot fully cancel partially returned order');
 $totals=(new \KodPazar\Domain\FinancialReports($db))->totals(1,date('Y-m-d H:i:s',strtotime('-1 day')));
 check((float)$totals['refund']===20.0&&(float)$totals['recovered_cost']===10.0&&(float)$totals['contribution']===10.0,'returns adjust contribution');
+check($totals['contribution']==='10.00'&&$totals['refund']==='20.00'&&$totals['recovered_cost']==='10.00','financial contribution retains exact decimal from SQL');
+$db->pdo->beginTransaction();
+try{
+    // Exercise cent-level subtraction on the existing disposable return without affecting later fixtures.
+    $db->execute('UPDATE order_returns SET refund_amount=refund_amount+0.01 WHERE tenant_id=1 AND id=?',[$returnId]);
+    $centTotals=(new \KodPazar\Domain\FinancialReports($db))->totals(1,date('Y-m-d H:i:s',strtotime('-1 day')));
+    check($centTotals['contribution']==='9.99'&&$centTotals['refund']==='20.01','financial contribution preserves the return cent');
+}finally{$db->pdo->rollBack();}
 
 $company=new \KodPazar\Domain\CompanyProfile($db);
 $company->save(1,['name'=>'Updated company','legal_name'=>'Legal company','email'=>'contact@example.invalid','country'=>'tr']);
