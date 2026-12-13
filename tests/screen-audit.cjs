@@ -49,6 +49,63 @@ async function auditSettlementSelection(page,width){
  }
  await select.evaluate(el=>el.blur());
 }
+// Exercise the actual focusable catalog scroller, not only a scripted scrollLeft mutation.
+async function auditCentralScroll(page,width){
+ const regions=page.locator('[data-central-scroll]');
+ for(let i=0;i<await regions.count();i++){
+  const region=regions.nth(i);
+  const details=await region.evaluate(el=>({
+   label:document.getElementById(el.getAttribute('aria-labelledby')||'')?.textContent.trim(),
+   focusable:el.tabIndex===0&&el.getAttribute('role')==='region',
+   overflow:el.scrollWidth-el.clientWidth
+  }));
+  assert.ok(details.label&&details.focusable,'Catalog table has a named keyboard-focusable region');
+  const description=await region.getAttribute('aria-describedby');
+  const help=page.locator('#'+description);
+  assert.equal(await help.count(),1,'Catalog scroll instructions are associated');
+  if(width<992)assert.ok(await help.isVisible(),'Narrow catalog scroll instructions are visible');
+  if(details.overflow<=1)continue;
+  await region.scrollIntoViewIfNeeded();
+  await region.focus();
+  assert.ok(await region.evaluate(el=>document.activeElement===el),'Catalog region receives keyboard focus');
+  await region.evaluate(el=>{el.scrollLeft=0;});
+  const handle=await region.elementHandle();
+  try{
+   await region.press('ArrowRight');
+   await page.waitForFunction(el=>el.scrollLeft>0,handle,{timeout:4000});
+   await region.press('ArrowLeft');
+   await page.waitForFunction(el=>el.scrollLeft<=1,handle,{timeout:4000});
+   await region.press('Tab');
+   assert.ok(await region.evaluate(el=>document.activeElement!==el),'Keyboard can leave the scroll region');
+   if(width===360&&await region.getAttribute('data-central-rules-scroll')!==null){
+    // Chromium touch input exercises the native horizontal scroller without modifying the DOM.
+    await region.scrollIntoViewIfNeeded();
+    await region.evaluate(el=>{el.scrollLeft=0;});
+    const box=await region.boundingBox();
+    assert.ok(box&&box.width>140&&box.height>20,'Touch scroll viewport has usable geometry');
+    const y=Math.max(5,Math.min(895,box.y+12));
+    const start=box.x+box.width-24,end=box.x+24;
+    const cdp=await page.context().newCDPSession(page);
+    try{
+     await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:start,y}]});
+     for(let step=1;step<=6;step++){
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start+(end-start)*step/6,y}]});
+     }
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+     await page.waitForFunction(el=>el.scrollLeft>0,handle,{timeout:4000});
+    }finally{
+     await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+     await cdp.detach();
+    }
+   }
+  }finally{
+   await handle.dispose();
+   await page.evaluate(()=>document.activeElement?.blur());
+   await region.evaluate(el=>{el.scrollLeft=0;});
+  }
+ }
+}
 // Navigate only explicit GET pages or current authorized sidebar links.
 // Existing mutation and tenant/role tests remain the source of functional coverage.
 async function auditScreens(page,group,entries){
@@ -76,6 +133,7 @@ async function auditScreens(page,group,entries){
    for(const width of widths){
     await page.setViewportSize({width,height:900});
     await auditSettlementSelection(page,width);
+    await auditCentralScroll(page,width);
     await resetCaptureOrigin(page);
     const result=await page.evaluate(()=>{
      const root=document.documentElement;
