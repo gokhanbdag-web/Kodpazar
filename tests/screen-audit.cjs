@@ -49,6 +49,19 @@ async function auditSettlementSelection(page,width){
  }
  await select.evaluate(el=>el.blur());
 }
+// Poll real scroll position from the test runner; never weaken the page CSP.
+async function waitForCatalogScroll(region,predicate,message){
+ const deadline=Date.now()+4000;
+ let position,previous,stable=0;
+ do{
+  position=await region.evaluate(el=>el.scrollLeft);
+  stable=position===previous?stable+1:0;
+  if(predicate(position)&&stable>=2)return;
+  previous=position;
+  await new Promise(resolve=>setTimeout(resolve,50));
+ }while(Date.now()<deadline);
+ assert.fail(message+' (scrollLeft='+position+')');
+}
 // Exercise the actual focusable catalog scroller, not only a scripted scrollLeft mutation.
 async function auditCentralScroll(page,width){
  const regions=page.locator('[data-central-scroll]');
@@ -69,12 +82,11 @@ async function auditCentralScroll(page,width){
   await region.focus();
   assert.ok(await region.evaluate(el=>document.activeElement===el),'Catalog region receives keyboard focus');
   await region.evaluate(el=>{el.scrollLeft=0;});
-  const handle=await region.elementHandle();
   try{
    await region.press('ArrowRight');
-   await page.waitForFunction(el=>el.scrollLeft>0,handle,{timeout:4000});
+   await waitForCatalogScroll(region,value=>value>0,'Keyboard scroll right');
    await region.press('ArrowLeft');
-   await page.waitForFunction(el=>el.scrollLeft<=1,handle,{timeout:4000});
+   await waitForCatalogScroll(region,value=>value<=1,'Keyboard scroll left');
    await region.press('Tab');
    assert.ok(await region.evaluate(el=>document.activeElement!==el),'Keyboard can leave the scroll region');
    if(width===360&&await region.getAttribute('data-central-rules-scroll')!==null){
@@ -93,14 +105,13 @@ async function auditCentralScroll(page,width){
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start+(end-start)*step/6,y}]});
      }
      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-     await page.waitForFunction(el=>el.scrollLeft>0,handle,{timeout:4000});
+     await waitForCatalogScroll(region,value=>value>0,'Native touch scroll');
     }finally{
      await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
      await cdp.detach();
     }
    }
   }finally{
-   await handle.dispose();
    await page.evaluate(()=>document.activeElement?.blur());
    await region.evaluate(el=>{el.scrollLeft=0;});
   }
