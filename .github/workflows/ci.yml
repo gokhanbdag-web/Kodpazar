@@ -21,7 +21,7 @@ jobs:
       KP_BROWSER_FIXTURE: '1'
       KP_SCREEN_CAPTURE: ${{ matrix.php == '8.5' && '1' || '0' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -64,7 +64,15 @@ jobs:
           KODPAZAR_MAIL_FROM: 'test@example.invalid'
         run: |
           php -d "sendmail_path=php $PWD/tests/fixtures/capture-mail.php" tests/session10.php
-          if ! command -v pdftotext >/dev/null; then sudo apt-get update && sudo apt-get install -y poppler-utils; fi
+          if ! command -v pdftotext >/dev/null || ! command -v pdfinfo >/dev/null; then
+            # Ubuntu packages only; unrelated runner vendor repositories can return 403.
+            test -s /etc/apt/sources.list.d/ubuntu.sources
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+            sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends poppler-utils
+          fi
+          command -v pdftotext
+          command -v pdfinfo
           pdftotext "$KODPAZAR_STORAGE/session10-report.pdf" "$KODPAZAR_STORAGE/session10-report.txt"
           grep -F 'Şişli' "$KODPAZAR_STORAGE/session10-report.txt"
           grep -F 'İşletme' "$KODPAZAR_STORAGE/session10-report.txt"
@@ -75,7 +83,7 @@ jobs:
         run: php tests/session12.php
       - name: Session 13 concurrent stock, quotas and index acceptance
         run: php tests/session13.php
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: ESLint and Stylelint mandatory quality gates
@@ -85,12 +93,8 @@ jobs:
           /tmp/kp-quality/node_modules/.bin/stylelint --config stylelint.config.mjs assets/app.css
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - name: Install browser dependencies and Chromium
-        run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps chromium; then exit 0; fi
-            sleep $((attempt * 10))
-          done
-          exit 1
+        shell: bash
+        run: bash tests/ci-install-chromium.sh
       - name: Session 15 isolated pre-install wizard acceptance
         run: |
           setup_storage=$(mktemp -d)
@@ -147,7 +151,7 @@ jobs:
 
       - name: Session 15 screen evidence (PHP 8.5 fixtures only)
         if: ${{ always() && matrix.php == '8.5' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: session15-screens-${{ matrix.mode }}
           path: /tmp/kp-screen-audit
