@@ -42,6 +42,9 @@ const m=setup.modules;
             assert.ok(await page.locator('[data-catalog-request-row]').filter({hasText:'Browser catalog request'}).isVisible());
             await post('global-catalog-requests',{action:'review',id:'1',status:'reviewed',note:'Unauthorized'},'',405);
             await post('global-catalog',{action:'category-create',name:'Forbidden category',parent_id:'0'},'',403);
+            await post('global-catalog',{action:'attribute-create',name:'Forbidden attribute',data_type:'enum'},'',403);
+            await post('global-catalog',{action:'value-create',attribute_id:'1',name:'Forbidden value'},'',403);
+            await post('global-catalog',{action:'attribute-attach',category_id:'1',attribute_id:'1'},'',403);
             await open('global-catalog','',403);
         }
         const lockedFixture=phase('catalog-lock-fixture-on');
@@ -55,6 +58,23 @@ const m=setup.modules;
                 await open('global-catalog','&category_id='+category);
                 assert.ok(await page.locator('[data-central-attribute-attach]').isVisible());
                 await post('global-catalog',{action:'category-create',name:'Local browser category',parent_id:'0'},'',409);
+                assert.ok(await page.locator('[data-central-attribute-create]').isVisible());
+                assert.ok(await page.locator('[data-central-value-create]').isVisible());
+                await post('global-catalog',{action:'attribute-create',name:'Local browser attribute',data_type:'enum'});
+                await open('global-catalog','&q='+encodeURIComponent('Local browser attribute'));
+                const definition=await page.locator('.badge').filter({hasText:'Local browser attribute #'}).innerText();
+                const attribute=definition.match(/#([0-9]+)/)?.[1];
+                assert.ok(attribute,'Created local attribute ID');
+                await post('global-catalog',{action:'attribute-create',name:'Local browser attribute',data_type:'enum'},'',409);
+                await post('global-catalog',{action:'value-create',attribute_id:attribute,name:'Local browser value'});
+                await post('global-catalog',{action:'value-create',attribute_id:attribute,name:'Local browser value'},'',409);
+                await open('global-catalog','&category_id='+category);
+                await post('global-catalog',{action:'attribute-attach',category_id:category,attribute_id:attribute});
+                await post('global-catalog',{action:'attribute-attach',category_id:category,attribute_id:attribute});
+                await open('global-catalog','&category_id='+category);
+                const attached=page.locator('tr').filter({hasText:'Local browser attribute'});
+                assert.equal(await attached.count(),1,'Idempotent attachment');
+                assert.equal(await attached.locator('td').nth(2).innerText(),'1','Local value visible in category rule');
                 await auditScreens(page,'central-admin-'+mode,[{url:url('global-catalog','&category_id='+category)}]);
             }
             for(const route of ['categories','brands','attributes']){

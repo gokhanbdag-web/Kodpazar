@@ -52,6 +52,12 @@ try{
     check((int)$db->one('SELECT selectable FROM global_catalog_categories WHERE id=?',[$root])['selectable']===0&&$db->one('SELECT source FROM global_catalog_categories WHERE id=?',[$leaf])['source']==='kodpazar','local central categories preserve own identity and leaf hierarchy');
     check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr])['n']===1&&(int)$db->one('SELECT attribute_id FROM global_catalog_values WHERE id=?',[$value])['attribute_id']===$attr,'local attribute and value creation plus idempotent category attachment');
     try{$defs->category('Yerel test alt',$root);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'duplicate local category rejected');
+    try{$defs->attribute('Yerel test nitelik','enum');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'duplicate local attribute rejected');
+    try{$defs->value($attr,'Yerel test değer');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'duplicate local value rejected');
+    try{$defs->attach($root,$attr);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'local attribute attachment rejects non-leaf category');
+    $db->execute('UPDATE global_catalog_category_attributes SET active=0 WHERE category_id=? AND attribute_id=?',[$leaf,$attr]);
+    try{$defs->attach($leaf,$attr);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+    check($denied&&(int)$db->one('SELECT active FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr])['active']===0,'inactive local category attachment denied without reactivation');
     $textAttr=$defs->attribute('Yerel test metin','text');
     try{$defs->value($textAttr,'Invalid');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'text attribute rejects enum value');
 }finally{$db->pdo->rollBack();}
