@@ -263,6 +263,13 @@ $importFile=$storage.'/scoped-import.xlsx';
 try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'forbidden Excel row rolls back entire import');
 unlink($importFile);
+$previousPost=$_POST;
+$inventoryController=new \KodPazar\Http\InventoryController($db,$config,$combinedUser,[],$registry);
+try{
+    $_POST=['action'=>'adjust','variant_id'=>(string)$auditVariant['id'],'warehouse_id'=>(string)$auditWarehouse['id'],'delta'=>'2.7'];
+    try{$inventoryController->mutate('inventory');$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+    check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'free SaaS malformed quantity cannot change stock');
+}finally{$_POST=$previousPost;}
 // Exercise the no-cost mutation without changing inherited or explicit costs.
 $catalog->update($tenant,$product,['name'=>'Free fixture','description'=>'','price'=>'20'],(int)$user['id'],true);
 check((float)$db->one('SELECT cost FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])['cost']===10.0,'cost-preserving product update');

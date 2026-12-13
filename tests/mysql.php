@@ -511,6 +511,27 @@ $resourceScope->save($resourceOwner,$staff,'warehouse',[1],['adjust','transfer']
 $scopedStaff=$resourceScope->apply(['id'=>$staff,'tenant_id'=>1,'role'=>'staff','permissions'=>['inventory.read','inventory.write','orders.read','reports.read']]);
 check(\KodPazar\Core\Permissions::allows($scopedStaff,'inventory',true)&&!\KodPazar\Core\Permissions::allows($scopedStaff,'orders')&&!\KodPazar\Core\Permissions::allows($scopedStaff,'warehouses',true),'resource scope restricts routes and warehouse administration');
 $resourceScope->enforceInventory($scopedStaff,['warehouse_id'=>1,'action'=>'adjust']);
+$inventoryController=new \KodPazar\Http\InventoryController($db,$config,$scopedStaff,[],$registry);
+$previousPost=$_POST;
+$stockBeforeInput=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+try{
+    foreach([['warehouse_id'=>'1x','delta'=>'1'],['warehouse_id'=>'1','delta'=>'1.5'],['warehouse_id'=>'1','delta'=>'2147483648'],['warehouse_id'=>'1','delta'=>['1']]] as $badInput){
+        $_POST=$badInput+['action'=>'adjust','variant_id'=>(string)$v];
+        try{$inventoryController->mutate('inventory');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+        check($denied&&$stockBeforeInput===$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]),'invalid stock input rejected without mutation');
+    }
+}finally{$_POST=$previousPost;}
+$db->pdo->beginTransaction();
+try{
+    // Other warehouses must not consume the entire authorized 100-row page.
+    $db->execute("INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(1,?,1,1,'scoped-probe')",[$v]);
+    $probe=$db->id();
+    for($i=0;$i<101;$i++)$db->execute("INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(1,?,2,1,'scope-hidden')",[$v]);
+    $scopedMovements=new \KodPazar\Domain\StockTransfer($db);
+    $visible=$scopedMovements->movements(1,[],[1]);
+    check(in_array($probe,array_map('intval',array_column($visible,'id')),true)&&array_unique(array_map('intval',array_column($visible,'warehouse_id'))) === [1],'warehouse scope applied before movement pagination');
+    check($scopedMovements->movements(1,['warehouse_id'=>2],[1])===[]&&$scopedMovements->movements(1,[],[])===[],'warehouse movement filter cannot widen scope');
+}finally{$db->pdo->rollBack();}
 foreach([['warehouse_id'=>2,'action'=>'adjust'],['warehouse_id'=>1,'to_id'=>2,'action'=>'transfer'],['warehouse_id'=>1,'action'=>'count'],['action'=>'stock-import']] as $deniedInput){
     try{$resourceScope->enforceInventory($scopedStaff,$deniedInput);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
     check($denied,'resource scope rejects forbidden warehouse or action');
