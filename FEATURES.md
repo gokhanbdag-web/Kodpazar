@@ -832,3 +832,6 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 
 
 - 13 Aralık 2026 — kesin head `6efff62dfc9e752a3cc451b900044af017ac172a`: Push 49021952006 ve PR 49021955599, 18/18 + 18/18 = 36/36. PHP 8.4 personal iki logunda 14.606 kategori, 8.240 nitelik, 74.820 değer ve izole aktivasyon; PHP 8.5 personal/paid yerel tanım ve tekrar testleri, üç kurulumda kilitli tarayıcı kabulü doğrulandı. Ekran arşivleri listelendi, güncel manuel görsel kabul henüz yapılmadı. Yeni kapsam içi düzeltme: pasif kategori-nitelik bağına attach isteği 409 ile reddedilir, aktif tekrar idempotent kalır; yeni MySQL negatifleri ve kişisel HTTP nitelik/değer/bağlama zinciri, SaaS müşteri sahibi dört tanım POST reddi testleri eklendi. Yeni head için 36/36 beklenir. Shopify yalnız ilk sabit kaynak; üretim kilidi, PR #9, sağlayıcı, merge/deploy değişmedi.
+
+
+- 13 Aralık 2026 — Core 15/15 devam: 4926f770 exact-head 36/36, sabit katalog izole aktarım 14.606/8.240/74.820, 633 tarayıcı ölçümü ve 39 hedefli görsel inceleme. Pasif kategori-nitelik kuralının sunucu reddiyle çelişen Kaydet formu kaldırıldı; geçmiş durum salt okunur. MySQL ve tarayıcı regresyonları eklendi, yeni head CI ve nihai kabul açık. TEST-RESULTS.md kanıt ve sınırlar. PHP 8.0–8.5 / üç model, EKOSİSTEM-01, PR #9 ve canlı kilit değişmedi.
