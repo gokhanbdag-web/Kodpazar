@@ -284,12 +284,17 @@ $dispatchConnection=$db->one('SELECT * FROM connections WHERE id=?',[$connection
 $dispatchPayload=json_decode($queuedJob['payload'],true);
 $otherDispatchDb=new Database($config);$otherDispatchDb->pdo->exec('SET SESSION innodb_lock_wait_timeout=1');
 $otherRegistry=new Registry($otherDispatchDb,$config);
-$db->execute("UPDATE jobs SET status='running',claimed_at=NOW() WHERE id=?",[$jobId]);
+// Mirror Worker::runLocked: the dispatch snapshot precedes the atomic claim increment.
+$db->execute("UPDATE jobs SET status='running',attempts=attempts+1,claimed_at=NOW() WHERE id=? AND status='queued' AND attempts=?",[$jobId,$queuedJob['attempts']]);
 $called=0;
 check(\KodPazar\Modules\AuthorizedDispatch::sameManifest($manifest,json_decode($db->one("SELECT manifest FROM modules WHERE id='free-fixture'")['manifest'],true)),'JSON object key order is not a manifest change');
 $changedManifest=$manifest;$changedManifest['version']='99.0.0';
 try{(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$changedManifest,$dispatchPayload,function()use(&$called){$called++;return [];});$denied=false;}catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
 check($denied&&$called===0,'changed manifest rejected before adapter');
+$staleDispatchJob=$queuedJob;
+$staleDispatchJob['attempts']=(int)$queuedJob['attempts']-1;
+try{(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($staleDispatchJob,$dispatchConnection,$manifest,$dispatchPayload,function()use(&$called){$called++;return [];});$denied=false;}catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
+check($denied&&$called===0,'stale claim rejected in free SaaS before adapter');
 (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$manifest,$dispatchPayload,function()use($otherDispatchDb,$otherRegistry,$user,$combinedStaff,&$called){
     $called++;
     try{(new \KodPazar\Core\StaffModulePages($otherDispatchDb,$otherRegistry))->save($user,$combinedStaff,'free-fixture','read');$blocked=false;}
