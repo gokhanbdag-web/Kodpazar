@@ -7,7 +7,7 @@ use KodPazar\Modules\Registry;
 
 final class DocumentExchange
 {
-    public const TYPES=['import_documents'=>'invoice','dispute_document'=>'invoice','create_return_document'=>'invoice','deliver_invoice'=>'marketplace','document_exchange_status'=>'invoice'];
+    public const TYPES=['import_documents'=>'invoice','dispute_document'=>'invoice','create_return_document'=>'invoice','deliver_invoice'=>'marketplace','withdraw_invoice_delivery'=>'marketplace','document_exchange_status'=>'invoice'];
     public function __construct(private Database $db,private Registry $registry) {}
 
     public function queue(array $actor,string $module,int $connection,string $operation,int $target=0,string $reason='',string $cursor=''): int
@@ -40,9 +40,10 @@ final class DocumentExchange
                 $existing=$this->db->one('SELECT id,job_id,state,provider_reference FROM document_exchanges WHERE tenant_id=? AND connection_id=? AND operation=? AND target_id=? FOR UPDATE',[$tenant,$connection,$operation,$target]);
                 if($existing){
                     $prior=$this->db->one("SELECT id FROM jobs WHERE tenant_id=? AND id=? AND status='resolved'",[$tenant,$existing['job_id']]);
-                    if($existing['state']!=='rejected'||$existing['provider_reference']!==null||!$prior)throw new HttpError(409,'Belge işlemi zaten kayıtlı; durumunu doğrulayın.');
+                    $withdrawn=$operation==='deliver_invoice'&&$existing['state']==='withdrawn';
+                    if(!$withdrawn&&($existing['state']!=='rejected'||$existing['provider_reference']!==null||!$prior))throw new HttpError(409,'Belge işlemi zaten kayıtlı; durumunu doğrulayın.');
                     // Only a verified not-applied result authorizes a new explicit request. The old job and audit remain.
-                    $this->db->execute("UPDATE document_exchanges SET state='queued',reason=?,ubl=NULL,pdf=NULL WHERE tenant_id=? AND id=?",[$reason,$tenant,$existing['id']]);
+                    $this->db->execute("UPDATE document_exchanges SET state='queued',reason=?,provider_reference=NULL,ubl=NULL,pdf=NULL WHERE tenant_id=? AND id=?",[$reason,$tenant,$existing['id']]);
                     $exchange=$existing;
                 }else{
                     $this->db->execute('INSERT INTO document_exchanges(tenant_id,connection_id,operation,target_id,reason) VALUES(?,?,?,?,?)',[$tenant,$connection,$operation,$target,$reason]);
@@ -73,6 +74,11 @@ final class DocumentExchange
             if(!$row)throw new HttpError(409,'Doğrulanmış iade ve aynı hesapta asıl fatura gerekli.');
             if($this->db->one('SELECT return_id FROM return_invoice_refs WHERE return_id=?',[$target]))throw new HttpError(409,'İade için dış belge referansı mevcut; önce mutabakat gerekli.');
             return ['return'=>$row];
+        }
+        if($operation==='withdraw_invoice_delivery'){
+            $row=$this->db->one("SELECT x.id,x.target_id,x.provider_reference FROM document_exchanges x JOIN jobs j ON j.id=x.job_id AND j.tenant_id=x.tenant_id AND j.connection_id=x.connection_id WHERE x.tenant_id=? AND x.connection_id=? AND x.job_id=? AND x.operation='deliver_invoice' AND x.state='completed' AND j.status='done' FOR UPDATE",[$tenant,$connection,$target]);
+            if(!$row||!$row['provider_reference']||$reason==='')throw new HttpError(409,'Doğrulanmış fatura iletimi ve geri çekme gerekçesi gerekli.');
+            return ['delivery_reference'=>$row['provider_reference'],'document_id'=>(int)$row['target_id'],'reason'=>$reason];
         }
         if($operation==='deliver_invoice'){
             $row=$this->db->one("SELECT d.id,d.order_id,d.external_id,d.kind,o.external_id order_reference FROM documents d JOIN orders o ON o.tenant_id=d.tenant_id AND o.id=d.order_id WHERE d.tenant_id=? AND d.id=? AND d.status='completed' AND d.kind IN ('e_invoice','e_archive') AND d.external_id IS NOT NULL AND o.status='paid' AND o.source=?",[$tenant,$target,'connection:'.$connection]);
@@ -110,13 +116,21 @@ final class DocumentExchange
         if($row['operation']==='create_return_document'&&$state==='completed'){
             (new ProviderReturnInvoice($this->db))->reconcile($row,$job,$result);
         }
+        if($row['operation']==='withdraw_invoice_delivery'&&$state==='completed'){
+            $delivery=$this->db->one("SELECT id,provider_reference FROM document_exchanges WHERE tenant_id=? AND connection_id=? AND job_id=? AND operation='deliver_invoice' AND state='completed' FOR UPDATE",[$job['tenant_id'],$job['connection_id'],$row['target_id']]);
+            if(!$delivery||($result['withdrawn_reference']??null)!==$delivery['provider_reference'])throw new \RuntimeException('Invoice withdrawal identity not confirmed.');
+            $this->db->execute("UPDATE document_exchanges SET state='withdrawn' WHERE tenant_id=? AND id=?",[$job['tenant_id'],$delivery['id']]);
+        }
+        if(in_array($row['operation'],['deliver_invoice','withdraw_invoice_delivery'],true)){
+            $this->db->execute('INSERT INTO job_results(job_id,tenant_id,connection_id,result_json) VALUES(?,?,?,?)',[$job['id'],$job['tenant_id'],$job['connection_id'],json_encode(['Durum'=>$state,'Referans'=>$reference],JSON_THROW_ON_ERROR)]);
+        }
         $this->db->execute('UPDATE document_exchanges SET state=?,provider_reference=?,ubl=?,pdf=? WHERE id=?',[$state,$reference,$ubl,$pdf,$row['id']]);
     }
 
     public function rows(int $tenant,string $module): array
     {
         $this->registry->require($tenant,$module);
-        return $this->db->all('SELECT x.id,x.connection_id,x.operation,x.target_id,x.state,x.provider_reference,x.ubl IS NOT NULL has_ubl,x.pdf IS NOT NULL has_pdf,j.status job_status,c.name account FROM document_exchanges x JOIN connections c ON c.tenant_id=x.tenant_id AND c.id=x.connection_id AND c.active=1 LEFT JOIN jobs j ON j.id=x.job_id WHERE x.tenant_id=? AND c.module_id=? ORDER BY x.id DESC LIMIT 200',[$tenant,$module]);
+        return $this->db->all('SELECT x.id,x.job_id,x.connection_id,x.operation,x.target_id,x.state,x.provider_reference,x.ubl IS NOT NULL has_ubl,x.pdf IS NOT NULL has_pdf,j.status job_status,c.name account FROM document_exchanges x JOIN connections c ON c.tenant_id=x.tenant_id AND c.id=x.connection_id AND c.active=1 LEFT JOIN jobs j ON j.id=x.job_id WHERE x.tenant_id=? AND c.module_id=? ORDER BY x.id DESC LIMIT 200',[$tenant,$module]);
     }
 
     public function download(int $tenant,string $module,string $type,int $id,string $kind): void

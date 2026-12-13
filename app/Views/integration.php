@@ -12,6 +12,7 @@
 
 <?php if($module['type']==='marketplace' && $connections) require __DIR__.'/mappings.php'; ?>
 
+<?php if(!empty($actionArtifacts)):?><section class="panel mt-4"><h2>İşlem dosyaları</h2><?php foreach($actionArtifacts as $artifact):?><div class="d-flex align-items-center justify-content-between border-bottom py-2"><span><?=V::e($artifact['name'])?> · #<?=V::e((string)$artifact['job_id'])?></span><a class="btn btn-outline-primary btn-sm" href="<?=V::e(V::url('integration:'.$module['id'],['action_file_job'=>$artifact['job_id'],'artifact'=>$artifact['name']]))?>">İndir</a></div><?php endforeach;?></section><?php endif;?>
 <?php if($connections&&!empty($manifest['actions']))require __DIR__.'/module_actions.php';?>
 
 <?php if($module['type']==='marketplace')require __DIR__.'/inbound.php';?>

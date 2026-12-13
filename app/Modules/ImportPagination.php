@@ -8,7 +8,7 @@ use KodPazar\Core\Database;
 final class ImportPagination
 {
     public const OPERATIONS=['import_products','import_orders','discover_categories','discover_brands','import_questions','import_campaigns','import_returns','import_settlements','import_documents'];
-    private const MAX_PAGES=50;
+    private const MAX_PAGES=500;
 
     public function __construct(private Database $db) {}
 
@@ -32,7 +32,9 @@ final class ImportPagination
         if(!is_array($seen)||count($seen)>=self::MAX_PAGES)throw new \RuntimeException('Page chain limit reached.');
         $seen[]=hash('sha256',$current);
         $nextHash=hash('sha256',$next);
-        if(in_array($nextHash,$seen,true)||count($seen)>=self::MAX_PAGES)throw new \RuntimeException('Repeated cursor or page limit; review required.');
+        if(in_array($nextHash,$seen,true))throw new \RuntimeException('Repeated cursor; review required.');
+        // The current page has been staged; retain its next cursor for explicit resumption.
+        if(count($seen)>=self::MAX_PAGES)return;
         $key=hash('sha256','page|'.$job['tenant_id'].'|'.$job['connection_id'].'|'.$job['operation'].'|'.$root.'|'.$nextHash);
         if($this->db->one('SELECT id FROM jobs WHERE dedupe_key=?',[$key]))return;
         $auth=$this->db->one('SELECT * FROM module_job_authorizations WHERE job_id=?',[$job['id']]);

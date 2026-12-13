@@ -20,6 +20,7 @@ final class CatalogTransfer
         if($format==='xlsx'){
             $rows=Xlsx::read($path);
             $header=array_shift($rows);
+            if(!$variants&&in_array($header,[array_merge($columns,['global_category_id']),array_merge($columns,['global_category_id','global_brand_id'])],true))$columns=$header;
             if($header!==$columns)throw new \InvalidArgumentException('XLSX başlıkları: '.implode(';',$columns));
             return $this->apply($tenant,$rows,$update,$variants,$columns,$withoutCost,$central);
         }
@@ -29,6 +30,7 @@ final class CatalogTransfer
             $header=fgetcsv($file,0,';','"','');
             if(!$header)throw new \InvalidArgumentException('CSV başlığı eksik.');
             $header[0]=preg_replace('/^\xEF\xBB\xBF/','',$header[0]);
+            if(!$variants&&in_array($header,[array_merge($columns,['global_category_id']),array_merge($columns,['global_category_id','global_brand_id'])],true))$columns=$header;
             if($header!==$columns)throw new \InvalidArgumentException('CSV başlıkları: '.implode(';',$columns));
             $rows=[];
             while(($row=fgetcsv($file,0,';','"',''))!==false){
@@ -59,10 +61,13 @@ final class CatalogTransfer
                         $p=$this->db->one('SELECT id FROM products WHERE tenant_id=? AND sku=? FOR UPDATE',[$tenant,$input['product_sku']]);
                         if(!$p)throw new \InvalidArgumentException('Ana ürün SKU bulunamadı.');
                         $id=(int)$p['id'];
+                        if(isset($input['attribute_values'])&&$this->db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[$tenant,$id])){
+                            $input['global_variant_values']=$input['attribute_values'];unset($input['attribute_values']);
+                        }
                         if($update){
-                            $v=$this->db->one('SELECT id FROM variants WHERE tenant_id=? AND product_id=? AND sku=? FOR UPDATE',[$tenant,$id,$input['sku']]);
+                            $v=$this->db->one('SELECT id,attributes FROM variants WHERE tenant_id=? AND product_id=? AND sku=? FOR UPDATE',[$tenant,$id,$input['sku']]);
                             if(!$v)throw new \InvalidArgumentException('Güncellenecek varyasyon bulunamadı.');
-                            $catalog->updateVariant($tenant,$id,(int)$v['id'],$input);
+                            $catalog->updateVariant($tenant,$id,(int)$v['id'],$input+['attributes'=>$v['attributes']]);
                         }else $catalog->addVariant($tenant,$id,$input);
                     });
                     if($update)$updated++;else $created++;
@@ -89,12 +94,18 @@ final class CatalogTransfer
 
     public function export(int $tenant,string $format='csv',bool $variants=false,bool $central=false): void
     {
+        $locked=(new GlobalCatalogPolicy($this->db))->locked();
         if($central){
             $rows=[self::CENTRAL_COLUMNS];
             $attributes=new Attributes($this->db);
-            $variants=$this->db->all("SELECT p.sku product_sku,v.id,v.sku,COALESCE(v.barcode,'') barcode,v.price FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id WHERE v.tenant_id=? AND EXISTS (SELECT 1 FROM variant_attribute_values a WHERE a.tenant_id=v.tenant_id AND a.variant_id=v.id) ORDER BY v.id LIMIT 10001",[$tenant]);
+            $legacy=$locked?'':'EXISTS (SELECT 1 FROM variant_attribute_values a WHERE a.tenant_id=v.tenant_id AND a.variant_id=v.id) OR ';
+            $variants=$this->db->all("SELECT p.sku product_sku,v.id,v.sku,COALESCE(v.barcode,'') barcode,v.price FROM variants v JOIN products p ON p.tenant_id=v.tenant_id AND p.id=v.product_id WHERE v.tenant_id=? AND (".$legacy."EXISTS (SELECT 1 FROM global_catalog_variant_values g WHERE g.tenant_id=v.tenant_id AND g.variant_id=v.id)) ORDER BY v.id LIMIT 10001",[$tenant]);
             if(count($variants)>10000)throw new \InvalidArgumentException('Merkezi varyasyon dışa aktarımı en fazla 10000 kayıt.');
-            foreach($variants as $row)$rows[]=[$row['product_sku'],$row['sku'],$row['barcode'],$row['price'],json_encode((object)$attributes->selected($tenant,(int)$row['id'],true),JSON_THROW_ON_ERROR)];
+            foreach($variants as $row){
+                $shared=$this->db->all('SELECT attribute_id,value_id FROM global_catalog_variant_values WHERE tenant_id=? AND variant_id=?',[$tenant,$row['id']]);
+                $values=$locked||$shared?array_column($shared,'value_id','attribute_id'):$attributes->selected($tenant,(int)$row['id'],true);
+                $rows[]=[$row['product_sku'],$row['sku'],$row['barcode'],$row['price'],json_encode((object)$values,JSON_THROW_ON_ERROR)];
+            }
             if($format==='xlsx'){Xlsx::download('kodpazar-merkezi-varyasyonlar',$rows);return;}
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename="kodpazar-merkezi-varyasyonlar.csv"');
@@ -117,17 +128,22 @@ final class CatalogTransfer
             while($row=$statement->fetch())fputcsv($out,array_map(static fn($v)=>FinancialReports::csvCell((string)$v),array_values($row)),';','"','');
             fclose($out);return;
         }
+        $columns=$locked?array_merge(self::COLUMNS,['global_category_id','global_brand_id']):self::COLUMNS;
+        $barcode=$format==='xlsx'||$locked?' AND v.sku=p.sku':' ORDER BY v.id';
+        $sql="SELECT p.sku,p.name,COALESCE((SELECT v.barcode FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id".$barcode." LIMIT 1),'') barcode,p.cost,p.price,p.description";
+        $sql.=$locked?",COALESCE(g.category_id,'') global_category_id,COALESCE(b.brand_id,'') global_brand_id FROM products p LEFT JOIN global_catalog_product_categories g ON g.tenant_id=p.tenant_id AND g.product_id=p.id LEFT JOIN global_catalog_product_brands b ON b.tenant_id=p.tenant_id AND b.product_id=p.id":" FROM products p";
+        $sql.=' WHERE p.tenant_id=? ORDER BY p.id';
         if($format==='xlsx'){
-            $rows=[self::COLUMNS];
-            foreach($this->db->all("SELECT p.sku,p.name,COALESCE((SELECT v.barcode FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id AND v.sku=p.sku LIMIT 1),'') barcode,p.cost,p.price,p.description FROM products p WHERE p.tenant_id=? ORDER BY p.id LIMIT 10001",[$tenant]) as $row)$rows[]=array_values($row);
+            $rows=[$columns];
+            foreach($this->db->all($sql.' LIMIT 10001',[$tenant]) as $row)$rows[]=array_values($row);
             Xlsx::download('kodpazar-urunler',$rows);
             return;
         }
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="kodpazar-urunler.csv"');
         $out=fopen('php://output','w');fwrite($out,"\xEF\xBB\xBF");
-        fputcsv($out,self::COLUMNS,';','"','');
-        $statement=$this->db->execute("SELECT p.sku,p.name,COALESCE((SELECT v.barcode FROM variants v WHERE v.tenant_id=p.tenant_id AND v.product_id=p.id ORDER BY v.id LIMIT 1),'') barcode,p.cost,p.price,p.description FROM products p WHERE p.tenant_id=? ORDER BY p.id",[$tenant]);
+        fputcsv($out,$columns,';','"','');
+        $statement=$this->db->execute($sql,[$tenant]);
         while($row=$statement->fetch()){
             $values=array_map(static fn($value)=>FinancialReports::csvCell((string)$value),array_values($row));
             fputcsv($out,$values,';','"','');

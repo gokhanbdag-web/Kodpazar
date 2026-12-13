@@ -1,5 +1,5 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Core\Permissions; ?>
-<?php $write=Permissions::allows($user,'attributes',true); ?>
+<?php $write=empty($centralLocked)&&Permissions::allows($user,'attributes',true); ?>
 <?=\KodPazar\Http\WorkspacePresentation::intro('box','Katalog yönetimi','Nitelikler ve varyasyonlar','Ürün seçenekleri, nitelik değerleri ve kategori kurallarını yönetin.')?>
 <div class="row g-3">
     <div class="col-lg-5">

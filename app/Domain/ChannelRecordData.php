@@ -27,7 +27,13 @@ final class ChannelRecordData
         if(preg_match('/[\x00-\x1f\x7f]/',$out['external_id']))throw new \InvalidArgumentException('Geçersiz uzak kayıt kimliği.');
         if($kind==='category'||$kind==='brand'){
             $out['name']=self::text($row,'name',180);
-            if($kind==='category')$out['parent_external_id']=self::text($row,'parent_external_id',190,false);
+            if($kind==='category'){
+                $out['parent_external_id']=self::text($row,'parent_external_id',190,false);
+                if(array_key_exists('category_schema',$row)){
+                    if(!is_array($row['category_schema']))throw new \InvalidArgumentException('Invalid category schema.');
+                    $out['category_schema']=ProviderCategorySchema::normalize($row['category_schema']);
+                }
+            }
         }elseif($kind==='question'){
             $out+=['product_external_id'=>self::text($row,'product_external_id',190,false),'question'=>self::text($row,'question',3000),'answer'=>self::text($row,'answer',3000,false),'status'=>self::state($row,['open','answered','closed'])];
         }elseif($kind==='campaign'){
@@ -41,8 +47,23 @@ final class ChannelRecordData
             $out+=['order_external_id'=>self::text($row,'order_external_id',190),'sku'=>self::text($row,'sku',100),'quantity'=>(int)$quantity,'reason'=>$reason,'status'=>self::state($row,['requested','approved','rejected','received','refunded','cancelled']),'description'=>self::text($row,'description',1000,false)];
             if(isset($row['refund_amount']))$out['refund_amount']=Money::decimal(Money::minor($row['refund_amount']));
             $out['refund_reference']=self::text($row,'refund_reference',190,false);
+            $terms=ProviderReturnLine::terms($row);
+            if($terms!==null)$out['line_terms']=$terms;
+            if(array_key_exists('carrier_packages',$row)){
+                if($terms===null||!isset($out['refund_amount'])||$out['refund_reference']==='')throw new \InvalidArgumentException('Complete carrier refund evidence required.');
+                $out['carrier_packages']=ProviderReturnPackages::normalize($row['carrier_packages'],$out['quantity']);
+            }
         }elseif($kind==='settlement'){
             $out+=['order_external_id'=>self::text($row,'order_external_id',190),'expected_amount'=>Money::decimal(Money::minor($row['expected_amount']??'')),'due_date'=>Settlements::date(self::text($row,'due_date',10)),'status'=>self::state($row,['expected','partial','settled']),'receipts'=>[]];
+            if(array_key_exists('breakdown',$row)){
+                $fields=['gross','refund','commission','shipping','other','withholding'];
+                if(!is_array($row['breakdown'])||array_diff($fields,array_keys($row['breakdown']))||array_diff(array_keys($row['breakdown']),$fields))throw new \InvalidArgumentException('Invalid financial breakdown.');
+                $parts=[];
+                foreach($fields as $field)$parts[$field]=Money::minor($row['breakdown'][$field]);
+                $deductions=array_sum(array_diff_key($parts,['gross'=>true]));
+                if($deductions>$parts['gross']||$parts['gross']-$deductions!==Money::minor($out['expected_amount']))throw new \InvalidArgumentException('Financial breakdown does not balance.');
+                $out['breakdown']=array_map([Money::class,'decimal'],$parts);
+            }
             $receipts=$row['receipts']??[];
             if(!is_array($receipts)||count($receipts)>100)throw new \InvalidArgumentException('Geçersiz tahsilat listesi.');
             $seen=[];

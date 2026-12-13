@@ -32,6 +32,14 @@ final class ApiController
         $token=null;$traffic=null;$resource='';
         try{
             if((new Migrations($this->db,$this->config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli.');
+            if($route==='provider-media'){
+                if($method!=='GET')throw new HttpError(405,'GET gerekli.');
+                if(!is_string($_GET['token']??null))throw new HttpError(404,'Görsel bulunamadı.');
+                (new \KodPazar\Domain\ProviderProductMedia($this->db,new Registry($this->db,$this->config),$this->config['key']))->send(
+                    ApiInput::integer($_GET['tenant']??null,'tenant'),ApiInput::integer($_GET['connection']??null,'connection'),
+                    ApiInput::integer($_GET['image']??null,'image'),ApiInput::integer($_GET['expires']??null,'expires'),$_GET['token']);
+                return;
+            }
             if($route==='billing-webhook'){
                 if(!Mode::packages($this->config)||!\KodPazar\Domain\BillingWebhook::enabled())throw new HttpError(404,'API adresi bulunamadı.');
                 if($method!=='POST')throw new HttpError(405,'POST gerekli.');
