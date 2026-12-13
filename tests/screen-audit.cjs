@@ -14,7 +14,7 @@ async function auditScreens(page,group,entries){
  page.on('pageerror',handle);
  try{
   for(const [index,entry] of entries.entries()){
-   const {url,status=200,label=url,prepare}=entry;
+   const {url,status=200,label=url,prepare,focus}=entry;
    await page.setViewportSize({width:1440,height:900});
    const response=await page.goto(url);
    if(!response||response.status()!==status){
@@ -88,6 +88,16 @@ async function auditScreens(page,group,entries){
      fs.mkdirSync(dir,{recursive:true});
      const name=group+'-'+String(index).padStart(2,'0')+'-'+width;
      await page.screenshot({path:path.join(dir,name+'.png'),animations:'disabled'});
+    }
+    if(focus){
+     const target=page.locator(focus);
+     assert.equal(await target.count(),1,'Focused screen evidence selector '+focus);
+     await target.scrollIntoViewIfNeeded();
+     const box=await target.boundingBox();
+     assert.ok(box&&box.x<width&&box.x+box.width>0&&box.y<900&&box.y+box.height>0,'Focused screen evidence in viewport '+focus);
+     if(dir)await page.screenshot({path:path.join(dir,group+'-'+String(index).padStart(2,'0')+'-'+width+'-focus.png'),animations:'disabled'});
+     await page.evaluate(()=>window.scrollTo(0,0));
+     await page.locator('.table-responsive').evaluateAll(nodes=>nodes.forEach(n=>n.scrollLeft=0));
     }
    }
   }

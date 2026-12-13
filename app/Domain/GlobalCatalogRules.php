@@ -11,6 +11,7 @@ final class GlobalCatalogRules
     public function save(int $category,int $attribute,bool $required,bool $variation): void
     {
         $this->db->transaction(function()use($category,$attribute,$required,$variation){
+            if(!$this->db->one('SELECT id FROM global_catalog_categories WHERE id=? AND active=1 AND selectable=1 FOR UPDATE',[$category]))throw new HttpError(404,'Etkin son kategori bulunamadı.');
             $rule=$this->db->one('SELECT r.variation,a.data_type FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id WHERE r.category_id=? AND r.attribute_id=? AND r.active=1 AND a.active=1 FOR UPDATE',[$category,$attribute]);
             if(!$rule)throw new HttpError(404,'Merkezi kategori niteliği bulunamadı.');
             if($variation&&$rule['data_type']!=='enum')throw new HttpError(422,'Varyasyon yalnız seçimli nitelikten oluşturulabilir.');

@@ -62,6 +62,20 @@ try{
     try{$rules->save($leaf,$attr,true,true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
     $inactiveRule=$db->one('SELECT active,required,variation FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr]);
     check($denied&&(int)$inactiveRule['active']===0&&(int)$inactiveRule['required']===0&&(int)$inactiveRule['variation']===0,'inactive local category rule cannot be edited');
+    $db->execute('UPDATE global_catalog_category_attributes SET active=1 WHERE category_id=? AND attribute_id=?',[$leaf,$attr]);
+    $rules->save($leaf,$attr,true,true);
+    $db->execute('UPDATE global_catalog_categories SET active=0 WHERE id=?',[$leaf]);
+    try{$rules->save($leaf,$attr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    check($denied,'inactive category rule edit rejected');
+    $db->execute('UPDATE global_catalog_categories SET active=1 WHERE id=?',[$leaf]);
+    $db->execute('UPDATE global_catalog_attributes SET active=0 WHERE id=?',[$attr]);
+    try{$rules->save($leaf,$attr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    check($denied,'inactive attribute rule edit rejected');
+    $db->execute('UPDATE global_catalog_attributes SET active=1 WHERE id=?',[$attr]);
+    $defs->category('Yerel test torun',$leaf);
+    try{$rules->save($leaf,$attr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    $historical=$db->one('SELECT required,variation FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr]);
+    check($denied&&(int)$historical['required']===1&&(int)$historical['variation']===1,'non-leaf historical rule rejects writes without losing flags');
     $textAttr=$defs->attribute('Yerel test metin','text');
     try{$defs->value($textAttr,'Invalid');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'text attribute rejects enum value');
 }finally{$db->pdo->rollBack();}

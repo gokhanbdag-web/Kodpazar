@@ -79,7 +79,7 @@ const m=setup.modules;
                 await open('global-catalog','&category_id='+category);
                 assert.ok(await attached.locator('[data-central-rule-save] [name=required]').isChecked(),'Active rule required flag saved');
                 assert.ok(await attached.locator('[data-central-rule-save] [name=variation]').isChecked(),'Active rule variation flag saved');
-                await auditScreens(page,'central-admin-'+mode,[{url:url('global-catalog','&category_id='+category)}]);
+                await auditScreens(page,'central-admin-'+mode,[{url:url('global-catalog','&category_id='+category),focus:'[data-central-rule-save]'}]);
                 phase('catalog-rule-fixture-inactive');
                 await open('global-catalog','&category_id='+category);
                 assert.equal(await attached.locator('[data-central-rule-save]').count(),0,'Inactive rule has no edit controls');
@@ -88,7 +88,7 @@ const m=setup.modules;
                 await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute},'',404);
                 await open('global-catalog','&category_id='+category);
                 assert.match(await attached.innerText(),/Zorunlu \/ Varyasyon/,'Rejected write preserves historical flags');
-                await auditScreens(page,'central-admin-inactive-'+mode,[{url:url('global-catalog','&category_id='+category)}]);
+                await auditScreens(page,'central-admin-inactive-'+mode,[{url:url('global-catalog','&category_id='+category),focus:'[data-central-rule-inactive]'}]);
             }
             for(const route of ['categories','brands','attributes']){
                 await open(route);

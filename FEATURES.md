@@ -835,3 +835,6 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 
 
 - 13 Aralık 2026 — Core 15/15 devam: 4926f770 exact-head 36/36, sabit katalog izole aktarım 14.606/8.240/74.820, 633 tarayıcı ölçümü ve 39 hedefli görsel inceleme. Pasif kategori-nitelik kuralının sunucu reddiyle çelişen Kaydet formu kaldırıldı; geçmiş durum salt okunur. MySQL ve tarayıcı regresyonları eklendi, yeni head CI ve nihai kabul açık. TEST-RESULTS.md kanıt ve sınırlar. PHP 8.0–8.5 / üç model, EKOSİSTEM-01, PR #9 ve canlı kilit değişmedi.
+
+
+- 13 Aralık 2026 — ikinci döngü Core 15/15: 93f766bd exact-head Push/PR 36/36; pasif kural regresyonu ve izole katalog geçişi, 636 yapı ölçümü ve 54 hedefli görsel inceleme doğrulandı. Etkin son kategori dışındaki tarihsel kurallar salt okunur; kategori/nitelik/üst kategori negatifleri, her iki SaaS platform yönetici gerçek tarayıcı tanım zinciri ve odaklı ekran kanıtı eklendi. Yeni CI ve nihai kabul açık. PR #9, üç kurulum, PHP 8.0–8.5, sabit kaynak ve canlı kilit değişmedi; sonraki Pazardayız 06/80.
