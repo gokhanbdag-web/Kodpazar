@@ -2,9 +2,9 @@
 declare(strict_types=1);
 namespace KodPazar\Core;
 final class Security {
-    public static function start(): void {
+    public static function start(string $sessionName='kodpazar_session'): void {
         ini_set('session.use_strict_mode','1'); ini_set('session.use_only_cookies','1');
-        session_name('kodpazar_session');
+        session_name($sessionName);
         session_set_cookie_params(['httponly'=>true,'secure'=>(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off'),'samesite'=>'Lax','path'=>'/']);
         session_start();
     }

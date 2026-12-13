@@ -178,6 +178,27 @@ jobs:
           node tests/session8-browser.cjs ${{ matrix.mode }}
           node tests/session14-browser.cjs ${{ matrix.mode }}
 
+      - name: Schema update HTTP security and recovery acceptance
+        run: |
+          export KP_SCHEMA_HTTP_TEST=1
+          export KP_SCHEMA_TEST_TOKEN=$(php -r 'echo bin2hex(random_bytes(32));')
+          export KODPAZAR_SCHEMA_UPDATE_TOKEN_HASH=$(php -r 'echo hash("sha256",getenv("KP_SCHEMA_TEST_TOKEN"));')
+          export KODPAZAR_BACKUP_KEY=$(php -r 'echo bin2hex(random_bytes(32));')
+          setsid env KP_SCHEMA_HTTPS=1 PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8094 -t . tests/schema-http-router.php > /tmp/kp-schema-http.log 2>&1 &
+          server=$!
+          env KP_SCHEMA_HTTPS=0 php -S 127.0.0.1:8095 -t . tests/schema-http-router.php > /tmp/kp-schema-insecure.log 2>&1 &
+          insecure=$!
+          env KP_SCHEMA_HTTPS=1 KODPAZAR_SCHEMA_UPDATE_TOKEN_HASH= php -S 127.0.0.1:8096 -t . tests/schema-http-router.php > /tmp/kp-schema-disabled.log 2>&1 &
+          disabled=$!
+          trap 'kill -- -"$server" 2>/dev/null || true; kill "$insecure" "$disabled" 2>/dev/null || true; cat /tmp/kp-schema-http.log' EXIT
+          for port in 8094 8095 8096; do
+            for i in $(seq 1 20); do
+              if curl --silent "http://127.0.0.1:$port/index.php?r=schema-update" >/dev/null; then break; fi
+              sleep 1
+            done
+          done
+          node tests/schema-http.cjs
+
       - name: Verify session 15 screen evidence provenance and completeness
         if: ${{ matrix.php == '8.5' }}
         run: node tests/screen-evidence.cjs
