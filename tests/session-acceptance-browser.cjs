@@ -79,6 +79,24 @@ const m=setup.modules;
                 await open('global-catalog','&category_id='+category);
                 assert.ok(await attached.locator('[data-central-rule-save] [name=required]').isChecked(),'Active rule required flag saved');
                 assert.ok(await attached.locator('[data-central-rule-save] [name=variation]').isChecked(),'Active rule variation flag saved');
+                for(const bad of [{required:'invalid',variation:'1'},{'variation[]':'1',required:'1'},{'required[]':'1',variation:'1'}]){
+                    await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,...bad},'',422);
+                    await open('global-catalog','&category_id='+category);
+                    assert.ok(await attached.locator('[name=required]').isChecked(),'Malformed rule preserves required');
+                    assert.ok(await attached.locator('[name=variation]').isChecked(),'Malformed rule preserves variation');
+                }
+                await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,required:'0'});
+                await open('global-catalog','&category_id='+category);
+                assert.equal(await attached.locator('[name=required]').isChecked(),false,'Explicit zero allowed');
+                assert.equal(await attached.locator('[name=variation]').isChecked(),false,'Absent checkbox allowed');
+                await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,required:'1',variation:'1'});
+                await open('global-catalog','&q='+encodeURIComponent('#'+category));
+                assert.equal(await page.locator('a').filter({hasText:'Local browser category #'+category}).count(),1,'Exact central category ID search');
+                await open('global-catalog','&q='+encodeURIComponent('#0'),422);
+                await open('global-catalog','&category_id='+category);
+                assert.ok(await attached.locator('[name=required]').isChecked());
+                assert.ok(await attached.locator('[name=variation]').isChecked());
+                console.log('PASS central personal strict rule flags and category ID lookup');
                 await auditScreens(page,'central-admin-'+mode,[{url:url('global-catalog','&category_id='+category),focus:'[data-central-rule-save]'}]);
                 phase('catalog-rule-fixture-inactive');
                 await open('global-catalog','&category_id='+category);

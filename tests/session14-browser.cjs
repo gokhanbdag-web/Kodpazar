@@ -507,6 +507,24 @@ const errors=[];
   await open(ap,'global-catalog',200,'&category_id='+category);
   assert.ok(await attached.locator('[name=required]').isChecked());
   assert.ok(await attached.locator('[name=variation]').isChecked());
+  for(const bad of [{required:'invalid',variation:'1'},{'variation[]':'1',required:'1'},{'required[]':'1',variation:'1'}]){
+   await post(admin,ap,'global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,...bad},422);
+   await open(ap,'global-catalog',200,'&category_id='+category);
+   assert.ok(await attached.locator('[name=required]').isChecked(),'Malformed rule preserves required');
+   assert.ok(await attached.locator('[name=variation]').isChecked(),'Malformed rule preserves variation');
+  }
+  await post(admin,ap,'global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,required:'0'});
+  await open(ap,'global-catalog',200,'&category_id='+category);
+  assert.equal(await attached.locator('[name=required]').isChecked(),false);
+  assert.equal(await attached.locator('[name=variation]').isChecked(),false);
+  await post(admin,ap,'global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,required:'1',variation:'1'});
+  await open(ap,'global-catalog',200,'&q='+encodeURIComponent('#'+category));
+  assert.equal(await ap.locator('a').filter({hasText:'Platform browser category #'+category}).count(),1,'Exact central category ID search');
+  await open(ap,'global-catalog',422,'&q='+encodeURIComponent('#0'));
+  await open(ap,'global-catalog',200,'&category_id='+category);
+  assert.ok(await attached.locator('[name=required]').isChecked());
+  assert.ok(await attached.locator('[name=variation]').isChecked());
+  console.log('PASS central platform strict rule flags and category ID lookup: '+mode);
   await auditScreens(ap,'central-platform-active-'+mode,[{url:url('global-catalog','&category_id='+category),focus:'[data-central-rule-save]'}]);
   await post(admin,ap,'global-catalog',{action:'category-create',name:'Platform browser child',parent_id:category});
   await open(ap,'global-catalog',200,'&category_id='+category);

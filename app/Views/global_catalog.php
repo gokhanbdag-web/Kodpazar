@@ -11,7 +11,7 @@
 <?php foreach($brands as $brand):?><span class="badge text-bg-light me-1"><?=V::e($brand['name'].' #'.$brand['id'])?></span><?php endforeach;?>
 </section><section class="panel mb-4"><h2>Merkezi kategoriler</h2>
 <form method="post" action="<?=V::e(V::url('global-catalog'))?>" data-central-category-create><?=V::csrf()?><input type="hidden" name="action" value="category-create"><?=V::field('name','Yeni kategori adı')?><?=V::field('parent_id','Üst kategori #ID (ana kategori için 0)','number',$selected['id']??0)?><button class="btn btn-outline-primary">Kategori ekle</button></form>
-<form method="get" action="/panel/"><input type="hidden" name="r" value="global-catalog"><?=V::field('q','Kategori adı veya kaynak kimliği','text',$query,false)?><button class="btn btn-primary">Ara</button></form>
+<form method="get" action="/panel/"><input type="hidden" name="r" value="global-catalog"><?=V::field('q','Kategori adı, #ID veya kaynak kimliği','text',$query,false)?><button class="btn btn-primary">Ara</button></form>
 <div class="table-responsive"><table class="table"><thead><tr><th>Kategori</th><th>Üst kategori</th><th>Durum</th></tr></thead><tbody>
 <?php foreach($rows as $row):?><tr><td><a href="<?=V::e(V::url('global-catalog',['category_id'=>$row['id'],'q'=>$query]))?>"><?=V::e($row['name'].' #'.$row['id'])?></a><div class="small text-secondary"><?=V::e($row['source_key'])?></div></td><td><?=V::e($row['parent_name']??'—')?></td><td><?=V::e(!$row['active']?'Pasif':($row['selectable']?'Son kategori':'Üst kategori'))?></td></tr><?php endforeach;?>
 </tbody></table></div>

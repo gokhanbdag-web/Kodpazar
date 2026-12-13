@@ -841,3 +841,6 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 
 
 - 13 Aralık 2026 — üçüncü döngü Core 15/15: 8b9b64c2 exact-head Push/PR 36/36; 750 PNG/648 ekran ölçümü, 18 odaklı görüntü incelendi; iki SaaS modelinde platform yönetici tanım zinciri ve tarihsel üst kategori kuralı CI ile doğrulandı. Mobilde kaydırılan kural kolonunda nitelik adını görünür tutan bağlam etiketi ve regresyon eklendi. Yeni head CI ve nihai kabul açık; Master v1.2 EKOSİSTEM-02 merkezi katalog otoritesi korunur, kendi kanal dağıtımı/tarife Hub kapsamı, Core bitmeden başlanmaz. Canlı katalog/sağlayıcı/merge/deploy yok. Sıradaki Pazardayız 06/80.
+
+
+- 13 Aralık 2026 — dördüncü döngü Core 15/15: 62f4616f exact-head 36/36; 648 ekran ölçümü, 18 odaklı ekranın manuel incelemesi, mobil nitelik bağlamı doğrulandı. Hatalı kural bayrakları 422 ile reddedilir; açık 0/1 ve checkbox yokluğu korunur; merkezi #ID kesin arama ve üç modda HTTP regresyonu eklendi. Yeni CI ve nihai kabul açık. EKOSİSTEM-02 ilk kurulum merkezi atanmış kategori aktarımı, yerel bağımsız DB ve sunum verisi korunması tasarım açıklaması; Hub kodlaması yok. Sıradaki Pazardayız v1.3 aktarımı/06/80.
