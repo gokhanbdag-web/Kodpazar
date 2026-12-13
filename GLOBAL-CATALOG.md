@@ -1,5 +1,11 @@
 # Merkezi katalog ilk aktarımı (geliştirme, henüz üretim kabulü yok)
 
+## Güncel 003/852 — Core C15-A / Master v1.7 (13.12.2026)
+Three master/plan copies verified exact blobs 586aad1768c448fe0290c40896836930207ba3f1 / a006f53dd510c330bc1173154c3f90a0e9b6cf5e. P07 1e17d7fc8331f053cbbb76b644b9ca1e1bee370f exact four jobs 4/4, both 10 tests OK; AC07 open. K06 20a8aa53d8a4566f7ce5b4741baaccaa253fe377 exact four jobs 4/4, new 10 MariaDB checks including actual allocation negative passed; K06 open. Core baseline e69573bd96889646dea8524b1cdc311834d4a50b 35/36, failure job 151201829651 exact checkout; Microsoft Ubuntu external repo 403 three attempts in Playwright dependencies. Changed only CI browser installation procedure: temporary APT_CONFIG official Ubuntu sources, signed apt, Playwright pinned version and actual install-deps/install chromium + real launch, retries, no global source modifications, all tests retained. New CI not yet proven; no local browser runtime claimed. [Finite closure/I03](CORE-15-CLOSURE.md): A01–04, B01–08, C01–04; 36 path delta, 104/106 migration registry and 3 API contracts/SDK baseline; no Hub changes. Full I03 code-level review remains open; external gates separated without removing them. Core 14/15, C15-A not accepted until its own exact 36/36, B/C not started. Hub 0/8. 25 prior acceptances, 0/852 new; 877 planning budget. Next P07 continuation, not P08 until AC07. No main merge, deploy, force, PR9 or other repo write.
+
+> Earlier records below are historical; current exact-head PR8 evidence controls.
+
+
 Shopify Product Taxonomy, MIT: https://github.com/Shopify/product-taxonomy
 Sabit sürüm: https://github.com/Shopify/product-taxonomy/releases/tag/v2026-08
 

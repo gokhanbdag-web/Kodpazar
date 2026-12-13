@@ -122,12 +122,8 @@ jobs:
           /tmp/kp-quality/node_modules/.bin/stylelint --config stylelint.config.mjs assets/app.css
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - name: Install browser dependencies and Chromium
-        run: |
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps chromium; then exit 0; fi
-            sleep $((attempt * 10))
-          done
-          exit 1
+        shell: bash
+        run: bash tests/ci-install-chromium.sh
       - name: Session 15 isolated pre-install wizard acceptance
         run: |
           setup_storage=$(mktemp -d)
