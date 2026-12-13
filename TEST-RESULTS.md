@@ -2,13 +2,13 @@
 
 ## Güncel durum — 13 Aralık 2026 / Core 15/15 AÇIK
 
-**Yetkili dal `feature/module-contract-expansion`, PR #8; başlangıç head'i `008b7a00e7b86dc3d5d8e32f707cef1b13cb1307`.** Aşağıdaki 1–14. oturum kabul kayıtları kendi tarihli ve sınırlı kanıtlarıyla korunur. Core 15'in kapsamlı nihai kabulü açık, Hub uygulaması başlamadı. Bu dilimin yeni commit SHA'sı, gerçek Push/PR CI'sı, ekran artifact'ları ve manuel inceleme sonucu henüz doğrulanmadı; aşağıdaki eski başarı veya bekleme kayıtları yeni head'in sonucu değildir.
+**Yetkili dal `feature/module-contract-expansion`, PR #8.** Başlangıç head'i `008b7a00e7b86dc3d5d8e32f707cef1b13cb1307`; bu dilimin doğrulanmış kod head'i **`4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc`**. Push 49115441869 ve PR 49115445514 toplam 36/36 başarılı; 36 işin tam logunda expected/actual checkout aynı tam kaynak SHA. Aşağıdaki 1–14. oturum kabul kayıtları kendi tarihli ve sınırlı kanıtlarıyla korunur. Core 15'in kapsamlı nihai kabulü açık, Hub uygulaması başlamadı. Yeni arşiv/123 görüntülük inceleme ve açık işler bu dosyanın son kanıt bölümünde ve [yapılandırılmış kayıtta](tests/evidence/core15-4f1a2819.json) bulunur. Sonraki hafıza commit'i aynı sonuçları devralmaz; kendi exact-head CI ve varsa görüntü eşitliği/yeniden inceleme kanıtı [PR #8 güncel açıklamasında](https://github.com/gokhanbdag-web/Kodpazar/pull/8) ayrıca tamamlanır.
 
 Başlangıç incelemesinde PR workflow metadata'sındaki `head_sha` ile checkout edilen merge adayı arasındaki ayrım görüldü. Bundan sonra “exact-head” kanıtı her işte beklenen SHA ile gerçek `git HEAD` eşitliğini gerektirir. Eski bir 36/36 sonucu, checkout kanıtı olmadan çalışma dalının aynı SHA'sında test edildiği biçiminde taşınamaz. PHP 8.0–8.5 × üç kurulum modeli için Push 18 ve PR 18 iş korunur; pending, cancelled veya skipped başarı sayılmaz.
 
 Master v1.6 §9/11/16 rotasyonu ve §13–16 sınırları geçerlidir; **163 sabit ana oturum / 867 tahmini toplam program** korunur. §14'ün üç katılım yolu, eski yalnız-kendi-masaüstü kaynak kısıtına üstündür; tek Hub, özel ERP izolasyonu ve tek stok yazarı değişmez. Shopify sabit ilk tohum davranışı korunur; §16 araştırma adayı ile eski API/sürüm takibi kapsam dışı kararının ilişkisi açık tutulur, canlı entegrasyon başlatılmaz. Sonraki yetkili proje **Pazardayız 06/80**; bu dosyanın sonundaki tam devam talimatı yalnız sonraki kullanıcı başlatmasıyla uygulanır. Main merge, deploy, force push, diğer proje/PR #9 değişikliği, canlı aktivasyon ve ücretli işlem yoktur.
 
-Yeni dilimin kapsamı ve henüz açık kanıt kapıları, tarihsel günlüklerden sonraki “Core 15/15 — kaynak ve ekran kanıtı dilimi” bölümündedir. Kapsamlı görsel/fonksiyonel kabul, gerçek veri uzlaştırması/restore, sağlayıcı/cihaz, hukuk ve pilot kabulü burada tamamlanmış sayılmaz.
+Doğrulanmış dilimin kapsamı ve kalan açık kabul kapıları, tarihsel günlüklerden sonraki “Core 15/15 — kaynak ve ekran kanıtı dilimi” bölümündedir. Kapsamlı görsel/fonksiyonel kabul, gerçek veri uzlaştırması/restore, sağlayıcı/cihaz, hukuk ve pilot kabulü burada tamamlanmış sayılmaz.
 
 ## Tarihsel uygulama ve doğrulama günlüğü
 
@@ -675,28 +675,72 @@ Exact predecessor `62f4616f2ea61ec012d48cf92021efffe4817ebe`: Push 49097166299 a
 
 ## 2026-12-13 — Core 15/15 — kaynak ve ekran kanıtı dilimi
 
-Bu dilim PR #8'in mevcut Core kabulünü ilerletir. Başlangıç kaynak `008b7a00e7b86dc3d5d8e32f707cef1b13cb1307`dir; yeni commit'in SHA'sı önceden yazılmaz. Uygulama/test geliştirmesi sürerken aşağıdaki kayıt bir başarı beyanı değildir. Önceki görsel arşivler ve test sayıları yalnız kendi kaynaklarına aittir.
+### Kaynak, yetki ve kapsam
 
-- **Kaynak kimliği:** PR merge adayı ile çalışma dalı head'i ayrılır; checkout adımı ve sonraki kapı gerçek `git HEAD` değerini beklenen kaynak SHA'sıyla karşılaştırır. Workflow `head_sha` metadata'sı tek başına yeterli değildir.
-- **Tarayıcı hataları:** yalnız başlangıç sayfasını izlemek veya son adımlardan önce hata listesini kontrol etmek yeterli değildir. Yardımcı context/page'ler ve geç oluşan hatalar dahil tüm test yaşam süresindeki JavaScript hataları kabul sonucuna dahil edilmelidir. Mevcut davranış, rol, HTTP ve olumsuz kontroller korunur.
-- **Ekran kanıtı:** `screen-evidence.cjs` kapısının kapsamı raporların ve görüntü dosyalarının hash'lerini aynı gerçek kaynak SHA, run, PHP ve kurulum modeliyle bağlamak; model için gerekli rol gruplarını, önceden ilan edilmiş rota/HTTP durum envanterini, zorunlu etkin/geçmiş kategori yakın planlarını ve 360/768/1440px kayıtlarını doğrulamaktır. PNG dosyalarında parça CRC'leri, sonlandırma, sıkıştırılmış piksel satırları ve boyutlar doğrulanır; yarım dosya veya son rota üçlüsünün silinmesi kabul edilmez. Eksik/yanlış kaynak veya eksik kapsam başarılı ekran kabulü sayılmaz. Bu envanter bütün ürün mutasyonlarının veya bütün görüntülerin insan tarafından incelendiğinin kanıtı değildir.
-- **Mevcut ürün kapsamı:** son merkezi kural bayrağı ve kesin #ID araması, etkin/yaprak/kural durum sınırları, kişisel sahip ve SaaS platform yönetici yetkisi ile salt okunur tarihsel görünüm korunur. Bu dilim Hub, sağlayıcı veya yeni PHP ürün özelliği kabulü vaat etmez.
-- **Belge uyumu:** SDK'nin güncel otomatik sayfalama paragrafı kaynakta zaten bulunan `ImportPagination::MAX_PAGES=500` ile uyumlandı. Sınırda mevcut sayfa stage edilir, sonraki cursor açık devam için saklanır; runtime sınırı değiştirilmedi. Eski 50 sayfalık oturum notları tarihseldir. FEATURES'teki eski masaüstü-only kaydının §14 ile değişen kaynak kısıtı güncel üst bölümde açıklandı; tarih silinmedi.
+Doğrulanmış kod head'i **`4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc`**, normal tek ebeveyni `008b7a00e7b86dc3d5d8e32f707cef1b13cb1307`dir. Main `963e5b689e3d328d207f9b6665f3665754c4179c` olarak salt okunur doğrulandı. Yalnız PR #8 çalışma dalında dokuz dosya değişti; PHP/SQL ürün davranışı veya Hub uygulaması eklenmedi. Sonraki kayıt commit'i yalnız hafıza/kanıt dosyalarını taşır ve ayrıca test edilmelidir.
 
-| Kanıt kapısı | Bu kayıt anındaki durum |
-|---|---|
-| Yeni commit SHA ve beklenen/gerçek checkout eşitliği | Commit sonrasında doğrulanacak |
-| Push — PHP 8.0–8.5 × personal/saas/saas-free, 18 iş | Yeni commit üzerinde doğrulanacak |
-| PR — aynı 18 iş, gerçek çalışma dalı SHA'sı | Yeni commit üzerinde doğrulanacak |
-| Mevcut lint/static/frontend/OpenAPI/mimari/birim/MySQL/HTTP/Playwright kabulü | Yeni commit üzerinde doğrulanacak; test gevşetme yok |
-| Bütün tarayıcı bağlamları ve geç JavaScript hataları | Gerçek yeni koşum ve ilgili negatif testlerle doğrulanacak |
-| Ekran manifest'i, rapor/görüntü hash'leri, rol/model/viewport kapsamı | Yeni SHA'nın artifact'ları üzerinde doğrulanacak |
-| Yeni ekranların manuel görsel incelemesi | Yeni artifact'lar bekleniyor; sayı veya tam inceleme iddiası yok |
-| Core 15 nihai kabulü | AÇIK; bu dilim CI kanıtı tek başına bütün açık kapıları kapatmaz |
+Üç ortak master dosyası tam okundu ve UTF-8 bayt eşitliği doğrulandı: v1.6, 58.591 bayt, ortak blob `744d773df594cc4bf4267a53b4ebaeb5c97d5843`, SHA256 `b4cdde63513001457b3b4b59d8caec20e3e57bd7ed0b3743279c5c2599163d28`. §9/11/16 ve Kuyumcu'nun son handoff'u bu Core dilimini, ardından Pazardayız 06/80'i gösterir. Core dalındaki 10 mevcut Markdown belge ve ilgili PHP/SQL/HTTP/browser/workflow sözleşmeleri incelendi. AGENTS, PROJECT-MEMORY veya SESSION-HANDOFF adlı dosya varmış gibi davranılmadı; gerçek kalıcı kayıtlar FEATURES ve TEST-RESULTS'tır.
 
-**Açık kabul sınırları:** tüm rol/ekran/mutasyon varyasyonlarının güncel görsel ve işlev kabulü; merkezi UI/CSV/worker/geçiş yüzeylerinin bütünsel uzlaştırması; gerçek eski veri ve restore; gerçek sağlayıcı metadata/transport; belirsiz tarihsel iade/çoklu paket/mali kayıtlar; bağımsız güvenlik ve üretim edge/kapasite; gerçek cihaz, hukuk ve pilot. İzole test cutover'ı üretim katalog kilidinin açılması değildir. Master v1.6 üç katılım yolu ve dinamik kaynak/donanım programı Core tamamlanmadan Hub uygulaması başlatmaz. 163/867 korunur.
+Başlangıç `008b7a00…` Push 49101787644 için 18 başarılı iş vardı; PR 49101791558'in incelenen checkout logu kaynak head yerine `d069620cef9c0cd2cecdbacc0772f9e0cb2b1383` birleşim adayını gösteriyordu. Yeni CI bu boşluğu aşağıdaki 36 gerçek kaynak checkout'u ile giderir. Hub PR #9 `19d61eb35d3e5e9eea6a50d604cc24f65b973cc5` ve eski PR checkout'u `1ab2f263bee1fdc4206b77a10d38f036b0fb5fa7` yalnız kaydedildi; Hub dalı değiştirilmedi. Kaynak head testi ilerideki bir main birleşim adayının entegrasyon kabulü değildir.
 
-Takip eden yalnız-hafıza commit'i de kendi SHA'sında yeniden doğrulanır. Dosyanın kendi gelecek SHA'sı uydurulmaz; son head'in job/step/log ve artifact kanıtı PR #8'in güncel kayıtlarında tamamlanır. Geçmiş kabul yeni SHA'ya kanıtsız taşınmaz.
+### Kök nedenleri giderilen kabul boşlukları
+
+- Workflow, Push ve PR için açık kaynak SHA'yı checkout eder ve ilk adımda gerçek `git HEAD` ile eşitliğini zorunlu kılar. Run metadata'sı tek başına kanıt sayılmaz.
+- Session acceptance'ın erken hata kontrolünden sonra çalışan API/webhook/privacy/staff/maintenance adımlarının JavaScript hataları artık sonda da denetlenir. İki browser paketinin altı context'inde `weberror` izleme sayfa oluşturulmadan başlar; yardımcı sekme, popup ve geç hata dışarıda kalmaz. 216 +183 mevcut assertion içeren satır aynı içerik/sırayla korunmuş, son hata assertion'ı eklenmiştir.
+- Ekran raporları gerçek kaynak SHA, run/attempt/event, olay SHA'sı, model, istenen/gerçek PHP, Node ve gerçek browser sürümünü taşır. Ortamın tamamı, cookie, header veya gizli anahtarlar arşive yazılmaz. Kaynak checkout'unun temizliği ayrıca kontrol edilir.
+- `screen-evidence.cjs`, 8/9/9 rol grubunun mevcut 55/83/78 rota ve HTTP 200/403/404/503 durum envanterini, her rota için üç viewport'u ve zorunlu etkin/geçmiş kategori yakın planlarını doğrular. Son rota üçlüsünü bütünüyle silmek veya focus'u kaldırmak kabul edilmez. PNG parça CRC'leri, IDAT açılımı, piksel satırları, sonlandırma ve boyutları doğrulanır; her rapor/görüntünün byte uzunluğu ve SHA256 envantere girer. Eksik artifact artık uyarıyla geçmez.
+- SDK'deki güncel otomatik sayfalama açıklaması mevcut `ImportPagination::MAX_PAGES=500` ile uyumlandı: sınırdaki sayfa stage edilir, sonraki cursor açık devam için korunur. Runtime kapasitesi değiştirilmedi; eski 50 sayfa günlükleri tarihseldir. FEATURES'te Master §14'ün önceki yalnız-kendi-masaüstü kaynak kısıtına üstünlüğü ve açık Shopify araştırma adayı çelişkisi kayda geçirildi.
+
+### Gerçek kod head CI'sı
+
+| Olay | Koşum | Gerçek sonuç | 18 işte beklenen ve actual checkout |
+|---|---|---:|---|
+| Push | [49115441869](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115441869) | 18/18 success | `4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc` |
+| PR | [49115445514](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49115445514) | 18/18 success | `4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc` |
+
+36 job'ın tam logları yeniden alındı; expected/actual kaynak, PHP matrisi, mandatory step sonuçları ve test çıktıları ayrı doğrulandı. Gerçek PHP sürümleri 8.0.30 /8.1.34 /8.2.36 /8.3.37 /8.4.28 /8.5.13; MySQL 8.0.46. Playwright 1.51.1'in Chromium 134.0.6998.35 build1161'i çalıştı. Mimari denetimi 415 uygulama PHP dosyasını kontrol etti. Her işte birim testi 366 PASS satırı; temel entegrasyon çıktıları personal 704, saas 745, saas-free 151. Bunlar çıktı sayılarıdır; matris tekrarları yeni senaryo sayılmaz. Birim betiğinin ara “96 checks” yazısı bütün son assertion'ların toplamı değildir.
+
+Mevcut lint, PHPStan/PHPCS, ESLint/Stylelint, OpenAPI, MySQL/FK/tenant/rol, finans-stok-idempotency, signed worker/outbox, legacy upgrade, sentetik signed release/restore, PDF/Türkçe içerik, concurrent stok ve 64 isteklik HTTP, kurulum, CMS ve tarayıcı kabul adımları korundu ve geçti. Merkezi kural POST'unun hatalı scalar/array 422 reddi, eksik checkbox=false, açık 0/1 ve kesin pozitif #ID araması üç modeldeki gerçek HTTP/browser loglarında mevcut.
+
+Sabit Shopify v2026-08 ilk kaynağının gerçek import'u yalnız her olayın PHP8.4 personal işinde çalıştı: her ikisinde 14.606 kategori /8.240 nitelik /74.820 değer ve **izole test veritabanında** cutover. Diğer 34 hücrede bu özel adım skipped'tir; çalışmış sayılmadı. Ekran kapısı ve upload yalnız altı PHP8.5 işinde çalıştı; diğer 30 hücredeki koşullu skip'ler de başarılı ekran üretimi sayılmaz. Hiçbir job pending/cancelled/skipped olarak başarı toplamına eklenmedi. Gerçek sağlayıcı veya canlı katalog açılmadı.
+
+### Yeni ekran arşivleri ve sınırlı manuel inceleme
+
+Aşağıdaki üç arşiv doğrudan yeni kod head'inin Push49115441869 koşumundan indirildi. GitHub ZIP digest'i, manifest kaynak kimliği, bütün dosya hash'leri ve PNG açılımı bağımsız tekrar doğrulandı. Eski 750 PNG/648 ölçüm kaydı aktarılmadı; bu sayılar yeni arşivlerden yeniden hesaplandı. Altı Push/PR PHP8.5 job'ının kendi manifest kapısı da logda başarılıdır; aşağıdaki manuel örneklem yalnız üç Push arşivine aittir.
+
+| Model | Artifact | Grup / rota | Viewport kaydı | PNG | JPG | Elle incelenen PNG |
+|---|---:|---:|---:|---:|---:|---:|
+| personal | 16677270248 | 8 /55 | 165 | 171 | 0 | 39 |
+| saas | 16675974957 | 9 /83 | 249 | 297 | 3 | 42 |
+| saas-free | 16676453986 | 9 /78 | 234 | 282 | 0 | 42 |
+| Toplam | 3 Push arşivi | 26 /216 | 648 | 750 | 3 | 123 |
+
+Her artifact'in gerçek PHP'si 8.5.13, Node'u v22.23.5, browser'ı Chromium134.0.6998.35'tir. 648 raporda kayıtlı root overflow, yapısal veya diğer teşhis hatası yoktur. 750 PNG'nin 648'i temel viewport, 18'i zorunlu kategori focus'u, 84'ü mevcut yardımcı public-home/hero/marketing/preview görüntüsüdür; 84 yardımcı görüntü ek DOM ölçümü sayılmaz. Üç JPG de ek browser kontrolü sayılmaz.
+
+123 özgün PNG, 41 native boyutlu üçlü görüntüleme içinde gerçekten açıldı; gerektiğinde özgün dosyaya dönüldü. Seçim: her rol/durum grubunun ilk rotası için 360/768/1440, bütün 18 kategori focus'u ve her modelde owner orders/inventory/finance rotalarının dokuzar görüntüsü. Dosya adları ve SHA256'ları [kalıcı kanıt JSON'unda](tests/evidence/core15-4f1a2819.json) vardır. Seçili örnekte yeni engelleyici düzen kusuru saptanmadı; merkezi etkin kaydetme ile pasif/üst kategori salt okunurluğu, mobil nitelik bağlamı, rol menüleri, kurulum/bakım ve ayrı sipariş-stok-finans formları görüldü.
+
+**Görsel kabul sınırı:** Bu 123 görüntü bütün 750 PNG veya bütün ekran/mutasyon kabulü değildir. Kadrajlar 900px yüksekliğindedir; alt içerik ve açılmış kontroller kapsam dışıdır. Dar ekran tabloları iç yatay kaydırma gerektirir; otomatik kontroller root taşmasını ve kaydırmanın çalışmasını ayrıca doğrular. 360px finance kapalı native-select alanında uzun hesap eki kesilir, birincil sipariş kimliği görünür; açılan liste/klavye/dokunma ile tam bağlam okuması ayrıca incelenmelidir. Merkezi ordinary karelerin viewport'lar arasında düşey kaydırma konumu farklıdır. 403/404 davranışları otomatik kabulde vardır, bu manuel örneklemde yoktur. Tam WCAG, gerçek cihaz veya üretim görsel kabulü verilmedi.
+
+### Ek yerel ve negatif kanıt
+
+- PHP8.4.27 / Oracle MySQL8.0.46 / Playwright1.51.1 / Chromium134.0.6998.35 / Node24.24.0 ile üç modelde **33 mevcut test betiği çağrısı** geçti; üç disposable DB reset'i test sayılmaz. Bu koşum commit öncesinde başlamış ve ekran capture kapalıdır; exact-head GitHub CI yerine geçmez. Yerel PHP session dizini başlangıçta yoktu; yalnız geçici `session.save_path` düzeltilerek başlık uyarısı/404 sorunu giderildi, ürün veya assertion değiştirilmedi.
+- Altı context'te gerçek browser ile ana sayfa, yardımcı sekme, popup başlangıç betiği ve erken temiz kontrolden sonraki geç hata olmak üzere **24 uncaught-error olayı** bilerek üretildi. Hepsi toplandı ve son hata assertion'ını başarısız kıldı; hata temizleme/yok sayma yok.
+- Tarihsel008b arşivlerinin byte'ları ile açıkça sentetik inceleme metadata'sı kullanılarak üç geçerli corpus kabul edildi; her modelde 24-byte PNG, silinmiş son owner rota üçlüsü, kaldırılmış zorunlu focus ve stale kaynak metadata'sı reddedildi (**12 olumsuz validator denemesi**). Bunlar yeni gerçek ekran çekimi veya üretim kabulü değildir.
+
+### Açık kabul, gerçek durum ve devir
+
+**Core15 nihai kabul AÇIK.** Tüm rol/ekran/mutasyon varyasyonları ve UI/CSV/worker/geçiş uzlaştırması; gerçek eski veri/restore; gerçek sağlayıcı metadata/transport; belirsiz tarihsel iade/çoklu paket/mali kayıtlar; bağımsız güvenlik ve üretim edge/kapasite; gerçek cihaz, hukuk ve pilot kanıtları kapanmadı. Fixture imzası/izole restore veya test cutover'ı bunların yerine geçmez. Shopify sabit ilk tohum ile Master§16 araştırma adayı kapsam kararı açık; sonraki dış taksonomi takibi/API aktivasyonu yok. Core kabulünden önce Hub uygulaması yok.
+
+| Program | Gerçek kabul | Güncel açık dilim | Bu turda salt okunur doğrulanan diğer kaynak/CI |
+|---|---:|---|---|
+| KodPazar Core | 14/15 | 15/15 | Bu bölümdeki kod SHA/36 kaynak-head iş; hafıza commit'i ayrıca doğrulanır |
+| KodPazar Hub | 0/8 | 01/08 hazırlık, Core'a bağımlı | PR9 `19d61eb3…`; eski PR merge checkout farkı açık kaydedildi |
+| Pazardayız | 5/80 | 06/80 AC06 açık,07 başlamadı | PR1 `b46143c54e2297d7ee9e1d7970376beebe1a4232`; Push49111336259 +PR49111341543 actual-head4/4; v1.2 345 ve v1.4 345+199=544 |
+| Kuyumcu | 5/60 | 06/60 AC06 açık,07 başlamadı | PR1 `4aabf86355d4f1aa19f07aff3365f9300bc0768d`; Pushspec49113693995 +PRspec49113698108 +teknik49113693871 actual-head4/4; teknik726 çıktı/464 farklı kontrol |
+
+**24/163 kabul; 163 sabit ana oturum /867 tahmini program** korunur. Pazardayız v1.4 GitHub v1.2'den türetilmiş yeni sürümdür; eski kişisel v1.3/384 kurtarılmış sayılmaz. Master§14 üç katılım yolu, tek Hub, bağımsız DB, özel yerel veri, tek stok yazarı ve §13–16 kapsamı korunur; D22–D24 ticari oranları diğer projelere taşınmaz.
+
+Sonraki yetkili proje yalnız kullanıcı geçişiyle **Pazardayız 06/80**. Main merge/deploy/force push, PR9 veya diğer depo/dal değişikliği, gerçek sağlayıcı/cihaz/katalog aktivasyonu, gerçek ödeme veya ücretli işlem yapılmadı. Bu dilim merge izni içermez. Bu dosyanın kayıt commit'inin kendi gelecek SHA'sı uydurulmaz: final head, gerçek yeni Push/PR URL'leri, 36 actual checkout ve yeni artifact/inceleme kanıtı [PR #8 güncel açıklamasında](https://github.com/gokhanbdag-web/Kodpazar/pull/8) ayrıca doğrulanır. Önceki SHA'nın kabulü yeni head'e kanıtsız taşınmaz.
 
 ## Tek sonraki devam talimatı — Pazardayız 06/80
 
@@ -706,6 +750,8 @@ Bu metin mevcut KodPazar diliminde başka depoya yazma yetkisi vermez. Sonraki k
 PAZARDAYIZ 06/80 — ÜÇLÜ GELİŞTİRME DÖNGÜSÜ, YETKİLİ DEVAM DİLİMİ.
 
 Üç GitHub deposunun docs/ecosystem-master-prompt dalındaki ECOSYSTEM-MASTER-PROMPT.md belgesini tam oku; güncel sürümü, UTF-8 içerik eşitliğini ve hash'leri doğrula. Son bilinen v1.6 ortak blob 744d773df594cc4bf4267a53b4ebaeb5c97d5843 ve SHA256 b4cdde63513001457b3b4b59d8caec20e3e57bd7ed0b3743279c5c2599163d28 yalnız tarihli referanstır. §9, §11 ve §16 uyarınca son KodPazar Core handoff/PR kaydıyla sırayı yeniden doğrula. KodPazar PR #8/#9, Pazardayız PR #1 ve Kuyumcu PR #1 güncel head, main, gerçek kalıcı hafıza/handoff ve exact-head Push/PR/teknik CI kayıtlarını salt okunur incele. Run head_sha ile fiilen test edilen git HEAD'i ayır; eski SHA veya merge adayı sonucunu yeni head kabulü diye taşıma.
+
+Son KodPazar kod referansı 4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc; main 963e5b689e3d328d207f9b6665f3665754c4179c. Push 49115441869 ve PR 49115445514 toplam 36/36, her job actual checkout aynı tam kaynak head; PHP 8.0–8.5 ve üç model korunmuştu. Kaynak/run/model/PHP/browser bağlı yeni ekran manifestleri 750 PNG/648 viewport kaydını doğruladı; 123 seçili PNG gözle incelendi, tam görsel kabul verilmedi. Bu talimatı taşıyan sonraki hafıza commit'inin güncel head ve kendi CI/ekran kanıtını PR #8 açıklamasından yeniden al; 4f1a2819 sonucu ona otomatik taşınmaz. Core 14/15 kabul,15 açık; Hub 0/8,01 hazırlığı Core'a bağımlı. Hub PR #9 19d61eb35d3e5e9eea6a50d604cc24f65b973cc5 ayrı ve salt okunur; eski PR checkout'u 1ab2f263bee1fdc4206b77a10d38f036b0fb5fa7 merge adayıdır. Kuyumcu son head 4aabf86355d4f1aa19f07aff3365f9300bc0768d; Push specification 49113693995, PR specification 49113698108 ve teknik Push 49113693871 actual-head toplam 4/4, teknik 726 çıktı/464 farklı kontrol; 06 genel kabulü açık,07 başlamadı. Bunları güncel kaynakla tekrar doğrula.
 
 Yalnız gokhanbdag-web/Pazardayiz PR #1 preparation/master-specification dalında çalış. Son bilinen head b46143c54e2297d7ee9e1d7970376beebe1a4232, main 40d86ce296dc4c5813fc99bd7c0c268b901413bd; yeniden doğrula. Bu head'in Push49111336259 ve PR49111341543 koşumları documents/specification toplam4/4; dört actual checkout da tam b46143c54e2297d7ee9e1d7970376beebe1a4232 olarak logdan doğrulanmıştı. Her iki specification job'ında korunmuş v1.2 için345, v1.4 için345 baseline+199 ek=544 gerçek Chromium kontrolü geçti; Playwright1.57.0/Chromium143.0.7499.4,0JS hatası/0HTTP(S). İki sürümde889 kontrol,889 farklı yeni özellik değildir. Yeni çalışma için aynı kanıtları yeniden oku ve yeni commit'in kendi sonuçlarını doğrula. 01–05/80 kabul; AC06 genel kabulü OPEN,07 başlamadı.
 
