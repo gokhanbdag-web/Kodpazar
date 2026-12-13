@@ -13,9 +13,10 @@ const m=setup.modules;
 (async()=>{
     const browser=await chromium.launch({headless:true});
     try{
+        const errors=[];
         const ctx=await browser.newContext({viewport:{width:1440,height:900}});
-        const page=await ctx.newPage(),errors=[];
-        page.on('pageerror',e=>errors.push(e.message));
+        ctx.on('weberror',event=>errors.push(event.error().message));
+        const page=await ctx.newPage();
         const open=async(route,extra='',expected=200)=>{
             const response=await page.goto(url(route,extra));
             assert.equal(response.status(),expected,route+extra);
@@ -555,6 +556,7 @@ const m=setup.modules;
         assert.equal((await accountResponse.json()).account.email,setup.email);
         assert.equal(phase('privacy-verify').ok,true);
         const staffContext=await browser.newContext();
+        staffContext.on('weberror',event=>errors.push(event.error().message));
         try{
             const staffPage=await staffContext.newPage();
             await staffPage.goto(url('personnel-login'));
@@ -588,6 +590,7 @@ const m=setup.modules;
             assert.equal((await hook()).status(),503);
         }finally{phase('maintenance-off');}
         await open('dashboard');
+        assert.deepEqual(errors,[],'session acceptance browser errors at completion');
         console.log('PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: '+mode);
 
     }finally{await browser.close();}

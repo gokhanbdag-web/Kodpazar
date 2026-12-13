@@ -1,5 +1,15 @@
 # KodPazar — tek yetkili özellik envanteri
 
+## Güncel oturum — 13 Aralık 2026 / Master v1.6
+
+**Yetkili çalışma: PR #8, `feature/module-contract-expansion`, Core 15/15 AÇIK.** 1–14. oturumların aşağıdaki tarihli ve sınırlı kabul kayıtları korunur; yeni SHA için otomatik kabul oluşturmaz. Bu dilimin başlangıç head'i `008b7a00e7b86dc3d5d8e32f707cef1b13cb1307`dir. Yeni commit'in gerçek checkout SHA'sı, Push 18/18 + PR 18/18, ekran kanıtı ve manuel inceleme sonucu henüz doğrulanmadı. Aşağıdaki eski “bekleniyor” ve “exact-head” günlükleri tarihsel kayıtlardır; güncel kabul için TEST-RESULTS.md başındaki kanıt sınırı ve bu dilimin yeni sonuçları esas alınır. Premium UI 5/5 alt çalışması Core 15'in kapanışı değildir.
+
+Bu dilim mevcut Core kabulünü güçlendirir: PR merge adayını çalışma dalı head'iyle karıştırmayan checkout kontrolü, tarayıcı bağlamlarının tüm yaşam süresindeki JavaScript hatalarının yakalanması ve rapor/görüntü hash'lerini gerçek kaynak SHA, run, PHP ve kurulum modeliyle bağlayan ekran kanıtı kapısı. Mevcut PHP 8.0–8.5, üç kurulum modeli, rol/tenant izolasyonu, kalite ve işlev testleri korunur. Yeni CI ve görsel sonuçlar alınmadan PASS veya yeni ekran sayısı yazılmaz. Kapsamlı nihai görsel/fonksiyonel kabul, gerçek eski veri uzlaştırması/restore, sağlayıcı, cihaz, hukuk ve pilot kanıtları açık kalır; Core kapanmadan Hub uygulaması başlamaz.
+
+**Güncel karar önceliği:** ortak `ECOSYSTEM-MASTER-PROMPT.md` v1.6 §14, aşağıdaki 12 Aralık tarihli “yalnız kendi masaüstü / dış ERP kaynağı yok” kısıtını üç katılım yolu bakımından değiştirir: ücretsiz kendi sektör ERP/POS'u, ücretsiz KodPazar web entegrasyonu ve yetkili harici ERP bağlantısı. Web entegrasyonu sektör ERP'sinin web kopyası değildir. Tek Hub, bağımsız veritabanları, özel ERP verisinin yerelde kalması, tenant/actor/connection/target/capability/version sınırları ve işletme başına tek stok yazarı korunur; doğrudan dış ERP→pazaryeri bypass'ı veya pazaryerleri arası aktarım açılmaz. Bu öncelik kaydı Hub kodlaması veya gerçek kaynak aktivasyonu değildir. Shopify için mevcut Core davranışı sabit v2026-08 ilk tohumdur; Master §16'daki araştırma adayı kaydının eski Shopify API/sürüm takibi kapsam dışı kararıyla ilişkisi açık kapsam kararıdır, bu dilimde otomatik entegrasyon veya takip başlatılmaz.
+
+**Program ve devir:** 15 Core + 8 Hub + 80 Pazardayız + 60 Kuyumcu = **163 sabit ana oturum**, **867 tahmini toplam program** korunur. Sonraki yetkili dilim Pazardayız'ın açık 06/80 oturumudur; tam devam talimatı TEST-RESULTS.md sonundadır. Eski kişisel v1.3/384 aktarım notu güncel teslim durumu değildir; Pazardayız'ın kendi güncel hafızası ve yeni exact-head kanıtı okunur. Yalnız bu KodPazar çalışma dalı değişebilir; main merge, deploy, force push, PR #9/diğer depo değişikliği, canlı aktivasyon ve ücretli işlem yoktur.
+
 Durumlar: **Kodlandı** = kaynak mevcut, bütün kabul kriterleri doğrulanmış sayılmaz; **Yerel test** = ilgili birim/görünüm kontrolleri geçti; **Kısmi** = yalnız belirtilen alt işlevler hazır; **Planlandı** = uygulanmadı; **Kapsam dışı** = talep edilmiyor. Sürüm üretime hazır değildir.
 
 | Modül / alt özellik | Durum | Not |

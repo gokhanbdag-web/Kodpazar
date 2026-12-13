@@ -24,8 +24,21 @@ jobs:
       KODPAZAR_STORAGE: /tmp/kodpazar-browser
       KP_BROWSER_FIXTURE: '1'
       KP_SCREEN_CAPTURE: ${{ matrix.php == '8.5' && '1' || '0' }}
+      KP_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      KP_SCREEN_MODE: ${{ matrix.mode }}
+      KP_EXPECTED_PHP: ${{ matrix.php }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact source head
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual_head="$(git rev-parse HEAD)"
+          printf 'Expected head: %s\nActual head: %s\n' "$EXPECTED_HEAD" "$actual_head"
+          test "$actual_head" = "$EXPECTED_HEAD"
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -167,11 +180,15 @@ jobs:
           node tests/session8-browser.cjs ${{ matrix.mode }}
           node tests/session14-browser.cjs ${{ matrix.mode }}
 
+      - name: Verify session 15 screen evidence provenance and completeness
+        if: ${{ matrix.php == '8.5' }}
+        run: node tests/screen-evidence.cjs
+
       - name: Session 15 screen evidence (PHP 8.5 fixtures only)
         if: ${{ always() && matrix.php == '8.5' }}
         uses: actions/upload-artifact@v4
         with:
           name: session15-screens-${{ matrix.mode }}
           path: /tmp/kp-screen-audit
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7

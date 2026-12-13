@@ -52,7 +52,9 @@ node --check assets/app.js
 php tests/unit.php
 ```
 
-Ayrı **boş** test veritabanlarında `MYSQL_HOST`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` ortam değişkenlerini vererek `php tests/mysql.php personal`, `php tests/mysql.php saas` ve `php tests/free-saas.php` çalıştırın. Her kurulum için ayrı özel depolama dizini kullanın. GitHub Actions PHP 8.0, 8.1, 8.2, 8.3, 8.4 ve 8.5 sürümlerinde üç kurulum modeli için gerçek PHP sürümü/uzantıları, sözdizimi, mimari, birim, MySQL ve Playwright Chromium HTTP/tarayıcı kontrollerini çalıştırır. Her Push ve PR için 18 job, toplam 36 job bulunur. Doğrulanmış sonuç ve son commit durumunu TEST-RESULTS.md ile PR #1 üzerinden takip edin.
+Ayrı **boş** test veritabanlarında `MYSQL_HOST`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` ortam değişkenlerini vererek `php tests/mysql.php personal`, `php tests/mysql.php saas` ve `php tests/free-saas.php` çalıştırın. Her kurulum için ayrı özel depolama dizini kullanın. GitHub Actions PHP 8.0, 8.1, 8.2, 8.3, 8.4 ve 8.5 sürümlerinde üç kurulum modeli için gerçek PHP sürümü/uzantıları, sözdizimi, mimari, birim, MySQL ve Playwright Chromium HTTP/tarayıcı kontrollerini çalıştırır. Her Push ve PR için 18 job, toplam 36 job bulunur. Doğrulanmış sonuç ve son commit durumunu TEST-RESULTS.md ile PR #8 üzerinden takip edin.
+
+Core 15/15'in bu diliminde kanıt kapıları güçlendirilmektedir: PR'de fiilen checkout edilen kaynak SHA'sı beklenen çalışma dalı head'iyle eşleşmeli; tarayıcı hataları yardımcı bağlamlar ve son adımlar dahil izlenmeli; ekran raporları ve görüntü hash'leri aynı SHA/run/PHP/model ile bağlanıp modelin zorunlu rol grupları ve 360/768/1440px kapsamı doğrulanmalıdır. Yeni commit'in gerçek CI, artifact ve manuel incelemesi TEST-RESULTS.md'de ayrı kaydedilir; bu açıklama başarılı çalıştırma veya Core 15 kapanışı değildir.
 
 ## Durum
 
