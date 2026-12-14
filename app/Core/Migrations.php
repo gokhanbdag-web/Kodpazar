@@ -53,6 +53,7 @@ final class Migrations
         if($this->mode===Mode::SAAS)$definitions['3.81.0-saas']=KP_ROOT.'/db/migrations/3.81.0-saas.sql';
         $definitions['3.82.0-core']=KP_ROOT.'/db/migrations/3.82.0-core.sql';
         $definitions['3.83.0-core']=KP_ROOT.'/db/migrations/3.83.0-core.sql';
+        if($this->mode===Mode::SAAS)$definitions['3.86.0-saas']=KP_ROOT.'/db/migrations/3.86.0-saas.sql';
         return $definitions;
     }
 
@@ -74,9 +75,13 @@ final class Migrations
     public function pending(): array
     {
         $applied = array_column($this->db->all('SELECT version FROM schema_versions'),'version');
-        $known=array_keys($this->definitions());$known[]='1.0.0';
-        if(array_diff($applied,$known))throw new HttpError(503,'Veritabanı bu Core sürümüyle uyumlu değil.');
-        return array_diff_key($this->definitions(),array_fill_keys($applied,true));
+        $definitions=$this->definitions();
+        // The installer commits the base marker with the initial principal. An
+        // empty or damaged ledger is not permission to run incremental DDL.
+        if(!in_array('1.0.0',$applied,true)||array_diff($applied,['1.0.0'],array_keys($definitions))){
+            throw new HttpError(503,'Veritabanı bu Core sürümüyle uyumlu değil.');
+        }
+        return array_diff_key($definitions,array_fill_keys($applied,true));
     }
 
     public function apply(): array
@@ -89,6 +94,10 @@ final class Migrations
         try {
             $done = [];
             foreach ($this->pending() as $version => $file) {
+                $sql = file_get_contents($file);
+                if ($sql === false || trim($sql, " \t\n\r;") === '') {
+                    throw new \RuntimeException('Migration file unavailable or empty: '.$version);
+                }
                 if($version==='3.42.0-core') (new AccountIdentityMigration($this->db))->apply();
                 if($version==='3.54.0-core') (new PerformanceIndexes($this->db))->apply();
                 if($version==='3.69.0-core') (new ProviderObservationGuards($this->db))->install();
@@ -97,10 +106,7 @@ final class Migrations
                 if($version==='3.60.0-saas') (new \KodPazar\Domain\PublicSiteMediaRefresh($this->db))->apply();
                 if($version==='3.61.0-saas') (new \KodPazar\Domain\PublicSiteBrandSeed($this->db))->apply();
                 if($version==='3.62.0-saas') (new \KodPazar\Domain\PublicSiteBrandCompletion($this->db))->apply();
-                $sql = file_get_contents($file);
-                if ($sql === false) {
-                    throw new \RuntimeException('Migration file unavailable: '.$version);
-                }
+                if($version==='3.86.0-saas') (new \KodPazar\Domain\PublicSiteMigration($this->db))->apply();
                 // MySQL DDL implicitly commits. Migration statements must be restartable.
                 foreach (explode(';',$sql) as $statement) {
                     $statement=trim($statement);

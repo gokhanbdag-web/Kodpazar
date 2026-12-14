@@ -93,6 +93,12 @@ final class Xlsx
             $dataNodes=$doc->getElementsByTagNameNS(self::NS,'sheetData');
             $data=$dataNodes->item(0);
             if($root===null||$root->namespaceURI!==self::NS||$root->localName!=='worksheet'||$dataNodes->length!==1||$data===null||!$data->parentNode->isSameNode($root))throw new \InvalidArgumentException('Geçersiz XLSX tablo yapısı.');
+            // A worksheet cell outside a row must not disappear from the import.
+            foreach($doc->getElementsByTagNameNS(self::NS,'c') as $cell){
+                $parent=$cell->parentNode;
+                if($parent===null||$parent->namespaceURI!==self::NS||$parent->localName!=='row')
+                    throw new \InvalidArgumentException('Geçersiz XLSX hücre yapısı.');
+            }
             $rows=[];$previousRow=0;
             foreach($doc->getElementsByTagNameNS(self::NS,'row') as $row){
                 if(!$row->parentNode->isSameNode($data))throw new \InvalidArgumentException('Geçersiz XLSX satır yapısı.');
@@ -107,14 +113,23 @@ final class Xlsx
                     $index=ord($match[1])-65;
                     if(isset($cells[$index])||$cell->getElementsByTagNameNS(self::NS,'f')->length)throw new \InvalidArgumentException('Formül veya yinelenen hücre desteklenmez.');
                     $type=$cell->getAttribute('t');
-                    $node=$cell->getElementsByTagNameNS(self::NS,'v')->item(0);
+                    $valueNodes=$cell->getElementsByTagNameNS(self::NS,'v');
+                    $inlineNodes=$cell->getElementsByTagNameNS(self::NS,'is');
+                    $node=$valueNodes->item(0);
+                    $inline=$inlineNodes->item(0);
+                    // Never select the first of conflicting or nested cell payloads.
+                    if($valueNodes->length>1||$inlineNodes->length>1
+                        ||($node!==null&&(!$node->parentNode->isSameNode($cell)||$node->getElementsByTagName('*')->length))
+                        ||($inline!==null&&!$inline->parentNode->isSameNode($cell))
+                        ||($type==='inlineStr'&&$node!==null)||($type!=='inlineStr'&&$inline!==null))
+                        throw new \InvalidArgumentException('Geçersiz XLSX hücre değeri yapısı.');
                     $value=$node?$node->textContent:'';
                     if($type==='s'){
                         if(!ctype_digit($value)||!isset($shared[(int)$value]))throw new \InvalidArgumentException('Geçersiz XLSX metin indeksi.');
                         $value=$shared[(int)$value];
                     }elseif($type==='inlineStr'){
                         $value='';
-                        foreach($cell->getElementsByTagNameNS(self::NS,'t') as $text)$value.=$text->textContent;
+                        if($inline!==null)foreach($inline->getElementsByTagNameNS(self::NS,'t') as $text)$value.=$text->textContent;
                     }elseif(!in_array($type,['','n','str','b'],true))throw new \InvalidArgumentException('Desteklenmeyen hücre tipi.');
                     $cells[$index]=$value;
                 }

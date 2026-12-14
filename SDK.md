@@ -1,4 +1,25 @@
-# Core modül sözleşmesi (geliştirme sürümü)
+# Core modül sözleşmesi
+
+## Core 1.0.2 uyumluluk matrisi
+
+| Yüzey | Sürüm ve sınır | Doğrulama |
+|---|---|---|
+| Kurulum | PHP 8.0–8.5, MySQL 8.0. Kişisel modda `1.0.0` tabanı ve 86 ortak SQL geçişi, iki SaaS modunda aynı taban, 86 ortak ve 19 SaaS geçişi. Son ortak kayıt `3.83.0-core`, son SaaS kaydı `3.86.0-saas`. | `tests/core-contracts.php` kurulumdan sonra gerçek `schema_versions` kayıtlarını dağıtımdaki SQL dosyaları ve bekleyen geçişlerle karşılaştırır. Ücretsiz SaaS'ta paket işlemleri kapalıdır. |
+| REST v1 ve çıkış olayları | `openapi.json` 1.0.1, 11 kaynak, 34 yöntem/kaynak çifti, 22 erişim kapsamı. URL ve yöntemler korunur. | `tests/unit.php` ve `tests/core-contracts.php` rota, erişim, yanıt, olay ve şema eşleşmelerini denetler. |
+| Gelen bildirimler | `openapi-provider-webhook.json` 1.0.0 ile doğrulanmış sağlayıcı işi kuyruğa alınır (202). `openapi-billing-webhook.json` 1.0.0 ile ücretli SaaS tahsilat bildirimi işlenir (200). | Üç belge OpenAPI 3.1 doğrulamasından ayrı ayrı geçmelidir. Sağlayıcı ve ödeme bildirimlerinin doğrulama kuralları ayrıdır. |
+| Modül SDK | `Adapter::execute`, `WebhookAdapter::verifyWebhook`, `StateMigrationAdapter::migrateState` imzaları korunur. Önceki adaptörlerde merkezi katalog ve otomatik sayfalama kapalı kalır. | `tests/core-contracts.php` belge örneği, asgari sürüm ve arayüzleri, kurulum testleri imzalı paketler ve gerçek yerel iş kuyruğunu sınar. |
+
+Modülün `version` alanı üç sayısal bileşenle en fazla 30 karakterdir. `core_min` ve `php_min` bir ila üç sayısal bileşenden oluşur, her bileşen en fazla altı basamaktır. Yükleme, etkinleştirme ve sürüme dönüşte boş veya bozuk asgari sürüm bildirimleri reddedilir. Eski manifestlerde bu alanları sürüm geçişinden önce denetleyin.
+
+## H01 için kaynak aktarımı
+
+Core inceleme tabanı `2c8ee876619c660dcbcfcb9caf2f5f4bfcfd52af`, PR #9 kaynağı `19d61eb35d3e5e9eea6a50d604cc24f65b973cc5` ve ortak ata `6efff62dfc9e752a3cc451b900044af017ac172a`. Bu iki uçta 69 dosya farklıdır. PR #9'un ortak ataya eklediği değişiklikler 18 dosyayla sınırlıdır. Üç OpenAPI dosyası ve 104 SQL geçişi o iki uçta eşitti. Sonraki Core sözleşme düzeltmelerini koruyun.
+
+1. H01'e kabul edilen Core sürümünden başlayın. Ortak atadan PR #9'a farkı yeniden çıkarın. `FEATURES.md` ve `TEST-RESULTS.md` kayıtlarını elle uzlaştırın. Core'un geçiş korumalarını, API/SDK belgelerini ve testlerini saklayın.
+2. Beş `CoreApplication*` sınıfı, `Migrations.php` ekleri ve on tablo kuran `3.84.0-core` ile `3.85.0-core` dosyalarını bir arada inceleyin. Kimlik çakışmasını denetleyin. Onaylı kaynak, mağaza ve hedef ayrımını doğrulayın. `provision()` yalnız doğrulanmış hizmet kimliği kabul eder. İstek gövdesinden güvenilir kimlik üretmeyin.
+3. `tests/core-app-schema.php`, iki kurulum testi, Session 12 geri yükleme ve Session 13 eşzamanlılık testleriyle yardımcı sürecini uyarlayın. Session 8 ödeme tarih sınamasıyla güncel Core kapsamını birlikte koruyun. Üç kurulum modunda eski veri, kesilmiş geçiş, tekrar çalıştırma ve yetki testlerini yeni H01 kaynağında çalıştırın. PR #9 uygulama kodu ve iki ek geçiş Core 1.0.2'ye dahil değildir.
+
+## Modül paketi
 
 Modül ZIP kökünde `manifest.json` ve `adapter.php` bulunmalıdır. Ek PHP sınıfları ve dosyalar modül içinde paketlenebilir. Modülün PHP kodu güvenilir olmalı; süreçten izole edilmez. Bağımlılık bildirimi ve sürüm aralığı kontrolü desteklenir. Bağlantıya özel şifreli modül state migration sözleşmesi aşağıdadır. Manifest ile dinamik işlem formu ve dashboard ölçütü bildirme desteklenir; bildirimli özel sayfa sözleşmesi desteklenir.
 
@@ -78,13 +99,13 @@ Manifest `state_version` pozitif tam sayı ile bağlantıya özel şifreli JSON 
 
 Belge veya gönderi oluşturma/durum/iptal sonucunda isteğe bağlı `files` nesnesi: belge için `pdf`, `ubl`; gönderi için `label_pdf`, `label_png`. Değerler Base64 kodlu gerçek sağlayıcı dosyalarıdır (dosya başına 2 MiB). Core dosya türünü ve sınırları kontrol eder, UBL'de DTD/entity reddeder, SHA-256 ile tekrarları önler ve yalnız etkin bağlantı sahibi firmanın yetkili ekranından indirmeye izin verir. UBL kontrolü yapısaldır, yasal imza veya GİB onayı yerine geçmez. Core belge ya da barkod uydurmaz.
 
-## SaaS ödeme bildirimi (yalnız SaaS)
+## SaaS ödeme bildirimi (yalnız paketli SaaS)
 
-Bu sözleşme herhangi bir gerçek ödeme kuruluşu adaptörü değildir. Güvenilir ödeme köprüsü, gerçek tahsilatı doğruladıktan sonra `index.php?r=billing-webhook` adresine JSON `event_id`, `payment_id` (integer), `reference`, `currency` (`TRY`), `status` (`paid`), `amount` (decimal string) gönderir. `X-KP-Timestamp` Unix saniyesi ve `X-KP-Signature` küçük harf hex HMAC-SHA256, mesaj `timestamp + '.' + rawBody`, anahtar `KODPAZAR_BILLING_WEBHOOK_KEY` 64 hex karakterinin binary karşılığı. Beş dakika tolerans, aynı olay ve tutar doğrulaması, idempotent yenileme. Anahtar yalnız sunucularda saklanır. Ödeme köprüsü kuruluşun imza doğrulamasını ve gerçek ödeme durumunu bağımsız yapmalıdır; istemci bu anahtara erişemez. Sağlayıcı seçilmeden gerçek checkout/tahsilat yoktur. Platform yöneticisi kesilmiş gerçek fatura PDF'ini doğrulanmış ödemeye ekler; Core yasal fatura uydurmaz.
+Bu sözleşme herhangi bir gerçek ödeme kuruluşu adaptörü değildir. Güvenilir ödeme köprüsü `index.php?r=billing-webhook` adresine JSON olarak `event_id`, `reference`, `currency` (`TRY`), `status` (`paid`, `failed`, `cancelled`), `amount` (ondalık metin), `plan_id` (tam sayı) ve `months` (1 veya 12) gönderir. Satın alma için `intent_id` (64 küçük harfli hex karakter), abonelik ödemesi için `payment_id` (pozitif tam sayı) kullanılır. Bu iki kimlikten yalnız biri gönderilmelidir. `paid` ancak gerçek tahsilat doğrulandıktan sonra gönderilir. `X-KP-Timestamp` Unix saniyesi ve `X-KP-Signature` küçük harf hex HMAC-SHA256, mesaj `timestamp + '.' + rawBody`, anahtar `KODPAZAR_BILLING_WEBHOOK_KEY` 64 hex karakterinin binary karşılığı. Beş dakika tolerans, aynı olay ve tutar doğrulaması, idempotent yenileme. Anahtar yalnız sunucularda saklanır. Ödeme köprüsü kuruluşun imza doğrulamasını ve gerçek ödeme durumunu bağımsız yapmalıdır; istemci bu anahtara erişemez. Sağlayıcı seçilmeden gerçek checkout/tahsilat yoktur. Platform yöneticisi kesilmiş gerçek fatura PDF'ini doğrulanmış ödemeye ekler; Core yasal fatura uydurmaz.
 
 ## Domain olayları
 
-Manifest `events` listesi ile `catalog.created`, `catalog.updated`, `catalog.variant_added`, `catalog.variant_updated`, `stock.changed`, `stock.reserved`, `order.created`, `order.paid`, `order.cancelled`, `order.returned` olaylarına abone olunabilir. `domain_event` yeteneği zorunludur. İş payload'ı `event_id`, `event_type`, `data` içerir; kullanıcı kişisel bilgileri veya API parolası gönderilmez. Olay ve etkin bağlantılara teslim işleri kaynak değişiklikle aynı transaction'da kaydedilir. Adaptör doğrulanmış işlem için `status=completed` döndürür, yeniden denemelerde idempotency anahtarını kullanır. Kapalı bağlantılara eski olaylar otomatik replay edilmez; stok/fiyat resync ayrı sözleşmedir.
+Manifest `events` listesi ile `catalog.created`, `catalog.updated`, `catalog.variant_added`, `catalog.variant_updated`, `stock.changed`, `stock.reserved`, `stock.low`, `return.requested`, `fulfillment.review`, `order.created`, `order.paid`, `order.cancelled`, `order.returned` olaylarına abone olunabilir. `domain_event` yeteneği zorunludur. İş payload'ı `event_id`, `event_type`, `data` içerir; kullanıcı kişisel bilgileri veya API parolası gönderilmez. Olay ve etkin bağlantılara teslim işleri kaynak değişiklikle aynı transaction'da kaydedilir. Adaptör doğrulanmış işlem için `status=completed` döndürür, yeniden denemelerde idempotency anahtarını kullanır. Kapalı bağlantılara eski olaylar otomatik replay edilmez; stok/fiyat resync ayrı sözleşmedir.
 
 ## Merkezi nitelikler
 
@@ -144,7 +165,7 @@ A tracking event with status handed_over means explicit verified physical carrie
 
 Panel-initiated marketplace imports, discovery and customer replies retain the owner authorization revision and manifest version. A queued reply without a current principal is rejected before dispatch. System jobs also recheck and lock current tenant, connection, module and entitlement state during dispatch. A verified not-applied document exchange may be explicitly requeued; a rejected provider reference or ambiguous response is not automatically retried.
 
-## Core 1.0.2 aday — merkezi katalog ve dosya sözleşmesi
+## Core 1.0.2 — merkezi katalog ve dosya sözleşmesi
 Marketplace modülü central_catalog=true bildirebilir (publish_product yeteneği zorunlu). Core onaylı tekil kategori/nitelik/değer/marka eşleştirmesini kullanır; yayın snapshot'ı category_external_id, brand_external_id (markasızsa null), schema_hash, mapping_id, category_id, product_attributes ve variant_attributes taşır. Her nitelik kaydı attribute_external_id ve value_external_id veya text_value içerir; variant_attributes yerel varyasyon kimliğine göre gruplanır. Yerel ID'leri uzak ID olarak kullanmayın. Kilit açıkken eski adaptör yayın/aktarımına güvenilmez. Lojistik eşleştirmeleri ayrı kalır. Queue ve dispatch güncel policy/mapping/entitlement doğrular.
 Gelen ürün central_catalog içinde category_external_id, isteğe bağlı brand_external_id ve product_attributes taşır; her variants satırı central_attributes listesi taşır. Ana SKU varyasyon listesinde bulunur; çoklu varyasyon boş/tekrar kombinasyon reddedilir. Onaylı ters mapping eksikse pending; mevcut ürün merkezi seçimleri eşleşmeden otomatik bağlanmaz ve fiyat/stok üzerine yazılmaz. GLOBAL-CATALOG.md ayrıntılı geçiş ve operatör onay/iptal sözleşmesidir.
 İşlem dosya alanı mimes ile JPEG/PNG/PDF kabul eder; toplam 2 MiB, yetkili dispatch sırasında action_files içinde mime/base64/checksum verilir; özel path verilmez. Adapter action_artifacts çıktısı manifest artifact_mimes allowlist'inden, en fazla 5 dosya/toplam 2 MiB, JPEG/PNG/PDF/ZPL; Core şifreli saklar ve 30 gün süreli yetkili indirme sağlar. PDF yapısal kontrolü yasal veya zararsız içerik garantisi değildir. ZPL otomatik çalıştırılmaz. Sonuç data sınırları ayrıca geçerlidir.

@@ -117,6 +117,79 @@ async function auditCentralScroll(page,width){
   }
  }
 }
+// Validate complete identities and lower controls without submitting live forms.
+async function auditFormStates(page,group,name,width){
+ const route=new URL(page.url()).searchParams.get('r');
+ if(route==='orders'&&await page.locator('.order-history').count()){
+  const link=page.getByRole('link',{name:'Bu sayfayı Excel olarak indir',exact:true});
+  assert.ok(await link.isVisible(),'Order export is a visible link');
+  const href=new URL(await link.getAttribute('href'),page.url());
+  assert.equal(href.searchParams.get('export'),'xlsx');
+  assert.equal(await page.locator('div[data-order-scroll]').count(),1);
+  assert.equal(await page.locator('a [data-order-scroll]').count(),0,'Order grid is not inside export link');
+  if(width===360){
+   const download=await page.request.get(href.href);
+   assert.equal(download.status(),200);
+   assert.equal((await download.body()).subarray(0,4).toString('hex'),'504b0304','Link downloads XLSX bytes');
+  }
+ }
+ if(route==='products'){
+  const labels=await page.locator('.catalog-data-table tbody tr td:last-child a').allTextContents();
+  for(const label of labels)assert.equal(label,group.startsWith('staff-')?'Görüntüle':'Düzenle');
+ }
+ if(route==='notifications'&&group.startsWith('staff-')&&!await page.locator('input[type=checkbox]').count()){
+  assert.equal(await page.locator('input[value=preferences]').count(),0,'No empty preferences action');
+ }
+ const dateWidths=await page.locator('[data-audit-filters] input[type=date]').evaluateAll(fields=>fields.map(el=>el.clientWidth));
+ if(dateWidths.length)assert.ok(dateWidths.length===2&&dateWidths.every(w=>w>=160),'Full audit date fits '+width+'px '+dateWidths);
+ const selects=page.locator('select.form-select[name=plan_id],select.form-select[name=item_id]');
+ let changed=0;
+ for(const control of await selects.all()){
+  if(!await control.isVisible())continue;
+  const check=async()=>{
+   const valid=await control.evaluate(el=>{
+    const style=getComputedStyle(el),text=el.selectedOptions[0]?.label??'';
+    const area=el.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+    const range=document.createElement('canvas').getContext('2d');
+    range.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+    const helper=el.nextElementSibling;
+    if(parseFloat(style.paddingRight)<32)return false;
+    if(range.measureText(text).width<=area&&helper.hidden)return true;
+    return helper.textContent===text&&helper.clientWidth>0&&helper.scrollWidth<=helper.clientWidth+1
+      &&el.getAttribute('aria-describedby')?.split(' ').includes(helper.id);
+   });
+   assert.ok(valid,'Full selection remains readable: '+name);
+  };
+  await check();
+  const original=await control.evaluate(el=>el.selectedIndex);
+  const other=await control.evaluate(el=>Array.from(el.options).findIndex(o=>!o.selected&&!o.disabled));
+  if(original>=0&&other>=0){
+   await control.selectOption({index:other});await check();
+   if(dir&&width===360){
+    await control.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(dir,name+'-selection-'+(++changed)+'.png'),animations:'disabled'});
+   }
+   await control.selectOption({index:original});await check();
+  }
+ }
+ if(!dir)return;
+ const below=group.startsWith('uninstalled-')||['returns','billing','purchase','orders','products','register','password-reset','personnel-activate'].includes(route);
+ if(below&&await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight)){
+  const end=page.locator('main form:visible').last();
+  if(await end.count()){
+   const target=end.locator('button:visible,input:visible,select:visible,textarea:visible').last();
+   if(await target.count()){
+    await target.scrollIntoViewIfNeeded();
+    const box=await target.boundingBox();
+    assert.ok(box&&box.y>=-1&&box.y+box.height<=901,'Last form action reachable '+name);
+    if(await page.evaluate(()=>window.scrollY>0)){
+     await page.screenshot({path:path.join(dir,name+'-lower.png'),animations:'disabled'});
+    }
+    await resetCaptureOrigin(page);
+   }
+  }
+ }
+}
 // Navigate only explicit GET pages or current authorized sidebar links.
 // Existing mutation and tenant/role tests remain the source of functional coverage.
 async function auditScreens(page,group,entries){
@@ -145,6 +218,9 @@ async function auditScreens(page,group,entries){
     await page.setViewportSize({width,height:900});
     await auditSettlementSelection(page,width);
     await auditCentralScroll(page,width);
+    await resetCaptureOrigin(page);
+    if(dir)fs.mkdirSync(dir,{recursive:true});
+    await auditFormStates(page,group,group+'-'+String(index).padStart(2,'0')+'-'+width,width);
     await resetCaptureOrigin(page);
     const result=await page.evaluate(()=>{
      const root=document.documentElement;

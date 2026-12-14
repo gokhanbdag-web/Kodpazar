@@ -59,7 +59,16 @@ try{
     rejectWorkbook($path,'<sheetData>'.$header.'</sheetData><sheetData/>','tablo yapısı','duplicate sheetData',true);
     rejectWorkbook($path,'<sheetData>'.$header.'<wrapper><row r="2">'.$a2.'</row></wrapper></sheetData>','satır yapısı','nested row denial',true);
     rejectWorkbook($path,$header.'<row r="2"><wrapper>'.$a2.'</wrapper></row>','hücre yapısı','nested cell denial');
+    rejectWorkbook($path,$header.'<row r="2">'.$a2.'<c r="B2"><v>2</v><v>9</v></c></row>','hücre değeri yapısı','duplicate scalar payload');
+    rejectWorkbook($path,$header.'<row r="2">'.$a2.'<c r="B2"><wrapper><v>2</v></wrapper></c></row>','hücre değeri yapısı','nested scalar payload');
+    rejectWorkbook($path,$header.'<row r="2">'.$a2.'<c r="B2"><v><wrapper>2</wrapper></v></c></row>','hücre değeri yapısı','scalar payload with child element');
+    rejectWorkbook($path,$header.'<row r="2"><c r="A2" t="inlineStr"><is><t>00123</t></is><is><t>9</t></is></c>'.$b2.'</row>','hücre değeri yapısı','duplicate inline string payload');
+    rejectWorkbook($path,$header.'<row r="2"><c r="A2" t="inlineStr"><is><t>00123</t></is><v>9</v></c>'.$b2.'</row>','hücre değeri yapısı','conflicting inline and scalar payload');
+    rejectWorkbook($path,$header.'<row r="2">'.$a2.'<c r="B2"><is><t>2</t></is></c></row>','hücre değeri yapısı','inline payload on numeric cell');
+    rejectWorkbook($path,$header.'<row r="2">'.$a2.$b2.'</row><c r="C2"><v>9</v></c>','hücre yapısı','orphan cell outside row');
+    workbook($path,$header.'<row r="2"><c r="A2" t="inlineStr"><is><r><t>00</t></r><r><t>123</t></r></is></c>'.$b2.'</row>');
+    verify(Xlsx::read($path)===[['sku','quantity'],['00123','2']],'valid rich inline text retains all runs');
 }finally{
     unlink($path);
 }
-echo "XLSX structure acceptance: 19 checks completed.".PHP_EOL;
+echo "XLSX structure acceptance: 27 checks completed.".PHP_EOL;

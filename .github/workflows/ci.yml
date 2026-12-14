@@ -62,6 +62,8 @@ jobs:
       - run: php tests/unit.php
       - name: Core 15 strict XLSX row and cell address acceptance
         run: php tests/xlsx-structure.php
+      - name: Exact decimal financial export acceptance
+        run: php tests/financial-precision.php
       - name: Independent OpenAPI 3.1 validation
         run: |
           python3 -m venv /tmp/kp-openapi
@@ -76,6 +78,10 @@ jobs:
           MYSQL_USER: root
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: kodpazar_test
+      - name: Installed schema, API and module compatibility
+        run: php tests/core-contracts.php ${{ matrix.mode }}
+      - name: Public site content, navigation, media and concurrent edit acceptance
+        run: php tests/session14-cms.php ${{ matrix.mode }}
       - name: Real pinned Turkish taxonomy import (isolated database)
         if: ${{ matrix.php == '8.4' && matrix.mode == 'personal' }}
         run: |
@@ -110,6 +116,8 @@ jobs:
         run: php tests/account-upgrade.php
       - name: Session 12 signed release, restore and maintenance acceptance
         run: php tests/session12.php
+      - name: Legacy catalog and financial reconciliation through encrypted rollback
+        run: php tests/core-restore.php
       - name: Session 13 concurrent stock, quotas and index acceptance
         run: php tests/session13.php
       - uses: actions/setup-node@v6
@@ -177,6 +185,7 @@ jobs:
           done
           node tests/session8-browser.cjs ${{ matrix.mode }}
           node tests/session14-browser.cjs ${{ matrix.mode }}
+          node tests/session14-cms-browser.cjs ${{ matrix.mode }}
 
       - name: Schema update HTTP security and recovery acceptance
         run: |

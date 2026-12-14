@@ -45,7 +45,7 @@ function expectedCoverage(mode){
  const routes={uninstalled:3,'central-locked':4,staff:9,maintenance:1,
   owner:mode==='personal'?31:mode==='saas'?33:34,guest:mode==='personal'?5:mode==='saas'?11:9};
  if(mode==='personal')Object.assign(routes,{'central-admin':1,'central-admin-inactive':1});
- else Object.assign(routes,{'central-platform-active':1,'central-platform-parent':1,platform:mode==='saas'?20:16});
+ else Object.assign(routes,{'central-platform-active':1,'central-platform-parent':1,platform:mode==='saas'?20:16,cms:8});
  return Object.fromEntries(Object.entries(routes).map(([group,count])=>{
   const exceptional=group==='staff'?[403]:group==='maintenance'?[503]:['owner','platform'].includes(group)?[404]:
    group==='guest'?(mode==='personal'?[404]:[404,404]):[];
@@ -104,8 +104,9 @@ function inspectEvidence(dir,source){
  const referenced=new Set(),browsers=new Set(),reports=[];
  let measured=0,focused=0;
  for(const group of groups){
-  const expectedFocus=group===('central-admin-'+source.mode)||group===('central-platform-active-'+source.mode)?'[data-central-rule-save]':
+  const catalogFocus=group===('central-admin-'+source.mode)||group===('central-platform-active-'+source.mode)?'[data-central-rule-save]':
    group===('central-admin-inactive-'+source.mode)||group===('central-platform-parent-'+source.mode)?'[data-central-rule-inactive]':null;
+  const cmsFocus={5:'[data-site-editor][open] [data-site-builder]',6:'[data-site-named-menu][open] [data-site-menu-order]',7:'[data-site-media-editor][open]'};
   const rows=JSON.parse(files.get(group+'.json').toString('utf8'));
   assert.ok(Array.isArray(rows)&&rows.length>0&&rows.length%widths.length===0,'Complete viewport report: '+group);
   assert.equal(rows.length,coverage[group].routes*widths.length,'Declared route coverage is preserved: '+group);
@@ -130,9 +131,10 @@ function inspectEvidence(dir,source){
    entry.widths.push(row.viewport);
    const prefix=group+'-'+String(row.capture_index).padStart(2,'0')+'-'+row.viewport;
    const expectedFiles=[prefix+'.png'];
-   assert.equal(row.focus,expectedFocus,'Required focused catalog state: '+group);
+   const expectedFocus=group==='cms-'+source.mode?(cmsFocus[row.capture_index]??null):catalogFocus;
+   assert.equal(row.focus,expectedFocus,'Required focused screen state: '+group);
    if(row.focus!==null){
-    assert.ok(['[data-central-rule-save]','[data-central-rule-inactive]'].includes(row.focus),'Known focused catalog evidence');
+    assert.ok(['[data-central-rule-save]','[data-central-rule-inactive]',...Object.values(cmsFocus)].includes(row.focus),'Known focused screen evidence');
     expectedFiles.push(prefix+'-focus.png');focused++;
    }
    assert.deepEqual(row.capture_files,expectedFiles,'Captured files match their exact report row');
@@ -146,7 +148,7 @@ function inspectEvidence(dir,source){
   assert.deepEqual([...entries.keys()].sort((a,b)=>a-b),Array.from({length:entries.size},(_,i)=>i),'Complete ordered route inventory');
   for(const entry of entries.values())assert.deepEqual(entry.widths.sort((a,b)=>a-b),widths,'Every route needs all three viewports');
   assert.deepEqual([...entries.values()].map(entry=>entry.status).sort((a,b)=>a-b),coverage[group].statuses,'Declared HTTP states are preserved: '+group);
-  if(expectedFocus!==null)assert.equal(entries.size,1,'Focused catalog group has one route in all viewports');
+  if(catalogFocus!==null)assert.equal(entries.size,1,'Focused catalog group has one route in all viewports');
   measured+=rows.length;
   reports.push({group,routes:entries.size,viewport_records:rows.length});
  }

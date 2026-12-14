@@ -48,8 +48,19 @@ const m=setup.modules;
             await post('global-catalog',{action:'attribute-attach',category_id:'1',attribute_id:'1'},'',403);
             await open('global-catalog','',403);
         }
+        const api=phase('api-setup');
         const lockedFixture=phase('catalog-lock-fixture-on');
         try{
+            const headers={Authorization:'Bearer '+api.full};
+            for (const resource of ['categories','brands','attributes']){
+                const endpoint=url('api/v1/'+resource);
+                const before=await ctx.request.get(endpoint,{headers});
+                assert.equal(before.status(),200);
+                const denied=await ctx.request.post(endpoint,{headers,data:{name:'Blocked legacy write'}});
+                assert.equal(denied.status(),403,'Locked catalog denies legacy API write: '+resource);
+                assert.deepEqual(await (await ctx.request.get(endpoint,{headers})).json(),await before.json());
+            }
+            console.log('PASS locked catalog REST reads and denied legacy writes: '+mode);
             if(mode==='personal'){
                 await open('global-catalog');
                 assert.ok(await page.locator('[data-central-category-create]').isVisible());
@@ -430,7 +441,6 @@ const m=setup.modules;
         console.log('PASS multi-line and full SKU revision with direct SQL immutability checks: '+mode);
 
 
-        const api=phase('api-setup');
         const auth={Authorization:'Bearer '+api.full},readAuth={Authorization:'Bearer '+api.read};
         const request=(resource,method='GET',data=undefined,headers=auth)=>ctx.request.fetch(url('api/v1/'+resource),{method,headers,...(data===undefined?{}:{data})});
         assert.equal((await request('products','GET',undefined,{})).status(),401);

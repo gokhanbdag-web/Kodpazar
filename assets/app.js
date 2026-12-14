@@ -201,3 +201,192 @@ document.querySelectorAll('[data-settlement-order]').forEach(wrapper => {
   select.addEventListener('change', update);
   update();
 });
+
+// Preserve the native control and expose the entire price or item description
+// when its closed caption does not fit next to the arrow.
+document.querySelectorAll('select.form-select[name="plan_id"], select.form-select[name="item_id"]').forEach((select, index) => {
+  const detail = document.createElement('span');
+  detail.id = 'kp-selection-detail-' + index;
+  detail.className = 'selection-detail';
+  detail.setAttribute('aria-live', 'polite');
+  const prior = select.getAttribute('aria-describedby');
+  const measure = document.createElement('canvas').getContext('2d');
+  select.after(detail);
+  const update = () => {
+    const text = select.selectedOptions[0]?.label ?? '';
+    const style = window.getComputedStyle(select);
+    const space = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    if (measure) measure.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    const needed = text && space > 0 && (!measure || measure.measureText(text).width + 4 > space);
+    detail.hidden = !needed;
+    detail.textContent = needed ? text : '';
+    if (needed) select.setAttribute('aria-describedby', [prior, detail.id].filter(Boolean).join(' '));
+    else if (prior) select.setAttribute('aria-describedby', prior);
+    else select.removeAttribute('aria-describedby');
+  };
+  select.addEventListener('change', update);
+  select.form?.addEventListener('reset', () => window.requestAnimationFrame(update));
+  if (window.ResizeObserver) new window.ResizeObserver(update).observe(select);
+  else window.addEventListener('resize', update);
+  document.fonts?.ready.then(update);
+  update();
+});
+
+// A structured editor keeps the stored layout private and preserves published
+// content until an administrator explicitly saves its publication state.
+document.querySelectorAll('[data-site-builder]').forEach((builder, editorIndex) => {
+  const source = builder.querySelector('[data-site-layout]');
+  const rows = builder.querySelector('[data-site-rows]');
+  const template = builder.querySelector('[data-site-block-template]');
+  const status = builder.querySelector('[data-site-builder-status]');
+  let initialized = false;
+  let sequence = 0;
+  const element = (tag, text = '', className = '') => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    node.className = className;
+    return node;
+  };
+  const button = (text, action, className = 'btn btn-outline-secondary btn-sm') => {
+    const node = element('button', text, className);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  };
+  const sync = () => {
+    if (!initialized) return;
+    const layout = Array.from(rows.children, row => ({columns: Array.from(row.querySelector('[data-site-columns]').children, column => ({
+      blocks: Array.from(column.querySelector('[data-site-blocks]').children, block => Object.fromEntries(Array.from(block.querySelectorAll('[data-block-field]'), field => [field.dataset.blockField, field.value])))
+    }))}));
+    source.value = JSON.stringify(layout);
+  };
+  const announce = text => { status.textContent = text; sync(); };
+  const addBlock = (list, data = {type: 'text'}) => {
+    if (list.children.length >= 12) { announce('Bir sütuna en fazla 12 bileşen eklenebilir.'); return; }
+    if (builder.querySelectorAll('[data-site-blocks] > details').length >= 120) { announce('Bir sayfaya en fazla 120 bileşen eklenebilir.'); return; }
+    const block = template.content.firstElementChild.cloneNode(true);
+    const fields = block.querySelectorAll('[data-block-field]');
+    fields.forEach(field => {
+      field.id = 'site-component-' + editorIndex + '-' + sequence++;
+      field.closest('label').htmlFor = field.id;
+      if (data[field.dataset.blockField] !== undefined) field.value = String(data[field.dataset.blockField]);
+    });
+    const type = block.querySelector('[data-block-field="type"]');
+    const update = () => {
+      const groups = {
+        type: true, title: type.value !== 'button', body: ['hero', 'text', 'card', 'faq'].includes(type.value),
+        image_id: ['hero', 'image', 'card'].includes(type.value), alt: ['hero', 'image', 'card'].includes(type.value),
+        label: ['hero', 'card', 'button'].includes(type.value), url: ['hero', 'card', 'button'].includes(type.value),
+        new_tab: ['hero', 'card', 'button'].includes(type.value), category: type.value === 'integrations'
+      };
+      fields.forEach(field => { field.closest('label').hidden = !groups[field.dataset.blockField]; });
+      block.querySelector('summary').textContent = type.selectedOptions[0]?.textContent || 'Bileşen';
+      sync();
+    };
+    block.addEventListener('input', sync);
+    block.addEventListener('change', update);
+    block.querySelector('[data-block-up]').addEventListener('click', () => {
+      if (block.previousElementSibling) block.parentElement.insertBefore(block, block.previousElementSibling);
+      announce('Bileşen sırası güncellendi.');
+    });
+    block.querySelector('[data-block-down]').addEventListener('click', () => {
+      if (block.nextElementSibling) block.parentElement.insertBefore(block.nextElementSibling, block);
+      announce('Bileşen sırası güncellendi.');
+    });
+    block.querySelector('[data-block-remove]').addEventListener('click', () => { block.remove(); announce('Bileşen kaldırıldı.'); });
+    list.append(block);
+    update();
+  };
+  const addColumn = (columns, data = {blocks: []}) => {
+    const column = element('div', '', 'site-builder-column');
+    const list = element('div');
+    list.dataset.siteBlocks = '';
+    column.append(list, button('Bileşen ekle', () => { addBlock(list); announce('Bileşen eklendi.'); }, 'btn btn-outline-primary btn-sm'));
+    columns.append(column);
+    data.blocks.forEach(block => addBlock(list, block));
+  };
+  const addRow = (data = {columns: [{blocks: []}]}) => {
+    if (rows.children.length >= 20) { announce('Bir sayfaya en fazla 20 satır eklenebilir.'); return; }
+    const row = element('div', '', 'site-builder-row border rounded-3 p-3 mb-3');
+    const controls = element('div', '', 'd-flex flex-wrap align-items-end gap-2 mb-3');
+    const label = element('label', 'Sütun sayısı', 'form-label mb-0');
+    const count = element('select', '', 'form-select');
+    count.id = 'site-columns-' + editorIndex + '-' + sequence++;
+    label.htmlFor = count.id;
+    [1, 2, 3, 4].forEach(number => { const option = element('option', String(number)); option.value = String(number); count.append(option); });
+    count.value = String(data.columns.length);
+    label.append(count);
+    controls.append(label, button('Satırı yukarı taşı', () => { if (row.previousElementSibling) rows.insertBefore(row, row.previousElementSibling); announce('Satır sırası güncellendi.'); }), button('Satırı aşağı taşı', () => { if (row.nextElementSibling) rows.insertBefore(row.nextElementSibling, row); announce('Satır sırası güncellendi.'); }), button('Satırı kaldır', () => { row.remove(); announce('Satır kaldırıldı.'); }, 'btn btn-outline-danger btn-sm'));
+    const columns = element('div', '', 'site-builder-columns');
+    columns.dataset.siteColumns = '';
+    row.append(controls, columns);
+    rows.append(row);
+    data.columns.forEach(column => addColumn(columns, column));
+    const columnClass = () => { columns.className = 'site-builder-columns site-builder-cols-' + columns.children.length; };
+    count.addEventListener('change', () => {
+      const desired = Number(count.value);
+      if (desired < columns.children.length) {
+        const destination = columns.children[desired - 1].querySelector('[data-site-blocks]');
+        const incoming = Array.from(columns.children).slice(desired).flatMap(column => Array.from(column.querySelector('[data-site-blocks]').children));
+        if (destination.children.length + incoming.length > 12) { count.value = String(columns.children.length); announce('Sütunlar birleşince 12 bileşen sınırı aşılır. Önce bileşenleri düzenleyin.'); return; }
+        incoming.forEach(block => destination.append(block));
+        while (columns.children.length > desired) columns.lastElementChild.remove();
+      }
+      while (columns.children.length < desired) addColumn(columns);
+      columnClass(); announce('Sütun düzeni güncellendi; mevcut bileşenler korundu.');
+    });
+    columnClass();
+    sync();
+  };
+  const initialize = () => {
+    if (initialized) return;
+    let layout;
+    try { layout = JSON.parse(source.value); } catch { status.textContent = 'Sayfa düzeni okunamadı. Sayfayı yenileyin.'; return; }
+    layout.forEach(row => addRow(row));
+    initialized = true;
+    sync();
+  };
+  const details = builder.closest('[data-site-editor]');
+  if (!details || details.open) initialize();
+  else details.addEventListener('toggle', () => { if (details.open) initialize(); });
+  builder.querySelector('[data-site-add-row]').addEventListener('click', () => { initialize(); addRow(); announce('Satır eklendi.'); });
+  builder.closest('form').addEventListener('submit', sync);
+});
+
+// The same menu ordering operation is available by keyboard, touch controls
+// and drag/drop. The server validates every ID, parent and menu revision.
+document.querySelectorAll('[data-site-menu-order]').forEach(form => {
+  const list = form.querySelector('[data-site-order-list]');
+  const field = form.querySelector('[data-site-order-value]');
+  const status = form.querySelector('[data-site-order-status]');
+  let dragged = null;
+  const sync = () => {
+    const items = Array.from(list.children);
+    const parentOf = Object.fromEntries(items.map(item => [item.dataset.siteOrderItem, item.querySelector('select').value]));
+    items.forEach(item => {
+      const seen = new Set();
+      let parent = parentOf[item.dataset.siteOrderItem];
+      let depth = 0;
+      while (parent !== '0' && parentOf[parent] !== undefined && !seen.has(parent) && depth < 4) { seen.add(parent); parent = parentOf[parent]; depth++; }
+      item.className = 'site-order-item site-order-depth-' + depth;
+    });
+    field.value = JSON.stringify(items.map((item, index) => ({id: Number(item.dataset.siteOrderItem), parent_id: Number(item.querySelector('select').value), position: index * 10})));
+  };
+  list.querySelectorAll('[data-site-order-item]').forEach(item => {
+    item.addEventListener('dragstart', event => { dragged = item; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', item.dataset.siteOrderItem); });
+    item.addEventListener('dragend', () => { dragged = null; });
+    item.addEventListener('dragover', event => { if (dragged && dragged !== item) event.preventDefault(); });
+    item.addEventListener('drop', event => {
+      if (!dragged || dragged === item) return;
+      event.preventDefault();
+      if (event.target.closest('[data-site-order-child]')) dragged.querySelector('select').value = item.dataset.siteOrderItem;
+      else { dragged.querySelector('select').value = item.querySelector('select').value; list.insertBefore(dragged, item); }
+      sync(); status.textContent = 'Menü düzeni güncellendi. Değişiklikleri kaydedin.';
+    });
+    item.querySelector('[data-site-order-up]').addEventListener('click', () => { if (item.previousElementSibling) list.insertBefore(item, item.previousElementSibling); sync(); status.textContent = 'Bağlantı yukarı taşındı.'; });
+    item.querySelector('[data-site-order-down]').addEventListener('click', () => { if (item.nextElementSibling) list.insertBefore(item.nextElementSibling, item); sync(); status.textContent = 'Bağlantı aşağı taşındı.'; });
+    item.querySelector('select').addEventListener('change', () => { sync(); status.textContent = 'Üst bağlantı güncellendi.'; });
+  });
+  form.addEventListener('submit', sync);
+  sync();
+});

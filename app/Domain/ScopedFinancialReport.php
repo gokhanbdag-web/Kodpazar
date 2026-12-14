@@ -31,7 +31,7 @@ final class ScopedFinancialReport
     {
         $rows=[array_values(self::HEADERS)];
         foreach($this->rows($tenant,$scope,$period) as $r){
-            $row=[];foreach(array_keys(self::HEADERS) as $key)$row[]=in_array($key,['source','warehouse'],true)?($format==='csv'?FinancialReports::csvCell((string)$r[$key]):$r[$key]):(float)$r[$key];
+            $row=[];foreach(array_keys(self::HEADERS) as $key)$row[]=in_array($key,['source','warehouse'],true)?($format==='csv'?FinancialReports::csvCell((string)$r[$key]):$r[$key]):FinancialReports::exportNumber($r[$key]);
             $rows[]=$row;
         }
         if($format==='xlsx'){Xlsx::download('kodpazar-yetkili-finans',$rows);return;}

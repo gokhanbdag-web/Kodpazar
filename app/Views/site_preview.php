@@ -1,4 +1,5 @@
 <?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
-<div class="alert alert-info">Yalnız platform yöneticisi için önizleme · <?=$page['published']?'Yayında':'Taslak'?></div>
-<a class="btn btn-outline-secondary mb-3" href="<?=V::e(V::url('site-manage'))?>">Yönetime dön</a>
-<?php require __DIR__.'/site_page.php';?>
+<div class="alert alert-info">Yalnız platform yöneticisi için · <?=$page['has_draft']||!$page['live_published']?'Taslak önizleme':'Yayındaki sürüm önizlemesi'?></div>
+<div class="d-flex flex-wrap gap-2 mb-3"><a class="btn btn-outline-secondary" href="<?=V::e(V::url('site-manage'))?>">Yönetime dön</a>
+<?php foreach(['desktop'=>'Masaüstü · 1440 px','tablet'=>'Tablet · 768 px','mobile'=>'Telefon · 360 px'] as $size=>$label):?><a class="btn <?=$previewSize===$size?'btn-primary':'btn-outline-primary'?>" <?=$previewSize===$size?'aria-current="page"':''?> href="<?=V::e(V::url('site-manage',['preview_id'=>$page['id'],'size'=>$size]))?>"><?=V::e($label)?></a><?php endforeach;?></div>
+<div class="site-preview-viewport" tabindex="0" aria-label="Sayfa önizlemesi, gerekirse yatay kaydırın"><iframe class="site-preview-device site-preview-<?=V::e($previewSize)?>" title="<?=V::e($page['title'].' — '.$previewSize.' önizlemesi')?>" src="<?=V::e(V::url('site-manage',['preview_id'=>$page['id'],'size'=>$previewSize,'frame'=>'1']))?>" height="960"></iframe></div>
