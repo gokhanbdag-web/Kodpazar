@@ -1,4 +1,4 @@
-<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; ?>
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V; use KodPazar\Domain\FinancialReports as F; ?>
 <section class="panel mb-4">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
         <h2 class="mb-0">Finansal performans</h2>
@@ -12,7 +12,7 @@
         <?php foreach(['gross'=>'KDV dahil satış','vat'=>'Satış KDV','cost'=>'Ürün maliyeti','commission'=>'Komisyon','shipping'=>'Kargo maliyeti','other'=>'Diğer maliyet','refund'=>'İadeler','return_vat'=>'İade KDV düzeltmesi','recovered_cost'=>'Stoğa dönen maliyet','contribution'=>'Tahmini katkı'] as $key=>$label):?>
         <div class="col-6 col-xl-3"><div class="workspace-financial-metric border rounded p-3 h-100">
             <div class="text-secondary small"><?=V::e($label)?></div>
-            <strong><?=number_format((float)$finance[$key],2,',','.')?> TL</strong>
+            <strong><?=F::formatNumber($finance[$key],2,',','.')?> TL</strong>
         </div></div>
         <?php endforeach;?>
     </div>

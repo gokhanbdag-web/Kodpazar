@@ -53,6 +53,7 @@ final class Migrations
         if($this->mode===Mode::SAAS)$definitions['3.81.0-saas']=KP_ROOT.'/db/migrations/3.81.0-saas.sql';
         $definitions['3.82.0-core']=KP_ROOT.'/db/migrations/3.82.0-core.sql';
         $definitions['3.83.0-core']=KP_ROOT.'/db/migrations/3.83.0-core.sql';
+        if($this->mode===Mode::SAAS)$definitions['3.86.0-saas']=KP_ROOT.'/db/migrations/3.86.0-saas.sql';
         return $definitions;
     }
 
@@ -105,6 +106,7 @@ final class Migrations
                 if($version==='3.60.0-saas') (new \KodPazar\Domain\PublicSiteMediaRefresh($this->db))->apply();
                 if($version==='3.61.0-saas') (new \KodPazar\Domain\PublicSiteBrandSeed($this->db))->apply();
                 if($version==='3.62.0-saas') (new \KodPazar\Domain\PublicSiteBrandCompletion($this->db))->apply();
+                if($version==='3.86.0-saas') (new \KodPazar\Domain\PublicSiteMigration($this->db))->apply();
                 // MySQL DDL implicitly commits. Migration statements must be restartable.
                 foreach (explode(';',$sql) as $statement) {
                     $statement=trim($statement);

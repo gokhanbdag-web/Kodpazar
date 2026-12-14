@@ -1232,6 +1232,52 @@ $receipts->close(1,$settlement);
 check($db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settlement])['paid_amount']==='17.50','settlement closes on actual receipt sum');
 $breakdown=new \KodPazar\Domain\FinanceBreakdown($db,$registry);
 check(count($breakdown->stores(1,'2000-01-01','2099-01-01'))===1,'active store report only');
+$db->pdo->beginTransaction();
+$precisionXlsx=$storage.'/financial-precision.xlsx';
+try{
+    // Disposable historical reporting rows: every amount respects the existing DECIMAL(14,2) bound.
+    // No inventory or provider operation is simulated; the entire fixture is rolled back below.
+    for($i=0;$i<101;$i++){
+        $db->execute("INSERT INTO orders(tenant_id,source,external_id,status,total,created_at) VALUES(1,?,?,'paid','999999999999.99','2001-06-01 12:00:00')",['connection:'.$targets[0],'B05-PRECISION-'.$i]);
+        $precisionOrder=$db->id();
+        $db->execute("INSERT INTO order_details(tenant_id,order_id,billing_address,shipping_address,paid_at) VALUES(1,?,'','','2001-06-01 12:00:00')",[$precisionOrder]);
+        $db->execute("INSERT INTO order_items(tenant_id,order_id,variant_id,quantity,unit_price) VALUES(1,?,?,1,'999999999999.99')",[$precisionOrder,$v]);
+        $precisionItem=$db->id();
+        $db->execute('INSERT INTO order_line_details(item_id,tenant_id,order_id,warehouse_id,unit_cost,vat_rate,vat_total) VALUES(?,1,?,1,0,0,0)',[$precisionItem,$precisionOrder]);
+        $db->execute('INSERT INTO order_line_adjustments(item_id,tenant_id,order_id,discount,commission,shipping_cost,other_cost) VALUES(?,1,?,0,0,0,0)',[$precisionItem,$precisionOrder]);
+    }
+    $precisionReport=$breakdown->stores(1,'2001-06-01','2001-06-02');
+    check(count($precisionReport)===1&&(int)$precisionReport[0]['orders']===101&&$precisionReport[0]['gross']==='100999999999998.99'&&$precisionReport[0]['contribution']==='100999999999998.99','B05 store contribution preserves large DECIMAL aggregate exactly');
+    $financialReports=new \KodPazar\Domain\FinancialReports($db);
+    ob_start();$financialReports->exportXlsx(1,'2001-06-01','2001-06-02');$precisionBytes=ob_get_clean();
+    file_put_contents($precisionXlsx,$precisionBytes);
+    $precisionRows=\KodPazar\Domain\Xlsx::read($precisionXlsx);
+    check(in_array(['2001-06-01','100999999999998.99','101'],$precisionRows,true)&&in_array(['contribution','100999999999998.99'],$precisionRows,true),'B05 real summary XLSX preserves large daily and contribution totals');
+    $precisionScope=['mode'=>'combined','ids'=>[1],'store_ids'=>[(int)$targets[0]],'local_orders'=>false];
+    $precisionPeriod=\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2001-06-01','to'=>'2001-06-01']);
+    $scopedFinance=new \KodPazar\Domain\ScopedFinancialReport($db);
+    ob_start();$scopedFinance->export(1,$precisionScope,$precisionPeriod,'xlsx');$precisionBytes=ob_get_clean();
+    file_put_contents($precisionXlsx,$precisionBytes);$precisionRows=\KodPazar\Domain\Xlsx::read($precisionXlsx);
+    check(count($precisionRows)===2&&$precisionRows[1][2]==='100999999999998.99'&&$precisionRows[1][9]==='100999999999998.99','B05 real scoped financial XLSX preserves large permitted totals');
+    $scopedOrders=new \KodPazar\Domain\ScopedOrders($db);
+    ob_start();$scopedOrders->exportReport(1,$precisionScope,$precisionPeriod,'csv');$precisionCsv=ob_get_clean();
+    check(str_contains($precisionCsv,'2001-06-01;101;100999999999998.99'),'B05 real scoped sales CSV preserves every cent');
+    $deniedPrecisionScope=$precisionScope;$deniedPrecisionScope['ids']=[2];
+    check($scopedFinance->rows(1,$deniedPrecisionScope,$precisionPeriod)===[]&&$scopedOrders->daily(1,$deniedPrecisionScope,$precisionPeriod)===[],'B05 precision exports retain warehouse scope exclusion');
+    check($scopedFinance->rows(2,$precisionScope,$precisionPeriod)===[]&&$scopedOrders->daily(2,$precisionScope,$precisionPeriod)===[],'B05 precision exports retain tenant exclusion');
+    $db->execute("INSERT INTO order_returns(tenant_id,order_id,item_id,quantity,refund_amount,vat_adjustment,recovered_cost,restocked,reference,created_at) VALUES(1,?,?,1,'0.01',0,0,0,'B05-PRECISION-RETURN','2001-06-01 13:00:00')",[$precisionOrder,$precisionItem]);
+    $precisionReport=$breakdown->stores(1,'2001-06-01','2001-06-02');
+    check($precisionReport[0]['refund']==='0.01'&&$precisionReport[0]['contribution']==='100999999999998.98','B05 one-cent return is subtracted exactly from large store total');
+    $db->execute("UPDATE order_details SET other_cost='999999999999.99' WHERE tenant_id=1 AND paid_at='2001-06-01 12:00:00'");
+    $precisionReport=$breakdown->stores(1,'2001-06-01','2001-06-02');
+    check($precisionReport[0]['contribution']==='-0.01','B05 negative store contribution retains the return cent');
+    check($financialReports->totals(2,'2001-06-01','2001-06-02')['gross']==='0.00','B05 large finance aggregate remains tenant isolated');
+    check($breakdown->stores(1,'2001-06-02','2001-06-03')[0]['gross']==='0.00','B05 store finance preserves exclusive report period');
+}finally{
+    if(ob_get_level()>0)ob_end_clean();
+    if(is_file($precisionXlsx))unlink($precisionXlsx);
+    $db->pdo->rollBack();
+}
 $policy=new \KodPazar\Domain\ChannelPolicies($db,$registry);
 $policyActor=(int)$tariffActor['id'];
 $policy->savePrice(1,$product,(int)$targets[0],true,['fixed'=>'0','commission'=>'10','margin'=>'20'],$policyActor);

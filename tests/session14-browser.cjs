@@ -325,7 +325,7 @@ const errors=[];
   assert.equal(ids.length,new Set(ids).size,'Duplicate site editor element IDs');
   await open(page,'site-page',404,'&slug=session14-help');
   await open(ap,'site-manage',200,'&preview=session14-help');
-  assert.match(await ap.locator('[data-site-content]').innerText(),/Session14 content/);
+  assert.match(await ap.frameLocator('iframe.site-preview-device').locator('[data-site-content]').innerText(),/Session14 content/);
   await open(ap,'site-manage');
   const link={action:'link-save',audience,id:'0',revision:'0',placement:'header',label:'Session14 navigation',target:'page:session14-help',position:'1',enabled:'1'};
   await post(admin,ap,'site-manage',link);

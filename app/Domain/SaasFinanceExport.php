@@ -17,9 +17,9 @@ final class SaasFinanceExport
     private static function number($value,bool $numeric)
     {
         if($value===null||$value==='')return '';
-        // Excel's 15 significant-digit limit: retain exact large decimal values as text.
-        if(!$numeric||!preg_match('/^\d+(?:\.\d+)?$/D',(string)$value)||strlen(ltrim(str_replace('.','',(string)$value),'0'))>15)return $value;
-        return str_contains((string)$value,'.')?(float)$value:(int)$value;
+        if(!$numeric||!preg_match('/^\d+(?:\.\d+)?$/D',(string)$value))return $value;
+        $number=FinancialReports::exportNumber($value);
+        return is_float($number)&&!str_contains((string)$value,'.')?(int)$number:$number;
     }
 
     public static function rows(SaasFinanceRange $range,array $data,bool $numeric=false): array

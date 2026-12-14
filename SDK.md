@@ -4,7 +4,7 @@
 
 | Yüzey | Sürüm ve sınır | Doğrulama |
 |---|---|---|
-| Kurulum | PHP 8.0–8.5, MySQL 8.0. Kişisel modda `1.0.0` tabanı ve 86 ortak SQL geçişi, iki SaaS modunda aynı taban, 86 ortak ve 18 SaaS geçişi. Son ortak kayıt `3.83.0-core`, son SaaS kaydı `3.81.0-saas`. | `tests/core-contracts.php` kurulumdan sonra gerçek `schema_versions` kayıtlarını dağıtımdaki SQL dosyaları ve bekleyen geçişlerle karşılaştırır. Ücretsiz SaaS'ta paket işlemleri kapalıdır. |
+| Kurulum | PHP 8.0–8.5, MySQL 8.0. Kişisel modda `1.0.0` tabanı ve 86 ortak SQL geçişi, iki SaaS modunda aynı taban, 86 ortak ve 19 SaaS geçişi. Son ortak kayıt `3.83.0-core`, son SaaS kaydı `3.86.0-saas`. | `tests/core-contracts.php` kurulumdan sonra gerçek `schema_versions` kayıtlarını dağıtımdaki SQL dosyaları ve bekleyen geçişlerle karşılaştırır. Ücretsiz SaaS'ta paket işlemleri kapalıdır. |
 | REST v1 ve çıkış olayları | `openapi.json` 1.0.1, 11 kaynak, 34 yöntem/kaynak çifti, 22 erişim kapsamı. URL ve yöntemler korunur. | `tests/unit.php` ve `tests/core-contracts.php` rota, erişim, yanıt, olay ve şema eşleşmelerini denetler. |
 | Gelen bildirimler | `openapi-provider-webhook.json` 1.0.0 ile doğrulanmış sağlayıcı işi kuyruğa alınır (202). `openapi-billing-webhook.json` 1.0.0 ile ücretli SaaS tahsilat bildirimi işlenir (200). | Üç belge OpenAPI 3.1 doğrulamasından ayrı ayrı geçmelidir. Sağlayıcı ve ödeme bildirimlerinin doğrulama kuralları ayrıdır. |
 | Modül SDK | `Adapter::execute`, `WebhookAdapter::verifyWebhook`, `StateMigrationAdapter::migrateState` imzaları korunur. Önceki adaptörlerde merkezi katalog ve otomatik sayfalama kapalı kalır. | `tests/core-contracts.php` belge örneği, asgari sürüm ve arayüzleri, kurulum testleri imzalı paketler ve gerçek yerel iş kuyruğunu sınar. |

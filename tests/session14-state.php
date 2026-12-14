@@ -36,7 +36,7 @@ if(str_starts_with($argv[1]??'','marketing-state-')){
 }
 check14(($argv[1]??'')==='setup','Unknown phase');
 $tables=array_map(fn($row)=>array_values($row)[0],$db->all('SHOW TABLES'));
-foreach(['public_site_settings','public_site_pages','public_site_links','public_site_presentation','public_plan_profiles','public_site_sections','public_site_brands'] as $table)check14(in_array($table,$tables,true)===Mode::saas($config),'Site schema mode isolation: '.$table);
+foreach(['public_site_settings','public_site_pages','public_site_links','public_site_presentation','public_plan_profiles','public_site_sections','public_site_brands','public_site_menus','public_site_navigation','public_site_page_design','public_site_page_drafts','public_site_page_history','public_site_page_routes','public_site_media','public_site_media_uses'] as $table)check14(in_array($table,$tables,true)===Mode::saas($config),'Site schema mode isolation: '.$table);
 if(!Mode::saas($config)){
     try{new PublicSite($db,$config);throw new RuntimeException('Personal site service allowed');}catch(HttpError $e){check14($e->status===404,'Personal site service status');}
     echo json_encode(['mode'=>$mode]);exit;

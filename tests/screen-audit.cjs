@@ -173,7 +173,7 @@ async function auditFormStates(page,group,name,width){
   }
  }
  if(!dir)return;
- const below=group.startsWith('uninstalled-')||['returns','billing','purchase','orders','products'].includes(route);
+ const below=group.startsWith('uninstalled-')||['returns','billing','purchase','orders','products','register','password-reset','personnel-activate'].includes(route);
  if(below&&await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight)){
   const end=page.locator('main form:visible').last();
   if(await end.count()){

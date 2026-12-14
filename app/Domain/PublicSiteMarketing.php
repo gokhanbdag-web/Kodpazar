@@ -40,11 +40,14 @@ final class PublicSiteMarketing
 
     public function data(): array
     {
-        return ['sections'=>$this->sections(),'brands'=>$this->brands(),'plans'=>$this->site->audience()==='paid'?(new PublicPlans($this->db))->rows():[]];
+        $sections=$this->sections();$visible=array_fill_keys(array_column($sections,'section_key'),true);
+        $brands=array_values(array_filter($this->brands(),fn($brand)=>isset($visible[$brand['category']])));
+        return ['sections'=>$sections,'brands'=>$brands,'plans'=>$this->site->audience()==='paid'?(new PublicPlans($this->db))->rows():[]];
     }
 
     public function send(string $kind,string $id): void
     {
+        if($kind==='content'&&preg_match('/^[1-9][0-9]{0,18}$/D',$id)){(new PublicSiteMedia($this->db,$this->site))->send((int)$id);return;}
         if($kind==='section'&&preg_match('/^[a-z0-9-]{1,32}$/D',$id)){
             $row=$this->db->one('SELECT image_mime,image_data FROM public_site_sections WHERE audience=? AND section_key=? AND visible=1',[$this->site->audience(),$id]);
         }elseif($kind==='brand'&&preg_match('/^[1-9][0-9]{0,18}$/D',$id)){
