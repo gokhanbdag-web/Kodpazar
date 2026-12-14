@@ -1,37 +1,92 @@
-# Ekosistem tamamlama programı — başlangıçta 852 kalan iş paketi
-13.12.2026 — kullanıcı yeni programla 001/852 başlangıcını onayladı. Kaynak Excel: Ekosistem_Tamamlama_Plani_852_Oturum.xlsx, SHA256 3c76d8f5985adf00dc5fc0a91c4938105f9b234d0fb03d954ce5b35c8e150f39; Oturumlar A2:H853, 852 benzersiz ID; İlk 12 adım A2:E13. Bu metin Excel'in kalıcı kapsam/ID/sıra özeti; ikili Excel ve tüm satır metinlerinin kopyası değildir. Tam satır ayrıntısı için aynı hash'li Excel kaynak alınır. Eski planlar ve bağlayıcı F/AC/D/K/KI/G/UH/UX/HD kodları silinmez.
+# 852 oturumluk ortak çalışma planı
 
-**Master v1.9 §19 yürürlüktedir:** 852 iş paketi sohbet garantisi değildir. Paket kabulü olmadan proje geçişi yok. Güncel 26 kabul (25 tarihsel + C15-A), 851 kalan; canlı kanıtla güncellenir. İlk aktif paket C15-B; tamamlandıktan sonra P07, K06, C15-C; sonraki açık paketler mevcut bağımlılıklara göre. B01–B08, R07-01–10 ve A01–13 alt kontrol maddeleridir, yeni iş paketi değildir. Mevcut tüm ID, kapsam ve CI/kabul kriterleri korunur.
+**Kaldığımız yer · 14 Aralık 2026 · KodPazar · Oturum 006**
 
-| Paket | ID | Kalan |
+Core'da açık kalan hataları gider, ekranları incele ve her gereksinimin karşılandığını test sonuçlarıyla göster. [Güncel devir kaydını aç](https://github.com/gokhanbdag-web/Kodpazar/blob/main/SESSION-HANDOFF.md) · [Çalışma kaydı #15](https://github.com/gokhanbdag-web/Kodpazar/pull/15)
+
+| Tamamlanan | Toplam | Kalan |
+|---:|---:|---:|
+| **1** | **852** | **851** |
+
+Bu tablo 14 Aralık'taki başlangıç kaydıdır. 003 kabul edildi. 001 ve 002 üzerinde çalışıldı, kabul bekliyor. 006 işin sabit numarasıdır. Önceki planda tamamlanan 25 iş bu sayacın dışında kalır. Eski kayıtlarla karşılaştırmak için 25 + 1 = 26 kabul, 25 + 852 = 877 toplam.
+
+## Yeni pencerede devam
+
+Şu cümleyi yeni Codex sohbetine yapıştırabilirsin.
+
+> https://github.com/gokhanbdag-web/Kodpazar/blob/main/ECOSYSTEM-COMPLETION-PLAN.md adresindeki 852 oturumluk planı ve ortak anayasanın 21. bölümünü oku. Üç deponun son devir kaydını, ilgili açık PR'ı ve testleri kontrol et. En güncel kayıttaki oturumu bölmeden kaldığımız yerden devam et. Tamamlanan, toplam ve kalan sayısını bildir.
+
+| Son devir | Bu tarihteki durum | Ayrıntılar |
+|---|---|---|
+| [KodPazar](https://github.com/gokhanbdag-web/Kodpazar/blob/main/SESSION-HANDOFF.md) | **006 devam ediyor.** Ekran incelemesi ve gereksinimlerin doğrulanması açık. | [Kabul ölçütleri](https://github.com/gokhanbdag-web/Kodpazar/blob/main/CORE-15-CLOSURE.md) |
+| [Pazardayız](https://github.com/gokhanbdag-web/Pazardayiz/blob/main/SESSION-HANDOFF.md) | 001 açık. Veri modeli, API ve entegrasyon sorumluluklarını doğrula. | [Proje planı](https://github.com/gokhanbdag-web/Pazardayiz/blob/main/DEVELOPMENT-PLAN.md) |
+| [Kuyumcular Çarşısı](https://github.com/gokhanbdag-web/Kuyumcu/blob/main/SESSION-HANDOFF.md) | 002 açık. Tasarım, teknik prototip ve eksik kaynakları doğrula. | [Proje planı](https://github.com/gokhanbdag-web/Kuyumcu/blob/main/DEVELOPMENT-PLAN.md) |
+
+**Sonraki çalışmalar** · Önce 006 bitirilir. Kabul ve kullanıcı geçişiyle sırasıyla 001, 002, 009 ele alınır. KodPazar Core'un son kabulü tamamlanmadan Hub geliştirmesi başlamaz. Daha yeni bir devir varsa oradaki kanıtlı durum geçerlidir.
+
+## Nasıl sayıyoruz?
+
+- Her oturumun tek numarası vardır. Kod, hata düzeltme, test, görsel kontrol ve kayıt aynı oturumda yürür. Yeni harf, alt numara, ara sürüm veya ek oturum açılmaz.
+- Aynı iş başka bir sohbette sürerse numarası ve sayaç korunur. Birden fazla PR veya başarılı test sonucu sayacı artırmaz. Bir oturum ancak bütün mevcut şartları kanıtlandığında bir kez sayılır.
+- Her projenin `SESSION-HANDOFF.md` dosyasındaki güncel bölüm ile ilgili açık PR'ın son doğrulanmış kaydını karşılaştır. Aynı oturuma ait tekrarları tek say. Üç projede kabulü geçerli benzersiz plan satırlarının sayısı **tamamlanan**, 852 eksi bu sayı **kalan** değeridir. Ortak planın tarihli özetine daha yeni kabulleri ikinci kez ekleme.
+- Çalışma bittiğinde yalnız ilgili projenin devir kaydını güncelle. Açık kalan iş, kanıt, tarih, sıra ve tek sonraki eylemi bırak. [Ortak anayasa](ECOSYSTEM-MASTER-PROMPT.md) çalışma yöntemini, proje şartnameleri kabul şartlarını belirler.
+
+Birleştirme için ortak anayasanın 20. bölümü geçerlidir. Gerekli kontrollerin tümü geçmeden, güncel ana dal korunmadan ve güvenlik doğrulanmadan birleştirme yapılmaz. Uygulama kabulü ve canlı yayın ayrıca değerlendirilir.
+
+## İlk 12 oturum
+
+Numaralar ilk Excel'deki sıralarını korur. Çalışma sırasını yukarıdaki devir kaydı belirler.
+
+| Oturum | Proje | Hedef | 14 Aralık'taki durum |
+|---|---|---|---|
+| 001 | Pazardayız | Veri modeli, API ve Hub ile yetki paylaşımını doğrula. | Kabul bekliyor |
+| 002 | Kuyumcular Çarşısı | Veritabanı, API, güvenlik, kategori tarifeleri ve teknik prototipleri doğrula. | Kabul bekliyor |
+| 003 | KodPazar | Core kapsamını, test düzenini ve Hub ile farkları belirle. | [Tamamlandı](https://github.com/gokhanbdag-web/Kodpazar/blob/83be589e47359fb71ed3b7b56f29ff691ac1014a/TEST-RESULTS.md) |
+| 004 | Pazardayız | Çalışan prototipi ve performans testlerini hazırla. | 001'e bağlı |
+| 005 | Kuyumcular Çarşısı | PHP 8.5 ve MariaDB geçiş temelini oluştur. | 002'ye bağlı |
+| **006** | **KodPazar** | **Mevcut işlevlerdeki açıkları gider, tüm ekranları ve önceki işlevleri doğrula.** | **Devam ediyor** |
+| 007 | Pazardayız | PHP 8.5 ile modüler uygulama temelini kur. | 004'e bağlı |
+| 008 | Kuyumcular Çarşısı | Kimlik yönetimi mimarisini uygula. | 005'e bağlı |
+| 009 | KodPazar | Kurulumu, yükseltmeyi, geri yüklemeyi ve API uyumunu doğrula. Core'un kararlı sürümünü kabul ölçütlerine göre değerlendir. | 006'ya bağlı |
+| 010 | Pazardayız | Kurulum, veri geçişi, güncelleme ve bakım süreçlerini hazırla. | 007'ye bağlı |
+| 011 | Kuyumcular Çarşısı | Çok faktörlü girişi, cihaz ve destek kimliklerini doğrula. | 008'e bağlı |
+| 012 | KodPazar | Hub uygulama kaydı, işletme bağlantısı ve yetki kurallarını güncel Core ile birleştir. | 009'a bağlı |
+
+## 852 oturumun dağılımı
+
+İlk 12 satır aşağıdaki toplama dahildir. Her satırda planlanan sayı sabittir. Teknik kodlar önceki dosyaları ve kabul kanıtlarını bulmak içindir.
+
+| Çalışma alanı | Kaynak kapsamı | Oturum |
 |---|---|---:|
-| Core kapanış | C15-A/B/C | 3 |
-| Hub | H01–H08 | 8 |
+| KodPazar Core | Hazırlık, mevcut işlevleri tamamlama ve son kabul | 3 |
+| KodPazar Hub | [Entegrasyon planı](https://github.com/gokhanbdag-web/Kodpazar/blob/19d61eb35d3e5e9eea6a50d604cc24f65b973cc5/UNIVERSAL-INTEGRATION-HUB.md), H01–H08 | 8 |
 | Pazardayız | P07–P80 | 74 |
-| Kuyumcu | K06–K60 | 55 |
-| Envanter | I01–I25 | 25 |
-| Mevcut sağlayıcı | E001–E086 | 86 |
-| Genel ERP | ERP01–ERP15 alt paketleri | 56 |
-| Kurumsal ERP | ERP16–ERP22 alt paketleri | 31 |
-| Ön muhasebe | MH01–MH08 alt paketleri | 22 |
-| Kuyumcu kaynakları | KY01–KY22 alt paketleri + KY-X01/02 (araştırma/rezerv) | 77 |
-| Entegratör | EN01–EN24 alt paketleri | 72 |
-| E-ticaret | ET01–ET15 alt paketleri | 47 |
-| Kaynak POS | POS01–POS08 alt paketleri | 19 |
-| Aday araştırma | AR01–AR07 alt paketleri | 7 |
+| Kuyumcular Çarşısı | K06–K60 | 55 |
+| Envanter ve kapsam doğrulama | I01–I25 | 25 |
+| Mevcut 32 sağlayıcı | E001–E086 | 86 |
+| Genel ERP | ERP01–ERP15 | 56 |
+| Kurumsal ERP | ERP16–ERP22 | 31 |
+| Ön muhasebe | MH01–MH08 | 22 |
+| Kuyumculuk yazılımları | KY01–KY22 ve iki araştırma kaydı KY-X01/02 | 77 |
+| Pazaryeri entegratörleri | EN01–EN24 | 72 |
+| E-ticaret altyapıları | ET01–ET15 | 47 |
+| Kaynak POS yazılımları | POS01–POS08 | 19 |
+| Aday araştırması | AR01–AR07 | 7 |
 | Ödeme | PAY01–PAY20 | 20 |
 | Banka | BANK01–BANK20 | 20 |
 | Google | GO01–GO06 | 6 |
-| E-posta/SMS | MSG01–MSG06 | 6 |
-| Veri okuyucu | READ01–READ16 | 16 |
-| Donanım | HD001–HD164 | 164 |
-| Nihai kabul | NK01–NK30 | 30 |
+| E-posta ve SMS | MSG01–MSG06 | 6 |
+| Veri okuyucuları | READ01–READ16 | 16 |
+| Fiziksel donanım | HD001–HD164 | 164 |
+| Nihai kabul ve yayın hazırlığı | NK01–NK30 | 30 |
 | KodPazar POS | KP-POS01–KP-POS08 | 8 |
-| TOPLAM | 25 önceki kabul + 852 kalan = 877 planlama bütçesi | 852 |
+| **Toplam** | **22 çalışma alanı** | **852** |
 
-163 eski ana kabul ID'si izlenir; C15 üç alt paket ve KP-POS ayrı. 867 eski tahmin tarihsel; 877 yeni bütçe, garanti değil. Kaynak/cihaz erişim, gerçek izin ve hukuk BLOCKED olarak görünür; sessiz kapsam azaltma, mükerrer adaptör veya uydurma kabul yok. İlerleme, 852 paketin gerçek kabulü ile sayılır, sıra numarası kabul sayısı değildir. I01–25 ayrı kayıtlı paketler; ilgili envanter kanıtı erken gerekebilir, bu bağımlılığın karşılanması I paketini otomatik kapatmaz.
+<details>
+<summary>Eski belgelerle eşleştirme ve kaynak sınırları</summary>
 
-## İlk 12 geliştirme dilimi (tarihsel Excel sırası; güncel yürütme §19)
+Bu eşleştirme geriye dönük kayıt aramak içindir. Günlük raporda işin adı ve üç basamaklı numarası yeterlidir. Eski kontrol listeleri ayrıca sayılmaz. 163 ana proje kabulü, 867 tahmini ve 877 tarihsel toplamı 852'ye eklenmez.
+
 | Sıra | ID | Teslim / kapı |
 |---|---|---|
 | 001 | P07 | ERD/API, Hub ortak sözleşme ve otorite matrisi; AC07 tasarım + exact-head 4/4, I01 izleri |
@@ -47,9 +102,12 @@
 | 011 | K09 | MFA, cihaz ve destek kimliği; K08 kabul |
 | 012 | H01 | Güncel Core tabanına kontrollü PR9 delta; registry/binding/policy; C15-C kabul ve 36/36 |
 
-## Kapanış sınırları
-P07/K06: teknik tasarım ve sonlu izole kanıtlar; gerçek dağıtık Hub E2E P65–68/K51, cihaz/üretim/uzman/pilot kendi oturumunda. Bu ayrım gerçek kabulü kaldırmaz. Core 15/A: sonlu kabul matrisi, 35/36 harici Chromium kurulum hatası, PR8/9 ortak sözleşme ve migration delta. 15/B: merkezi katalog/legacy, CSV/XLSX, worker/transition, rol/mod/tenant, stok/finans, güvenlik ve tüm rol ekranları; kritik/yüksek Core açıkları. 15/C: temiz/mevcut DB migration/restore, sürümlü API/SDK, 36/36, resmi kararlı taban. H01 başlamadan C15-C kabulü, kontrollü normal commit ile PR9 delta aktarımı; main merge/deploy/force yok. H01–H08 UH/UX tamamı, §12–15 çok hedefli kategori/tarife, üç kaynak yolu, migration ve kesinti kapsamı. Gerçek sağlayıcı ve cihaz kanıtları kendi paketlerinde. Core değişikliği gerekiyorsa somut Hub sözleşme ihtiyacı + geriye uyum + 36/36 ile izlenir; yeni Core oturum döngüsü başlatılmaz. Üçlü sıra paket tamamlandıktan sonra uygulanır; bir iş açık kalırsa aynı ID ve aynı proje devam eder, bekleyen/başarısız CI'da geçiş yok. Gerçek dış bağımlılık istisnası yalnız §19.1 kapsamında kullanıcı açık izniyle; bağımlı sonraki ID başlamaz. Kabul CI/kanıt olmadan verilmez. Bu süreç düzeltmesi yeni ID, kapsam veya kabul oluşturmaz.
+**Kapsamı koru.** 001 ve 002 kapsamında sonlu teknik tasarım ile izole testler beklenir. Gerçek Hub entegrasyonu Pazardayız 65–68 ve Kuyumcu 51 çalışmalarına aittir. 006 kapsamında merkezi katalog ve eski veriler, CSV/XLSX, kuyruk işlemleri, roller, işletme ayrımı, stok, finans, güvenlik ve ekranlar doğrulanır. 009 kapsamında yeni ve mevcut veritabanı geçişleri, geri yükleme, API/SDK sürümleri, aynı kaynak sürümünde 36/36 kontrol ve kararlı sürüm kabulü korunur. Hub çalışmalarında UH01–UH16, UX01–UX08, çoklu hedef, kategori, tarife, veri taşıma ve kesinti şartları geçerlidir. H01 için PR #9 farkları kabul edilmiş güncel Core'a kontrollü aktarılır. Gerçek cihaz, sağlayıcı, hukuk ve pilot şartları kendi kayıtlarında doğrulanır. I01–I25 envanter kayıtları erken kanıt toplamakla kapanmaz.
 
+[İlk plan özeti](https://github.com/gokhanbdag-web/Kodpazar/blob/e033697eb81fc1a7cb94c85a5d45f3641cf90d7b/ECOSYSTEM-COMPLETION-PLAN.md) · [Önceki teknik kapsam ve bağımlılıklar](https://github.com/gokhanbdag-web/Kodpazar/blob/83be589e47359fb71ed3b7b56f29ff691ac1014a/ECOSYSTEM-COMPLETION-PLAN.md) · [Sağlayıcı, cihaz ve kabul listeleri](ECOSYSTEM-MASTER-PROMPT.md)
 
-## Güncel main birleştirme kuralı (14.12.2026)
-Master v1.10 §20: Kullanıcı her oturumda tüm zorunlu CI başarılı olduğunda güvenli PR merge ile main'e ilerleme yetkisi verdi. Main'den güncel dal, sık push, dosya bütünlüğü, gerçek CI ve merge sonrası doğrulama zorunlu. Kırmızı/bekleyen CI, bağımlı Hub runtime ve güvensiz üretim etkisi merge edilmez. Merge kabul değildir; eski main merge yasağı bu dar yetki için geçersizdir. §19 sırası, bütün özellikler/ID ve kabul şartları değişmez.
+Kaynak dosya `Ekosistem_Tamamlama_Plani_852_Oturum.xlsx` · SHA-256 `3c76d8f5985adf00dc5fc0a91c4938105f9b234d0fb03d954ce5b35c8e150f39` · Oturumlar A2:H853 · İlk 12 adım A2:E13.
+
+Depodaki özet ilk 12 sıra ile 22 grubun tamamını doğrular. 013–852 arasındaki tek tek Excel sıra eşleşmeleri depoda bulunmuyor. Bilinen kapsamı proje planlarından ve anayasanın 15–17. bölümlerinden izle. Yeni sıra atamadan önce özgün dosyanın SHA-256 değerini ve satırını doğrula. Tahminle numara verme. Yeni fikirleri mevcut listeye eklemek için kullanıcının açık kararı gerekir.
+
+</details>

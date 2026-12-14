@@ -1,5 +1,7 @@
 # KodPazar Core — geliştirme sürümü
 
+**[852 oturumluk plan](ECOSYSTEM-COMPLETION-PLAN.md) · [Kaldığımız yer](SESSION-HANDOFF.md) · [Ortak anayasa](ECOSYSTEM-MASTER-PROMPT.md)**
+
 Standalone PHP / MySQL, Türkçe yönetim paneli, Bootstrap 5.3.6, tek kaynak kodu. Bu paket gerçek çalışan Core kaynak kodu içerir; üretime hazır veya eksiksiz Core olarak onaylanmamıştır. Sağlayıcı adaptörleri içermez. Önce `FEATURES.md` ve `TEST-RESULTS.md` dosyalarını okuyun.
 
 ## Gereksinimler
