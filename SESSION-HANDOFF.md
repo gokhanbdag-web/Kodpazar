@@ -4,13 +4,15 @@
 
 ## Güncel kayıt
 
-**009 · KodPazar Core 1.0.3 · Main'e birleştirildi; birleşme sonrası CI ve kesin kabul açık**
+**009 · KodPazar Core 1.0.3 · TAMAMLANDI / KABUL EDİLDİ**
 
-14 Aralık 2026 UTC. [PR #19](https://github.com/gokhanbdag-web/Kodpazar/pull/19), uygulama kaynağı `33a7050494496bacc31ce6c2466de5ad688dabef`, birleşmiş main `e49b0e234c475f904f474ad55633f1342ca3d102`. Kaynak→main karşılaştırması ahead 1, behind 0, files=[]; dosya kaybı yok. [36 ham log denetimi](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7708747529): [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49330397019) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49330418428). Her log exact kaynak, PHP 8.0–8.5, gerçek Chromium, üç OpenAPI, 34 REST/3 SDK, 86/105 migration, eksik/boş migration reddi, exact legacy replay, 16 tablo exact şifreli restore, yanlış anahtar/ciphertext reddi, üç private byte roundtrip, signed release ve schema HTTP kanıtı; sıfır Actions error. Altı PHP 8.5 ekran kanıtı PASS. C01–03 doğrulandı; [006](https://github.com/gokhanbdag-web/Kodpazar/pull/17#issuecomment-7691430069), [001](https://github.com/gokhanbdag-web/Pazardayiz/pull/4#issuecomment-7699743037), [002](https://github.com/gokhanbdag-web/Kuyumcu/pull/6#issuecomment-7705259854) ve 003 korunur. [Birleştirme kaydı](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7708762925).
+14 Aralık 2026 UTC. [Kesin kabul kaydı](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7709402141), [PR #19](https://github.com/gokhanbdag-web/Kodpazar/pull/19). Kararlı uygulama kaynağı `33a7050494496bacc31ce6c2466de5ad688dabef`, birleşmiş main `e49b0e234c475f904f474ad55633f1342ca3d102`; source→main files=[], kaynak kaybı yok. [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49330397019) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49330418428) + [main 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49354464129). 54 ham log exact SHA, gerçek PHP 8.0–8.5/Chromium, üç kurulum modeli, 3 OpenAPI/34 REST/3 SDK, 86/105 migration, C01 eksik/boş dosya preflight, legacy exact replay, 16 tablo exact şifreli restore, yanlış anahtar/ciphertext reddi, üç private byte roundtrip, signed release, schema HTTP; sıfır Actions error. Main üç model CMS HTTP ve PHP 8.5 ekran provenance PASS (28 grup/696 viewport/925 PNG). [006 B01–08](https://github.com/gokhanbdag-web/Kodpazar/pull/17#issuecomment-7691430069), 003, [001](https://github.com/gokhanbdag-web/Pazardayiz/pull/4#issuecomment-7699743037), [002](https://github.com/gokhanbdag-web/Kuyumcu/pull/6#issuecomment-7705259854) korunur. C01–04 tamam, Core 15/15 teknik kabul. Bu kayıt yeni uygulama değişikliği veya yeni teknik oturum değildir.
 
-**Tek sonraki eylem:** [Main CI 49354464129](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49354464129) 18/18 ve exact ham logları doğrula; C04 kesin kabulünü ve kalıcı hafızayı tamamla. 009 henüz tamamlandı sayılmaz. Hub #9 taslak `19d61eb35d3e5e9eea6a50d604cc24f65b973cc5` değişmedi; 012 başlamadı. Canlı TLS/webhook, gerçek üretim DB, ayrı dağıtım, sağlayıcı/donanım ve üretim imza anahtarı doğrulanmadı. Ayrı deploy yapılmadı.
+Canlı TLS/webhook, gerçek üretim DB migration/cutover, üretim imza anahtarı, sağlayıcı/donanım, bağımsız güvenlik/DR, hukuk/pilot/üretim kabulü ayrı kapılar; ayrı deploy yapılmadı. Hub #9 taslak `19d61eb35d3e5e9eea6a50d604cc24f65b973cc5` değişmedi. 009 yeniden açılmaz, somut regresyon hariç.
 
-Tamamlanan / Toplam / Kalan: **4 / 852 / 848**. Önceki 25 tarihsel kabul ayrıdır.
+**Tek sonraki eylem:** Kullanıcı geçişiyle [Pazardayız 004](https://github.com/gokhanbdag-web/Pazardayiz/blob/main/SESSION-HANDOFF.md) çalışan prototip ve performans testleri; ardından Kuyumcu 005, plan bağımlılıklarıyla KodPazar 012 Hub. Kalıcı kayıt PR #20 kendi CI kurallarıyla birleştirilir; yeni teknik kabul koşulu değildir.
+
+Tamamlanan / Toplam / Kalan: **5 / 852 / 847**. Önceki 25 tarihsel kabul ayrıdır.
 
 ## Bu depoda kabul edilen plan oturumları
 
@@ -18,6 +20,7 @@ Tamamlanan / Toplam / Kalan: **4 / 852 / 848**. Önceki 25 tarihsel kabul ayrıd
 |---|---|---|
 | 003 | 13 Aralık 2026 | [Core kapanış hazırlığı ve kapsam denetimi](https://github.com/gokhanbdag-web/Kodpazar/blob/83be589e47359fb71ed3b7b56f29ff691ac1014a/TEST-RESULTS.md) |
 | 006 | 14 Aralık 2026 | [Mevcut Core işlevleri, ekranlar ve 54 CI kanıtı](https://github.com/gokhanbdag-web/Kodpazar/pull/17#issuecomment-7691430069) |
+| 009 | 14 Aralık 2026 | [Core 1.0.3 nihai teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7709402141) |
 
 Daha önce tamamlanan 14 Core çalışması eski plana aittir. Yeni pencerede güncel bölümü yerinde güncelle ve her kabul numarasını yalnız bir kez işle.
 
