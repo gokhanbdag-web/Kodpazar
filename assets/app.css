@@ -14,6 +14,8 @@
 .btn-outline-secondary {--bs-btn-color:#475569;--bs-btn-border-color:#cbd5e1;--bs-btn-hover-bg:#334155;--bs-btn-hover-border-color:#334155}
 .form-label {font-weight:600;color:#334155;font-size:.82rem}
 .form-control,.form-select {border-radius:.625rem;background-color:var(--kp-surface);padding:.65rem .85rem;border-color:#cbd5e1}
+.form-select:not([multiple]) {padding-right:2.5rem;text-overflow:ellipsis}
+.selection-detail {display:block;margin-top:.35rem;overflow-wrap:anywhere;color:var(--bs-secondary-color);font-size:.875rem}
 .form-control:focus,.form-select:focus {border-color:#759cf1;box-shadow:0 0 0 .2rem #2563eb20}
 :where(a,button,summary,input,select,textarea):focus-visible {outline:2px solid #3b82f6;outline-offset:3px}
 .app-shell {display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100vh}

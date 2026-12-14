@@ -9,7 +9,8 @@ function auditPair(array $change,?string $before,?string $after): bool
 {
     return count($change)===2&&array_key_exists('before',$change)&&array_key_exists('after',$change)&&$change['before']===$before&&$change['after']===$after;
 }
-function check(bool $v,string $m):void{if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
+// Keep CLI progress out of the response stream used by the real download handlers.
+function check(bool $v,string $m):void{if(!$v)throw new RuntimeException($m);fwrite(STDOUT,"PASS $m\n");}
 $mode=$argv[1]??'personal';$storage=getenv('KODPAZAR_STORAGE')?:sys_get_temp_dir().'/kodpazar-test-'.bin2hex(random_bytes(8));putenv('KODPAZAR_STORAGE='.$storage);
 $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('MYSQL_PORT')?:3306,'database'=>getenv('MYSQL_DATABASE')?:'kodpazar_test','username'=>getenv('MYSQL_USER')?:'root','db_password'=>getenv('MYSQL_PASSWORD')?:'root','email'=>'owner@example.invalid','admin_password'=>'TestPassword123!','company'=>'Test company'];
 (new Installer())->install($base);$config=Config::read();$db=new Database($config);$tables=array_map(fn($r)=>array_values($r)[0],$db->all('SHOW TABLES'));check(in_array('plans',$tables,true)===($mode==='saas'),'mode-specific tables');
@@ -270,6 +271,62 @@ $db->transaction(function()use($db,$cat,$globalLeaf){
 
 $v=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1')['id'];$db->execute("INSERT INTO warehouses(tenant_id,name) VALUES(1,'A'),(1,'B'),(2,'Other')");$inv=new Inventory($db);$inv->adjust(1,$v,1,10,'test');$inv->transfer(1,$v,1,2,3);$orders=new Orders($db);$a=$orders->record(1,'manual','O1',$v,1,2,'20');$b=$orders->record(1,'manual','O1',$v,1,2,'20');check($a===$b&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===5,'duplicate order does not double decrement');
 try{$inv->adjust(1,$v,3,1,'wrong');$denied=false;}catch(Throwable $e){$denied=true;}check($denied,'cross-tenant warehouse rejected by FK');
+// B02: round-trip the actual download bytes, not a workbook built by the test.
+$roundTripFile=tempnam($storage,'transfer-');
+if($roundTripFile===false)throw new RuntimeException('Cannot create transfer fixture');
+$captureTransfer=static function(callable $download)use($roundTripFile):void{
+    ob_start();
+    try{$download();$bytes=ob_get_contents();}finally{ob_end_clean();}
+    if(!$bytes||file_put_contents($roundTripFile,$bytes)!==strlen($bytes))throw new RuntimeException('Incomplete transfer download');
+    clearstatcache(true,$roundTripFile);
+};
+$db->pdo->beginTransaction();
+try{
+    $db->execute("UPDATE products SET name=?,description=?,cost=12.05,price=23.90 WHERE id=?",['Ürün; "İpek"','<p>Ölçü &amp; renk</p>',$product]);
+    $db->execute("UPDATE variants SET barcode='001230',price=23.90 WHERE id=?",[$globalVariantId]);
+    $productSnapshot=static fn()=>$db->one('SELECT p.sku,p.name,p.description,p.cost,p.price,v.barcode FROM products p JOIN variants v ON v.tenant_id=p.tenant_id AND v.product_id=p.id AND v.sku=p.sku WHERE p.tenant_id=1 AND p.id=?',[$product]);
+    $expectedProduct=$productSnapshot();
+    $globalRules->save($globalLeaf,$globalAttr,false,true);
+    $globalVariants->save(1,$product,$globalVariantId,[$globalAttr=>$globalValue]);
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+    foreach(['csv','xlsx'] as $format){
+        $captureTransfer(static fn()=>$transferProbe->export(1,$format));
+        $db->execute("UPDATE products SET name='Changed',description='',cost=0,price=1 WHERE id=?",[$product]);
+        $db->execute('UPDATE variants SET barcode=NULL WHERE id=?',[$globalVariantId]);
+        $result=$transferProbe->import(1,$roundTripFile,$format,true);
+        check($result===['created'=>0,'updated'=>1,'errors'=>[]]&&$productSnapshot()===$expectedProduct,
+            "B02 $format product round-trip restores quoted Turkish text, decimal prices and leading zeros (1/1)");
+        foreach(['plain'=>false,'central'=>true] as $kind=>$central){
+            $captureTransfer(static fn()=>$transferProbe->export(1,$format,true,$central));
+            if($central)$globalVariants->save(1,$product,$globalVariantId,[]);
+            $db->execute('UPDATE variants SET price=1,barcode=NULL WHERE id=?',[$globalVariantId]);
+            $result=$transferProbe->import(1,$roundTripFile,$format,true,true,false,$central);
+            $variantState=$db->one('SELECT price,barcode FROM variants WHERE tenant_id=1 AND id=?',[$globalVariantId]);
+            check($result===['created'=>0,'updated'=>1,'errors'=>[]]&&$variantState===['price'=>'23.90','barcode'=>'001230']
+                &&$globalVariants->selections(1,$product)===[$globalVariantId=>[$globalAttr=>$globalValue]],
+                "B02 $format $kind variant round-trip preserves exact selection and restores price (1/1)");
+        }
+    }
+    file_put_contents($roundTripFile,"sku;name;barcode;cost;price;description\nX1;Wrong decimal;000;1.00;2.001;Bad\n");
+    $result=$transferProbe->import(1,$roundTripFile,'csv',true);
+    check($result['updated']===0&&count($result['errors'])===1&&$result['errors'][0]['line']===2&&$productSnapshot()===$expectedProduct,
+        'B02 CSV rejects excess decimal precision and preserves the product (0/1)');
+    $stockProbe=new \KodPazar\Domain\StockTransfer($db);
+    $captureTransfer(static fn()=>$stockProbe->export(1,[1]));
+    check(\KodPazar\Domain\Xlsx::read($roundTripFile)===[['sku','warehouse_id','quantity'],['X1','1','5']],
+        'B02 stock download contains only the permitted warehouse (1/1)');
+    $inv->adjust(1,$v,1,1,'fixture');
+    check($stockProbe->import(1,$roundTripFile,null,[1])===1
+        &&array_map('intval',array_column($db->all('SELECT quantity FROM inventory WHERE tenant_id=1 AND variant_id=? ORDER BY warehouse_id',[$v]),'quantity'))===[5,3],
+        'B02 XLSX count round-trip restores scoped stock and preserves excluded stock (1/1)');
+    \KodPazar\Domain\Xlsx::write($roundTripFile,[['sku','warehouse_id','quantity'],['X1',1,7],['X1',1,9]]);
+    try{$stockProbe->import(1,$roundTripFile,null,[1]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])['quantity']===5,
+        'B02 XLSX duplicate count leaves both conflicting rows unapplied (0/2)');
+}finally{
+    $db->pdo->rollBack();
+    unlink($roundTripFile);
+}
 $pair=sodium_crypto_sign_keypair();file_put_contents($storage.'/module-public.key',base64_encode(sodium_crypto_sign_publickey($pair)));$archive=$storage.'/fixture.zip';$z=new ZipArchive();$z->open($archive,ZipArchive::CREATE);$z->addFromString('manifest.json',json_encode(['id'=>'fixture-module','name'=>'Fixture only','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product','sync_stock','sync_price','test_connection','lookup_remote'],'actions'=>[['operation'=>'lookup_remote','label'=>'Sorgula','fields'=>['query'=>['label'=>'Kimlik','type'=>'text']]]],'reports'=>[['key'=>'published_count','label'=>'Yayınlanan','aggregate'=>'sum','format'=>'number']],'fields'=>['token'=>['label'=>'Token']]]));$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array {if(($payload["product"]["sku"]??"")==="CENTRAL-IMPORT-FIXTURE"&&in_array($operation,["publish_product","sync_stock","sync_price"],true)){if(array_key_exists("category_id",$payload["product"])||array_key_exists("brand_id",$payload["product"])||array_key_exists("cost",$payload["product"])||array_key_exists("product_attributes",$payload))throw new RuntimeException("Historical catalog leaked");foreach($payload["variants"] as $variant)if(array_key_exists("attributes",$variant)||array_key_exists("attribute_values",$variant))throw new RuntimeException("Historical variant leaked");foreach($payload["mappings"] as $mapping)if(!in_array($mapping["kind"],["warehouse","carrier"],true))throw new RuntimeException("Historical mapping leaked");if($operation==="publish_product"){if(($payload["central_catalog"]["category_external_id"]??"")!=="fixture-central-category"||($payload["central_catalog"]["brand_external_id"]??"")!=="fixture-brand"||($payload["central_catalog"]["product_attributes"][0]["value_external_id"]??"")!=="fixture-black")throw new RuntimeException("Reviewed publication contract missing");return ["status"=>"published","external_id"=>"central-publish-fixture","metrics"=>["published_count"=>1]];}if(isset($payload["central_catalog"])||isset($payload["provider_category"])||($payload["external_id"]??"")!=="central-sync-fixture")throw new RuntimeException("Synchronization scope changed");return ["status"=>"completed","data"=>["Result"=>"Central payload isolated"]];} return $operation==="publish_product"?["status"=>"published","external_id"=>"fixture-id","metrics"=>["published_count"=>1]]:["status"=>"completed","data"=>["Result"=>"OK"]];}};');$z->close();$signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($archive),sodium_crypto_sign_secretkey($pair)));$manager=new PackageManager($db);$registry=new Registry($db,$config);
 check($registry->available(1)===[],'no uninstalled module');$manager->install($archive,$signature);check($registry->available(1)===[],'installed but inactive not visible');$manager->change('fixture-module','activate');if($mode==='saas')$db->execute("INSERT INTO plan_modules(plan_id,module_id) VALUES(1,'fixture-module')");$registry->toggle(1,'fixture-module',true);check(count($registry->available(1))===1&&$registry->available(2)===[],'activation is tenant-scoped');$registry->addConnection(1,'fixture-module','A',['token'=>'private']);$registry->addConnection(1,'fixture-module','B',['token'=>'private']);$targets=array_column($registry->connections(1),'id');check((new Publishing($db,$registry))->queue(1,$product,$targets)===2,'multi-store publication queued');$worker=new Worker($db,$config);check($worker->runOne()&&$worker->runOne(),'adapter fixture processed');check((int)$db->one("SELECT COUNT(*) n FROM listings WHERE status='published'")['n']===2,'independent listing results');
 $sharedPublish=new \KodPazar\Domain\GlobalCatalogPublication($db);

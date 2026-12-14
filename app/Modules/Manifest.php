@@ -4,8 +4,12 @@ namespace KodPazar\Modules;
 final class Manifest {
     public static function validate(array $data): array {
         foreach (['id','name','type','version','core_min','php_min','entrypoint'] as $k) if(!isset($data[$k])||!is_string($data[$k])) throw new \InvalidArgumentException('Eksik modül alanı: '.$k);
-        if(!preg_match('/^[a-z][a-z0-9-]{1,79}$/D',$data['id'])||!preg_match('/^\d+\.\d+\.\d+$/D',$data['version'])||strlen($data['name'])>180) throw new \InvalidArgumentException('Geçersiz modül kimliği veya sürümü.');
+        if(!preg_match('/^[a-z][a-z0-9-]{1,79}$/D',$data['id'])||strlen($data['version'])>30||!preg_match('/^\d+\.\d+\.\d+$/D',$data['version'])||strlen($data['name'])>180) throw new \InvalidArgumentException('Geçersiz modül kimliği veya sürümü.');
         if(!in_array($data['type'],['marketplace','invoice','shipping'],true)||$data['entrypoint']!=='adapter.php') throw new \InvalidArgumentException('Geçersiz modül türü veya giriş dosyası.');
+        // version_compare treats empty or nonnumeric labels as older releases.
+        foreach(['core_min','php_min'] as $field){
+            if(!preg_match('/^[0-9]{1,6}(?:\.[0-9]{1,6}){0,2}$/D',$data[$field]))throw new \InvalidArgumentException('Geçersiz asgari sürüm: '.$field);
+        }
         if(version_compare(\KodPazar\Core\CoreVersion::current(),$data['core_min'],'<')||version_compare(PHP_VERSION,$data['php_min'],'<')) throw new \InvalidArgumentException('Modül sistemle uyumlu değil.');
         $data['dependencies']=Dependencies::validate($data['id'],$data['dependencies']??[]);
         $data['capabilities']=$data['capabilities']??[]; $data['fields']=$data['fields']??[];

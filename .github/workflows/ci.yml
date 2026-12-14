@@ -76,6 +76,8 @@ jobs:
           MYSQL_USER: root
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: kodpazar_test
+      - name: Installed schema, API and module compatibility
+        run: php tests/core-contracts.php ${{ matrix.mode }}
       - name: Real pinned Turkish taxonomy import (isolated database)
         if: ${{ matrix.php == '8.4' && matrix.mode == 'personal' }}
         run: |
@@ -110,6 +112,8 @@ jobs:
         run: php tests/account-upgrade.php
       - name: Session 12 signed release, restore and maintenance acceptance
         run: php tests/session12.php
+      - name: Legacy catalog and financial reconciliation through encrypted rollback
+        run: php tests/core-restore.php
       - name: Session 13 concurrent stock, quotas and index acceptance
         run: php tests/session13.php
       - uses: actions/setup-node@v6

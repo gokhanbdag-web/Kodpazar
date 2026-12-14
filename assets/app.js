@@ -201,3 +201,33 @@ document.querySelectorAll('[data-settlement-order]').forEach(wrapper => {
   select.addEventListener('change', update);
   update();
 });
+
+// Preserve the native control and expose the entire price or item description
+// when its closed caption does not fit next to the arrow.
+document.querySelectorAll('select.form-select[name="plan_id"], select.form-select[name="item_id"]').forEach((select, index) => {
+  const detail = document.createElement('span');
+  detail.id = 'kp-selection-detail-' + index;
+  detail.className = 'selection-detail';
+  detail.setAttribute('aria-live', 'polite');
+  const prior = select.getAttribute('aria-describedby');
+  const measure = document.createElement('canvas').getContext('2d');
+  select.after(detail);
+  const update = () => {
+    const text = select.selectedOptions[0]?.label ?? '';
+    const style = window.getComputedStyle(select);
+    const space = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    if (measure) measure.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    const needed = text && space > 0 && (!measure || measure.measureText(text).width + 4 > space);
+    detail.hidden = !needed;
+    detail.textContent = needed ? text : '';
+    if (needed) select.setAttribute('aria-describedby', [prior, detail.id].filter(Boolean).join(' '));
+    else if (prior) select.setAttribute('aria-describedby', prior);
+    else select.removeAttribute('aria-describedby');
+  };
+  select.addEventListener('change', update);
+  select.form?.addEventListener('reset', () => window.requestAnimationFrame(update));
+  if (window.ResizeObserver) new window.ResizeObserver(update).observe(select);
+  else window.addEventListener('resize', update);
+  document.fonts?.ready.then(update);
+  update();
+});
