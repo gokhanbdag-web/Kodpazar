@@ -92,12 +92,18 @@ final class Migrations
             throw new \RuntimeException('Migration lock unavailable.');
         }
         try {
-            $done = [];
+            // Validate and retain every pending SQL file before any migration
+            // handler or implicitly committing DDL can change the database.
+            $scripts = [];
             foreach ($this->pending() as $version => $file) {
-                $sql = file_get_contents($file);
+                $sql = is_file($file) && is_readable($file) ? file_get_contents($file) : false;
                 if ($sql === false || trim($sql, " \t\n\r;") === '') {
                     throw new \RuntimeException('Migration file unavailable or empty: '.$version);
                 }
+                $scripts[$version] = $sql;
+            }
+            $done = [];
+            foreach ($scripts as $version => $sql) {
                 if($version==='3.42.0-core') (new AccountIdentityMigration($this->db))->apply();
                 if($version==='3.54.0-core') (new PerformanceIndexes($this->db))->apply();
                 if($version==='3.69.0-core') (new ProviderObservationGuards($this->db))->install();

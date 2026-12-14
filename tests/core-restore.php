@@ -3,7 +3,7 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require dirname(__DIR__).'/app/bootstrap.php';
 
-use KodPazar\Core\{BackupDatabase,BackupFiles,Config,Database,HttpError,InstallationBackup,Maintenance,Migrations,Mode};
+use KodPazar\Core\{BackupDatabase,BackupFiles,Config,CoreRelease,CoreReleaseFiles,Database,HttpError,InstallationBackup,Maintenance,Migrations,Mode};
 use KodPazar\Domain\{GlobalCatalogCutover,GlobalCatalogLegacyValues,GlobalCatalogMatcher,GlobalCatalogPolicy,GlobalVariantCatalog};
 
 function verifyRestore(bool $condition,string $message): void
@@ -123,6 +123,31 @@ try{
     verifyRestore(array_map('strval',$before['totals'])===['sales'=>'32.37','line_total'=>'32.37','due'=>'32.37','paid'=>'15.10','stock'=>'13','reserved'=>'3'],
         'fixture sales 32.37 / receivables 32.37 / paid 15.10 / stock 13 / reserved 3');
     $pending=array_keys($migrations->pending());
+
+    // A separate trusted-source copy simulates an incomplete deployment, never
+    // modifies the checked-out source and never touches the installed CI DB.
+    $brokenRoot=$root.'/broken-source';
+    CoreReleaseFiles::snapshot(KP_ROOT,$brokenRoot,CoreRelease::inventory(KP_ROOT));
+    $missing='3.83.0-core';
+    verifyRestore(in_array($missing,$pending,true),'late missing-file scenario is pending');
+    $path=$brokenRoot.'/db/migrations/'.$missing.'.sql';
+    $bytes=file_get_contents($path);
+    if($bytes===false||!unlink($path))throw new RuntimeException('Cannot stage missing migration fixture.');
+    $ledgerBefore=$db->all('SELECT * FROM schema_versions ORDER BY version');
+    $tablesBefore=$db->all('SHOW TABLES');
+    $command=escapeshellarg(PHP_BINARY).' '.escapeshellarg($brokenRoot.'/bin/migrate.php').' 2>&1';
+    $out=[];$exit=0;exec($command,$out,$exit);
+    verifyRestore($exit!==0&&str_contains(implode("\n",$out),'Migration file unavailable or empty: '.$missing)
+        &&$ledgerBefore===$db->all('SELECT * FROM schema_versions ORDER BY version')
+        &&$tablesBefore===$db->all('SHOW TABLES')&&$before===legacyBusinessRows($db),
+        'missing late migration denied before any DDL or legacy data mutation');
+    file_put_contents($path," \n;\n");
+    $out=[];$exit=0;exec($command,$out,$exit);
+    verifyRestore($exit!==0&&str_contains(implode("\n",$out),'Migration file unavailable or empty: '.$missing)
+        &&$ledgerBefore===$db->all('SELECT * FROM schema_versions ORDER BY version')
+        &&$tablesBefore===$db->all('SHOW TABLES')&&$before===legacyBusinessRows($db),
+        'empty late migration denied before any DDL or legacy data mutation');
+    BackupFiles::clean($brokenRoot);
     verifyRestore(in_array('3.42.0-core',$pending,true)&&in_array('3.82.0-core',$pending,true)&&$migrations->apply()===$pending,
         'historical installation upgraded through identity and central catalog migrations');
     verifyRestore($migrations->apply()===[]&&$before===legacyBusinessRows($db),
@@ -156,12 +181,34 @@ try{
     }finally{fclose($lock);}
     verifyRestore($before===legacyBusinessRows($db),'mixed catalog reconciliation preserved every legacy row');
     $snapshot=restoreState($db);
+    // Include synthetic private files, not actual provider credentials or media.
+    $privateRoot=Config::directory();
+    mkdir($privateRoot.'/product-images',0700);
+    $private=['product-images/c01-fixture.bin'=>random_bytes(257),
+        'module-public.key'=>base64_encode(random_bytes(32)),
+        'core-release-public.key'=>base64_encode(random_bytes(32))];
+    foreach($private as $name=>$bytes)file_put_contents($privateRoot.'/'.$name,$bytes);
     $backup=new InstallationBackup();
     $key=bin2hex(random_bytes(32));
     $archive=$backup->create('pre-change',$key);
     $db->execute("UPDATE orders SET total=99.99 WHERE id=311");
     $db->execute("UPDATE inventory SET quantity=20 WHERE variant_id=201");
     verifyRestore($snapshot!==restoreState($db),'post-snapshot changes detectable');
+    $target=$allocate('rejected-restore');
+    $empty=new Database($target);
+    $corrupt=$root.'/corrupt.kpb';
+    $bytes=file_get_contents($archive);
+    if($bytes===false||strlen($bytes)<80)throw new RuntimeException('Invalid fixture archive.');
+    $bytes[64]=chr(ord($bytes[64])^1);
+    file_put_contents($corrupt,$bytes);
+    foreach([[$archive,bin2hex(random_bytes(32))],[$corrupt,$key]] as [$badArchive,$badKey]){
+        try{$backup->restore($badArchive,$target,$badKey);throw new LogicException('Unauthenticated restore accepted.');}
+        catch(RuntimeException $expected){
+            verifyRestore($empty->all('SHOW FULL TABLES')===[]&&Config::read()===null
+                &&!is_file(Config::directory().'/restore-incomplete.flag')&&Maintenance::enabled(),
+                'wrong key or changed ciphertext leaves fresh target empty and closed');
+        }
+    }
     $target=$allocate('restore');
     $backup->restore($archive,$target,$key);
     $actual=Config::read();
@@ -169,6 +216,9 @@ try{
     verifyRestore(Maintenance::enabled()&&$actual['database']===$target['database']&&$actual['mode']===$source['mode']
         &&Mode::packages($actual)===Mode::packages($source),'fresh restore retains mode and maintenance');
     (new BackupDatabase($copy))->verifyReferences();
+    foreach($private as $name=>$bytes){
+        verifyRestore(file_get_contents(Config::directory().'/'.$name)===$bytes,'encrypted private file preserved: '.$name);
+    }
     verifyRestore((new Migrations($copy,$actual['mode']))->apply()===[]&&$snapshot===restoreState($copy),
         'encrypted rollback restored '.count($snapshot[0]).' exact table definitions and complete selected records');
     Maintenance::set(false);

@@ -48,12 +48,27 @@ try{
     $source=file_get_contents($migration);
     $source=str_replace('        return $definitions;', '        $definitions[\'3.57.0-core\']=KP_ROOT.\'/db/migrations/3.57.0-core.sql\';'."\n".'        return $definitions;',$source,$replaced);
     check12($replaced===1,'Migration fixture not inserted');file_put_contents($migration,$source);
+    // A signed complete release must preserve the root front-controller files.
+    $front=$root.'/candidate/.htaccess';
+    $frontBytes=file_get_contents($front);
+    if($frontBytes===false||!unlink($front))throw new RuntimeException('Cannot stage missing front-controller fixture.');
+    deny12(fn()=>CoreRelease::build($root.'/candidate',$root.'/missing.zip',$from),'Incomplete release without .htaccess accepted');
+    check12(!is_file($root.'/missing.zip'),'Incomplete release left an archive');
+    file_put_contents($front,$frontBytes);
     CoreRelease::build($root.'/candidate',$root.'/release.zip',$from);
     $pair=sodium_crypto_sign_keypair();
     $public=base64_encode(sodium_crypto_sign_publickey($pair));
     $sig=base64_encode(sodium_crypto_sign_detached(file_get_contents($root.'/release.zip'),sodium_crypto_sign_secretkey($pair)));
     file_put_contents(Config::directory().'/core-release-public.key',$public);
     $up=new CoreUpdate($root.'/live');
+    $badArchive=$root.'/tampered-release.zip';
+    $bytes=file_get_contents($root.'/release.zip');
+    $bytes[64]=chr(ord($bytes[64])^1);
+    file_put_contents($badArchive,$bytes);
+    deny12(fn()=>$up->prepare($badArchive,$sig,'tampered-release',$key),'Modified release bytes accepted');
+    deny12(fn()=>CoreRelease::extract($root.'/release.zip',$sig,$public,$root.'/wrong-base','0.0.0'),'Wrong signed source version accepted');
+    check12($up->status()['pending']===null&&!is_dir($root.'/wrong-base'),'Rejected release left update state');
+    echo "PASS C01 signed release rejects missing front controller, tampered bytes and wrong base version\n";
     deny12(fn()=>$up->prepare($root.'/release.zip',base64_encode(random_bytes(64)),'bad-release',$key),'Invalid signature accepted');
     check12($up->status()['pending']===null,'Invalid signature left state');
     $up->prepare($root.'/release.zip',$sig,'pre-rollback',$key);
