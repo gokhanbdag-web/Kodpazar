@@ -233,6 +233,20 @@ function imageFixture() {
       assert.equal(frameResponse.headers()['x-frame-options'], 'SAMEORIGIN');
       assert.match(frameResponse.headers()['content-security-policy'], /frame-ancestors 'self'/);
       await noOverflow(ap);
+      // A narrow management viewport keeps the selected device's real width.
+      // Verify that the intentionally scrollable region is discoverable and keyboard operable.
+      await ap.setViewportSize({width: 360, height: 900});
+      const previewRegion = ap.getByRole('region', {name: 'Sayfa önizlemesi'});
+      await previewRegion.scrollIntoViewIfNeeded();
+      assert.equal(await ap.locator('#site-preview-help').isVisible(), true, 'Visible horizontal preview guidance');
+      assert.equal(await previewRegion.getAttribute('aria-describedby'), 'site-preview-help');
+      assert.ok(await previewRegion.evaluate(el => el.scrollWidth > el.clientWidth), 'Narrow viewport can pan the fixed-width preview');
+      await previewRegion.evaluate(el => { el.scrollLeft = 0; });
+      await previewRegion.focus();
+      await ap.keyboard.press('ArrowRight');
+      await ap.waitForFunction(() => document.querySelector('.site-preview-viewport').scrollLeft > 0);
+      await noOverflow(ap);
+      await ap.setViewportSize({width: 1440, height: 900});
     }
     await post({action: 'media-delete', id: media.id, revision: media.revision}, 409);
     await reload(); form = await showPage(liveSlug);
