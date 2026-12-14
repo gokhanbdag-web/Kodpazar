@@ -1,7 +1,27 @@
-# EKOSİSTEM MASTER PROMPT — ortak proje anayasası ve devamlılık
-Sürüm: 1.10 — 14 Aralık 2026. Kullanıcı tarafından ortak devamlılık belgesinin hazırlanması ve üç depoda saklanması onaylandı. Bu belge daha önce onaylanmış kararların ortak özetidir; yeni ücret, hukuki izin, teknik kabul veya çalışma oturumu onayı değildir.
+# Ekosistem ortak anayasası ve çalışma kuralları
+Sürüm: 1.11 — 14 Aralık 2026. KodPazar, Pazardayız ve Kuyumcular Çarşısı
 
-**GÜNCEL ÇALIŞMA KURALI: §19 ve §20 geçerlidir. Paket kabul edilmeden proje değiştirilmez; 852 iş paketi sohbet sayısı değildir. Her yeşil, güvenli oturum PR'ı main'e birleştirilir.**
+**[852 oturumluk planı aç ve kaldığın yerden devam et](ECOSYSTEM-COMPLETION-PLAN.md)** · [Bu projenin devir kaydı](SESSION-HANDOFF.md)
+
+Yeni pencerede önce planı ve aşağıdaki 21. bölümü oku. Son çalışmayı üç projenin devir kayıtlarından ve ilgili GitHub değişikliklerinden doğrula. Önceki tarihli örneklerde geçen “sıradaki” talimatları o günün kaydıdır. Oturumların sayımı, adlandırılması ve raporlanmasında 21. bölüm önceliklidir. Çalışma sırası ve kapsam için 19, güvenli birleştirme için 20. bölüm yürürlüktedir.
+
+## 21. Sabit 852 oturum ve yeni pencerede devam
+
+**Bir iş, bir numara.** Kullanıcının 14 Aralık 2026 kararıyla 852 oturum sabittir. Kullanıcıya bir oturum numarası ve anlaşılır bir iş adı göster. Planı yeniden bölme, harfli veya ondalıklı alt oturum açma, işi yeniden numaralandırma. Eski şartname kodlarını gereksinim ve kanıt aramak için koru. Önceden 852 satıra dahil edilen işler yalnız bir kez sayılır. Bu düzenleme yeni bir oturum başlatmaz.
+
+**Tek seferde olabildiğince tamamla.** O anki işin bütün açık şartlarını birlikte ele al. Uygulama, düzeltme, test, hata giderme, inceleme ve kayıt aynı oturuma dahildir. Sırf bir kontrol bitti diye durma. Erişim, cihaz veya kullanıcı kararı bekleniyorsa yapılabilen diğer işleri bitir ve somut engeli kaydet. Aynı oturumun devamında aynı numara kullanılır. Kapsamı daraltma, yeni kabul koşulu ekleme, doğrulanmış eski kanıtı gerekçesiz tekrarlama.
+
+**Başlarken** [planda](ECOSYSTEM-COMPLETION-PLAN.md) bağlantısı verilen üç devir kaydını karşılaştır. En son doğrulanmış çalışma kaydındaki proje, oturum, sonraki eylem ve bağımlılıkları bul. O depoda güncel main'i, çalışma dalını, açık PR'ı, son kaynak sürümünü ve test sonuçlarını kontrol et. Belgelerden daha yeni bir PR varsa değişen kısımları uzlaştır. Eski bir PR veya daha yeni tarihli salt belge değişikliği projeyi kendiliğinden değiştirmez. Sadece yetkili projeye yaz.
+
+**Bitirirken** aynı deponun `SESSION-HANDOFF.md` dosyasındaki güncel bölümü yerinde güncelle. Diğer depolarda yeni devir, plan kopyası veya alt oturum oluşturma. Oturum numarasını, iş adını, UTC tarihini, durumu, kaynak dalı ve PR'ı, doğrulanan sürümü, tamamlanan işi, eksik koşulu ve bir sonraki somut eylemi yaz. Kendi commit kimliğini tahmin etme. Son testin hangi sürümü kapsadığını PR kaydında doğrula. Daha önceki kabulleri ve kanıt bağlantılarını koru.
+
+**Tek sayaç.** Her proje kendi devir kaydında yalnız kendisine ait kabul edilmiş plan numaralarını, tarihi ve kanıtı tutar. Yeni kabulü aynı satırda bir kez işle. Üç depodaki geçerli kabul numaralarının birleşimi tamamlanan sayıdır. İptal edilen kabulün gerekçesini koru ve o numarayı yeniden açık say. Plan öncesindeki 25 kabul bu hesaba eklenmez. Sohbet, commit, PR, yeşil test, birleştirme ve belge güncellemesi kendi başına oturum tamamlamaz. Bu düzenlemede 003 kabulü korunur, 006 açıktır. Sonraki durum devir kayıtlarından okunur.
+
+Kısa rapor biçimi **Tamamlanan / Toplam / Kalan**. O günkü örnek **1 / 852 / 851**. Gerekirse yalnız somut engeli ve aynı oturumda yapılacak işi ekle. Teknik kodlar, uzun test dökümleri ve önceki sürümlerin sayaçları GitHub'da kalır. Kullanıcı ayrıca isterse ayrıntı ver.
+
+### Önceki kararların kapsamı
+
+1–20. bölümlerdeki teknik şartlar, güvenlik, yetki, bağımlılık, kabul ve test kuralları geçerlidir. Önceki sürümlerdeki sohbet sayısı tahminleri, uzun rapor şablonları ve alt bölüm etiketleri yeni bir oturum oluşturmaz. 852 sayısı takip edilen çalışma planıdır. Gerçek sohbet sayısı ilerleme ölçüsü olarak kullanılmaz.
 
 ## 1. Vizyon ve ulaşılacak nokta
 Türkiye'deki ticari işletmelerin profesyonel dijitalleşmesini kolaylaştıran, ücretsiz ticari yazılımlar, merkezi entegrasyon ve birbirinden bağımsız pazaryerlerinden oluşan genişletilebilir bir ekosistem oluşturuyoruz. Sadece web sitesi değil; gerçek fiziksel ticaret, mağaza, depo, stok, POS, ERP, online satış, lojistik ve finans akışlarını bir araya getiren altyapı. İşletme profesyonel yazılım kullanabilmek için lisans/abonelik satın almak zorunda kalmasın; kendi satış kanallarını yönetebilsin. Kendi pazaryerlerimiz yeni tüketiciye ulaşma kanalı olsun; fiziksel ve harici kanal satışları üzerinden bizim platform komisyonumuz alınmasın. Ücretsiz yazılım, düşük komisyon, tüketiciye rekabetçi fiyat, satıcıya bağımsız fiyatlandırma ve kaliteli ürün/hizmet temel hedeftir; ticari başarı veya fiyat üstünlüğü garantisi değildir.
@@ -253,7 +273,7 @@ Bu yönetimsel güncelleme üçlü sırayı tüketmez ve uygulama oturumu kabul 
 
 ## 19. TAMAMLAMA ODAKLI ÇALIŞMA — Master v1.9, 13.12.2026 (kullanıcı onaylı süreç düzeltmesi)
 
-**Bu madde çalışma sırası, sohbet kullanımı, raporlama ve kabul yönetiminde önceki çelişen hükümlerden üstündür.** Ticari kararları, özellikleri, teknik/hukuki kabul kriterlerini, CI matrislerini, bağımlılıkları ve mevcut paket kimliklerini değiştirmez. 852 iş paketi 852 sohbet garantisi değildir. 877 bir tarihsel planlama bütçesidir; 25 tarihsel kabul + C15-A kabulü = 26 kayıtlı kabul, 851 kalan paket (bu tarihli durum, canlı kayıtlar esas). Sohbet sayısı ve gerçek kabul sayısı farklıdır. Bitiş tahmini kanıt olmadan verilmez. Kullanıcıya her sohbetin bir paket bitireceği yönünde garanti verilmez; hedef bir yetkili çalışma turunda mevcut paketin tamamını sonuçlandırmaktır.
+**§21 ile güncellenen oturum sayımı ve raporlama dışında bu madde önceki çelişen hükümlerden üstündür.** Ticari kararları, özellikleri, teknik/hukuki kabul kriterlerini, CI matrislerini, bağımlılıkları ve mevcut paket kimliklerini değiştirmez. 852 iş paketi 852 sohbet garantisi değildir. 877 bir tarihsel planlama bütçesidir; 25 tarihsel kabul + C15-A kabulü = 26 kayıtlı kabul, 851 kalan paket (bu tarihli durum, canlı kayıtlar esas). Sohbet sayısı ve gerçek kabul sayısı farklıdır. Bitiş tahmini kanıt olmadan verilmez. Kullanıcıya her sohbetin bir paket bitireceği yönünde garanti verilmez; hedef bir yetkili çalışma turunda mevcut paketin tamamını sonuçlandırmaktır.
 
 ### 19.1 Paket kilidi: bitirmeden geçiş yok
 - Aktif iş paketi tek: KodPazar C15-B. Önce tüm mevcut B01–B08 kapıları; ardından kendi yeni head'inde 36/36 gerçek CI ve mevcut kabul şartları. B01–B08 kontrol maddeleridir, yeni oturum veya yeni paket değildir. Biri tamamlanınca aynı turda diğerine geç; yalnız bir mikro test veya belge eklemek çalışma hedefi değildir. C15-A kabulü korunur. 
@@ -269,7 +289,7 @@ Başlangıçta mevcut kabul listesini kaynak belgeden çıkar; önceden tamamlan
 ### 19.3 Asgari hafıza, gerçek ilerleme ve kabul
 Her tur başında tek seferde ortak belge/ref bütünlüğü ve aktif repo/PR doğrula. Değişmemiş önceki exact-head kanıtı sabit link ve SHA ile kullan; güncel kabul edilecek yeni head'in bütün zorunlu CI/kanıtlarını doğrula. Hatalı logları kök neden için oku, aynı hata sınıfını gereksiz tekrar raporlama; tüm zorunlu işlerin sonucu ve checkout kanıtı korunur. Her tur sonunda tek kanonik güncel devir kaydı (mevcut SESSION-HANDOFF veya eşdeğeri) ve PR açıklaması yeterlidir; diğer belgeleri ancak işlevsel içeriği gerçekten değiştiyse güncelle. Kabul kriteri/kanıt listesi mevcut yerinde güncellenir, tarihsel kayıtlar Git geçmişinde korunur. Tam envanter yalnız ilgili I01–25 paketi veya somut değişiklik gerektiriyorsa; her tur tüm depoların tekrar envanteri yok. Ortak SHA, aktif ID, değişiklik, CI/kanıt, kalan kesin maddeler ve tek sonraki eylem kısa kaydedilir. Oturum raporunda satır/dosya sayısı, test sayısı veya yeni belge sayısı ilerleme yerine geçmez. Kabul edilen ID sayısı ve mevcut paketin karşılanan/açık mevcut kriterleri ayrı gösterilir; yeni alt kriter sayısı üretme. Yeni kabul yoksa açıkça sıfır de. Kullanıcıya uzun tekrarlı panel yerine üç projenin kısa durumu ve yalnız geçerli devam düğmesi sunulur.
 
-### 19.4 Hemen uygulanacak devam
+### 19.4 13 Aralık tarihli devir (güncel iş için §21)
 C15-B önceliği: PR8 15e248b5da0f86579faf9fea6392888fa0676f64 B01 fixture 1364 zorunlu description eksikliği; gerçek tablo şemasındaki tüm zorunlu alanları kontrol et, altı yeni ve tüm eski testleri koru, B01–B08 mevcut kapsamını topluca bitirmeye çalış, exact-head CI doğrula, hatayı sonraki projeye bırakma. P07 d58eccf5 ve K06 8127d3c3 açık; kendi yetkili paketleri geldiğinde mevcut R07-01–10/A01–13 tamamına odaklan. Bu SHA'lar tarihsel, canlı doğrulanır. Main/PR9/diğer çalışma dalları, merge, deploy, force push, canlı aktivasyon yasakları aynen. Bu süreç düzeltmesi geliştirme kabulü değildir.
 
 
