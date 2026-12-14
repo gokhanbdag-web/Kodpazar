@@ -63,6 +63,20 @@ function imageFixture() {
     const bounds = await p.evaluate(() => ({viewport: document.documentElement.clientWidth, page: document.documentElement.scrollWidth}));
     assert.ok(bounds.page <= bounds.viewport + 1, 'CMS document overflow: ' + JSON.stringify(bounds));
   };
+  // Read actual scrolling through locator evaluation; page.waitForFunction uses
+  // eval in this Playwright version and is rejected by the application's CSP.
+  const waitForPreviewScroll = async (region, predicate, message) => {
+    const deadline = Date.now() + 4000;
+    let position, previous, stable = 0;
+    do {
+      position = await region.evaluate(el => el.scrollLeft);
+      stable = position === previous ? stable + 1 : 0;
+      if (predicate(position) && stable >= 2) return;
+      previous = position;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (Date.now() < deadline);
+    assert.fail(message + ' (scrollLeft=' + position + ')');
+  };
   const screenshot = async (p, name, options = {}) => {
     if (!captureDir) return;
     fs.mkdirSync(captureDir, {recursive: true});
@@ -241,10 +255,15 @@ function imageFixture() {
       assert.equal(await ap.locator('#site-preview-help').isVisible(), true, 'Visible horizontal preview guidance');
       assert.equal(await previewRegion.getAttribute('aria-describedby'), 'site-preview-help');
       assert.ok(await previewRegion.evaluate(el => el.scrollWidth > el.clientWidth), 'Narrow viewport can pan the fixed-width preview');
-      await previewRegion.evaluate(el => { el.scrollLeft = 0; });
       await previewRegion.focus();
-      await ap.keyboard.press('ArrowRight');
-      await ap.waitForFunction(() => document.querySelector('.site-preview-viewport').scrollLeft > 0);
+      assert.ok(await previewRegion.evaluate(el => document.activeElement === el), 'Preview region receives keyboard focus');
+      await previewRegion.evaluate(el => { el.scrollLeft = 0; });
+      await previewRegion.press('ArrowRight');
+      await waitForPreviewScroll(previewRegion, value => value > 0, 'Keyboard scroll right in ' + size + ' preview');
+      await noOverflow(ap);
+      await screenshot(ap, 'cms-' + mode + '-preview-' + size + '-keyboard-360.png');
+      await previewRegion.press('ArrowLeft');
+      await waitForPreviewScroll(previewRegion, value => value <= 1, 'Keyboard scroll left in ' + size + ' preview');
       await noOverflow(ap);
       await ap.setViewportSize({width: 1440, height: 900});
     }
