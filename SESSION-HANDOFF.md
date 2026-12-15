@@ -4,11 +4,15 @@
 
 ## Güncel kayıt
 
-**009 · KodPazar Core nihai kabulü · Güncel kararlı sürüm adayı**
+**009 · KodPazar Core 1.0.3 · TAMAMLANDI / KABUL EDİLDİ**
 
-14 Aralık 2026 UTC. 003/006 önceki Core kabulleri korunur; [006 kesin kanıtı](https://github.com/gokhanbdag-web/Kodpazar/pull/17#issuecomment-7691430069), [001 Pazardayız](https://github.com/gokhanbdag-web/Pazardayiz/pull/4#issuecomment-7699743037) için doğru devir [burada](https://github.com/gokhanbdag-web/Pazardayiz/blob/main/SESSION-HANDOFF.md), [002 Kuyumcu kesin onay](https://github.com/gokhanbdag-web/Kuyumcu/pull/6#issuecomment-7705259854). Kullanıcı geçişiyle 009 yetkili; taban `da2e8f856ee6c5d9acb5d6224fb6a3c3bfc6b008`, dal `feature/core-009-release-acceptance`. [009 kapsam/kanıt](CORE-009-RELEASE.md). Mevcut 1.0.2 üzerine patch sürüm adayı 1.0.3; API v1 ve migration ID'leri korunur. Tüm pending SQL önceden okunur; geç eksik/boş dosya hiçbir DDL başlatmaz. İmzalı paket front controller zorunlu, ciphertext/yanlış anahtar ve private dosya restore testleri ekli. Eski C01/006 ve tüm CI testleri korunur. Exact 36/36 ve main kontrolü, C01–04 sonlu eşleme, kararlı SHA kabulü açık. Hub #9 taslak aynı kaynak; 012 yok. Gerçek canlı TLS/webhook, gerçek üretim DB ve ayrı yayın onayı açık.
+14 Aralık 2026 UTC. [Kesin kabul kaydı](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7709402141), [PR #19](https://github.com/gokhanbdag-web/Kodpazar/pull/19). Kararlı uygulama kaynağı `33a7050494496bacc31ce6c2466de5ad688dabef`, birleşmiş main `e49b0e234c475f904f474ad55633f1342ca3d102`; source→main files=[], kaynak kaybı yok. [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49330397019) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49330418428) + [main 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49354464129). 54 ham log exact SHA, gerçek PHP 8.0–8.5/Chromium, üç kurulum modeli, 3 OpenAPI/34 REST/3 SDK, 86/105 migration, C01 eksik/boş dosya preflight, legacy exact replay, 16 tablo exact şifreli restore, yanlış anahtar/ciphertext reddi, üç private byte roundtrip, signed release, schema HTTP; sıfır Actions error. Main üç model CMS HTTP ve PHP 8.5 ekran provenance PASS (28 grup/696 viewport/925 PNG). [006 B01–08](https://github.com/gokhanbdag-web/Kodpazar/pull/17#issuecomment-7691430069), 003, [001](https://github.com/gokhanbdag-web/Pazardayiz/pull/4#issuecomment-7699743037), [002](https://github.com/gokhanbdag-web/Kuyumcu/pull/6#issuecomment-7705259854) korunur. C01–04 tamam, Core 15/15 teknik kabul. Bu kayıt yeni uygulama değişikliği veya yeni teknik oturum değildir.
 
-Tamamlanan / Toplam / Kalan: **4 / 852 / 848**. Önceki 25 tarihsel kabul ayrıdır.
+Canlı TLS/webhook, gerçek üretim DB migration/cutover, üretim imza anahtarı, sağlayıcı/donanım, bağımsız güvenlik/DR, hukuk/pilot/üretim kabulü ayrı kapılar; ayrı deploy yapılmadı. Hub #9 taslak `19d61eb35d3e5e9eea6a50d604cc24f65b973cc5` değişmedi. 009 yeniden açılmaz, somut regresyon hariç.
+
+**Tek sonraki eylem:** Kullanıcı geçişiyle [Pazardayız 004](https://github.com/gokhanbdag-web/Pazardayiz/blob/main/SESSION-HANDOFF.md) çalışan prototip ve performans testleri; ardından Kuyumcu 005, plan bağımlılıklarıyla KodPazar 012 Hub. Kalıcı kayıt PR #20 kendi CI kurallarıyla birleştirilir; yeni teknik kabul koşulu değildir.
+
+Tamamlanan / Toplam / Kalan: **5 / 852 / 847**. Önceki 25 tarihsel kabul ayrıdır.
 
 ## Bu depoda kabul edilen plan oturumları
 
@@ -16,6 +20,7 @@ Tamamlanan / Toplam / Kalan: **4 / 852 / 848**. Önceki 25 tarihsel kabul ayrıd
 |---|---|---|
 | 003 | 13 Aralık 2026 | [Core kapanış hazırlığı ve kapsam denetimi](https://github.com/gokhanbdag-web/Kodpazar/blob/83be589e47359fb71ed3b7b56f29ff691ac1014a/TEST-RESULTS.md) |
 | 006 | 14 Aralık 2026 | [Mevcut Core işlevleri, ekranlar ve 54 CI kanıtı](https://github.com/gokhanbdag-web/Kodpazar/pull/17#issuecomment-7691430069) |
+| 009 | 14 Aralık 2026 | [Core 1.0.3 nihai teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7709402141) |
 
 Daha önce tamamlanan 14 Core çalışması eski plana aittir. Yeni pencerede güncel bölümü yerinde güncelle ve her kabul numarasını yalnız bir kez işle.
 
