@@ -874,3 +874,8 @@ Added signed fixture dynamic schema discovery, stale and forged category field r
 
 
 - 13 Aralık 2026 — dördüncü döngü Core 15/15: 62f4616f exact-head 36/36; 648 ekran ölçümü, 18 odaklı ekranın manuel incelemesi, mobil nitelik bağlamı doğrulandı. Hatalı kural bayrakları 422 ile reddedilir; açık 0/1 ve checkbox yokluğu korunur; merkezi #ID kesin arama ve üç modda HTTP regresyonu eklendi. Yeni CI ve nihai kabul açık. EKOSİSTEM-02 ilk kurulum merkezi atanmış kategori aktarımı, yerel bağımsız DB ve sunum verisi korunması tasarım açıklaması; Hub kodlaması yok. Sıradaki Pazardayız v1.3 aktarımı/06/80.
+
+## 012 H01 — Core application registry and binding (candidate)
+- Three source profiles under Master §14; immutable app key, disabled default, revision, operator-only sector and origin metadata, app/binding/tenant/sector-scoped policy and exclusive connection association. Existing Core entitlements remain mandatory.
+- Free SaaS approved own-sector ERP auto-provisioning (no additional interactive account); explicit existing-owner binding in all permitted models; paid subscription and personal single-firm limits retained. No public Hub route or actual caller authentication until H02. No external provider or deployment.
+- Additive 3.87/3.88 migrations, clean/populated recovery, two-process idempotency, sector and mode denial regressions; 36/36 exact-head and Main CI pending.
