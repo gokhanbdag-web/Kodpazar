@@ -4,6 +4,17 @@
 
 ## Güncel kayıt
 
+**015 · Universal Integration Hub H02 · TAMAMLANDI / KABUL EDİLDİ · accepted=true**
+
+16 Aralık 2026. [PR #22](https://github.com/gokhanbdag-web/Kodpazar/pull/22) merged; kabul edilen kaynak `237d12ceb5ef325b278cc057327ebebf8f136ee7`, birleşmiş ve test edilen main `7794689e953cbf14aba0a987f8b0e48e4527412a`. [Kaynak→merge karşılaştırması](https://github.com/gokhanbdag-web/Kodpazar/compare/237d12ceb5ef325b278cc057327ebebf8f136ee7...7794689e953cbf14aba0a987f8b0e48e4527412a): files=[], ahead=1, behind=0. H02 imzalı servis kimliği, delegation ve credential vault teknik kabulü; önceki Core/H01 kayıtları korunur.
+
+[Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49771996986) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49772013057) + [Main 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49789546887) = 54/54. Önceki 30/30 ham log kanıtı korundu; kalan altı PR ham logu 6.918 PASS ve 326 H02 PASS, sıfır taranan hata. Main 18 ham logunun tamamında merge SHA mevcut; 20.481 PASS ve 978 H02 PASS, sıfır Actions error / FAIL / nonzero exit-code eşleşmesi. PHP 8.0–8.5 × personal/saas/saas-free tüm job sonuçları success. Yeni uygulama veya test değişikliği yok; bu kabul commit'i yalnız dokümantasyondur, kendi SHA'sının CI başarısı iddia edilmez. Ayrı canlı dağıtım işlemi yapılmadı; dış webhook durumu doğrulanmadı. Üretim/sağlayıcı kabulü ayrı kapılardır.
+
+**Ekosistem: tamamlanan 15 / toplam 852 / kalan 837 (15/852/837).** 015 yalnız bir kez kabul edildi. Sıradaki 016 kullanıcı geçişi olmadan başlatılmaz.
+
+## Önceki güncel kayıt (012 kabulü — tarihsel)
+
+
 **012 · Universal Integration Hub H01 · TAMAMLANDI / KABUL EDİLDİ · accepted=true**
 
 16 Aralık 2026 UTC. [PR #21](https://github.com/gokhanbdag-web/Kodpazar/pull/21) merged; kabul edilmiş Core başlangıç main `d2de497b94f37ba60506dd0cf67118c46288c753`, tarihsel PR #9 `19d61eb35d3e5e9eea6a50d604cc24f65b973cc5` değişmedi. Kabul edilen kaynak `e36bb0a3e94142f515a0f2ac9a955a7384489ad1`, birleşmiş ve test edilen main `287838a8fe5d3908edc63e060c9690d18c664369`. 28 geliştirme commit'i, 19 değişen dosya; kaynak→merge files=[], ahead=1, behind=0. Eski PR9 doğrudan birleştirilmedi. Üç OpenAPI ve API.md/SDK.md blobları Core ile birebir aynı; mevcut CI konfigürasyonu ve Core C15-C kabulü korunur.
@@ -33,6 +44,8 @@ Tamamlanan / Toplam / Kalan: **5 / 852 / 847**. Önceki 25 tarihsel kabul ayrıd
 | 003 | 13 Aralık 2026 | [Core kapanış hazırlığı ve kapsam denetimi](https://github.com/gokhanbdag-web/Kodpazar/blob/83be589e47359fb71ed3b7b56f29ff691ac1014a/TEST-RESULTS.md) |
 | 006 | 14 Aralık 2026 | [Mevcut Core işlevleri, ekranlar ve 54 CI kanıtı](https://github.com/gokhanbdag-web/Kodpazar/pull/17#issuecomment-7691430069) |
 | 009 | 14 Aralık 2026 | [Core 1.0.3 nihai teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7709402141) |
+| 012 | 16 Aralık 2026 | [H01 teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/21#issuecomment-7763613223) |
+| 015 | 16 Aralık 2026 | [H02 teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/22) |
 
 Daha önce tamamlanan 14 Core çalışması eski plana aittir. Yeni pencerede güncel bölümü yerinde güncelle ve her kabul numarasını yalnız bir kez işle.
 
