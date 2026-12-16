@@ -2561,4 +2561,6 @@ try{
     check((int)$db->one('SELECT category_id FROM global_catalog_product_categories WHERE tenant_id=1 AND product_id=?',[$matched])['category_id']===$globalLeaf&&(int)$db->one('SELECT category_id FROM products WHERE tenant_id=1 AND id=?',[$matched])['category_id']===$localLeaf,'legacy category page preserves original identity');
     check($matcher->legacy(1,true,$unmatched,1)['matched']===0,'legacy category page replay does not overwrite');
 }finally{$db->pdo->rollBack();}
+require __DIR__.'/core-app-schema.php';
+checkCoreApplicationSchema($db);
 echo "MySQL integration suite passed: $mode\n";
