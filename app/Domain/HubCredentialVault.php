@@ -81,7 +81,7 @@ final class HubCredentialVault
             if((int)($prior['revision']??0)!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
             $revision=$expectedRevision+1;
             $blob=$this->seal($plain,$row,$kind,$revision);
-            $this->db->execute('INSERT INTO hub_vault_credentials(connection_id,binding_id,tenant_id,sector_id,credential_kind,key_version,ciphertext,revision) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE credential_kind=VALUES(credential_kind),key_version=VALUES(key_version),ciphertext=VALUES(ciphertext),revision=VALUES(revision)',[$row['connection_id'],$row['binding_id'],$row['tenant_id'],$row['sector_id'],$kind,$this->currentVersion,$blob,$revision]);
+            $this->db->execute('INSERT INTO hub_vault_credentials(connection_id,binding_id,tenant_id,sector_id,credential_kind,key_version,ciphertext,revision) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE credential_kind=VALUES(credential_kind),key_version=VALUES(key_version),ciphertext=VALUES(ciphertext),active=1,revision=VALUES(revision)',[$row['connection_id'],$row['binding_id'],$row['tenant_id'],$row['sector_id'],$kind,$this->currentVersion,$blob,$revision]);
             $this->audit($row,'hub.vault.write',$revision);
             return ['configured'=>true,'kind'=>$kind,'revision'=>$revision];
         });
@@ -93,7 +93,7 @@ final class HubCredentialVault
     public function authenticate(array $assertion,string $signature,string $grant,string $subject,callable $adapter): array
     {
         return $this->delegation->run($assertion,$signature,$grant,$subject,'connection.authenticate','',function(array $scope)use($adapter){
-            $row=$this->db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=? FOR UPDATE',[$scope['connection_id'],$scope['binding_id'],$scope['tenant_id'],$scope['sector_id']]);
+            $row=$this->db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=? AND active=1 FOR UPDATE',[$scope['connection_id'],$scope['binding_id'],$scope['tenant_id'],$scope['sector_id']]);
             if(!$row)throw new HttpError(409,'Kimlik bilgisi yapılandırılmamış.');
             $plain=$this->open($row);
             try{
@@ -118,7 +118,7 @@ final class HubCredentialVault
     {
         $payload=json_encode([$expectedRevision],JSON_THROW_ON_ERROR);
         return $this->delegation->run($assertion,$signature,$grant,$subject,'credential.refresh',$payload,function(array $scope)use($expectedRevision,$exchange){
-            $row=$this->db->one("SELECT * FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=? AND credential_kind='oauth' FOR UPDATE",[$scope['connection_id'],$scope['binding_id'],$scope['tenant_id'],$scope['sector_id']]);
+            $row=$this->db->one("SELECT * FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=? AND active=1 AND credential_kind='oauth' FOR UPDATE",[$scope['connection_id'],$scope['binding_id'],$scope['tenant_id'],$scope['sector_id']]);
             if(!$row||(int)$row['revision']!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
             $plain=$this->open($row);
             try{
@@ -146,8 +146,8 @@ final class HubCredentialVault
     public function status(array $assertion,string $signature,string $grant,string $subject): array
     {
         return $this->delegation->run($assertion,$signature,$grant,$subject,'connection.read','',function(array $row){
-            $stored=$this->db->one('SELECT credential_kind,revision FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=?',[$row['connection_id'],$row['binding_id'],$row['tenant_id'],$row['sector_id']]);
-            return $stored?['configured'=>true,'kind'=>$stored['credential_kind'],'revision'=>(int)$stored['revision']]:['configured'=>false];
+            $stored=$this->db->one('SELECT credential_kind,revision,active FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=?',[$row['connection_id'],$row['binding_id'],$row['tenant_id'],$row['sector_id']]);
+            return $stored?['configured'=>(bool)$stored['active'],'kind'=>$stored['credential_kind'],'revision'=>(int)$stored['revision']]:['configured'=>false];
         });
     }
 
