@@ -1,0 +1,113 @@
+<?php
+declare(strict_types=1);
+use KodPazar\Core\{AccountCredentials,Database,HttpError,SessionStore};
+use KodPazar\Domain\{HubServiceIdentity,HubDelegation,HubCredentialVault};
+
+function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int $other,int $binding,int $sector,int $connection): void
+{
+    $check=static function(bool $ok,string $label):void {
+        if(!$ok)throw new RuntimeException('H02 '.$label);
+        echo "PASS H02 $label\n";
+    };
+    $deny=static function(callable $call,int $status,string $label)use($check):void {
+        try{$call();}catch(HttpError $e){$check($e->status===$status,$label);return;}
+        $check(false,$label);
+    };
+    $session=$_SESSION??[];
+    $db->pdo->exec('SAVEPOINT h02_fixture');
+    try{
+        $service=new HubServiceIdentity($db,'hub-fixture');
+        $delegation=new HubDelegation($db,$service);
+        $kp=sodium_crypto_sign_keypair();
+        $pk=sodium_crypto_sign_publickey($kp);$sk=sodium_crypto_sign_secretkey($kp);
+        $kid=$service->rotate($operator,$app,$pk);
+        $issuer=$db->one('SELECT app_key FROM hub_applications WHERE id=?',[$app])['app_key'];
+        $sign=static function(string $operation,string $payload,array $overrides=[],?string $key=null)use($db,$issuer,$kid,$sk):array{
+            $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+            $claim=array_replace(['issuer'=>$issuer,'audience'=>'hub-fixture','key_id'=>$kid,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$operation,'payload_hash'=>hash('sha256',$payload)],$overrides);
+            return [$claim,sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$key??$sk)];
+        };
+        $subject='verified-owner-fixture';
+        $_SESSION=[];
+        $deny(fn()=>$delegation->approve($app,$binding,$sector,$connection,$subject,'credential.write'),403,'missing owner session denied');
+        $oid=(int)$owner['id'];
+        $stamp=hash('sha256',(new AccountCredentials($db))->hash($oid));
+        $sessionToken=(new SessionStore($db))->issue($oid,$stamp,'H02 fixture');
+        $_SESSION=['uid'=>$oid,'account_role'=>'owner','credential_stamp'=>$stamp,'session_token'=>$sessionToken];
+        $write=$delegation->approve($app,$binding,$sector,$connection,$subject,'credential.write');
+        $read=$delegation->approve($app,$binding,$sector,$connection,$subject,'connection.read');
+        $revoke=$delegation->approve($app,$binding,$sector,$connection,$subject,'credential.revoke');
+        $check(strlen($write)===32&&$write!==$read,'separate scoped short-lived grants');
+        $deny(fn()=>$delegation->approve($other,$binding,$sector,$connection,$subject,'credential.write'),403,'cross app approval denied');
+        $deny(fn()=>$delegation->approve($app,$binding,$sector,$connection+100000,$subject,'credential.write'),403,'foreign connection denied');
+        $deny(fn()=>$delegation->approve($app,$binding,$sector,$connection,$subject,'credential.write',301),422,'excess grant TTL denied');
+        $key=random_bytes(32);$key2=random_bytes(32);
+        $vault=new HubCredentialVault($db,$delegation,['v1'=>$key],'v1');
+        $payload=static fn(string $grant,string $subject,string $body):string=>json_encode([$grant,$subject,hash('sha256',$body)],JSON_THROW_ON_ERROR);
+        $secret=['api_key'=>'fixture-secret-'.bin2hex(random_bytes(24))];
+        $body=json_encode(['api_key',hash('sha256',json_encode($secret,JSON_THROW_ON_ERROR)),0],JSON_THROW_ON_ERROR);
+        [$claim,$sig]=$sign('credential.write',$payload($write,$subject,$body));
+        $result=$vault->put($claim,$sig,$write,$subject,'api_key',$secret,0);
+        $check($result===['configured'=>true,'kind'=>'api_key','revision'=>1],'write-only API key metadata');
+        $deny(fn()=>$vault->put($claim,$sig,$write,$subject,'api_key',$secret,0),409,'successful signed request replay denied');
+        $row=$db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=?',[$connection]);
+        $check($row!==null&&!str_contains($row['ciphertext'],$secret['api_key'])&&$row['key_version']==='v1','vault ciphertext not plaintext');
+        $check(!$db->one('SELECT id FROM audit_log WHERE detail LIKE ?',['%'.$secret['api_key'].'%']),'audit excludes raw secret');
+        $statusPayload=$payload($read,$subject,'');
+        foreach([
+            ['audience'=>'wrong'],
+            ['issuer'=>'wrong-app'],
+            ['operation'=>'credential.write'],
+            ['issued_at'=>1,'expires_at'=>2],
+            ['expires_at'=>time()+500],
+            ['payload_hash'=>str_repeat('0',64)]
+        ] as $i=>$overrides){
+            [$bad,$badSig]=$sign('connection.read',$statusPayload,$overrides);
+            $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'negative assertion '.$i);
+        }
+        [$bad,$badSig]=$sign('connection.read',$statusPayload,[],sodium_crypto_sign_secretkey(sodium_crypto_sign_keypair()));
+        $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'foreign signature denied');
+        [$bad,$badSig]=$sign('connection.read',$payload($write,$subject,''));
+        $deny(fn()=>$vault->status($bad,$badSig,$write,$subject),403,'write grant cannot read');
+        [$bad,$badSig]=$sign('connection.read',$payload($read,'other-subject',''));
+        $deny(fn()=>$vault->status($bad,$badSig,$read,'other-subject'),403,'different delegated subject denied');
+        [$ok,$okSig]=$sign('connection.read',$statusPayload);
+        $check($vault->status($ok,$okSig,$read,$subject)===['configured'=>true,'kind'=>'api_key','revision'=>1],'status returns metadata only');
+        $next=new HubCredentialVault($db,$delegation,['v1'=>$key,'v2'=>$key2],'v2');
+        $next->reencrypt($connection,1);
+        $rotated=$db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=?',[$connection]);
+        $check($rotated['key_version']==='v2'&&(int)$rotated['revision']===2&&$rotated['ciphertext']!==$row['ciphertext'],'vault key rotation');
+        $db->execute('UPDATE hub_vault_credentials SET ciphertext=? WHERE connection_id=?',[$row['ciphertext'],$connection]);
+        try{$next->reencrypt($connection,2);$check(false,'tamper denied');}catch(RuntimeException $e){$check($e->getMessage()==='Vault credential unavailable.','tamper and revision substitution denied');}
+        $db->execute('UPDATE hub_vault_credentials SET ciphertext=? WHERE connection_id=?',[$rotated['ciphertext'],$connection]);
+        $oauth=['access_token'=>'fixture-access-'.bin2hex(random_bytes(16)),'refresh_token'=>'fixture-refresh-'.bin2hex(random_bytes(16))];
+        $oauthBody=json_encode(['oauth',hash('sha256',json_encode($oauth,JSON_THROW_ON_ERROR)),2],JSON_THROW_ON_ERROR);
+        [$ok,$okSig]=$sign('credential.write',$payload($write,$subject,$oauthBody));
+        $check($next->put($ok,$okSig,$write,$subject,'oauth',$oauth,2)===['configured'=>true,'kind'=>'oauth','revision'=>3],'OAuth bundle replacement write-only');
+        $db->execute('UPDATE hub_delegations SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE id=?',[$read]);
+        [$bad,$badSig]=$sign('connection.read',$statusPayload);
+        $deny(fn()=>$next->status($bad,$badSig,$read,$subject),403,'expired delegation denied');
+        $read=$delegation->approve($app,$binding,$sector,$connection,$subject,'connection.read');
+        $delegation->revoke($read);
+        [$bad,$badSig]=$sign('connection.read',$payload($read,$subject,''));
+        $deny(fn()=>$next->status($bad,$badSig,$read,$subject),403,'owner revoked delegation denied');
+        [$ok,$okSig]=$sign('credential.revoke',$payload($revoke,$subject,json_encode([3],JSON_THROW_ON_ERROR)));
+        $next->revoke($ok,$okSig,$revoke,$subject,3);
+        $check(!$db->one('SELECT connection_id FROM hub_vault_credentials WHERE connection_id=?',[$connection]),'connection credential revoked');
+        [$bad,$badSig]=$sign('credential.write',$payload($write,$subject,$body));
+        $deny(fn()=>$next->put($bad,$badSig,$write,$subject,'api_key',$secret,0),403,'revocation invalidates old write grant');
+        $read=$delegation->approve($app,$binding,$sector,$connection,$subject,'connection.read');
+        $newKey=sodium_crypto_sign_keypair();$newId=$service->rotate($operator,$app,sodium_crypto_sign_publickey($newKey));
+        [$bad,$badSig]=$sign('connection.read',$payload($read,$subject,''));
+        $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'rotated service key denied');
+        [$bad,$badSig]=$sign('connection.read',$payload($read,$subject,''),['key_id'=>$newId],sodium_crypto_sign_secretkey($newKey));
+        $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'rotation invalidates old delegation');
+        $service->revoke($operator,$app);
+        [$bad,$badSig]=$sign('connection.read',$payload($read,$subject,''),['key_id'=>$newId],sodium_crypto_sign_secretkey($newKey));
+        $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'revoked service key denied');
+    }finally{
+        $_SESSION=$session;
+        $db->pdo->exec('ROLLBACK TO SAVEPOINT h02_fixture');
+        $db->pdo->exec('RELEASE SAVEPOINT h02_fixture');
+    }
+}
