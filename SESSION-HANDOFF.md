@@ -4,6 +4,9 @@
 
 ## Güncel kayıt
 
+**012 H01 IN_PROGRESS — accepted=false.** 11/852/841; 011 accepted in Kuyumcu 058abe7fcd4c285544a7a06dd2c687f19f1684dc. PR #21 current Core base d2de497b94f37ba60506dd0cf67118c46288c753, historical PR9 19d61eb35d3e5e9eea6a50d604cc24f65b973cc5 read-only. Registry, binding, source profiles, sector policy, free provisioning, connection isolation, migrations 3.87/3.88 and S01–S10 fixtures ported. CI and merge acceptance pending; no new session or deployment. Prior 009 Core acceptance preserved below.
+
+
 **009 · KodPazar Core 1.0.3 · TAMAMLANDI / KABUL EDİLDİ**
 
 14 Aralık 2026 UTC. [Kesin kabul kaydı](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7709402141), [PR #19](https://github.com/gokhanbdag-web/Kodpazar/pull/19). Kararlı uygulama kaynağı `33a7050494496bacc31ce6c2466de5ad688dabef`, birleşmiş main `e49b0e234c475f904f474ad55633f1342ca3d102`; source→main files=[], kaynak kaybı yok. [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49330397019) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49330418428) + [main 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49354464129). 54 ham log exact SHA, gerçek PHP 8.0–8.5/Chromium, üç kurulum modeli, 3 OpenAPI/34 REST/3 SDK, 86/105 migration, C01 eksik/boş dosya preflight, legacy exact replay, 16 tablo exact şifreli restore, yanlış anahtar/ciphertext reddi, üç private byte roundtrip, signed release, schema HTTP; sıfır Actions error. Main üç model CMS HTTP ve PHP 8.5 ekran provenance PASS (28 grup/696 viewport/925 PNG). [006 B01–08](https://github.com/gokhanbdag-web/Kodpazar/pull/17#issuecomment-7691430069), 003, [001](https://github.com/gokhanbdag-web/Pazardayiz/pull/4#issuecomment-7699743037), [002](https://github.com/gokhanbdag-web/Kuyumcu/pull/6#issuecomment-7705259854) korunur. C01–04 tamam, Core 15/15 teknik kabul. Bu kayıt yeni uygulama değişikliği veya yeni teknik oturum değildir.

@@ -54,6 +54,8 @@ final class Migrations
         $definitions['3.82.0-core']=KP_ROOT.'/db/migrations/3.82.0-core.sql';
         $definitions['3.83.0-core']=KP_ROOT.'/db/migrations/3.83.0-core.sql';
         if($this->mode===Mode::SAAS)$definitions['3.86.0-saas']=KP_ROOT.'/db/migrations/3.86.0-saas.sql';
+        $definitions['3.87.0-core']=KP_ROOT.'/db/migrations/3.87.0-core.sql';
+        $definitions['3.88.0-core']=KP_ROOT.'/db/migrations/3.88.0-core.sql';
         return $definitions;
     }
 
