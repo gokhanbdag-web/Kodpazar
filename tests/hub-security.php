@@ -130,6 +130,57 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $service->revoke($operator,$app);
         [$bad,$badSig]=$sign('connection.read',$payload($read,$subject,''),['key_id'=>$newId],sodium_crypto_sign_secretkey($newKey));
         $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'revoked service key denied');
+        // Another registered application's valid signature may not use this app's delegation.
+        $registry=new \KodPazar\Domain\CoreApplicationRegistry($db);
+        $foreignApp=$registry->register($operator,'h02-foreign-service','Foreign service','1');
+        $registry->status($operator,$foreignApp,1,'active');
+        $foreignKey=sodium_crypto_sign_keypair();
+        $foreignKid=$service->rotate($operator,$foreignApp,sodium_crypto_sign_publickey($foreignKey));
+        [$bad,$badSig]=$sign('connection.read',$payload($read,$subject,''),['issuer'=>'h02-foreign-service','key_id'=>$foreignKid],sodium_crypto_sign_secretkey($foreignKey));
+        $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'valid foreign application signature cannot use delegation');
+        // A genuine owner session of another tenant cannot approve the existing binding.
+        $db->execute("INSERT INTO tenants(name) VALUES('H02 foreign owner fixture')");$foreignTenant=$db->id();
+        $foreignOwner=(new AccountCredentials($db))->createOwner($foreignTenant,'h02-foreign@example.invalid','H02FixturePassword123!');
+        $foreignStamp=hash('sha256',(new AccountCredentials($db))->hash($foreignOwner));
+        $foreignToken=(new SessionStore($db))->issue($foreignOwner,$foreignStamp,'H02 foreign fixture');
+        $_SESSION=['uid'=>$foreignOwner,'account_role'=>'owner','credential_stamp'=>$foreignStamp,'session_token'=>$foreignToken];
+        $deny(fn()=>$delegation->approve($app,$binding,$sector,$connection,$subject,'connection.read'),403,'authenticated foreign tenant owner cannot delegate');
+        $_SESSION=['uid'=>$oid,'account_role'=>'owner','credential_stamp'=>$stamp,'session_token'=>$sessionToken];
+        // Signed first-use provisioning is restricted to approved free SaaS service owners.
+        $newPair=sodium_crypto_sign_keypair();$newKid=$service->rotate($operator,$app,sodium_crypto_sign_publickey($newPair));
+        $signNew=fn(string $operation,string $body)=>$sign($operation,$body,['key_id'=>$newKid],sodium_crypto_sign_secretkey($newPair));
+        $config=\KodPazar\Core\Config::read()??[];
+        $autoProvision=new \KodPazar\Domain\CoreApplicationProvisioning($db);
+        $external='h02-service-owned';$serviceSubject='h02-bound-owner';$company='H02 service tenant';$request='h02-auto-1';
+        $autoPayload=json_encode([$sector,$external,$serviceSubject,$company,$request],JSON_THROW_ON_ERROR);
+        if(\KodPazar\Core\Mode::saas($config)&&!\KodPazar\Core\Mode::packages($config)){
+            $autoProvision->approve($operator,$app,true);
+            [$signed,$signature]=$signNew('provision.owner',$autoPayload);
+            $autoBinding=$delegation->provision($signed,$signature,$sector,$external,$serviceSubject,$company,$request);
+            $autoTenant=(int)$db->one('SELECT tenant_id FROM hub_service_tenants WHERE binding_id=?',[$autoBinding])['tenant_id'];
+            $check($autoBinding>0&&$autoTenant!==(int)$owner['tenant_id'],'signed service owner provisions distinct tenant');
+            $deny(fn()=>$delegation->provision($signed,$signature,$sector,$external,$serviceSubject,$company,$request),409,'signed provisioning replay denied');
+            $db->execute("INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,'core-app-test',1)",[$autoTenant]);
+            $db->execute("INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,'core-app-test','H02 service fixture','',1)",[$autoTenant]);$autoConnection=$db->id();
+            (new \KodPazar\Domain\CoreApplicationConnections($db))->attach($operator,$app,$autoBinding,$sector,$autoConnection);
+            $_SESSION=[];
+            $scopePayload=json_encode([$autoBinding,$sector,$autoConnection,$serviceSubject,'connection.read',300],JSON_THROW_ON_ERROR);
+            [$signed,$signature]=$signNew('delegate',$scopePayload);
+            $serviceGrant=$delegation->approveService($signed,$signature,$autoBinding,$sector,$autoConnection,$serviceSubject,'connection.read');
+            [$signed,$signature]=$signNew('connection.read',$payload($serviceGrant,$serviceSubject,''));
+            $check($vault->status($signed,$signature,$serviceGrant,$serviceSubject)===['configured'=>false],'signed bound service owner delegation without second account');
+            $badPayload=json_encode([$autoBinding,$sector,$autoConnection,'foreign-subject','connection.read',300],JSON_THROW_ON_ERROR);
+            [$signed,$signature]=$signNew('delegate',$badPayload);
+            $deny(fn()=>$delegation->approveService($signed,$signature,$autoBinding,$sector,$autoConnection,'foreign-subject','connection.read'),403,'signed wrong owner subject denied');
+            [$signed,$signature]=$signNew('delegate.revoke',json_encode([$serviceGrant,$serviceSubject],JSON_THROW_ON_ERROR));
+            $delegation->revokeService($signed,$signature,$serviceGrant,$serviceSubject);
+            [$signed,$signature]=$signNew('connection.read',$payload($serviceGrant,$serviceSubject,''));
+            $deny(fn()=>$vault->status($signed,$signature,$serviceGrant,$serviceSubject),403,'signed service owner revocation denies grant');
+        }else{
+            [$signed,$signature]=$signNew('provision.owner',$autoPayload);
+            $deny(fn()=>$delegation->provision($signed,$signature,$sector,$external,$serviceSubject,$company,$request),403,'signed automatic provisioning respects paid and personal mode');
+        }
+
     }finally{
         $_SESSION=$session;
         $db->pdo->exec('ROLLBACK TO SAVEPOINT h02_fixture');
