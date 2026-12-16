@@ -20,6 +20,7 @@ final class HubServiceIdentity
             $this->lockOperatorApp($actor,$app);
             $id=bin2hex(random_bytes(16));
             $this->db->execute('UPDATE hub_service_keys SET active=0 WHERE app_id=?',[$app]);
+            $this->db->execute('UPDATE hub_applications SET revision=revision+1 WHERE id=?',[$app]);
             $this->db->execute('INSERT INTO hub_service_keys(app_id,key_id,public_key,expires_at) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND))',[$app,$id,$publicKey,$ttl]);
             Audit::record($this->db,$actor,'hub.key.rotate','app='.$app.'; key='.$id);
             return $id;
@@ -32,6 +33,7 @@ final class HubServiceIdentity
             $actor=(new CoreApplicationRegistry($this->db))->operator($operator);
             $this->lockOperatorApp($actor,$app);
             $this->db->execute('UPDATE hub_service_keys SET active=0 WHERE app_id=?',[$app]);
+            $this->db->execute('UPDATE hub_applications SET revision=revision+1 WHERE id=?',[$app]);
             Audit::record($this->db,$actor,'hub.key.revoke','app='.$app);
         });
     }
@@ -67,7 +69,7 @@ final class HubServiceIdentity
         $now=(int)$this->db->one('SELECT UNIX_TIMESTAMP() n')['n'];
         if($claim['audience']!==$this->audience||$claim['operation']!==$operation||!hash_equals(hash('sha256',$payload),$claim['payload_hash'])||
             !preg_match('/\A[0-9a-f]{32}\z/D',$claim['key_id'])||!preg_match('/\A[0-9a-f]{64}\z/D',$claim['nonce'])||
-            $claim['issued_at']>$now+5||$claim['issued_at']<$now-60||$claim['expires_at']<=$now||$claim['expires_at']-$claim['issued_at']>60||
+            $claim['issued_at']>$now+5||$claim['issued_at']<$now-60||$claim['expires_at']<=$now||$claim['expires_at']<=$claim['issued_at']||$claim['expires_at']-$claim['issued_at']>60||
             strlen($signature)!==SODIUM_CRYPTO_SIGN_BYTES)throw new HttpError(403,'Servis doğrulaması başarısız.');
         $row=$this->db->one("SELECT a.id,k.public_key FROM hub_applications a JOIN hub_service_keys k ON k.app_id=a.id WHERE a.app_key=? AND a.status='active' AND k.key_id=? AND k.active=1 AND k.expires_at>UTC_TIMESTAMP() FOR UPDATE",[$claim['issuer'],$claim['key_id']]);
         if(!$row||!sodium_crypto_sign_verify_detached($signature,$message,$row['public_key']))throw new HttpError(403,'Servis doğrulaması başarısız.');
