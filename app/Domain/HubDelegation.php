@@ -65,8 +65,12 @@ final class HubDelegation
     public function run(array $assertion,string $signature,string $grant,string $subject,string $scope,string $payload,callable $operation)
     {
         self::scope($scope);
-        return $this->db->transaction(function()use($assertion,$signature,$grant,$subject,$scope,$payload,$operation){
+        $result=$this->db->transaction(function()use($assertion,$signature,$grant,$subject,$scope,$payload,$operation){
             $app=$this->identity->consume($assertion,$signature,$scope,json_encode([$grant,$subject,hash('sha256',$payload)],JSON_THROW_ON_ERROR));
+            // A verified nonce remains spent even when an admitted operation fails.
+            // Roll back only the business operation, then commit the nonce before returning the error.
+            try{
+                return $this->db->transaction(function()use($app,$grant,$subject,$scope,$operation){
             $row=$this->db->one('SELECT * FROM hub_delegations WHERE id=? AND app_id=? AND scope_name=? AND revoked=0 AND expires_at>UTC_TIMESTAMP() FOR UPDATE',[$grant,$app,$scope]);
             if(!$row||!hash_equals($row['subject_hash'],hash('sha256',$subject)))throw new HttpError(403,'Delegasyon geçersiz.');
             $tenant=(int)$row['tenant_id'];
@@ -82,8 +86,12 @@ final class HubDelegation
             }
             [$ar,$br]=$this->connection($app,(int)$row['binding_id'],$tenant,(int)$row['sector_id'],(int)$row['connection_id']);
             if($ar!==(int)$row['app_revision']||$br!==(int)$row['binding_revision'])throw new HttpError(403,'Delegasyon sürümü geçersiz.');
-            return $operation($row);
+            return ['value'=>$operation($row)];
+                });
+            }catch(HttpError $e){return ['error'=>$e];}
         });
+        if(isset($result['error']))throw $result['error'];
+        return $result['value'];
     }
 
     public function revoke(string $grant): void
