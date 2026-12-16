@@ -13,6 +13,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $db->execute("INSERT INTO hub_tenant_bindings(app_id,external_tenant_id,tenant_id,status) VALUES(?,'h02-backup',?,'active')",[$app,$tenant]);$binding=$db->id();
         $db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1)',[$app,$binding,$sector]);
         $db->execute("INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES('h02-backup-fixture','H02 backup fixture','marketplace','1.0.0','{}',1,1)");
+        $db->execute("INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,'h02-backup-fixture',1)",[$tenant]);
         $db->execute("INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,'h02-backup-fixture','H02 backup','',1)",[$tenant]);$connection=$db->id();
         $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$connection,$sector]);
         $kid=bin2hex(random_bytes(16));$pk=sodium_crypto_sign_publickey(sodium_crypto_sign_keypair());
@@ -43,6 +44,7 @@ function clearHubBackupFixture(Database $db,array $f): void
             ['DELETE FROM hub_applications WHERE id=?',$f['app']],
             ['DELETE FROM connections WHERE id=?',$f['connection']]
         ] as [$query,$id])$db->execute($query,[$id]);
+        $db->execute("DELETE FROM tenant_modules WHERE tenant_id=? AND module_id='h02-backup-fixture'",[$f['tenant']]);
         $db->execute("DELETE FROM modules WHERE id='h02-backup-fixture'");
     });
 }
