@@ -29,6 +29,11 @@ try{
         $result=(new \KodPazar\Domain\CoreApplicationBindings($db))->bind($task['operator'],$task['app'],$task['sector'],$task['external'],$task['owner'],$task['request']);
     }elseif($action==='core-app-provision'){
         $result=(new \KodPazar\Domain\CoreApplicationProvisioning($db))->provision($task['principal'],$task['sector'],$task['company'],$task['request']);
+    }elseif($action==='hub-assertion'){
+        $identity=new \KodPazar\Domain\HubServiceIdentity($db,'hub-race');
+        $signature=base64_decode($task['signature'],true);
+        if($signature===false)throw new RuntimeException('Invalid fixture signature');
+        $result=$db->transaction(fn()=>$identity->consume($task['assertion'],$signature,'connection.read','race-payload'));
     }elseif($action==='worker'){
         $result=(new Worker($db,$config))->runOne();
     }else throw new RuntimeException('Unknown concurrent fixture operation');
