@@ -25,6 +25,10 @@ try{
     }elseif($action==='quota'){
         $traffic=new ApiTraffic($db,fn()=>$task['time']);$result=0;
         for($i=0;$i<$task['count'];$i++)if($traffic->allow($task['token']))$result++;
+    }elseif($action==='core-app-bind'){
+        $result=(new \KodPazar\Domain\CoreApplicationBindings($db))->bind($task['operator'],$task['app'],$task['sector'],$task['external'],$task['owner'],$task['request']);
+    }elseif($action==='core-app-provision'){
+        $result=(new \KodPazar\Domain\CoreApplicationProvisioning($db))->provision($task['principal'],$task['sector'],$task['company'],$task['request']);
     }elseif($action==='worker'){
         $result=(new Worker($db,$config))->runOne();
     }else throw new RuntimeException('Unknown concurrent fixture operation');
