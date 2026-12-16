@@ -102,6 +102,17 @@ try{
         $race=ConcurrentProcesses::run([$task,$task]);
         check13(count(array_filter($race,fn($r)=>$r['ok']))===2&&count(array_unique(array_column($race,'result')))===1&&(int)$db->one('SELECT COUNT(*) n FROM tenants')['n']===$count+1,'Concurrent automatic tenant must create exactly one identity');
     }
+    $identity=new \KodPazar\Domain\HubServiceIdentity($db,'hub-race');
+    $keyPair=sodium_crypto_sign_keypair();
+    $kid=$identity->rotate($operator,$app,sodium_crypto_sign_publickey($keyPair));
+    $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+    $assertion=['issuer'=>'core-race','audience'=>'hub-race','key_id'=>$kid,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+60,'operation'=>'connection.read','payload_hash'=>hash('sha256','race-payload')];
+    $signed=base64_encode(sodium_crypto_sign_detached(\KodPazar\Domain\HubServiceIdentity::message($assertion),sodium_crypto_sign_secretkey($keyPair)));
+    $task=['action'=>'hub-assertion','assertion'=>$assertion,'signature'=>$signed];
+    $race=ConcurrentProcesses::run([$task,$task]);
+    check13(count(array_filter($race,fn($r)=>$r['ok']&&$r['result']===$app))===1&&count(array_filter($race,fn($r)=>!$r['ok']&&$r['status']===409))===1,'Concurrent signed assertion must have exactly one winner');
+    check13((int)$db->one('SELECT COUNT(*) n FROM hub_assertion_replay WHERE app_id=? AND nonce_hash=?',[$app,hash('sha256',$assertion['nonce'])])['n']===1,'Replay ledger must contain one nonce');
+    echo "PASS H02 concurrent signed assertion exactly one winner across independent PHP processes\n";
     echo "PASS Core concurrent initial binding and mode-specific provisioning\n";
     echo 'PASS session 13 concurrent orders, reservations, payments, quota, tenant isolation, worker leases and index/cursor acceptance; seconds='.round(microtime(true)-$start,2)."\n";
 }finally{

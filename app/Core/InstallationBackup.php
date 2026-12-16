@@ -108,6 +108,11 @@ final class InstallationBackup
                 foreach(['user_sessions','personnel_sessions','admin_sessions'] as $table)$db->execute("UPDATE $table SET revoked_at=NOW() WHERE revoked_at IS NULL");
                 foreach(['password_resets','personnel_password_resets'] as $table)$db->execute("DELETE FROM $table");
                 $db->execute('UPDATE staff_invitations SET expires_at=NOW()');
+                // Hub assertions/grants must never be resurrected by an older snapshot.
+                // Keep ciphertext for recovery, but require explicit reauthorization and fresh credentials.
+                foreach(['hub_service_keys'=>'active=0','hub_delegations'=>'revoked=1','hub_vault_credentials'=>'active=0'] as $table=>$assignment){
+                    if($db->one('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?',[$table]))$db->execute("UPDATE $table SET $assignment");
+                }
             });
             Config::write($target);
             if(!unlink($restoreMarker))throw new \RuntimeException('Restore marker could not be cleared.');

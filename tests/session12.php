@@ -10,6 +10,7 @@ function deny12(callable $action,string $message): void {
     throw new RuntimeException($message);
 }
 check12(getenv('KP_BROWSER_FIXTURE')==='1','CI fixture only');
+require __DIR__.'/hub-restore-fixture.php';
 $config=Config::read();$db=new Database($config);$storage=Config::directory();
 $root=sys_get_temp_dir().'/kp-session12-'.bin2hex(random_bytes(6));
 mkdir($root,0700);
@@ -19,11 +20,15 @@ check12($owner!==null,'Fixture owner required');
 $id=(int)$owner['id'];$stamp=hash('sha256',(new AccountCredentials($db))->hash($id));
 $token=(new SessionStore($db))->issue($id,$stamp,'Session 12 fixture');
 $count=$db->one('SELECT COUNT(*) n FROM orders')['n'];
+$hubFixture=null;
 try{
     deny12(fn()=>(new \KodPazar\Core\InstallationBackup())->create('session12-no-maintenance',$key),'Backup without maintenance');
+    $hubFixture=seedHubBackupFixture($db,$id,$stamp,$token);
     Maintenance::set(true);
     try{$archive=(new \KodPazar\Core\InstallationBackup())->create('session12-original',$key);}
     finally{Maintenance::set(false);}
+    checkHubBackupArchive($archive,$key,$root,$hubFixture);
+    clearHubBackupFixture($db,$hubFixture);
     deny12(fn()=>BackupCipher::open($archive,$root.'/wrong.zip',bin2hex(random_bytes(32))),'Wrong backup key accepted');
     $db->execute('CREATE DATABASE '.$database.' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     $target=array_replace($config,['database'=>$database]);
@@ -37,18 +42,20 @@ try{
     (new BackupDatabase($copy))->verifyReferences();
     check12(Maintenance::enabled(),'Restore reopened maintenance');
     deny12(fn()=>(new \KodPazar\Core\InstallationBackup())->restore($archive,$target,$key),'Nonempty restore target accepted');
+    checkHubRestoredFixture($copy,$hubFixture);
+    clearHubBackupFixture($copy,$hubFixture);
     // Restored disposable database only: simulate a pre-01 populated schema and interrupted additive migration.
     $counts=[];
     foreach(['tenants','account_identities','products','inventory','orders','connections'] as $table)$counts[$table]=(int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n'];
-    foreach(['hub_application_origins','hub_service_tenants','hub_auto_provisioning','hub_connection_bindings','hub_provisioning_requests','hub_binding_sectors','hub_tenant_bindings','hub_application_sectors','hub_sector_profiles','hub_applications'] as $table){
+    foreach(['hub_vault_credentials','hub_delegations','hub_assertion_replay','hub_service_keys','hub_application_origins','hub_service_tenants','hub_auto_provisioning','hub_connection_bindings','hub_provisioning_requests','hub_binding_sectors','hub_tenant_bindings','hub_application_sectors','hub_sector_profiles','hub_applications'] as $table){
         check12((int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n']===0,'Unexpected app fixture in restore');
         $copy->pdo->exec('DROP TABLE '.$table);
     }
-    $copy->execute("DELETE FROM schema_versions WHERE version IN ('3.87.0-core','3.88.0-core')");
+    $copy->execute("DELETE FROM schema_versions WHERE version IN ('3.87.0-core','3.88.0-core','3.89.0-core')");
     $first=explode(';',file_get_contents(KP_ROOT.'/db/migrations/3.87.0-core.sql'))[0];
     $copy->pdo->exec($first);
     $migrations=new \KodPazar\Core\Migrations($copy,$config['mode']);
-    check12($migrations->apply()===['3.87.0-core','3.88.0-core']&&$migrations->apply()===[],'Core app migration restart failed');
+    check12($migrations->apply()===['3.87.0-core','3.88.0-core','3.89.0-core']&&$migrations->apply()===[],'Core app migration restart failed');
     foreach($counts as $table=>$expected)check12((int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n']===$expected,'Core app migration changed '.$table);
     (new BackupDatabase($copy))->verifyReferences();
     echo "PASS Core app populated migration restart and existing data preservation\n";
@@ -107,6 +114,7 @@ try{
     echo "PASS session 12 signed release, rollback, migrated update, encrypted restore, integrity and maintenance\n";
 }finally{
     putenv('KODPAZAR_STORAGE='.$storage);
+    if($hubFixture!==null)clearHubBackupFixture($db,$hubFixture);
     (new SessionStore($db))->revokeToken($id,$token);
     if($archive!==null&&is_file($archive))unlink($archive);
     $db->execute('DROP DATABASE IF EXISTS '.$database);

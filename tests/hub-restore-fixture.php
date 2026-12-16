@@ -1,0 +1,79 @@
+<?php
+declare(strict_types=1);
+use KodPazar\Core\Database;
+
+/** Disposable CI fixture: real encrypted row in a populated installation backup. */
+function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $token): array
+{
+    return $db->transaction(function()use($db,$owner,$stamp,$token){
+        $tenant=(int)$db->one('SELECT tenant_id FROM account_identities WHERE id=?',[$owner])['tenant_id'];
+        $db->execute("INSERT INTO hub_applications(app_key,name,contract_version,status) VALUES('h02-backup','H02 backup fixture','1','active')");$app=$db->id();
+        $db->execute("INSERT INTO hub_sector_profiles(namespace,schema_version,active) VALUES('h02-backup','1',1)");$sector=$db->id();
+        $db->execute('INSERT INTO hub_application_sectors(app_id,sector_id,active) VALUES(?,?,1)',[$app,$sector]);
+        $db->execute("INSERT INTO hub_tenant_bindings(app_id,external_tenant_id,tenant_id,status) VALUES(?,'h02-backup',?,'active')",[$app,$tenant]);$binding=$db->id();
+        $db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1)',[$app,$binding,$sector]);
+        $db->execute("INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES('h02-backup-fixture','H02 backup fixture','marketplace','1.0.0','{}',1,1)");
+        $db->execute("INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,'h02-backup-fixture',1)",[$tenant]);
+        $db->execute("INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,'h02-backup-fixture','H02 backup','',1)",[$tenant]);$connection=$db->id();
+        $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$connection,$sector]);
+        $kid=bin2hex(random_bytes(16));$pk=sodium_crypto_sign_publickey(sodium_crypto_sign_keypair());
+        $db->execute('INSERT INTO hub_service_keys(app_id,key_id,public_key,expires_at) VALUES(?,?,?,UTC_TIMESTAMP()+INTERVAL 1 DAY)',[$app,$kid,$pk]);
+        $grant=bin2hex(random_bytes(16));
+        $db->execute("INSERT INTO hub_delegations(id,app_id,binding_id,tenant_id,sector_id,connection_id,owner_id,owner_session_hash,owner_stamp,subject_hash,scope_name,app_revision,binding_revision,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,'connection.read',1,1,UTC_TIMESTAMP()+INTERVAL 5 MINUTE)",[$grant,$app,$binding,$tenant,$sector,$connection,$owner,hash('sha256',$token),$stamp,hash('sha256','h02-backup-owner')]);
+        $secret='h02-backup-secret-'.bin2hex(random_bytes(32));$vaultKey=random_bytes(32);
+        $aad="kodpazar/h02/vault/v1\n".json_encode([$binding,$tenant,$sector,$connection,'api_key','backup-v1',1],JSON_THROW_ON_ERROR);
+        $nonce=random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+        $blob=$nonce.sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(json_encode(['api_key'=>$secret],JSON_THROW_ON_ERROR),$aad,$nonce,$vaultKey);
+        $db->execute("INSERT INTO hub_vault_credentials(connection_id,binding_id,tenant_id,sector_id,credential_kind,key_version,ciphertext) VALUES(?,?,?,?,'api_key','backup-v1',?)",[$connection,$binding,$tenant,$sector,$blob]);
+        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob');
+    });
+}
+
+function clearHubBackupFixture(Database $db,array $f): void
+{
+    $db->transaction(function()use($db,$f){
+        foreach([
+            ['DELETE FROM hub_vault_credentials WHERE connection_id=?',$f['connection']],
+            ['DELETE FROM hub_delegations WHERE id=?',$f['grant']],
+            ['DELETE FROM hub_service_keys WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_connection_bindings WHERE binding_id=?',$f['binding']],
+            ['DELETE FROM hub_binding_sectors WHERE binding_id=?',$f['binding']],
+            ['DELETE FROM hub_tenant_bindings WHERE id=?',$f['binding']],
+            ['DELETE FROM hub_application_sectors WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_sector_profiles WHERE id=?',$f['sector']],
+            ['DELETE FROM hub_applications WHERE id=?',$f['app']],
+            ['DELETE FROM connections WHERE id=?',$f['connection']]
+        ] as [$query,$id])$db->execute($query,[$id]);
+        $db->execute("DELETE FROM tenant_modules WHERE tenant_id=? AND module_id='h02-backup-fixture'",[$f['tenant']]);
+        $db->execute("DELETE FROM modules WHERE id='h02-backup-fixture'");
+    });
+}
+
+function checkHubBackupArchive(string $archive,string $key,string $root,array $f): void
+{
+    $path=$root.'/hub-inspect.zip';
+    \KodPazar\Core\BackupCipher::open($archive,$path,$key);
+    $zip=new ZipArchive();
+    try{
+        check12($zip->open($path,ZipArchive::RDONLY)===true,'H02 backup ZIP unavailable');
+        $rows=$zip->getFromName('rows/hub_vault_credentials.jsonl');
+        check12(is_string($rows),'H02 vault backup rows missing');
+        $row=json_decode(trim($rows),true,16,JSON_THROW_ON_ERROR);
+        check12(base64_decode($row['ciphertext'],true)===$f['blob'],'H02 backup did not preserve encrypted bytes');
+        // Check both raw and base64-encoded forms; DB row encoding must not hide a plaintext leak.
+        foreach(['installation.json','rows/hub_vault_credentials.jsonl','rows/connections.jsonl','rows/audit_log.jsonl'] as $entry){
+            $bytes=$zip->getFromName($entry);
+            check12(is_string($bytes)&&!str_contains($bytes,$f['secret'])&&!str_contains($bytes,base64_encode($f['secret']))&&!str_contains($bytes,base64_encode($f['vaultKey'])),'H02 secret/key exposed in backup');
+        }
+        echo "PASS H02 populated encrypted backup excludes provider secret and separate vault key\n";
+    }finally{$zip->close();if(is_file($path))unlink($path);}
+}
+
+function checkHubRestoredFixture(Database $db,array $f): void
+{
+    $row=$db->one('SELECT active,ciphertext,revision FROM hub_vault_credentials WHERE connection_id=?',[$f['connection']]);
+    check12($row!==null&&(int)$row['active']===0&&$row['ciphertext']===$f['blob']&&(int)$row['revision']===1,'H02 restored vault not quarantined');
+    check12((int)$db->one('SELECT active FROM hub_service_keys WHERE app_id=? AND key_id=?',[$f['app'],$f['kid']])['active']===0,'H02 restored service key active');
+    check12((int)$db->one('SELECT revoked FROM hub_delegations WHERE id=?',[$f['grant']])['revoked']===1,'H02 restored grant active');
+    echo "PASS H02 restore preserves ciphertext but disables old keys grants and credentials\n";
+}
