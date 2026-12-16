@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS hub_applications (
  app_key VARCHAR(80) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
  name VARCHAR(180) NOT NULL,
  contract_version VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ source_kind ENUM('sector_erp','web_panel','external_erp') NOT NULL DEFAULT 'sector_erp',
  status ENUM('disabled','active','revoked') NOT NULL DEFAULT 'disabled',
  revision BIGINT UNSIGNED NOT NULL DEFAULT 1,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -62,9 +63,12 @@ CREATE TABLE IF NOT EXISTS hub_connection_bindings (
  binding_id BIGINT UNSIGNED NOT NULL,
  tenant_id BIGINT UNSIGNED NOT NULL,
  connection_id BIGINT UNSIGNED NOT NULL,
+ sector_id BIGINT UNSIGNED NOT NULL,
  authority_pool_ref VARCHAR(190) CHARACTER SET ascii COLLATE ascii_bin NULL,
  active TINYINT NOT NULL DEFAULT 0,
- PRIMARY KEY(binding_id,connection_id),
+ PRIMARY KEY(binding_id,connection_id,sector_id),
+ UNIQUE(connection_id),
+ FOREIGN KEY(binding_id,sector_id) REFERENCES hub_binding_sectors(binding_id,sector_id),
  FOREIGN KEY(binding_id,tenant_id) REFERENCES hub_tenant_bindings(id,tenant_id),
  FOREIGN KEY(tenant_id,connection_id) REFERENCES connections(tenant_id,id)
 ) ENGINE=InnoDB;
