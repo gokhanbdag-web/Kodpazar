@@ -17,7 +17,7 @@ final class CoreApplicationProvisioning
         if(!Mode::saas($config)||Mode::packages($config))throw new HttpError(403,'Otomatik firma yalnız ücretsiz modelde.');
         $this->db->transaction(function()use($actor,$app,$active){
             $admin=(new CoreApplicationRegistry($this->db))->operator($actor);
-            if(!$this->db->one("SELECT id FROM hub_applications WHERE id=? AND status<>'revoked' FOR UPDATE",[$app]))throw new HttpError(403,'Uygulama yetkisi yok.');
+            if(!$this->db->one("SELECT id FROM hub_applications WHERE id=? AND source_kind='sector_erp' AND status<>'revoked' FOR UPDATE",[$app]))throw new HttpError(403,'Uygulama yetkisi yok.');
             $this->db->execute('INSERT INTO hub_auto_provisioning(app_id,active) VALUES(?,?) ON DUPLICATE KEY UPDATE active=VALUES(active)',[$app,(int)$active]);
             $this->db->execute('UPDATE hub_applications SET revision=revision+1 WHERE id=?',[$app]);
             Audit::record($this->db,$admin,'core_app.auto_approval','app='.$app.'; active='.(int)$active);
@@ -36,7 +36,7 @@ final class CoreApplicationProvisioning
         $digest=hash('sha256',json_encode(['automatic',$app,$external,$subject,$sector,$company],JSON_THROW_ON_ERROR));
         return $this->db->transaction(function()use($app,$external,$subject,$sector,$company,$request,$digest){
             BillingGuard::lock($this->db);
-            if(!(new Registration($this->db))->enabled()||!$this->db->one("SELECT a.id FROM hub_applications a JOIN hub_auto_provisioning p ON p.app_id=a.id WHERE a.id=? AND a.status='active' AND p.active=1 FOR UPDATE",[$app])||!$this->db->one('SELECT g.app_id FROM hub_application_sectors g JOIN hub_sector_profiles s ON s.id=g.sector_id WHERE g.app_id=? AND g.sector_id=? AND g.active=1 AND s.active=1 FOR UPDATE',[$app,$sector]))throw new HttpError(403,'Otomatik bağlantı yetkisi yok.');
+            if(!(new Registration($this->db))->enabled()||!$this->db->one("SELECT a.id FROM hub_applications a JOIN hub_auto_provisioning p ON p.app_id=a.id WHERE a.id=? AND a.source_kind='sector_erp' AND a.status='active' AND p.active=1 FOR UPDATE",[$app])||!$this->db->one('SELECT g.app_id FROM hub_application_sectors g JOIN hub_sector_profiles s ON s.id=g.sector_id WHERE g.app_id=? AND g.sector_id=? AND g.active=1 AND s.active=1 FOR UPDATE',[$app,$sector]))throw new HttpError(403,'Otomatik bağlantı yetkisi yok.');
             $prior=$this->db->one('SELECT *,expires_at>NOW() valid FROM hub_provisioning_requests WHERE app_id=? AND request_key=? FOR UPDATE',[$app,$request]);
             if($prior&&(!hash_equals($prior['payload_sha256'],$digest)||!$prior['valid']||$prior['status']!=='complete'))throw new HttpError(409,'Bağlantı isteği çakışıyor veya süresi doldu.');
             $old=$this->db->one('SELECT b.id,b.tenant_id,b.status,t.active,m.binding_id service_binding FROM hub_tenant_bindings b JOIN tenants t ON t.id=b.tenant_id LEFT JOIN hub_service_tenants m ON m.binding_id=b.id WHERE b.app_id=? AND b.external_tenant_id=? FOR UPDATE',[$app,$external]);
