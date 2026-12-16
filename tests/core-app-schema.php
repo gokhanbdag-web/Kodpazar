@@ -60,9 +60,17 @@ function checkCoreApplicationServices(Database $db): void
     try{
         $denied(fn()=>$registry->register(['id'=>$operator['id'],'role'=>'staff','tenant_id'=>$tenant],'forbidden','Forbidden','1'),403);
         $app=$registry->register($operator,'fixture-service-a','Fixture A','1');
-        $other=$registry->register($operator,'fixture-service-b','Fixture B','1');
+        $other=$registry->register($operator,'fixture-service-b','Fixture B','1','external_erp');
+        $web=$registry->register($operator,'fixture-web','Fixture Web','1','web_panel');
+        $denied(fn()=>$registry->register($operator,'fixture-invalid','Invalid','1','direct_marketplace'),422);
+        $registry->status($operator,$web,1,'active');
         $sector=$registry->sector($operator,'fixture-jewelry','1');
         $food=$registry->sector($operator,'fixture-food','1');
+        $registry->grant($operator,$web,$sector,true);
+        $webBinding=$bindings->bind($operator,$web,$sector,'web-business',(int)$owner['id'],'web-request');
+        $webRevision=(int)$db->one('SELECT revision FROM hub_applications WHERE id=?',[$web])['revision'];
+        $policy->requireSector($web,$webBinding,$tenant,$sector,$webRevision,1);
+        $denied(fn()=>$policy->requireSector($web,$webBinding,$tenant,$food,$webRevision,1),403);
         $denied(fn()=>$registry->register($operator,'fixture-service-a','Duplicate','1'),409);
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-1'),403);
         $registry->update($operator,$app,1,'Fixture A revised','2');
@@ -101,6 +109,8 @@ function checkCoreApplicationServices(Database $db): void
         $principal=['app_id'=>$app,'external_tenant_id'=>'automatic-fixture','subject'=>'owner-fixture','role'=>'owner','active'=>true];
         if($saas&&!$paid){
             $denied(fn()=>$provision->provision($principal,$sector,'Automatic fixture','auto-1'),403);
+            $denied(fn()=>$provision->approve($operator,$web,true),403);
+            $denied(fn()=>$provision->approve($operator,$other,true),403);
             $provision->approve($operator,$app,true);
             $db->execute('UPDATE registration_settings SET enabled=1 WHERE id=1');
             $denied(fn()=>$provision->provision(array_replace($principal,['role'=>'staff']),$sector,'Automatic fixture','auto-1'),403);
@@ -159,11 +169,14 @@ function checkCoreApplicationServices(Database $db): void
         $denied(fn()=>$policy->requireSector($app,$id,$tenant,$food,$revision,2),403);
         if($bindings->bind($operator,$app,$food,'external-1',(int)$owner['id'],'explicit-second-sector')!==$id)throw new RuntimeException('Explicit second sector changed binding identity.');
         $policy->requireSector($app,$id,$tenant,$food,$revision,2);
+        $denied(fn()=>$connections->requireConnection($app,$id,$tenant,$food,$connection,$revision,2),403);
+        $denied(fn()=>$connections->attach($operator,$app,$id,$food,$connection),409);
         $policy->requireSector($app,$id,$tenant,$sector,$revision,2);
         $registry->status($operator,$other,$foodRevision,'revoked');
         $denied(fn()=>$connections->requireConnection($other,$foodBinding,$tenant,$food,$foodConnection,$foodRevision+1,2),403);
         $connections->requireConnection($app,$id,$tenant,$sector,$connection,$revision,2);
         echo "PASS S06 shared module through isolated sector connections and explicit multi-sector grant\n";
+        echo "PASS Master 14 three source profiles, explicit web and external binding, no automatic takeover or cross-sector connection reuse\n";
         if(!$saas){
             $db->execute("INSERT INTO tenants(name) VALUES('Foreign personal fixture')");$foreignTenant=$db->id();
             $foreignOwner=(new \KodPazar\Core\AccountCredentials($db))->createOwner($foreignTenant,'core-personal-foreign@example.invalid','FixturePassword123!');
