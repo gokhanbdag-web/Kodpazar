@@ -507,4 +507,6 @@ try{
     try{$catalogRequests->submit($other,'brand','Disabled actor','General brand');$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
     check($denied,'revoked owner cannot submit catalog request');
 }finally{$db->pdo->rollBack();}
+require __DIR__.'/core-app-schema.php';
+checkCoreApplicationSchema($db);
 echo "Free SaaS integration suite passed\n";
