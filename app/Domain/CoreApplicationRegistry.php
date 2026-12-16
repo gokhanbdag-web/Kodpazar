@@ -26,14 +26,15 @@ final class CoreApplicationRegistry
         return $value;
     }
 
-    public function register(array $actor,string $key,string $name,string $version): int
+    public function register(array $actor,string $key,string $name,string $version,string $sourceKind='sector_erp'): int
     {
+        if(!in_array($sourceKind,['sector_erp','web_panel','external_erp'],true))throw new HttpError(422,'Geçersiz kaynak türü.');
         $key=$this->key($key);$version=$this->key($version,32);$name=trim($name);
         if(!preg_match('/^.{1,180}$/usD',$name)||preg_match('/[\x00-\x1f\x7f]/',$name))throw new HttpError(422,'Geçersiz uygulama adı.');
-        return $this->db->transaction(function()use($actor,$key,$name,$version){
+        return $this->db->transaction(function()use($actor,$key,$name,$version,$sourceKind){
             $admin=$this->operator($actor);
             if($this->db->one('SELECT id FROM hub_applications WHERE app_key=? FOR UPDATE',[$key]))throw new HttpError(409,'Uygulama kimliği kayıtlı.');
-            $this->db->execute('INSERT INTO hub_applications(app_key,name,contract_version) VALUES(?,?,?)',[$key,$name,$version]);
+            $this->db->execute('INSERT INTO hub_applications(app_key,name,contract_version,source_kind) VALUES(?,?,?,?)',[$key,$name,$version,$sourceKind]);
             $id=$this->db->id();Audit::record($this->db,$admin,'core_app.register','app='.$id);return $id;
         });
     }
