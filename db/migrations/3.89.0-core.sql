@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS hub_vault_credentials (
  credential_kind ENUM('api_key','oauth') NOT NULL,
  key_version VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
  ciphertext MEDIUMBLOB NOT NULL,
+ active TINYINT NOT NULL DEFAULT 1,
  revision BIGINT UNSIGNED NOT NULL DEFAULT 1,
  FOREIGN KEY(binding_id,tenant_id) REFERENCES hub_tenant_bindings(id,tenant_id),
  FOREIGN KEY(binding_id,connection_id,sector_id) REFERENCES hub_connection_bindings(binding_id,connection_id,sector_id)
