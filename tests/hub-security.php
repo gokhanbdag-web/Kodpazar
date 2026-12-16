@@ -105,6 +105,7 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $called=0;
         $deny(fn()=>$next->refresh($ok,$okSig,$refresh,$subject,3,function($token)use($oauth){throw new RuntimeException($oauth['refresh_token']);}),502,'provider failure sanitized');
         $check((int)$db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=?',[$connection])['revision']===3,'failed refresh preserves vault revision');
+        $deny(fn()=>$next->refresh($ok,$okSig,$refresh,$subject,3,fn($t)=>throw new RuntimeException('must not run')),409,'failed refresh also spends signed nonce');
         [$ok,$okSig]=$sign('credential.refresh',$payload($refresh,$subject,$refreshBody));
         $metadata=$next->refresh($ok,$okSig,$refresh,$subject,3,function($token)use(&$called,$oauth,$check){
             $called++;
@@ -140,6 +141,12 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'rotated service key denied');
         [$bad,$badSig]=$sign('connection.read',$payload($read,$subject,''),['key_id'=>$newId],sodium_crypto_sign_secretkey($newKey));
         $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'rotation invalidates old delegation');
+        $fresh=$delegation->approve($app,$binding,$sector,$connection,$subject,'connection.read');
+        [$valid,$validSig]=$sign('connection.read',$payload($fresh,$subject,''),['key_id'=>$newId],sodium_crypto_sign_secretkey($newKey));
+        $check($vault->status($valid,$validSig,$fresh,$subject)===['configured'=>false],'new key and fresh delegation valid after rotation');
+        $db->execute('UPDATE hub_service_keys SET expires_at=UTC_TIMESTAMP()-INTERVAL 1 SECOND WHERE app_id=? AND key_id=?',[$app,$newId]);
+        [$expired,$expiredSig]=$sign('connection.read',$payload($fresh,$subject,''),['key_id'=>$newId],sodium_crypto_sign_secretkey($newKey));
+        $deny(fn()=>$vault->status($expired,$expiredSig,$fresh,$subject),403,'expired service key denied');
         $service->revoke($operator,$app);
         [$bad,$badSig]=$sign('connection.read',$payload($read,$subject,''),['key_id'=>$newId],sodium_crypto_sign_secretkey($newKey));
         $deny(fn()=>$vault->status($bad,$badSig,$read,$subject),403,'revoked service key denied');
