@@ -37,6 +37,21 @@ try{
     (new BackupDatabase($copy))->verifyReferences();
     check12(Maintenance::enabled(),'Restore reopened maintenance');
     deny12(fn()=>(new \KodPazar\Core\InstallationBackup())->restore($archive,$target,$key),'Nonempty restore target accepted');
+    // Restored disposable database only: simulate a pre-01 populated schema and interrupted additive migration.
+    $counts=[];
+    foreach(['tenants','account_identities','products','inventory','orders','connections'] as $table)$counts[$table]=(int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n'];
+    foreach(['hub_application_origins','hub_service_tenants','hub_auto_provisioning','hub_connection_bindings','hub_provisioning_requests','hub_binding_sectors','hub_tenant_bindings','hub_application_sectors','hub_sector_profiles','hub_applications'] as $table){
+        check12((int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n']===0,'Unexpected app fixture in restore');
+        $copy->pdo->exec('DROP TABLE '.$table);
+    }
+    $copy->execute("DELETE FROM schema_versions WHERE version IN ('3.87.0-core','3.88.0-core')");
+    $first=explode(';',file_get_contents(KP_ROOT.'/db/migrations/3.87.0-core.sql'))[0];
+    $copy->pdo->exec($first);
+    $migrations=new \KodPazar\Core\Migrations($copy,$config['mode']);
+    check12($migrations->apply()===['3.87.0-core','3.88.0-core']&&$migrations->apply()===[],'Core app migration restart failed');
+    foreach($counts as $table=>$expected)check12((int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n']===$expected,'Core app migration changed '.$table);
+    (new BackupDatabase($copy))->verifyReferences();
+    echo "PASS Core app populated migration restart and existing data preservation\n";
     $inventory=CoreRelease::inventory(KP_ROOT);
     CoreReleaseFiles::snapshot(KP_ROOT,$root.'/live',$inventory);
     CoreReleaseFiles::snapshot(KP_ROOT,$root.'/candidate',$inventory);
