@@ -71,8 +71,11 @@ final class HubServiceIdentity
             !preg_match('/\A[0-9a-f]{32}\z/D',$claim['key_id'])||!preg_match('/\A[0-9a-f]{64}\z/D',$claim['nonce'])||
             $claim['issued_at']>$now+5||$claim['issued_at']<$now-60||$claim['expires_at']<=$now||$claim['expires_at']<=$claim['issued_at']||$claim['expires_at']-$claim['issued_at']>60||
             strlen($signature)!==SODIUM_CRYPTO_SIGN_BYTES)throw new HttpError(403,'Servis doğrulaması başarısız.');
-        $row=$this->db->one("SELECT a.id,k.public_key FROM hub_applications a JOIN hub_service_keys k ON k.app_id=a.id WHERE a.app_key=? AND a.status='active' AND k.key_id=? AND k.active=1 AND k.expires_at>UTC_TIMESTAMP() FOR UPDATE",[$claim['issuer'],$claim['key_id']]);
+        $row=$this->db->one("SELECT a.id,k.public_key,k.expires_at FROM hub_applications a JOIN hub_service_keys k ON k.app_id=a.id WHERE a.app_key=? AND a.status='active' AND k.key_id=? AND k.active=1 AND k.expires_at>UTC_TIMESTAMP() FOR UPDATE",[$claim['issuer'],$claim['key_id']]);
         if(!$row||!sodium_crypto_sign_verify_detached($signature,$message,$row['public_key']))throw new HttpError(403,'Servis doğrulaması başarısız.');
+        // Lock waits must not extend assertion or key validity.
+        $now=(int)$this->db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+        if($claim['expires_at']<=$now||$claim['issued_at']<$now-60||!$this->db->one('SELECT key_id FROM hub_service_keys WHERE app_id=? AND key_id=? AND active=1 AND expires_at>UTC_TIMESTAMP() FOR UPDATE',[$row['id'],$claim['key_id']]))throw new HttpError(403,'Servis doğrulaması başarısız.');
         $app=(int)$row['id'];
         try{
             $this->db->execute('INSERT INTO hub_assertion_replay(app_id,nonce_hash,expires_at) VALUES(?,?,UTC_TIMESTAMP()+INTERVAL 2 MINUTE)',[$app,hash('sha256',$claim['nonce'])]);
