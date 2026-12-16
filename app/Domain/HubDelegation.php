@@ -11,7 +11,7 @@ final class HubDelegation
 
     private static function scope(string $scope): void
     {
-        if(!in_array($scope,['credential.write','credential.revoke','connection.read'],true))throw new HttpError(403,'Delegasyon kapsamı geçersiz.');
+        if(!in_array($scope,['credential.write','credential.refresh','credential.revoke','connection.read'],true))throw new HttpError(403,'Delegasyon kapsamı geçersiz.');
     }
 
     private function connection(int $app,int $binding,int $tenant,int $sector,int $connection): array
@@ -33,7 +33,7 @@ final class HubDelegation
             if(!$owner||$owner['role']!=='owner')throw new HttpError(403,'Etkin firma sahibi gerekli.');
             $tenant=(int)$owner['tenant_id'];
             [$ar,$br]=$this->connection($app,$binding,$tenant,$sector,$connection);
-            return $this->insert($app,$binding,$tenant,$sector,$connection,(int)$owner['id'],$subject,$scope,$ttl,$ar,$br);
+            return $this->insert($app,$binding,$tenant,$sector,$connection,(int)$owner['id'],$subject,$scope,$ttl,$ar,$br,hash('sha256',(string)$_SESSION['session_token']),(string)$_SESSION['credential_stamp']);
         });
     }
 
@@ -53,10 +53,10 @@ final class HubDelegation
         });
     }
 
-    private function insert(int $app,int $binding,int $tenant,int $sector,int $connection,?int $owner,string $subject,string $scope,int $ttl,int $ar,int $br): string
+    private function insert(int $app,int $binding,int $tenant,int $sector,int $connection,?int $owner,string $subject,string $scope,int $ttl,int $ar,int $br,?string $sessionHash=null,?string $stamp=null): string
     {
         $id=bin2hex(random_bytes(16));
-        $this->db->execute('INSERT INTO hub_delegations(id,app_id,binding_id,tenant_id,sector_id,connection_id,owner_id,subject_hash,scope_name,app_revision,binding_revision,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND))',[$id,$app,$binding,$tenant,$sector,$connection,$owner,hash('sha256',$subject),$scope,$ar,$br,$ttl]);
+        $this->db->execute('INSERT INTO hub_delegations(id,app_id,binding_id,tenant_id,sector_id,connection_id,owner_id,owner_session_hash,owner_stamp,subject_hash,scope_name,app_revision,binding_revision,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND))',[$id,$app,$binding,$tenant,$sector,$connection,$owner,$sessionHash,$stamp,hash('sha256',$subject),$scope,$ar,$br,$ttl]);
         Audit::record($this->db,['id'=>$owner,'tenant_id'=>$tenant],'hub.delegation.issue','app='.$app.'; connection='.$connection.'; grant='.$id);
         return $id;
     }
@@ -72,6 +72,10 @@ final class HubDelegation
             $tenant=(int)$row['tenant_id'];
             if($row['owner_id']!==null){
                 if(!$this->db->one("SELECT id FROM account_identities WHERE id=? AND tenant_id=? AND role='owner' AND active=1 FOR UPDATE",[$row['owner_id'],$tenant]))throw new HttpError(403,'Delegasyon sahibi etkin değil.');
+                $ownerId=(int)$row['owner_id'];
+                $stamp=hash('sha256',(new AccountCredentials($this->db))->hash($ownerId));
+                if(!is_string($row['owner_stamp'])||!hash_equals($row['owner_stamp'],$stamp)||
+                    !$this->db->one("SELECT id FROM user_sessions WHERE user_id=? AND token_hash=? AND credential_stamp=? AND revoked_at IS NULL AND last_seen>DATE_SUB(NOW(),INTERVAL 12 HOUR) AND created_at>DATE_SUB(NOW(),INTERVAL 7 DAY) FOR UPDATE",[$ownerId,$row['owner_session_hash'],$stamp]))throw new HttpError(403,'Delegasyon oturumu geçersiz.');
             }else{
                 $owner=$this->db->one('SELECT owner_subject_sha256 FROM hub_service_tenants WHERE binding_id=? AND tenant_id=? FOR UPDATE',[$row['binding_id'],$tenant]);
                 if(!$owner||!hash_equals($owner['owner_subject_sha256'],$row['subject_hash']))throw new HttpError(403,'Delegasyon sahibi geçersiz.');
@@ -88,6 +92,18 @@ final class HubDelegation
             $owner=(new Auth($this->db))->user();
             if(!$owner||$owner['role']!=='owner'||$this->db->execute('UPDATE hub_delegations SET revoked=1 WHERE id=? AND owner_id=? AND tenant_id=?',[$grant,$owner['id'],$owner['tenant_id']])->rowCount()!==1)throw new HttpError(403,'Delegasyon yetkisi yok.');
             Audit::record($this->db,$owner,'hub.delegation.revoke','grant='.$grant);
+        });
+    }
+
+    public function revokeService(array $assertion,string $signature,string $grant,string $subject): void
+    {
+        $payload=json_encode([$grant,$subject],JSON_THROW_ON_ERROR);
+        $this->db->transaction(function()use($assertion,$signature,$grant,$subject,$payload){
+            $app=$this->identity->consume($assertion,$signature,'delegate.revoke',$payload);
+            $row=$this->db->one('SELECT d.id,d.tenant_id FROM hub_delegations d JOIN hub_service_tenants m ON m.binding_id=d.binding_id AND m.tenant_id=d.tenant_id WHERE d.id=? AND d.app_id=? AND d.owner_id IS NULL AND d.subject_hash=? AND m.owner_subject_sha256=d.subject_hash FOR UPDATE',[$grant,$app,hash('sha256',$subject)]);
+            if(!$row)throw new HttpError(403,'Delegasyon yetkisi yok.');
+            $this->db->execute('UPDATE hub_delegations SET revoked=1 WHERE id=?',[$grant]);
+            Audit::record($this->db,['id'=>null,'tenant_id'=>$row['tenant_id']],'hub.delegation.revoke','grant='.$grant);
         });
     }
 
