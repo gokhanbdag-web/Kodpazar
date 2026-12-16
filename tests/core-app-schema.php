@@ -122,6 +122,10 @@ function checkCoreApplicationServices(Database $db): void
             $autoTenant=(int)$db->one('SELECT tenant_id FROM hub_service_tenants WHERE binding_id=?',[$auto])['tenant_id'];
             if((int)$db->one('SELECT COUNT(*) n FROM account_identities')['n']!==$accounts||$autoTenant===$tenant)throw new RuntimeException('Automatic provisioning created interactive account or reused tenant.');
             $denied(fn()=>$provision->provision($principal,$sector,'Different company','auto-1'),409);
+            $denied(fn()=>$provision->provision(array_replace($principal,['subject'=>'different-owner']),$sector,'Automatic fixture','different-owner-request'),409);
+            $denied(fn()=>$provision->provision(array_replace($principal,['app_id'=>$web]),$sector,'Automatic fixture','wrong-source'),403);
+            $db->execute('UPDATE hub_provisioning_requests SET expires_at=DATE_SUB(NOW(),INTERVAL 1 SECOND) WHERE app_id=? AND request_key=?',[$app,'auto-1']);
+            $denied(fn()=>$provision->provision($principal,$sector,'Automatic fixture','auto-1'),409);
             $denied(fn()=>$provision->provision(array_replace($principal,['external_tenant_id'=>'external-1']),$sector,'Automatic fixture','auto-3'),409);
             $revision=(int)$db->one('SELECT revision FROM hub_applications WHERE id=?',[$app])['revision'];
             $policy->requireSector($app,$auto,$autoTenant,$sector,$revision,1);
