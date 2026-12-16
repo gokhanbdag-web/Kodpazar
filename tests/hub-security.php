@@ -38,6 +38,7 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $read=$delegation->approve($app,$binding,$sector,$connection,$subject,'connection.read');
         $revoke=$delegation->approve($app,$binding,$sector,$connection,$subject,'credential.revoke');
         $refresh=$delegation->approve($app,$binding,$sector,$connection,$subject,'credential.refresh');
+        $authenticate=$delegation->approve($app,$binding,$sector,$connection,$subject,'connection.authenticate');
         $check(strlen($write)===32&&$write!==$read,'separate scoped short-lived grants');
         $deny(fn()=>$delegation->approve($other,$binding,$sector,$connection,$subject,'credential.write'),403,'cross app approval denied');
         $deny(fn()=>$delegation->approve($app,$binding,$sector,$connection+100000,$subject,'credential.write'),403,'foreign connection denied');
@@ -54,6 +55,16 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $row=$db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=?',[$connection]);
         $check($row!==null&&!str_contains($row['ciphertext'],$secret['api_key'])&&$row['key_version']==='v1','vault ciphertext not plaintext');
         $check(!$db->one('SELECT id FROM audit_log WHERE detail LIKE ?',['%'.$secret['api_key'].'%']),'audit excludes raw secret');
+        $authPayload=$payload($authenticate,$subject,'');
+        [$ok,$okSig]=$sign('connection.authenticate',$authPayload);
+        $check($vault->authenticate($ok,$okSig,$authenticate,$subject,fn($kind,$value)=>$kind==='api_key'&&hash_equals($secret['api_key'],$value))===['authenticated'=>true],'trusted API key authentication metadata only');
+        [$bad,$badSig]=$sign('connection.authenticate',$payload($read,$subject,''));
+        $deny(fn()=>$vault->authenticate($bad,$badSig,$read,$subject,fn($k,$v)=>throw new RuntimeException('must not run')),403,'metadata grant cannot authenticate');
+        [$bad,$badSig]=$sign('connection.authenticate',$authPayload);
+        $deny(fn()=>$vault->authenticate($bad,$badSig,$authenticate,$subject,fn($k,$v)=>$v),502,'adapter cannot return raw credential');
+        ob_start();var_dump($vault);$dump=(string)ob_get_clean();
+        $check(!str_contains($dump,$secret['api_key'])&&!str_contains($dump,base64_encode($key))&&str_contains($dump,'redacted'),'vault debug output redacted');
+        try{serialize($vault);$check(false,'vault serialization refused');}catch(LogicException $e){$check($e->getMessage()==='Vault serialization forbidden.','vault serialization refused');}
         $statusPayload=$payload($read,$subject,'');
         foreach([
             ['audience'=>'wrong'],
@@ -85,6 +96,8 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $oauthBody=json_encode(['oauth',hash('sha256',json_encode($oauth,JSON_THROW_ON_ERROR)),2],JSON_THROW_ON_ERROR);
         [$ok,$okSig]=$sign('credential.write',$payload($write,$subject,$oauthBody));
         $check($next->put($ok,$okSig,$write,$subject,'oauth',$oauth,2)===['configured'=>true,'kind'=>'oauth','revision'=>3],'OAuth bundle replacement write-only');
+        [$ok,$okSig]=$sign('connection.authenticate',$authPayload);
+        $check($next->authenticate($ok,$okSig,$authenticate,$subject,fn($kind,$value)=>$kind==='oauth'&&hash_equals($oauth['access_token'],$value))===['authenticated'=>true],'trusted OAuth access token authentication metadata only');
         $refreshBody=json_encode([3],JSON_THROW_ON_ERROR);
         [$bad,$badSig]=$sign('credential.refresh',$payload($write,$subject,$refreshBody));
         $deny(fn()=>$next->refresh($bad,$badSig,$write,$subject,3,fn($t)=>throw new RuntimeException('must not run')),403,'write scope cannot refresh');
