@@ -5,7 +5,7 @@ use KodPazar\Core\Database;
 /** Disposable CI schema evidence; no public application provisioning is enabled. */
 function checkCoreApplicationSchema(Database $db): void
 {
-    foreach(['hub_applications','hub_sector_profiles','hub_application_sectors','hub_tenant_bindings','hub_binding_sectors','hub_provisioning_requests','hub_connection_bindings','hub_auto_provisioning','hub_service_tenants','hub_application_origins'] as $table){
+    foreach(['hub_service_keys','hub_assertion_replay','hub_delegations','hub_vault_credentials','hub_applications','hub_sector_profiles','hub_application_sectors','hub_tenant_bindings','hub_binding_sectors','hub_provisioning_requests','hub_connection_bindings','hub_auto_provisioning','hub_service_tenants','hub_application_origins'] as $table){
         if((int)$db->one('SELECT COUNT(*) n FROM '.$table)['n']!==0)throw new RuntimeException('Unexpected initial app registry data: '.$table);
     }
     $db->pdo->beginTransaction();
@@ -186,6 +186,8 @@ function checkCoreApplicationServices(Database $db): void
             $foreignOwner=(new \KodPazar\Core\AccountCredentials($db))->createOwner($foreignTenant,'core-personal-foreign@example.invalid','FixturePassword123!');
             $denied(fn()=>$bindings->bind($operator,$app,$sector,'foreign-personal',$foreignOwner,'foreign-personal-request'),403);
         }
+        require_once __DIR__.'/hub-security.php';
+        checkHubSecurity($db,$operator,$owner,$app,$other,$id,$sector,$connection);
         $bindings->suspend($operator,$app,$id,2);
         $denied(fn()=>$policy->requireSector($app,$id,$tenant,$sector,$revision,3),403);
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-4'),409);
