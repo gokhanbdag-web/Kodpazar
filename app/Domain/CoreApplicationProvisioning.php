@@ -39,8 +39,8 @@ final class CoreApplicationProvisioning
             if(!(new Registration($this->db))->enabled()||!$this->db->one("SELECT a.id FROM hub_applications a JOIN hub_auto_provisioning p ON p.app_id=a.id WHERE a.id=? AND a.source_kind='sector_erp' AND a.status='active' AND p.active=1 FOR UPDATE",[$app])||!$this->db->one('SELECT g.app_id FROM hub_application_sectors g JOIN hub_sector_profiles s ON s.id=g.sector_id WHERE g.app_id=? AND g.sector_id=? AND g.active=1 AND s.active=1 FOR UPDATE',[$app,$sector]))throw new HttpError(403,'Otomatik bağlantı yetkisi yok.');
             $prior=$this->db->one('SELECT *,expires_at>NOW() valid FROM hub_provisioning_requests WHERE app_id=? AND request_key=? FOR UPDATE',[$app,$request]);
             if($prior&&(!hash_equals($prior['payload_sha256'],$digest)||!$prior['valid']||$prior['status']!=='complete'))throw new HttpError(409,'Bağlantı isteği çakışıyor veya süresi doldu.');
-            $old=$this->db->one('SELECT b.id,b.tenant_id,b.status,t.active,m.binding_id service_binding FROM hub_tenant_bindings b JOIN tenants t ON t.id=b.tenant_id LEFT JOIN hub_service_tenants m ON m.binding_id=b.id WHERE b.app_id=? AND b.external_tenant_id=? FOR UPDATE',[$app,$external]);
-            if($old&&($old['status']!=='active'||!$old['active']||$old['service_binding']===null))throw new HttpError(409,'Mevcut bağlantı otomatik olarak devralınamaz.');
+            $old=$this->db->one('SELECT b.id,b.tenant_id,b.status,t.active,m.binding_id service_binding,m.owner_subject_sha256 FROM hub_tenant_bindings b JOIN tenants t ON t.id=b.tenant_id LEFT JOIN hub_service_tenants m ON m.binding_id=b.id WHERE b.app_id=? AND b.external_tenant_id=? FOR UPDATE',[$app,$external]);
+            if($old&&($old['status']!=='active'||!$old['active']||$old['service_binding']===null||!hash_equals($old['owner_subject_sha256'],hash('sha256',$subject))))throw new HttpError(409,'Mevcut bağlantı otomatik olarak devralınamaz.');
             if($old){
                 $id=(int)$old['id'];
                 if(!$this->db->one('SELECT binding_id FROM hub_binding_sectors WHERE binding_id=? AND sector_id=? AND active=1 FOR UPDATE',[$id,$sector]))throw new HttpError(403,'Ek sektör için açık onay gerekli.');
@@ -51,7 +51,7 @@ final class CoreApplicationProvisioning
                 $this->db->execute('INSERT INTO tenants(name) VALUES(?)',[$company]);$tenant=$this->db->id();
                 $this->db->execute("INSERT INTO hub_tenant_bindings(app_id,external_tenant_id,tenant_id,status) VALUES(?,?,?,'active')",[$app,$external,$tenant]);$id=$this->db->id();
                 $this->db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1)',[$app,$id,$sector]);
-                $this->db->execute('INSERT INTO hub_service_tenants(binding_id,tenant_id) VALUES(?,?)',[$id,$tenant]);
+                $this->db->execute('INSERT INTO hub_service_tenants(binding_id,tenant_id,owner_subject_sha256) VALUES(?,?,?)',[$id,$tenant,hash('sha256',$subject)]);
             }
             $this->db->execute("INSERT INTO hub_provisioning_requests(app_id,request_key,payload_sha256,binding_id,status,expires_at) VALUES(?,?,?,?,'complete',DATE_ADD(NOW(),INTERVAL 1 DAY))",[$app,$request,$digest,$id]);
             Audit::record($this->db,['id'=>null,'tenant_id'=>null],'core_app.auto_bind','app='.$app.'; binding='.$id.'; sector='.$sector.'; request='.hash('sha256',$request));
