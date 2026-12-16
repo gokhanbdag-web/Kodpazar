@@ -10,6 +10,11 @@ $config=Config::read();$db=new Database($config);$phase=$argv[1]??'';
 $mode=Mode::packages($config)?'saas':(Mode::saas($config)?'saas-free':'personal');
 function ensure(bool $ok,string $message): void {if(!$ok)throw new RuntimeException($message);}
 function output(array $data): void {echo json_encode($data,JSON_THROW_ON_ERROR);exit;}
+function session8FinanceWindow(string $startedAt,DateTimeImmutable $now): array {
+    $start=new DateTimeImmutable($startedAt);
+    ensure($start<=$now,'finance scenario starts before its snapshot');
+    return [$start->format('Y-m-d H:i:s'),$now->modify('+1 second')->format('Y-m-d H:i:s')];
+}
 if($phase==='setup'){
     $tables=array_map(fn($row)=>array_values($row)[0],$db->all('SHOW TABLES'));
     ensure(in_array('purchase_intents',$tables,true)===($mode!=='personal'),'purchase schema mode isolation');
@@ -61,10 +66,33 @@ if($phase==='finance'){
     ensure($mode==='saas','finance fixture paid mode');
     $plan=(int)($argv[2]??0);
     $scope=$plan?0:$tenant;
+    // This is a cumulative scenario, not a report for the current calendar day.
+    // Anchor before the first payment; activation retains the intent's original cash timestamp.
+    $intent=$db->one('SELECT created_at FROM purchase_intents WHERE email=? ORDER BY created_at,id LIMIT 1',[$email]);
+    ensure($intent!==null,'finance scenario requires its initial purchase');
     $stamp=new DateTimeImmutable($db->one('SELECT NOW() stamp')['stamp']);
-    $start=$stamp->setTime(0,0)->format('Y-m-d H:i:s');$end=$stamp->modify('+1 second')->format('Y-m-d H:i:s');
-    $cash=(new \KodPazar\Domain\SaasCashLedger($db))->totals($start,$end,$plan,$scope);
+    [$start,$end]=session8FinanceWindow($intent['created_at'],$stamp);
+    $ledger=new \KodPazar\Domain\SaasCashLedger($db);
+    $cash=$ledger->totals($start,$end,$plan,$scope);
     $contract=(new \KodPazar\Domain\SaasContractMetrics($db))->movement($start,$end,$plan,$scope);
+    // Exercise the same range builder and real ledger across a deterministic month/day boundary.
+    // Only existing isolated browser-fixture rows are touched, and always rolled back.
+    if($plan===0&&$tenant>0&&$db->one("SELECT id FROM subscription_payments WHERE tenant_id=? AND reference='session8-downgrade' AND status='confirmed'",[$tenant])){
+        $db->pdo->beginTransaction();
+        try{
+            foreach(['session8-purchase'=>'2026-01-31 23:59:58','session8-upgrade'=>'2026-01-31 23:59:59','session8-downgrade'=>'2026-02-01 00:00:00'] as $reference=>$received){
+                ensure($db->execute("UPDATE subscription_payments SET confirmed_at=? WHERE tenant_id=? AND reference=? AND status='confirmed'",[$received,$tenant,$reference])->rowCount()===1,'expected isolated midnight payment: '.$reference);
+            }
+            [$first,$last]=session8FinanceWindow('2026-01-31 23:59:57',new DateTimeImmutable('2026-02-01 00:00:01'));
+            $edge='2026-02-01 00:00:00';
+            $whole=$ledger->totals($first,$last,0,$tenant);
+            $before=$ledger->totals($first,$edge,0,$tenant);
+            $after=$ledger->totals($edge,$last,0,$tenant);
+            ensure((int)$whole['payments']===3&&(float)$whole['amount']===190.0,'midnight cumulative cash must retain all three receipts');
+            ensure((int)$before['payments']===2&&(float)$before['amount']===140.0,'previous day excludes midnight boundary');
+            ensure((int)$after['payments']===1&&(float)$after['amount']===50.0,'next day includes midnight boundary once');
+        }finally{$db->pdo->rollBack();}
+    }
     output($cash+$contract);
 }
 if($phase==='snapshot'){
