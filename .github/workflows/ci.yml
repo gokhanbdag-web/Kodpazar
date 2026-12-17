@@ -44,6 +44,7 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: pdo_mysql, zip, sodium, dom, curl
           coverage: none
+          tools: none
       - name: Verify requested PHP runtime and extensions
         env:
           EXPECTED_PHP: ${{ matrix.php }}
@@ -211,6 +212,33 @@ jobs:
             done
           done
           node tests/schema-http.cjs
+
+      - name: H04 root HTTP and genuine TLS, browser and signed API acceptance
+        shell: bash
+        run: |
+          tmp=$(mktemp -d)
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$tmp/key.pem" -out "$tmp/cert.pem" 2>/dev/null
+          php -S 127.0.0.1:8141 -t . tests/root-http-router.php > "$tmp/http.log" 2>&1 &
+          http=$!
+          KP_H04_TLS=1 php -S 127.0.0.1:8142 -t . tests/root-http-router.php > "$tmp/backend.log" 2>&1 &
+          backend=$!
+          python3 tests/h04-tls-proxy.py "$tmp/cert.pem" "$tmp/key.pem" > "$tmp/tls.log" 2>&1 &
+          tls=$!
+          trap 'kill "$http" "$backend" "$tls" 2>/dev/null || true; cat "$tmp/http.log" "$tmp/backend.log" "$tmp/tls.log"; rm -rf "$tmp"' EXIT
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8141/ >/dev/null && curl --silent --fail --cacert "$tmp/cert.pem" https://127.0.0.1:8143/ >/dev/null; then break; fi
+            sleep 1
+          done
+          for origin in http://127.0.0.1:8141 https://127.0.0.1:8143; do
+            curl --fail --silent --show-error --cacert "$tmp/cert.pem" "$origin/" >/dev/null
+            curl --fail --silent --show-error --cacert "$tmp/cert.pem" "$origin/assets/app.css" >/dev/null
+            for private in /.git/config /.github/workflows/ci.yml /app/bootstrap.php /db/core.sql /db/migrations/3.90.0-core.sql /tests/h04-browser-fixture.php /README.md /config/config.json /vendor/autoload.php /storage/config.json; do
+              code=$(curl --silent --show-error --cacert "$tmp/cert.pem" -o /dev/null -w '%{http_code}' "$origin$private")
+              test "$code" = 404
+              echo "PASS root private path denied: $origin$private ($code)"
+            done
+          done
+          node tests/h04-browser.cjs "$tmp/cert.pem"
 
       - name: Verify session 15 screen evidence provenance and completeness
         if: ${{ matrix.php == '8.5' }}
