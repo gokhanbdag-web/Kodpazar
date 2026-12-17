@@ -73,7 +73,7 @@ for origin in http://127.0.0.1:8144 https://127.0.0.1:8145; do
   curl --fail --silent --show-error --cacert "$cert" "$origin/assets/app.css" > "$tmp/style"
   cmp assets/app.css "$tmp/style"
   # A 403 (not the PHP test router's 404) demonstrates Apache's own deny rule.
-  for path in /.git/config /.github/workflows/ci.yml /app/bootstrap.php /db/core.sql /tests/h04-browser-fixture.php /README.md /VERSION /openapi-hub-management.json /vendor/autoload.php /storage/config.json; do
+  for path in /.git/config /.github/workflows/ci.yml /app/bootstrap.php /db/core.sql /db/migrations/3.91.0-core.sql /db/migrations/3.92.0-core.sql /db/migrations/3.93.0-core.sql /tests/h05-target-db.php /app/Domain/HubStockProjection.php /tests/h04-browser-fixture.php /README.md /VERSION /openapi-hub-management.json /vendor/autoload.php /storage/config.json; do
     status=$(curl --silent --show-error --cacert "$cert" -o /dev/null -w '%{http_code}' "$origin$path")
     test "$status" = 403
     echo "PASS shipped .htaccess HTTP deny $origin$path ($status)"

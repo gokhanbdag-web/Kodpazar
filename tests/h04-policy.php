@@ -70,7 +70,7 @@ function checkH04Policy(Database $db,array $operator,array $owner): void
         $deny(fn()=>$hub->local($connection,'targets',['after'=>0]),403,'unconfigured policy denies');
         Config::write($config);
         $call=static function(string $grant,string $scope,string $action,array $args)use($db,$subject,$key,$sk,$config):array{
-            $body=json_encode($action==='authority-snapshot'?['h05.stock.snapshot','1',$args]:(in_array($action,['projection-stage','source-cutoff'],true)?['h05.projection','1',$action,$args]:['h04.management','1',$action,$args]),JSON_THROW_ON_ERROR);
+            $body=json_encode($action==='authority-snapshot'?['h05.stock.snapshot','1',$args]:(in_array($action,['projection-stage','source-cutoff','source-reconcile'],true)?['h05.projection','1',$action,$args]:['h04.management','1',$action,$args]),JSON_THROW_ON_ERROR);
             $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
             $claim=['issuer'=>'h04-fixture','audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$scope,'payload_hash'=>hash('sha256',json_encode([$grant,$subject,hash('sha256',$body)],JSON_THROW_ON_ERROR))];
             return (new HubManagementApi($db,$config))->dispatch($action,['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$sk)),'subject'=>$subject,'grant'=>$grant,'client_version'=>'1','arguments'=>$args]);

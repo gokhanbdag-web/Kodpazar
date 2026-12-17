@@ -32,7 +32,8 @@
                 "api/hub/v1/projection-stage",
                 "api/hub/v1/source-cutoff",
                 "api/hub/v1/projection-fetch",
-                "api/hub/v1/projection-close"
+                "api/hub/v1/projection-close",
+                "api/hub/v1/source-reconcile"
               ]
             }
           }
@@ -84,6 +85,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_projection_close"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_source_reconcile"
                   }
                 ]
               }
@@ -779,6 +783,56 @@
               "currency": {
                 "type": "string",
                 "pattern": "^[A-Z]{3}$"
+              },
+              "product_ref": {
+                "type": "string",
+                "maxLength": 190,
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+              },
+              "attributes": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "value_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "value_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "attribute_id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 190
+                        }
+                      },
+                      "required": [
+                        "attribute_id",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
               }
             },
             "required": [
@@ -926,6 +980,54 @@
         "required": [
           "assertion",
           "signature",
+          "arguments"
+        ],
+        "additionalProperties": false
+      },
+      "Request_source_reconcile": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "client_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 190
+              }
+            },
+            "required": [
+              "sku"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "subject",
+          "grant",
+          "client_version",
           "arguments"
         ],
         "additionalProperties": false

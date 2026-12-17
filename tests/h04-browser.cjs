@@ -11,6 +11,7 @@ const cert=process.argv[2];
 const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-error','--fail','--cacert',cert,'-H','Content-Type: application/json','--data-binary',JSON.stringify(payload),tls+path],{encoding:'utf8'}));
 (async()=>{
  const browser=await chromium.launch({headless:true});
+ let h05=false;
  try{
   const capture=async(page,selector,label)=>{
    for(const width of [360,768,1440]){
@@ -91,7 +92,7 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
    assert.equal((await unauthorized.p.goto(route('hub-management','&connection_id='+connection))).status(),403,'owner/staff boundary '+role);
   }
   console.log('PASS H04 real UI registration, binding, preview, explicit approval, DB readback, signed TLS API and cross-tenant denial');
-  const h=phase('h05-setup');
+  const h=phase('h05-setup');h05=true;
   assert.equal((await p.goto(route('hub-admin'))).status(),200);
   await submit('source-review',{app_id:h.app,binding_id:h.binding,sector_id:h.sector,connection_id:h.source,pool_ref:'h05-http-pool'});
   for(let i=0;i<2;i++){
@@ -118,7 +119,12 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   b.quantity=2;
   const two=call('projection-stage',b);
   const ref=p=>({ref:p.ref,revision:p.revision,digest:p.digest});
-  const first=call('projection-fetch',ref(one),0).projection, second=call('projection-fetch',ref(two),1).projection;
+  const firstResponse=call('projection-fetch',ref(one),0), secondResponse=call('projection-fetch',ref(two),1);
+  const first=firstResponse.projection, second=secondResponse.projection;
+  const firstDb=phase('h05-target-apply','0',JSON.stringify(firstResponse)), secondDb=phase('h05-target-apply','1',JSON.stringify(secondResponse));
+  assert.equal(firstDb.active,true);assert.equal(secondDb.active,true);
+  assert.equal(firstDb.quantity,3);assert.equal(secondDb.quantity,2);
+  assert.equal(firstDb.stored.price_minor,15000);assert.equal(secondDb.stored.price_minor,18000);
   assert.equal(first.quantity,3);assert.equal(second.quantity,2);
   assert.equal(first.price_minor,15000);assert.equal(second.price_minor,18000);
   assert.equal(first.policy.tariff.commission_bps,300);assert.equal(second.policy.tariff.commission_bps,600);
@@ -141,13 +147,23 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   const race=await Promise.all(pending);await unlocked;
   assert.deepEqual(race.map(x=>x.status).sort(),[200,409],'one of two DB competitors obtains the last allocation');
   const winner=race.findIndex(x=>x.status===200);
-  assert.equal(call('projection-close',ref(race[winner].result),winner).closed,true);
+  const raceRef=ref(race[winner].result);
+  const raceResponse=call('projection-fetch',raceRef,winner);
+  assert.equal(phase('h05-target-apply',String(winner),JSON.stringify(raceResponse)).quantity,1);
+  assert.equal(phase('h05-target-close',String(winner),JSON.stringify(raceRef)).closed,true);
+  assert.equal(call('projection-close',raceRef,winner).closed,true);
   console.log('PASS H05 real two DB connection last-unit race admits exactly one hold');
   assert.equal(call('source-cutoff',[]).cutoff,true);
   assert.equal(status('projection-fetch',ref(one),0),403);
+  assert.equal(phase('h05-target-close','0',JSON.stringify(ref(one))).closed,true);
   assert.equal(call('projection-close',ref(one),0).closed,true);
   assert.equal(call('projection-close',ref(one),0).duplicate,true);
+  assert.equal(phase('h05-target-close','1',JSON.stringify(ref(two))).closed,true);
   assert.equal(call('projection-close',ref(two),1).closed,true);
+  const report=call('source-reconcile',{sku:stock.sku});
+  assert.equal(report.held_quantity,0);assert.equal(report.cutoff,true);assert.equal(report.records.length,2);
+  assert.ok(report.records.every(p=>p.state==='closed'&&p.closed_at));
+  console.log('PASS H05 distinct restricted target DBs applied central product/price/stock contracts and closed listings before signed reconciliation');
   console.log('PASS H05 real root-index HTTPS signed source and two independent target contracts, exact tariff/price snapshots, bounded holds, cutoff and scoped close acknowledgments');
- }finally{await browser.close();}
+ }finally{if(h05)phase('h05-clean');await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

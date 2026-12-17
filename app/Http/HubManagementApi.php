@@ -43,7 +43,7 @@ final class HubManagementApi
             case 'discover':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version']);
                 return $hub->discover($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32));
-            case 'projection-stage':case 'source-cutoff':
+            case 'projection-stage':case 'source-cutoff':case 'source-reconcile':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
                 if(!is_array($input['arguments']))throw new HttpError(422,'Projeksiyon işlem alanları gerekli.');
                 return (new HubStockProjection($this->db,$hub,$identity))->signed($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),$action,HubManagementInput::arguments($action,$input['arguments']));

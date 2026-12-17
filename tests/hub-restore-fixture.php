@@ -45,6 +45,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $projection=bin2hex(random_bytes(16));$payload=json_encode(['ref'=>$projection,'quantity'=>3,'tariff'=>400],JSON_THROW_ON_ERROR);$payloadHash=hash('sha256',$payload);
         $db->execute("INSERT INTO hub_stock_projections(ref,tenant_id,pool_ref,sku,binding_id,sector_id,target_connection_id,target_app_id,revision,quantity,state) VALUES(?,?,'backup-pool','backup-sku',?,?,?,?,1,3,'held')",[$projection,$tenant,$binding,$sector,$targetConnection,$targetApp]);
         $db->execute('INSERT INTO hub_projection_versions(projection_ref,revision,source_version,source_grant,app_revision,binding_revision,target_app_revision,source_policy_digest,target_policy_digest,request_digest,payload_digest,payload_json,created_at) VALUES(?,1,1,?,1,1,1,?,?,?,?,?,UTC_TIMESTAMP())',[$projection,$grant,$digest,$digest,$digest,$payloadHash,$payload]);
+        $db->execute("INSERT INTO hub_projection_variant_keys(tenant_id,pool_ref,target_connection_id,product_ref,variant_digest,projection_ref) VALUES(?,'backup-pool',?,'backup-product',?,?)",[$tenant,$targetConnection,$digest,$projection]);
         return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash');
     });
 }
@@ -53,6 +54,7 @@ function clearHubBackupFixture(Database $db,array $f): void
 {
     $db->transaction(function()use($db,$f){
         foreach([
+            ['DELETE FROM hub_projection_variant_keys WHERE projection_ref=?',$f['projection']],
             ['DELETE FROM hub_projection_versions WHERE projection_ref=?',$f['projection']],
             ['DELETE FROM hub_stock_projections WHERE ref=?',$f['projection']],
             ['DELETE FROM hub_projection_tariffs WHERE target_app_id=?',$f['targetApp']],
@@ -126,5 +128,6 @@ function checkHubRestoredFixture(Database $db,array $f): void
     $version=$db->one('SELECT payload_digest,closed_at FROM hub_projection_versions WHERE projection_ref=?',[$f['projection']]);
     check12($hold&&$hold['state']==='held'&&(int)$hold['quantity']===3&&$version&&$version['payload_digest']===$f['payloadHash']&&$version['closed_at']===null,'H05 restore released or lost unconfirmed allocation');
     check12($db->one("SELECT tenant_id FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref='backup-pool'",[$f['tenant']])!==null&&(int)$db->one('SELECT active FROM hub_projection_targets WHERE target_app_id=?',[$f['targetApp']])['active']===0,'H05 restore reactivated outdated projection');
+    check12($db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE projection_ref=? AND product_ref=\'backup-product\'',[$f['projection']])!==null,'H05 restore lost product/variant association');
     echo "PASS H05 restore preserves unconfirmed holds and disables old source and target\n";
 }

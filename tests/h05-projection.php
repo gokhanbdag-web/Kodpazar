@@ -70,6 +70,27 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $check($closed['closed']===true&&$closed['duplicate']===false&&$targetCalls[0]('projection-close',$request($oneNew))['duplicate']===true,'exact signed closure safely releases hold once');
     $oneAgain=$stage(array_replace($args,['source_version'=>4,'expected_revision'=>2,'quantity'=>3]));
     $check($oneAgain['revision']===3,'released capacity can be explicitly reassigned');
+    // Central enum/variant definitions have stable IDs and cannot be invented by the seller.
+    $db->execute("INSERT INTO global_catalog_attributes(source,source_key,name,data_type,active,release_id) VALUES('h04-fixture','h05-color','H05 color','enum',1,?)",[$release]);$attribute=$db->id();
+    $db->execute("INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES(?,'red','H05 red',1,?)",[$attribute,$release]);$red=$db->id();
+    $db->execute("INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES(?,'blue','H05 blue',1,?)",[$attribute,$release]);$blue=$db->id();
+    $db->execute('INSERT INTO global_catalog_category_attributes(category_id,attribute_id,required,variation,active) VALUES(?,?,1,1,1)',[$category,$attribute]);
+    $variantStock=array_replace($stock,['sku'=>'variant-one','source_version'=>1,'offered_quantity'=>1]);
+    $call($stockGrant,'stock.write','authority-snapshot',$variantStock);
+    $call($stockGrant,'stock.write','authority-snapshot',array_replace($variantStock,['sku'=>'variant-two']));
+    $variant=array_replace($args,['sku'=>'variant-one','source_version'=>1,'expected_revision'=>0,'quantity'=>1]);
+    $deny(fn()=>$stage($variant),422,'required central variation cannot be omitted');
+    $variant['product_ref']='public-model';
+    $variant['attributes']=[['attribute_id'=>$attribute,'value_id'=>$red]];
+    $v1=$stage($variant);
+    $v1response=$targetCalls[0]('projection-fetch',$request($v1))['projection'];
+    $check($v1response['product_ref']==='public-model'&&$v1response['attributes']===$variant['attributes']&&$v1response['policy']['variation_values']===$variant['attributes']&&count($v1response['policy']['category_path'][1]['attributes'][0]['values'])===2,'target receives central enum schema and exact product/variant IDs');
+    $variant2=array_replace($variant,['sku'=>'variant-two']);
+    $deny(fn()=>$stage($variant2),409,'same central variation combination cannot claim another SKU');
+    $variant2['attributes']=[['attribute_id'=>$attribute,'value_id'=>$blue]];
+    $v2=$stage($variant2);
+    $check($v2['ref']!==$v1['ref'],'second valid variation is independently mapped and held');
+    $check($targetCalls[0]('projection-close',$request($v1))['closed']===true&&$targetCalls[0]('projection-close',$request($v2))['closed']===true,'variant holds retain independent signed closure');
     $call($grant,'projection.write','source-cutoff',[]);
     $deny(fn()=>$targetCalls[0]('projection-fetch',$request($oneAgain)),403,'source cutoff blocks fetch');
     $deny(fn()=>$call($stockGrant,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>5])),403,'source cutoff blocks new snapshots');
@@ -78,4 +99,13 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $check($targetCalls[1]('projection-close',$request($two))['closed']===true,'independent target can confirm closure after cutoff');
     $held=$db->one("SELECT SUM(quantity) n FROM hub_stock_projections WHERE tenant_id=? AND state='held'",[$tenant]);
     $check((int)$held['n']===3,'only acknowledged target allocation released');
+    $report=$call($grant,'projection.write','source-reconcile',['sku'=>'fixture-001']);
+    $check($report['cutoff']===true&&$report['source_version']===4&&$report['held_quantity']===3&&count($report['records'])===2&&$report['records'][1]['state']==='closed'&&$report['records'][1]['closed_at']!==null,'source sees exact current holds and acknowledged closure after cutoff');
+    $duplicate=$registry->register($operator,'h05-shared-key-fixture','H05 shared key negative','1','web_panel');
+    $registry->status($operator,$duplicate,1,'active');
+    $shared=$db->one('SELECT public_key FROM hub_service_keys WHERE app_id=? AND active=1',[$apps[0]])['public_key'];
+    $identity->rotate($operator,$duplicate,$shared);
+    $deny(fn()=>$targetCalls[0]('projection-close',$request($oneAgain)),403,'shared service key cannot attest independent target closure');
+    $report=$call($grant,'projection.write','source-reconcile',['sku'=>'fixture-001']);
+    $check($report['held_quantity']===3,'shared key denial never releases outstanding hold');
 }

@@ -17,7 +17,7 @@ final class HubStockProjection
     public function signed(array $claim,string $signature,string $grant,string $subject,string $clientVersion,string $action,array $args): array
     {
         return $this->hub->projectionSigned($claim,$signature,$grant,$subject,$clientVersion,$action,$args,
-            fn(array $row,array $metadata)=>$action==='source-cutoff'?$this->cutoff($row):$this->stage($row,$metadata,$clientVersion,$args));
+            fn(array $row,array $metadata)=>$action==='source-cutoff'?$this->cutoff($row):($action==='source-reconcile'?$this->reconcile($row,$args['sku']):$this->stage($row,$metadata,$clientVersion,$args)));
     }
 
     private function authority(array $context,bool $allowCutoff=false): array
@@ -35,6 +35,23 @@ final class HubStockProjection
         return ['cutoff'=>true,'held_allocations_preserved'=>true];
     }
 
+    /** Source sees the exact current hold/closure state after cutoff; never infer return of stock from timeout. */
+    private function reconcile(array $context,string $sku): array
+    {
+        $a=$this->authority($context,true);
+        $s=$this->db->one('SELECT source_version,offered_quantity FROM hub_stock_snapshots WHERE tenant_id=? AND pool_ref=? AND sku=? FOR UPDATE',[$a['tenant_id'],$a['pool_ref'],$sku]);
+        if(!$s)throw new HttpError(404,'Kaynak snapshot bulunamadı.');
+        $rows=$this->db->all('SELECT p.ref,p.target_connection_id,p.revision,p.quantity,p.state,v.payload_digest,v.closed_at FROM hub_stock_projections p JOIN hub_projection_versions v ON v.projection_ref=p.ref AND v.revision=p.revision WHERE p.tenant_id=? AND p.pool_ref=? AND p.sku=? ORDER BY p.target_connection_id FOR UPDATE',[$a['tenant_id'],$a['pool_ref'],$sku]);
+        if(count($rows)>100)throw new HttpError(409,'Mutabakat için bölünmüş inceleme gerekli.');
+        $records=[];$held=0;
+        foreach($rows as $p){
+            if($p['state']==='held')$held+=(int)$p['quantity'];
+            elseif($p['closed_at']===null)throw new HttpError(409,'Kapanış kaydı eksik.');
+            $records[]=['ref'=>$p['ref'],'target_connection_id'=>(int)$p['target_connection_id'],'revision'=>(int)$p['revision'],'quantity'=>(int)$p['quantity'],'state'=>$p['state'],'digest'=>$p['payload_digest'],'closed_at'=>$p['closed_at']];
+        }
+        return ['sku'=>$sku,'source_version'=>(int)$s['source_version'],'offered_quantity'=>(int)$s['offered_quantity'],'held_quantity'=>$held,'cutoff'=>$this->db->one('SELECT tenant_id FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref=? FOR SHARE',[$a['tenant_id'],$a['pool_ref']])!==null,'records'=>$records];
+    }
+
     private function snapshot(array $context,array $metadata,array $authority,string $sku,int $version): array
     {
         $ttl=(Config::read()??[])['hub_source_snapshot_ttl']??null;
@@ -45,12 +62,12 @@ final class HubStockProjection
         return $s;
     }
 
-    private function target(array $context,array $snapshot,int $connection,string $version): array
+    private function target(array $context,array $snapshot,int $connection,string $version,array $attributes=[]): array
     {
         if($connection===(int)$context['connection_id'])throw new HttpError(403,'Kaynak hedef olamaz.');
         $metadata=$this->hub->relatedMetadata($context,$connection,$version);
         if(!in_array($snapshot['product_type'],$metadata['products'],true)||!in_array($snapshot['country'],$metadata['countries'],true))throw new HttpError(403,'Hedef ürün kapsamı yetkili değil.');
-        return [$metadata,(new HubProjectionPolicy($this->db))->resolve($context,$metadata,(int)$snapshot['category_id'])];
+        return [$metadata,(new HubProjectionPolicy($this->db))->resolve($context,$metadata,(int)$snapshot['category_id'],$attributes)];
     }
 
     private function currency(string $currency): int
@@ -74,7 +91,10 @@ final class HubStockProjection
     {
         $a=$this->authority($context);
         $s=$this->snapshot($context,$metadata,$a,$args['sku'],$args['source_version']);
-        [$targetMeta,$policy]=$this->target($context,$s,$args['target_connection_id'],$clientVersion);
+        [$targetMeta,$policy]=$this->target($context,$s,$args['target_connection_id'],$clientVersion,$args['attributes']??[]);
+        if($policy['variation_values']&&!isset($args['product_ref']))throw new HttpError(422,'Varyasyon için değişmez ürün kimliği gerekli.');
+        $productRef=$args['product_ref']??$args['sku'];
+        $variantDigest=self::digest($policy['variation_values']);
         $scale=$this->currency($args['currency']);
         $key=[$context['tenant_id'],$a['pool_ref'],$args['sku'],$args['target_connection_id']];
         $old=$this->db->one('SELECT * FROM hub_stock_projections WHERE tenant_id=? AND pool_ref=? AND sku=? AND target_connection_id=? FOR UPDATE',$key);
@@ -83,22 +103,28 @@ final class HubStockProjection
         if($old){
             if((int)$old['target_app_id']!==$policy['target_app_id'])throw new HttpError(409,'Hedef kimliği değişti; mutabakat gerekli.');
             $stored=$this->version($old['ref'],$oldRevision);
+            $oldPayload=json_decode($stored['payload_json'],true,32,JSON_THROW_ON_ERROR);
+            if((int)$oldPayload['category_id']!==(int)$s['category_id'])throw new HttpError(409,'Merkezi kategori kimliği örtük değiştirilemez; yeniden eşleme gerekli.');
             if(hash_equals($stored['request_digest'],$request)&&$oldRevision===$args['expected_revision']+1){
                 if($old['state']!=='held'||!hash_equals($stored['source_policy_digest'],self::digest($metadata))||!hash_equals($stored['target_policy_digest'],self::digest($targetMeta))||(int)$stored['target_app_revision']!==$policy['target_app_revision']||$stored['source_grant']!==$context['id'])throw new HttpError(409,'Önceki projeksiyon artık güncel değil.');
                 $payload=json_decode($stored['payload_json'],true,32,JSON_THROW_ON_ERROR);
-                if($payload['policy']!==$policy||$payload['currency_scale']!==$scale||$this->totalHolds($s)>(int)$s['offered_quantity'])throw new HttpError(409,'Önceki projeksiyon artık güncel değil.');
+                if(!$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE projection_ref=? AND tenant_id=? AND pool_ref=? AND target_connection_id=? AND product_ref=? AND variant_digest=? FOR UPDATE',[$old['ref'],$key[0],$key[1],$key[3],$productRef,$variantDigest])||$payload['policy']!==$policy||$payload['currency_scale']!==$scale||$this->totalHolds($s)>(int)$s['offered_quantity'])throw new HttpError(409,'Önceki projeksiyon artık güncel değil.');
                 return ['ref'=>$old['ref'],'revision'=>$oldRevision,'digest'=>$stored['payload_digest'],'duplicate'=>true,'state'=>'held'];
             }
         }
+        $identity=$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE tenant_id=? AND pool_ref=? AND target_connection_id=? AND product_ref=? AND variant_digest=? FOR UPDATE',[$key[0],$key[1],$key[3],$productRef,$variantDigest]);
+        if($identity&&(!$old||$identity['projection_ref']!==$old['ref']))throw new HttpError(409,'Ürün/varyasyon kimliği başka SKU ile eşleşiyor.');
+        if($old&&$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE projection_ref=? AND (product_ref<>? OR variant_digest<>?) FOR UPDATE',[$old['ref'],$productRef,$variantDigest]))throw new HttpError(409,'Ürün/varyasyon kimliği örtük değiştirilemez.');
         if($oldRevision!==$args['expected_revision']||$oldRevision>=2147483647)throw new HttpError(409,'Projeksiyon sürümü değişti.');
         $prior=$old&&$old['state']==='held'?(int)$old['quantity']:0;
         if($prior>$args['quantity'])throw new HttpError(409,'Uzak kapanış teyitsiz tahsis azaltılamaz.');
         if($this->totalHolds($s)-$prior+$args['quantity']>(int)$s['offered_quantity'])throw new HttpError(409,'Ayrılabilir kaynak stoğu yetersiz.');
         $ref=$old?$old['ref']:bin2hex(random_bytes(16));$revision=$oldRevision+1;
-        $payload=['ref'=>$ref,'revision'=>$revision,'source_version'=>(int)$s['source_version'],'sku'=>$s['sku'],'title'=>$args['title'],'product_type'=>$s['product_type'],'country'=>$s['country'],'category_id'=>(int)$s['category_id'],'quantity'=>$args['quantity'],'price_minor'=>$args['price_minor'],'currency'=>$args['currency'],'currency_scale'=>$scale,'client_version'=>$clientVersion,'policy'=>$policy];
+        $payload=['ref'=>$ref,'revision'=>$revision,'source_version'=>(int)$s['source_version'],'sku'=>$s['sku'],'product_ref'=>$productRef,'attributes'=>$args['attributes']??[],'title'=>$args['title'],'product_type'=>$s['product_type'],'country'=>$s['country'],'category_id'=>(int)$s['category_id'],'quantity'=>$args['quantity'],'price_minor'=>$args['price_minor'],'currency'=>$args['currency'],'currency_scale'=>$scale,'client_version'=>$clientVersion,'policy'=>$policy];
         $json=json_encode($payload,JSON_THROW_ON_ERROR);$digest=hash('sha256',$json);
         if($old)$this->db->execute("UPDATE hub_stock_projections SET revision=?,quantity=?,state='held' WHERE ref=?",[$revision,$args['quantity'],$ref]);
         else $this->db->execute("INSERT INTO hub_stock_projections(ref,tenant_id,pool_ref,sku,binding_id,sector_id,target_connection_id,target_app_id,revision,quantity,state) VALUES(?,?,?,?,?,?,?,?,?,?,'held')",[$ref,$key[0],$key[1],$key[2],$context['binding_id'],$context['sector_id'],$key[3],$policy['target_app_id'],$revision,$args['quantity']]);
+        if(!$identity)$this->db->execute('INSERT INTO hub_projection_variant_keys(tenant_id,pool_ref,target_connection_id,product_ref,variant_digest,projection_ref) VALUES(?,?,?,?,?,?)',[$key[0],$key[1],$key[3],$productRef,$variantDigest,$ref]);
         $this->db->execute('INSERT INTO hub_projection_versions(projection_ref,revision,source_version,source_grant,app_revision,binding_revision,target_app_revision,source_policy_digest,target_policy_digest,request_digest,payload_digest,payload_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())',[$ref,$revision,$args['source_version'],$context['id'],$context['app_revision'],$context['binding_revision'],$policy['target_app_revision'],self::digest($metadata),self::digest($targetMeta),$request,$digest,$json]);
         Audit::record($this->db,['id'=>$context['owner_id'],'tenant_id'=>$context['tenant_id']],'hub.projection.hold','connection='.$key[3].'; revision='.$revision);
         return ['ref'=>$ref,'revision'=>$revision,'digest'=>$digest,'duplicate'=>false,'state'=>'held'];
@@ -118,7 +144,8 @@ final class HubStockProjection
         $payload=json_encode(['h05.target',$action,$args],JSON_THROW_ON_ERROR);
         $result=$this->db->transaction(function()use($claim,$signature,$action,$args,$payload){
             $app=$this->identity->consume($claim,$signature,$action==='projection-fetch'?'projection.fetch':'projection.close',$payload);
-            try{return $this->db->transaction(function()use($app,$action,$args){
+            try{return $this->db->transaction(function()use($app,$action,$args,$claim){
+                if(!$this->db->one('SELECT k.key_id FROM hub_service_keys k WHERE k.app_id=? AND k.key_id=? AND NOT EXISTS (SELECT 1 FROM hub_service_keys k2 WHERE k2.app_id<>k.app_id AND k2.public_key=k.public_key) FOR SHARE',[$app,$claim['key_id']]))throw new HttpError(403,'Hedef servis anahtarı başka uygulama ile paylaşılıyor.');
                 $p=$this->db->one('SELECT * FROM hub_stock_projections WHERE ref=? AND target_app_id=? FOR UPDATE',[$args['ref'],$app]);
                 if(!$p)throw new HttpError(403,'Projeksiyon hedefi yetkili değil.');
                 if((int)$p['revision']!==$args['revision'])throw new HttpError(409,'Hedef projeksiyon sürümü eski.');
@@ -164,8 +191,8 @@ final class HubStockProjection
         $a=$this->authority($c);
         $metadata=$this->hub->relatedMetadata($c,(int)$c['connection_id'],$payload['client_version']);
         $s=$this->snapshot($c,$metadata,$a,$p['sku'],(int)$v['source_version']);
-        [$targetMeta,$policy]=$this->target($c,$s,(int)$p['target_connection_id'],$payload['client_version']);
-        if(!hash_equals($v['source_policy_digest'],self::digest($metadata))||!hash_equals($v['target_policy_digest'],self::digest($targetMeta))||$policy!==$payload['policy']||$this->currency($payload['currency'])!==$payload['currency_scale']||$this->totalHolds($s)>(int)$s['offered_quantity'])throw new HttpError(409,'Hedef projeksiyon güncel değil.');
+        [$targetMeta,$policy]=$this->target($c,$s,(int)$p['target_connection_id'],$payload['client_version'],$payload['attributes']??[]);
+        if(!isset($payload['product_ref'])||!$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE projection_ref=? AND tenant_id=? AND pool_ref=? AND target_connection_id=? AND product_ref=? AND variant_digest=? FOR UPDATE',[$p['ref'],$p['tenant_id'],$p['pool_ref'],$p['target_connection_id'],$payload['product_ref'],self::digest($policy['variation_values'])])||!hash_equals($v['source_policy_digest'],self::digest($metadata))||!hash_equals($v['target_policy_digest'],self::digest($targetMeta))||$policy!==$payload['policy']||$this->currency($payload['currency'])!==$payload['currency_scale']||$this->totalHolds($s)>(int)$s['offered_quantity'])throw new HttpError(409,'Hedef projeksiyon güncel değil.');
         return ['digest'=>$v['payload_digest'],'projection'=>$payload];
     }
 }

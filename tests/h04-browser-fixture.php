@@ -3,6 +3,7 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'||getenv('KP_BROWSER_FIXTURE')!=='1'){http_response_code(404);exit(2);}
 require dirname(__DIR__).'/app/bootstrap.php';
 require_once __DIR__.'/h03-fixtures.php';
+require_once __DIR__.'/h05-target-db.php';
 use KodPazar\Core\{AccountCredentials,Config,Database,Mfa,Mode,Roles,Totp,SessionStore};
 use KodPazar\Domain\{GlobalCatalogMappings,HubServiceIdentity,CoreApplicationRegistry,CoreApplicationConnections,HubCapabilities,HubDelegation,HubProjectionPolicy,HubStockAuthority};
 use KodPazar\Http\AdminLoginPath;
@@ -92,7 +93,7 @@ if($phase==='h05-setup'){
     }
     $config['universal_sdk']=['registry'=>$defs,'grants'=>$grants];$config['hub_source_snapshot_ttl']=300;$config['hub_projection_currency_scales']=['TRY'=>2];$config['hub_projection_commission_caps']=[$f['tag'].'-independent-1'=>800,$f['tag'].'-independent-2'=>800];Config::write($config);
     $registry=new CoreApplicationRegistry($db);$identity=new HubServiceIdentity($db,'h04-browser');$policy=new HubProjectionPolicy($db);
-    $principals=[];$targetApps=[];
+    $principals=[];$targetApps=[];$targetDbs=[];
     foreach([$f['tag'],$newModule] as $i=>$module){
         $issuer=$f['tag'].'-independent-'.($i+1);
         $id=$registry->register($actor,$issuer,'H05 HTTP independent target','1','web_panel');$targetApps[]=$id;
@@ -103,6 +104,7 @@ if($phase==='h05-setup'){
         $policy->selectCategory($actor,$id,(int)$f['category'],true,true);
         $policy->approveTariff($actor,$id,(int)$f['category'],0,($i+1)*300,2000,false,true);
         $principals[]=['issuer'=>$issuer,'key'=>$targetKey,'private'=>base64_encode(sodium_crypto_sign_secretkey($pair))];
+        $targetDbs[]=h05TargetDbCreate($db,$config,$id);
     }
     $stamp=hash('sha256',(new AccountCredentials($db))->hash($owner));
     $_SESSION=['uid'=>$owner,'account_role'=>'owner','credential_stamp'=>$stamp,'session_token'=>(new SessionStore($db))->issue($owner,$stamp,'H05 disposable HTTP fixture')];
@@ -111,7 +113,7 @@ if($phase==='h05-setup'){
     $subject='h05-http-fixture';
     $stock=$d->approve($appId,$bindingId,$sectorId,$source,$subject,'stock.write');
     $project=$d->approve($appId,$bindingId,$sectorId,$source,$subject,'projection.write');
-    $f['h05']=['stock'=>$stock,'project'=>$project,'subject'=>$subject,'targets'=>$targets,'principals'=>$principals];
+    $f['h05']=['stock'=>$stock,'project'=>$project,'subject'=>$subject,'targets'=>$targets,'principals'=>$principals,'targetDbs'=>$targetDbs];
     file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
     echo json_encode(['targets'=>$targets,'category'=>(int)$f['category'],'app'=>$appId,'binding'=>$bindingId,'sector'=>$sectorId,'source'=>$source,'modules'=>[$f['tag'],$newModule],'targetApps'=>$targetApps],JSON_THROW_ON_ERROR);exit;
 }
@@ -129,6 +131,15 @@ if($phase==='h05-sign'){
         $extra=['grant'=>$grant,'subject'=>$h['subject'],'client_version'=>'1'];$private=base64_decode($f['private'],true);
     }
     echo json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$private)),'arguments'=>$args]+$extra,JSON_THROW_ON_ERROR);exit;
+}
+if(in_array($phase,['h05-target-apply','h05-target-close'],true)){
+    $target=$f['h05']['targetDbs'][(int)($argv[2]??0)];
+    $payload=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);
+    echo json_encode($phase==='h05-target-apply'?h05TargetDbApply($target,$payload):h05TargetDbClose($target,$payload),JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='h05-clean'){
+    foreach($f['h05']['targetDbs']??[] as $target)h05TargetDbClean($db,$target);
+    echo '{}';exit;
 }
 if($phase==='h05-race-lock'){
     $db->pdo->beginTransaction();

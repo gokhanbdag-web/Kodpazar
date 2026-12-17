@@ -74,8 +74,46 @@ final class HubProjectionPolicy
         });
     }
 
-    /** Current approved scope, path and effective tariff; fail closed for as-yet unsupported attribute-bearing categories. */
-    public function resolve(array $context,array $metadata,int $category): array
+    /** Snapshot stable central IDs and allowed active values, never a provider's private taxonomy. */
+    private function rules(int $category,int &$budget): array
+    {
+        $rows=$this->db->all('SELECT a.id,a.name,a.data_type,a.release_id,r.required,r.variation,a.active attribute_active FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id WHERE r.category_id=? AND r.active=1 ORDER BY a.id LIMIT 101 FOR SHARE',[$category]);
+        if(count($rows)>100)throw new HttpError(409,'Kategori nitelik kapsamı fazla; bölünmüş aktarım gerekli.');
+        $rules=[];
+        foreach($rows as $r){
+            if((int)$r['attribute_active']!==1||!in_array($r['data_type'],['enum','text'],true)||((int)$r['variation']===1&&$r['data_type']!=='enum'))throw new HttpError(409,'Merkezi nitelik şeması uyumsuz.');
+            $values=[];
+            if($r['data_type']==='enum'){
+                $list=$this->db->all('SELECT id,name,release_id FROM global_catalog_values WHERE attribute_id=? AND active=1 ORDER BY id LIMIT 501 FOR SHARE',[$r['id']]);
+                if(count($list)>500)throw new HttpError(409,'Nitelik değer kapsamı fazla; bölünmüş aktarım gerekli.');
+                foreach($list as $v)$values[]=['id'=>(int)$v['id'],'name'=>$v['name'],'release_id'=>(int)$v['release_id']];
+            }
+            $budget+=1+count($values);
+            if($budget>2000)throw new HttpError(409,'Kategori şema snapshot kapsamı fazla.');
+            $rules[]=['attribute_id'=>(int)$r['id'],'name'=>$r['name'],'data_type'=>$r['data_type'],'release_id'=>(int)$r['release_id'],'required'=>(int)$r['required']===1,'variation'=>(int)$r['variation']===1,'values'=>$values];
+        }
+        return $rules;
+    }
+
+    private function validateAttributes(array $rules,array $attributes): array
+    {
+        $allowed=[];foreach($rules as $r)$allowed[$r['attribute_id']]=$r;
+        $seen=[];$variation=[];
+        foreach($attributes as $a){
+            $id=$a['attribute_id'];$r=$allowed[$id]??null;
+            if(!$r||isset($seen[$id]))throw new HttpError(422,'Kategori niteliği yetkili değil.');
+            $seen[$id]=true;
+            if($r['data_type']==='enum'){
+                if(!isset($a['value_id'])||!in_array($a['value_id'],array_column($r['values'],'id'),true))throw new HttpError(422,'Merkezi nitelik değeri geçersiz.');
+                if($r['variation'])$variation[]=['attribute_id'=>$id,'value_id'=>$a['value_id']];
+            }elseif(!isset($a['text'])||!is_string($a['text'])||trim($a['text'])==='')throw new HttpError(422,'Metin nitelik değeri gerekli.');
+        }
+        foreach($rules as $r)if(($r['required']||$r['variation'])&&!isset($seen[$r['attribute_id']]))throw new HttpError(422,'Zorunlu merkezi nitelik eksik.');
+        return $variation;
+    }
+
+    /** Current approved scope, central category path/schema, variant choices and effective tariff. */
+    public function resolve(array $context,array $metadata,int $category,array $attributes=[]): array
     {
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Target policy requires transaction.');
         if($metadata['type']!=='marketplace'||!isset($metadata['operations']['publish_product'],$metadata['operations']['sync_stock'],$metadata['operations']['sync_price'])||
@@ -83,19 +121,20 @@ final class HubProjectionPolicy
         $target=$this->db->one("SELECT t.target_app_id,a.revision FROM hub_projection_targets t JOIN hub_applications a ON a.id=t.target_app_id JOIN hub_application_sectors s ON s.app_id=a.id WHERE t.module_id=? AND t.active=1 AND a.status='active' AND a.source_kind='web_panel' AND s.sector_id=? AND s.active=1 FOR UPDATE",[$metadata['module'],$context['sector_id']]);
         if(!$target||(int)$target['target_app_id']===(int)$context['app_id'])throw new HttpError(403,'Bağımsız hedef yetkili değil.');
         $app=(int)$target['target_app_id'];
+        if(!$this->db->one("SELECT k.key_id FROM hub_service_keys k WHERE k.app_id=? AND k.active=1 AND k.expires_at>UTC_TIMESTAMP() AND NOT EXISTS (SELECT 1 FROM hub_service_keys k2 WHERE k2.app_id<>k.app_id AND k2.public_key=k.public_key) FOR SHARE",[$app]))throw new HttpError(403,'Hedef bağımsız servis anahtarı gerekli.');
         $scope=$this->db->one('SELECT revision FROM hub_projection_categories WHERE target_app_id=? AND category_id=? AND active=1 FOR UPDATE',[$app,$category]);
         if(!$scope)throw new HttpError(403,'Merkezi kategori hedefe onaylanmamış.');
-        $path=[];$seen=[];$current=$category;
+        $path=[];$seen=[];$current=$category;$budget=0;
         while($current!==null){
             if(count($path)>=64||isset($seen[$current]))throw new HttpError(409,'Kategori ağacı geçersiz.');
             $seen[$current]=true;
             $row=$this->db->one('SELECT id,parent_id,name,active,selectable,release_id FROM global_catalog_categories WHERE id=? FOR SHARE',[$current]);
             if(!$row||(int)$row['active']!==1||($current===$category&&(int)$row['selectable']!==1))throw new HttpError(409,'Merkezi kategori güncel değil.');
-            // Never silently drop a centrally declared attribute/variant requirement.
-            if($this->db->one('SELECT attribute_id FROM global_catalog_category_attributes WHERE category_id=? LIMIT 1 FOR SHARE',[$current]))throw new HttpError(409,'Nitelikli kategori projeksiyon sözleşmesi henüz etkin değil.');
-            $path[]=['id'=>(int)$row['id'],'parent_id'=>$row['parent_id']===null?null:(int)$row['parent_id'],'name'=>$row['name'],'release_id'=>(int)$row['release_id']];
+            $rules=$this->rules((int)$current,$budget);
+            $path[]=['id'=>(int)$row['id'],'parent_id'=>$row['parent_id']===null?null:(int)$row['parent_id'],'name'=>$row['name'],'release_id'=>(int)$row['release_id'],'attributes'=>$rules];
             $current=$row['parent_id']===null?null:(int)$row['parent_id'];
         }
+        $variants=$this->validateAttributes($path[0]['attributes'],$attributes);
         $tariff=null;
         foreach($path as $node){
             $id=$node['id'];
@@ -108,6 +147,6 @@ final class HubProjectionPolicy
             if($row)break;
         }
         if(!$tariff||$tariff['commission_bps']>$this->cap($app))throw new HttpError(409,'Geçerli hedef tarifesi yok.');
-        return ['target_app_id'=>$app,'target_app_revision'=>(int)$target['revision'],'category_revision'=>(int)$scope['revision'],'category_path'=>array_reverse($path),'tariff'=>$tariff];
+        return ['target_app_id'=>$app,'target_app_revision'=>(int)$target['revision'],'category_revision'=>(int)$scope['revision'],'category_path'=>array_reverse($path),'variation_values'=>$variants,'tariff'=>$tariff];
     }
 }

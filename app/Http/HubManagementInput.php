@@ -36,15 +36,37 @@ final class HubManagementInput
         return $s;
     }
 
+    private static function attributes($rows): array
+    {
+        if(!is_array($rows)||count($rows)>100||($rows&&array_keys($rows)!==range(0,count($rows)-1)))throw new HttpError(422,'Nitelik listesi geçersiz.');
+        $result=[];$seen=[];
+        foreach($rows as $row){
+            if(!is_array($row))throw new HttpError(422,'Nitelik alanı geçersiz.');
+            self::keys($row,['attribute_id'],['value_id','text']);
+            $id=ApiInput::integer($row['attribute_id'],'attribute_id');
+            if(isset($seen[$id])||array_key_exists('value_id',$row)===array_key_exists('text',$row))throw new HttpError(422,'Tekil nitelik değeri gerekli.');
+            $seen[$id]=true;
+            $result[]=array_key_exists('value_id',$row)?['attribute_id'=>$id,'value_id'=>ApiInput::integer($row['value_id'],'value_id')]:['attribute_id'=>$id,'text'=>self::string($row['text'],190)];
+        }
+        usort($result,static fn(array $a,array $b)=>$a['attribute_id']<=>$b['attribute_id']);
+        return $result;
+    }
+
     /** Canonical member ordering and types are also the signed management arguments. */
     public static function arguments(string $action,array $data): array
     {
         switch($action){
             case 'projection-stage':
-                self::keys($data,['sku','source_version','target_connection_id','expected_revision','quantity','title','price_minor','currency']);
+                self::keys($data,['sku','source_version','target_connection_id','expected_revision','quantity','title','price_minor','currency'],['product_ref','attributes']);
                 $currency=self::string($data['currency'],3);
                 if(!preg_match('/\A[A-Z]{3}\z/D',$currency))throw new HttpError(422,'Para birimi geçersiz.');
-                return ['sku'=>self::identifier($data['sku'],190),'source_version'=>ApiInput::integer($data['source_version'],'source_version',1,2147483647),'target_connection_id'=>ApiInput::integer($data['target_connection_id'],'target_connection_id'),'expected_revision'=>ApiInput::integer($data['expected_revision'],'expected_revision',0,2147483647),'quantity'=>ApiInput::integer($data['quantity'],'quantity',1,2147483647),'title'=>self::string($data['title'],180),'price_minor'=>ApiInput::integer($data['price_minor'],'price_minor',1,2147483647),'currency'=>$currency];
+                $projection=['sku'=>self::identifier($data['sku'],190),'source_version'=>ApiInput::integer($data['source_version'],'source_version',1,2147483647),'target_connection_id'=>ApiInput::integer($data['target_connection_id'],'target_connection_id'),'expected_revision'=>ApiInput::integer($data['expected_revision'],'expected_revision',0,2147483647),'quantity'=>ApiInput::integer($data['quantity'],'quantity',1,2147483647),'title'=>self::string($data['title'],180),'price_minor'=>ApiInput::integer($data['price_minor'],'price_minor',1,2147483647),'currency'=>$currency];
+                if(array_key_exists('product_ref',$data))$projection['product_ref']=self::identifier($data['product_ref'],190);
+                if(array_key_exists('attributes',$data))$projection['attributes']=self::attributes($data['attributes']);
+                return $projection;
+            case 'source-reconcile':
+                self::keys($data,['sku']);
+                return ['sku'=>self::identifier($data['sku'],190)];
             case 'source-cutoff':
                 self::keys($data,[]);
                 return [];
