@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 use KodPazar\Core\{AccountCredentials,Config,Database,HttpError,Mode,SessionStore};
-use KodPazar\Domain\{CoreApplicationRegistry,CoreApplicationBindings,CoreApplicationConnections,GlobalCatalogMappings,HubCapabilities,HubDelegation,HubManagement,HubServiceIdentity};
+use KodPazar\Domain\{CoreApplicationRegistry,CoreApplicationBindings,CoreApplicationConnections,GlobalCatalogMappings,HubCapabilities,HubDelegation,HubManagement,HubServiceIdentity,HubStockAuthority};
 use KodPazar\Http\HubManagementApi;
 use KodPazar\Modules\Registry;
 
@@ -24,7 +24,7 @@ function checkH04Policy(Database $db,array $operator,array $owner): void
     try{
         $stamp=hash('sha256',(new AccountCredentials($db))->hash($oid));
         $_SESSION=['uid'=>$oid,'account_role'=>'owner','credential_stamp'=>$stamp,'session_token'=>(new SessionStore($db))->issue($oid,$stamp,'H04 fixture')];
-        $m=h03Module('marketplace');$m['id']='h04-marketplace';$m['capabilities']=['category_map'];
+        $m=h03Module('marketplace');$m['id']='h04-marketplace';$m['capabilities']=['category_map','sync_stock'];
         $db->execute('INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,?,?,?,1,1)',[$m['id'],$m['name'],$m['type'],$m['version'],json_encode($m,JSON_THROW_ON_ERROR)]);
         $db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,1)',[$tenant,$m['id']]);
         if($mode==='saas'){
@@ -46,22 +46,25 @@ function checkH04Policy(Database $db,array $operator,array $owner): void
         $registry->status($operator,$app,1,'active');$registry->grant($operator,$app,$sector,true);
         $binding=(new CoreApplicationBindings($db))->bind($operator,$app,$sector,'h04-business',$oid,'h04-request');
         $connection=(new CoreApplicationConnections($db))->create($operator,$app,$binding,$sector,$m['id'],'H04 connection');
+        $second=(new CoreApplicationConnections($db))->create($operator,$app,$binding,$sector,$m['id'],'H05 second connection');
         $identity=new HubServiceIdentity($db,'h04-fixture');$kp=sodium_crypto_sign_keypair();
         $key=$identity->rotate($operator,$app,sodium_crypto_sign_publickey($kp));$sk=sodium_crypto_sign_secretkey($kp);
         $delegation=new HubDelegation($db,$identity);$hub=new HubManagement($db,new HubCapabilities($db,$delegation));$subject='h04-owner-fixture';
         $read=$delegation->approve($app,$binding,$sector,$connection,$subject,'connection.read');
         $write=$delegation->approve($app,$binding,$sector,$connection,$subject,'category.manage');
-        $defs=h03Registry();$defs['types']['marketplace']['1'][]='category_map';
+        $stockGrant=$delegation->approve($app,$binding,$sector,$connection,$subject,'stock.write');
+        $secondGrant=$delegation->approve($app,$binding,$sector,$second,$subject,'stock.write');
+        $defs=h03Registry();$defs['types']['marketplace']['1'][]='category_map';$defs['types']['marketplace']['1'][]='sync_stock';
         $profile=$defs['profiles']['h03-marketplace']['1.0.0'];
-        $profile['operations']=['category_map'=>h03Operation(false)];$profile['categories']=['category-'.$ids[0],'category-'.$ids[1]];
+        $profile['operations']=['category_map'=>h03Operation(false),'sync_stock'=>h03Operation(false)];$profile['categories']=['category-'.$ids[0],'category-'.$ids[1]];
         $defs['profiles'][$m['id']]['1.0.0']=$profile;$config=$original;$config['hub_audience']='h04-fixture';
-        $policy=['module'=>$m['id'],'module_version'=>'1.0.0','application'=>['category_map'],'sector'=>['category_map'],'tenant'=>['category_map'],'role'=>['category_map'],'provider'=>['category_map'],'countries'=>['tr'],'products'=>['shipping'],'categories'=>['category-'.$ids[0]],'mode'=>$mode,'quota'=>20];
+        $policy=['module'=>$m['id'],'module_version'=>'1.0.0','application'=>['category_map','sync_stock'],'sector'=>['category_map','sync_stock'],'tenant'=>['category_map','sync_stock'],'role'=>['category_map','sync_stock'],'provider'=>['category_map','sync_stock'],'countries'=>['tr'],'products'=>['shipping'],'categories'=>['category-'.$ids[0]],'mode'=>$mode,'quota'=>20];
         $policyKey=implode(':',[$app,$binding,$tenant,$sector,$connection]);
-        $config['universal_sdk']=['registry'=>$defs,'grants'=>[$policyKey=>$policy]];
+        $config['universal_sdk']=['registry'=>$defs,'grants'=>[$policyKey=>$policy,implode(':',[$app,$binding,$tenant,$sector,$second])=>$policy]];
         $deny(fn()=>$hub->local($connection,'targets',['after'=>0]),403,'unconfigured policy denies');
         Config::write($config);
         $call=static function(string $grant,string $scope,string $action,array $args)use($db,$subject,$key,$sk,$config):array{
-            $body=json_encode(['h04.management','1',$action,$args],JSON_THROW_ON_ERROR);
+            $body=json_encode($action==='authority-snapshot'?['h05.stock.snapshot','1',$args]:['h04.management','1',$action,$args],JSON_THROW_ON_ERROR);
             $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
             $claim=['issuer'=>'h04-fixture','audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$scope,'payload_hash'=>hash('sha256',json_encode([$grant,$subject,hash('sha256',$body)],JSON_THROW_ON_ERROR))];
             return (new HubManagementApi($db,$config))->dispatch($action,['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$sk)),'subject'=>$subject,'grant'=>$grant,'client_version'=>'1','arguments'=>$args]);
@@ -82,6 +85,8 @@ function checkH04Policy(Database $db,array $operator,array $owner): void
         $rev=(int)$saved['revision'];
         $check($hub->local($connection,'revoke',['category_id'=>$ids[0],'revision'=>$rev,'confirmed'=>true])===['revoked'=>true],'owner revocation');
         $check(!$hub->local($connection,'preview',['mapping_id'=>$mappings[0]])['selected'],'revoked target not effective');
+        require_once __DIR__.'/h05-authority.php';
+        checkH05Authority($db,new HubStockAuthority($db,new HubCapabilities($db,$delegation)),$call,$tenant,$connection,$second,$ids,$read,$stockGrant,$secondGrant);
         $other=$db->one("SELECT id FROM account_identities WHERE tenant_id<>? AND role='owner' AND active=1 LIMIT 1",[$tenant]);
         if($other){
             $otherId=(int)$other['id'];$otherStamp=hash('sha256',(new AccountCredentials($db))->hash($otherId));

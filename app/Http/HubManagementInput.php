@@ -29,10 +29,20 @@ final class HubManagementInput
         return true;
     }
 
+    private static function identifier($value,int $max): string
+    {
+        $s=self::string($value,$max);
+        if(!preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._:-]*\z/D',$s))throw new HttpError(422,'Geçersiz stok kimliği.');
+        return $s;
+    }
+
     /** Canonical member ordering and types are also the signed management arguments. */
     public static function arguments(string $action,array $data): array
     {
         switch($action){
+            case 'authority-snapshot':
+                self::keys($data,['sku','source_version','offered_quantity','category_id','product_type','country']);
+                return ['sku'=>self::identifier($data['sku'],190),'source_version'=>ApiInput::integer($data['source_version'],'source_version',1,2147483647),'offered_quantity'=>ApiInput::integer($data['offered_quantity'],'offered_quantity',0,2147483647),'category_id'=>ApiInput::integer($data['category_id'],'category_id'),'product_type'=>self::identifier($data['product_type'],80),'country'=>self::identifier($data['country'],80)];
             case 'targets':
                 self::keys($data,[],['after']);
                 return ['after'=>ApiInput::integer($data['after']??0,'after',0)];

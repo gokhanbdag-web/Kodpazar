@@ -27,7 +27,8 @@
                 "api/hub/v1/targets",
                 "api/hub/v1/preview",
                 "api/hub/v1/approve",
-                "api/hub/v1/revoke"
+                "api/hub/v1/revoke",
+                "api/hub/v1/authority-snapshot"
               ]
             }
           }
@@ -64,6 +65,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_revoke"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_authority_snapshot"
                   }
                 ]
               }
@@ -283,7 +287,8 @@
               "credential.revoke",
               "connection.read",
               "connection.authenticate",
-              "category.manage"
+              "category.manage",
+              "stock.write"
             ]
           },
           "ttl": {
@@ -616,6 +621,84 @@
           "arguments"
         ],
         "additionalProperties": false
+      },
+      "Request_authority_snapshot": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "client_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string",
+                "maxLength": 190,
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+              },
+              "source_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "offered_quantity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "category_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "product_type": {
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+              },
+              "country": {
+                "type": "string",
+                "maxLength": 80,
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]*$"
+              }
+            },
+            "required": [
+              "sku",
+              "source_version",
+              "offered_quantity",
+              "category_id",
+              "product_type",
+              "country"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "subject",
+          "grant",
+          "client_version",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Staging only; requires an existing owner-approved source and signed stock.write scope. No allocation, publication or physical stock mutation."
       }
     }
   }

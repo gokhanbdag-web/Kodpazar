@@ -5,7 +5,7 @@ use KodPazar\Core\Database;
 /** Disposable CI schema evidence; no public application provisioning is enabled. */
 function checkCoreApplicationSchema(Database $db): void
 {
-    foreach(['hub_service_keys','hub_assertion_replay','hub_delegations','hub_vault_credentials','hub_applications','hub_sector_profiles','hub_application_sectors','hub_tenant_bindings','hub_binding_sectors','hub_provisioning_requests','hub_connection_bindings','hub_auto_provisioning','hub_service_tenants','hub_application_origins','hub_category_targets'] as $table){
+    foreach(['hub_service_keys','hub_assertion_replay','hub_delegations','hub_vault_credentials','hub_applications','hub_sector_profiles','hub_application_sectors','hub_tenant_bindings','hub_binding_sectors','hub_provisioning_requests','hub_connection_bindings','hub_auto_provisioning','hub_service_tenants','hub_application_origins','hub_category_targets','hub_stock_authorities','hub_stock_snapshots'] as $table){
         if((int)$db->one('SELECT COUNT(*) n FROM '.$table)['n']!==0)throw new RuntimeException('Unexpected initial app registry data: '.$table);
     }
     $db->pdo->beginTransaction();

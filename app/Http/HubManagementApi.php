@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Http;
 
 use KodPazar\Core\{Database,HttpError};
-use KodPazar\Domain\{HubCapabilities,HubDelegation,HubManagement,HubServiceIdentity};
+use KodPazar\Domain\{HubCapabilities,HubDelegation,HubManagement,HubServiceIdentity,HubStockAuthority};
 
 final class HubManagementApi
 {
@@ -38,6 +38,11 @@ final class HubManagementApi
             case 'discover':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version']);
                 return $hub->discover($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32));
+            case 'authority-snapshot':
+                HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
+                if(!is_array($input['arguments']))throw new HttpError(422,'Hub işlem alanları gerekli.');
+                $args=HubManagementInput::arguments($action,$input['arguments']);
+                return (new HubStockAuthority($this->db,$hub))->signed($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),$args);
             case 'targets':case 'preview':case 'approve':case 'revoke':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
                 if(!is_array($input['arguments']))throw new HttpError(422,'Hub işlem alanları gerekli.');

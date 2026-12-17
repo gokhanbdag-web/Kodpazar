@@ -149,3 +149,11 @@ Master §14–15 (blob 71485bf0994695df0eab04f4cf1b1e66a87617ba) overrides histo
 - Attached connections are excluded from legacy adapter dispatch while H05+ delivery is pending. No new membership, bearer API key, stock or publishing behavior is introduced.
 - Root Apache-compatible rewrite allowlist denies private files; the original root entry and panel shim remain. Real HTTP/TLS deployment proof and the full exact-head CI gates are mandatory before acceptance.
 - CI quality binaries are PHPStan 1.12.28 and PHPCS 3.13.6 release PHARs pinned by SHA-256; existing config and flags stay unchanged.
+
+## H05 / 024 — active candidate, accepted=false
+
+Plan: hash-pinned shared schedule, Oturumlar row 9 (original workbook not available; owner approved using the identical plan in all three repositories). Previous H04 and ecosystem 023 K12 acceptance remain unchanged. Scope UH07/UH08/UX06, two independent targets, live category/product/price contracts and one stock authority.
+
+First increment: additive 3.91 Core migration; explicit internal local-owner approval of a server-side tenant/pool identity and source connection, tenant-consistent foreign keys, one authority per tenant/pool and one pool per source connection. `api/hub/v1/authority-snapshot` uses HTTPS, H02 signed `stock.write` grant, H03 current `sync_stock` capability and allowed central category/product/country. Signature payload is canonical JSON `["h05.stock.snapshot",client_version,arguments]` inside H02 grant-bound payload digest. Same-version exact snapshot with new assertion nonce is idempotent; conflicting/stale snapshot rejected. No remote or Core inventory mutation.
+
+This is source staging only, not available stock, allocation or provider dispatch; the internal registration service is not exposed as a self-claim API. The owner/authorized provisioning workflow for reviewer-bound canonical physical pool identity, service-owned tenant admission, source revocation/cutoff and reconciliation, independent target contracts, reviewed mapping and tariffs, catalog/price versions and allocations, concurrency and verified remote closure remain H05. Full real DB/HTTP and independent review, exact-head Push/PR/Main evidence, webhook/merge safety and all master acceptance remain mandatory. No activation or acceptance.
