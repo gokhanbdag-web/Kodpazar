@@ -104,8 +104,13 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $duplicate=$registry->register($operator,'h05-shared-key-fixture','H05 shared key negative','1','web_panel');
     $registry->status($operator,$duplicate,1,'active');
     $shared=$db->one('SELECT public_key FROM hub_service_keys WHERE app_id=? AND active=1',[$apps[0]])['public_key'];
-    $identity->rotate($operator,$duplicate,$shared);
-    $deny(fn()=>$targetCalls[0]('projection-close',$request($oneAgain)),403,'shared service key cannot attest independent target closure');
+    $ownKey=sodium_crypto_sign_publickey(sodium_crypto_sign_keypair());
+    $ownId=$identity->rotate($operator,$duplicate,$ownKey);
+    $before=$db->one('SELECT revision FROM hub_applications WHERE id=?',[$duplicate]);
+    $deny(fn()=>$identity->rotate($operator,$duplicate,$shared),409,'shared service key rejected at registration, not an unhandled DB error');
+    $check($db->one('SELECT revision FROM hub_applications WHERE id=?',[$duplicate])===$before&&$db->one('SELECT public_key FROM hub_service_keys WHERE app_id=? AND key_id=? AND active=1',[$duplicate,$ownId])['public_key']===$ownKey,'duplicate key rotation rolls back revision and preserves independent active key');
+    $deny(fn()=>$identity->rotate($operator,$apps[0],$shared),409,'previously published key cannot be reused even within the same application');
     $report=$call($grant,'projection.write','source-reconcile',['sku'=>'fixture-001']);
     $check($report['held_quantity']===3,'shared key denial never releases outstanding hold');
+    $check($targetCalls[0]('projection-close',$request($oneAgain))['closed']===true,'original independently authenticated target remains able to close after failed rotation');
 }
