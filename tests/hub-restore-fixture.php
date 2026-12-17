@@ -31,7 +31,21 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-backup','fixture','H04 backup category',1,1,?)",[$release]);$category=$db->id();
         $db->execute("INSERT INTO global_catalog_provider_categories(provider,category_id,external_id,schema_hash,schema_json,status,provenance,verified_at) VALUES('h02-backup-fixture',?,'h04-backup',?,'{}','verified','CI fixture',UTC_TIMESTAMP())",[$category,$digest]);$mapping=$db->id();
         $db->execute('INSERT INTO hub_category_targets(binding_id,tenant_id,connection_id,sector_id,category_id,mapping_id,schema_hash,approval_digest,policy_digest,app_revision,binding_revision,approved_at) VALUES(?,?,?,?,?,?,?,?,?,1,1,UTC_TIMESTAMP())',[$binding,$tenant,$connection,$sector,$category,$mapping,$digest,$digest,$digest]);
-        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest');
+        // H05: preserved pending remote hold is a safety obligation, not available stock after restore.
+        $db->execute("UPDATE hub_connection_bindings SET authority_pool_ref='backup-pool' WHERE connection_id=?",[$connection]);
+        $db->execute("INSERT INTO hub_source_pool_reviews(tenant_id,pool_ref,binding_id,connection_id,sector_id) VALUES(?,'backup-pool',?,?,?)",[$tenant,$binding,$connection,$sector]);
+        $db->execute("INSERT INTO hub_stock_authorities(tenant_id,pool_ref,binding_id,connection_id,sector_id) VALUES(?,'backup-pool',?,?,?)",[$tenant,$binding,$connection,$sector]);
+        $db->execute("INSERT INTO hub_stock_snapshots(tenant_id,pool_ref,sku,source_version,offered_quantity,category_id,product_type,country,payload_digest,policy_digest,app_revision,binding_revision,received_at) VALUES(?,'backup-pool','backup-sku',1,5,?,'shipping','tr',?,?,1,1,UTC_TIMESTAMP())",[$tenant,$category,$digest,$digest]);
+        $db->execute("INSERT INTO hub_applications(app_key,name,contract_version,source_kind,status) VALUES('h05-backup-target','H05 backup target','1','web_panel','active')");$targetApp=$db->id();
+        $db->execute("INSERT INTO hub_projection_targets(target_app_id,module_id) VALUES(?,'h02-backup-fixture')",[$targetApp]);
+        $db->execute('INSERT INTO hub_projection_categories(target_app_id,category_id) VALUES(?,?)',[$targetApp,$category]);
+        $db->execute('INSERT INTO hub_projection_tariffs(target_app_id,category_id,revision,valid_from,commission_bps,vat_bps,inherit_children) VALUES(?,?,1,UTC_TIMESTAMP(),400,2000,0)',[$targetApp,$category]);
+        $db->execute("INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,'h02-backup-fixture','H05 backup target','',1)",[$tenant]);$targetConnection=$db->id();
+        $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$targetConnection,$sector]);
+        $projection=bin2hex(random_bytes(16));$payload=json_encode(['ref'=>$projection,'quantity'=>3,'tariff'=>400],JSON_THROW_ON_ERROR);$payloadHash=hash('sha256',$payload);
+        $db->execute("INSERT INTO hub_stock_projections(ref,tenant_id,pool_ref,sku,binding_id,sector_id,target_connection_id,target_app_id,revision,quantity,state) VALUES(?,?,'backup-pool','backup-sku',?,?,?,?,1,3,'held')",[$projection,$tenant,$binding,$sector,$targetConnection,$targetApp]);
+        $db->execute('INSERT INTO hub_projection_versions(projection_ref,revision,source_version,source_grant,app_revision,binding_revision,target_app_revision,source_policy_digest,target_policy_digest,request_digest,payload_digest,payload_json,created_at) VALUES(?,1,1,?,1,1,1,?,?,?,?,?,UTC_TIMESTAMP())',[$projection,$grant,$digest,$digest,$digest,$payloadHash,$payload]);
+        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash');
     });
 }
 
@@ -39,6 +53,18 @@ function clearHubBackupFixture(Database $db,array $f): void
 {
     $db->transaction(function()use($db,$f){
         foreach([
+            ['DELETE FROM hub_projection_versions WHERE projection_ref=?',$f['projection']],
+            ['DELETE FROM hub_stock_projections WHERE ref=?',$f['projection']],
+            ['DELETE FROM hub_projection_tariffs WHERE target_app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_projection_categories WHERE target_app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_projection_targets WHERE target_app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_applications WHERE id=?',$f['targetApp']],
+            ['DELETE FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref=\'backup-pool\'',$f['tenant']],
+            ['DELETE FROM hub_stock_snapshots WHERE tenant_id=? AND pool_ref=\'backup-pool\'',$f['tenant']],
+            ['DELETE FROM hub_stock_authorities WHERE connection_id=?',$f['connection']],
+            ['DELETE FROM hub_source_pool_reviews WHERE connection_id=?',$f['connection']],
+            ['DELETE FROM hub_connection_bindings WHERE connection_id=?',$f['targetConnection']],
+            ['DELETE FROM connections WHERE id=?',$f['targetConnection']],
             ['DELETE FROM hub_category_targets WHERE connection_id=?',$f['connection']],
             ['DELETE FROM global_catalog_provider_categories WHERE id=?',$f['mapping']],
             ['DELETE FROM global_catalog_categories WHERE id=?',$f['category']],
@@ -79,6 +105,10 @@ function checkHubBackupArchive(string $archive,string $key,string $root,array $f
         $target=json_decode(trim((string)$zip->getFromName('rows/hub_category_targets.jsonl')),true,16,JSON_THROW_ON_ERROR);
         check12((int)base64_decode($target['mapping_id'],true)===$f['mapping']&&(int)base64_decode($target['active'],true)===1&&base64_decode($target['approval_digest'],true)===$f['digest'],'H04 populated target not archived');
         echo "PASS H04 target and approval digest included in encrypted backup\n";
+        $p=json_decode(trim((string)$zip->getFromName('rows/hub_stock_projections.jsonl')),true,16,JSON_THROW_ON_ERROR);
+        $v=json_decode(trim((string)$zip->getFromName('rows/hub_projection_versions.jsonl')),true,16,JSON_THROW_ON_ERROR);
+        check12(base64_decode($p['ref'],true)===$f['projection']&&base64_decode($p['state'],true)==='held'&&base64_decode($v['payload_digest'],true)===$f['payloadHash'],'H05 held projection history not archived');
+        echo "PASS H05 encrypted backup preserves held allocation and version digest\n";
     }finally{$zip->close();if(is_file($path))unlink($path);}
 }
 
@@ -92,4 +122,9 @@ function checkHubRestoredFixture(Database $db,array $f): void
     $target=$db->one('SELECT active,revision,mapping_id,approval_digest FROM hub_category_targets WHERE connection_id=? AND category_id=?',[$f['connection'],$f['category']]);
     check12($target!==null&&(int)$target['active']===0&&(int)$target['revision']===2&&(int)$target['mapping_id']===$f['mapping']&&$target['approval_digest']===$f['digest'],'H04 restored target not quarantined');
     echo "PASS H04 restored approval evidence preserved; old routing intent disabled\n";
+    $hold=$db->one('SELECT state,quantity FROM hub_stock_projections WHERE ref=?',[$f['projection']]);
+    $version=$db->one('SELECT payload_digest,closed_at FROM hub_projection_versions WHERE projection_ref=?',[$f['projection']]);
+    check12($hold&&$hold['state']==='held'&&(int)$hold['quantity']===3&&$version&&$version['payload_digest']===$f['payloadHash']&&$version['closed_at']===null,'H05 restore released or lost unconfirmed allocation');
+    check12($db->one("SELECT tenant_id FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref='backup-pool'",[$f['tenant']])!==null&&(int)$db->one('SELECT active FROM hub_projection_targets WHERE target_app_id=?',[$f['targetApp']])['active']===0,'H05 restore reactivated outdated projection');
+    echo "PASS H05 restore preserves unconfirmed holds and disables old source and target\n";
 }

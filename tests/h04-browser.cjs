@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const {execFileSync}=require('node:child_process');
+const {execFileSync,execFile,spawn}=require('node:child_process');
 const {chromium}=require('playwright');
 const phase=(name,...args)=>JSON.parse(execFileSync('php',['tests/h04-browser-fixture.php',name,...args],{encoding:'utf8'}));
 const f=phase('setup');
@@ -91,5 +91,63 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
    assert.equal((await unauthorized.p.goto(route('hub-management','&connection_id='+connection))).status(),403,'owner/staff boundary '+role);
   }
   console.log('PASS H04 real UI registration, binding, preview, explicit approval, DB readback, signed TLS API and cross-tenant denial');
+  const h=phase('h05-setup');
+  assert.equal((await p.goto(route('hub-admin'))).status(),200);
+  await submit('source-review',{app_id:h.app,binding_id:h.binding,sector_id:h.sector,connection_id:h.source,pool_ref:'h05-http-pool'});
+  for(let i=0;i<2;i++){
+   await submit('projection-target',{app_id:h.targetApps[i],module:h.modules[i]});
+   await submit('projection-category',{app_id:h.targetApps[i],category_id:h.category,enabled:1});
+   await submit('projection-tariff',{app_id:h.targetApps[i],category_id:h.category,expected_revision:1,commission_bps:(i+1)*300,vat_bps:2000,inherit:0});
+  }
+  await capture(p,'form:has(input[name=action][value=source-review])','h05-source-review');
+  await capture(p,'form:has(input[name=action][value=projection-tariff])','h05-tariff');
+  assert.equal((await op.goto(route('hub-management','&connection_id='+h.source))).status(),200);
+  assert.ok(await op.getByText('İncelenmiş havuz:',{exact:false}).count());
+  await capture(op,'form:has(input[name=action][value=delegate])','h05-stock-grant');
+  const url=action=>'/index.php?r=api/hub/v1/'+action;
+  const sign=(action,args,index=0)=>phase('h05-sign',action,JSON.stringify(args),String(index));
+  const call=(action,args,index=0)=>secure(url(action),sign(action,args,index));
+  const status=(action,args,index=0)=>Number(execFileSync('curl',['--silent','--show-error','--cacert',cert,'-o','/dev/null','-w','%{http_code}','-H','Content-Type: application/json','--data-binary',JSON.stringify(sign(action,args,index)),tls+url(action)],{encoding:'utf8'}));
+  const stock={sku:'h05-http-item',source_version:1,offered_quantity:5,category_id:h.category,product_type:'shipping',country:'tr'};
+  assert.equal((await owner.ctx.request.post(root+url('authority-snapshot'),{data:sign('authority-snapshot',stock)})).status(),403);
+  assert.equal(call('authority-snapshot',stock).staged,true);
+  const a={sku:stock.sku,source_version:1,target_connection_id:Number(h.targets[0]),expected_revision:0,quantity:3,title:'H05 HTTP public product',price_minor:15000,currency:'TRY'};
+  const one=call('projection-stage',a);
+  const b={...a,target_connection_id:Number(h.targets[1]),quantity:3,price_minor:18000};
+  assert.equal(status('projection-stage',b),409);
+  b.quantity=2;
+  const two=call('projection-stage',b);
+  const ref=p=>({ref:p.ref,revision:p.revision,digest:p.digest});
+  const first=call('projection-fetch',ref(one),0).projection, second=call('projection-fetch',ref(two),1).projection;
+  assert.equal(first.quantity,3);assert.equal(second.quantity,2);
+  assert.equal(first.price_minor,15000);assert.equal(second.price_minor,18000);
+  assert.equal(first.policy.tariff.commission_bps,300);assert.equal(second.policy.tariff.commission_bps,600);
+  assert.equal(status('projection-close',ref(one),1),403);
+  // Two independent PHP processes/DB connections compete while a third holds the authority row.
+  const raceStock={...stock,sku:'h05-http-race',offered_quantity:1};
+  call('authority-snapshot',raceStock);
+  const raceA={...a,sku:raceStock.sku,quantity:1}, raceB={...b,sku:raceStock.sku,quantity:1};
+  const signedRace=[sign('projection-stage',raceA),sign('projection-stage',raceB)];
+  const locker=spawn('php',['tests/h04-browser-fixture.php','h05-race-lock'],{stdio:['ignore','pipe','inherit']});
+  const locked=new Promise((resolve,reject)=>{
+   locker.once('error',reject);locker.stdout.once('data',chunk=>{if(String(chunk).includes('LOCKED'))resolve();else reject(new Error('H05 lock barrier missing'));});
+   locker.once('exit',code=>{if(code!==0)reject(new Error('H05 lock fixture failed: '+code));});
+  });
+  const unlocked=new Promise((resolve,reject)=>{locker.once('exit',code=>code===0?resolve():reject(new Error('H05 lock fixture failed')));locker.once('error',reject);});
+  await locked;
+  const pending=signedRace.map(payload=>new Promise((resolve,reject)=>{
+   execFile('php',['tests/h04-browser-fixture.php','h05-race-dispatch',JSON.stringify(payload)],{timeout:30000},(error,stdout)=>{if(error)reject(error);else{try{resolve(JSON.parse(stdout));}catch(e){reject(e);}}});
+  }));
+  const race=await Promise.all(pending);await unlocked;
+  assert.deepEqual(race.map(x=>x.status).sort(),[200,409],'one of two DB competitors obtains the last allocation');
+  const winner=race.findIndex(x=>x.status===200);
+  assert.equal(call('projection-close',ref(race[winner].result),winner).closed,true);
+  console.log('PASS H05 real two DB connection last-unit race admits exactly one hold');
+  assert.equal(call('source-cutoff',[]).cutoff,true);
+  assert.equal(status('projection-fetch',ref(one),0),403);
+  assert.equal(call('projection-close',ref(one),0).closed,true);
+  assert.equal(call('projection-close',ref(one),0).duplicate,true);
+  assert.equal(call('projection-close',ref(two),1).closed,true);
+  console.log('PASS H05 real root-index HTTPS signed source and two independent target contracts, exact tariff/price snapshots, bounded holds, cutoff and scoped close acknowledgments');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

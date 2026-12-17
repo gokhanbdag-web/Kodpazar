@@ -28,7 +28,11 @@
                 "api/hub/v1/preview",
                 "api/hub/v1/approve",
                 "api/hub/v1/revoke",
-                "api/hub/v1/authority-snapshot"
+                "api/hub/v1/authority-snapshot",
+                "api/hub/v1/projection-stage",
+                "api/hub/v1/source-cutoff",
+                "api/hub/v1/projection-fetch",
+                "api/hub/v1/projection-close"
               ]
             }
           }
@@ -68,6 +72,18 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_authority_snapshot"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_projection_stage"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_source_cutoff"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_projection_fetch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_projection_close"
                   }
                 ]
               }
@@ -288,7 +304,8 @@
               "connection.read",
               "connection.authenticate",
               "category.manage",
-              "stock.write"
+              "stock.write",
+              "projection.write"
             ]
           },
           "ttl": {
@@ -699,6 +716,219 @@
         ],
         "additionalProperties": false,
         "description": "Staging only; requires an existing owner-approved source and signed stock.write scope. No allocation, publication or physical stock mutation."
+      },
+      "Request_projection_stage": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "client_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string",
+                "maxLength": 190
+              },
+              "source_version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "target_connection_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "expected_revision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              },
+              "price_minor": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            },
+            "required": [
+              "sku",
+              "source_version",
+              "target_connection_id",
+              "expected_revision",
+              "quantity",
+              "title",
+              "price_minor",
+              "currency"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "subject",
+          "grant",
+          "client_version",
+          "arguments"
+        ],
+        "additionalProperties": false
+      },
+      "Request_source_cutoff": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "client_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "subject",
+          "grant",
+          "client_version",
+          "arguments"
+        ],
+        "additionalProperties": false
+      },
+      "Request_projection_fetch": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "ref",
+              "revision",
+              "digest"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false
+      },
+      "Request_projection_close": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "ref",
+              "revision",
+              "digest"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false
       }
     }
   }

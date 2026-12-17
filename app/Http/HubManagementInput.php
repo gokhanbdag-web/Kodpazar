@@ -40,6 +40,19 @@ final class HubManagementInput
     public static function arguments(string $action,array $data): array
     {
         switch($action){
+            case 'projection-stage':
+                self::keys($data,['sku','source_version','target_connection_id','expected_revision','quantity','title','price_minor','currency']);
+                $currency=self::string($data['currency'],3);
+                if(!preg_match('/\A[A-Z]{3}\z/D',$currency))throw new HttpError(422,'Para birimi geçersiz.');
+                return ['sku'=>self::identifier($data['sku'],190),'source_version'=>ApiInput::integer($data['source_version'],'source_version',1,2147483647),'target_connection_id'=>ApiInput::integer($data['target_connection_id'],'target_connection_id'),'expected_revision'=>ApiInput::integer($data['expected_revision'],'expected_revision',0,2147483647),'quantity'=>ApiInput::integer($data['quantity'],'quantity',1,2147483647),'title'=>self::string($data['title'],180),'price_minor'=>ApiInput::integer($data['price_minor'],'price_minor',1,2147483647),'currency'=>$currency];
+            case 'source-cutoff':
+                self::keys($data,[]);
+                return [];
+            case 'projection-fetch':case 'projection-close':
+                self::keys($data,['ref','revision','digest']);
+                $ref=self::string($data['ref'],32);$digest=self::string($data['digest'],64);
+                if(!preg_match('/\A[a-f0-9]{32}\z/D',$ref)||!preg_match('/\A[a-f0-9]{64}\z/D',$digest))throw new HttpError(422,'Projeksiyon kimliği geçersiz.');
+                return ['ref'=>$ref,'revision'=>ApiInput::integer($data['revision'],'revision',1,2147483647),'digest'=>$digest];
             case 'authority-snapshot':
                 self::keys($data,['sku','source_version','offered_quantity','category_id','product_type','country']);
                 return ['sku'=>self::identifier($data['sku'],190),'source_version'=>ApiInput::integer($data['source_version'],'source_version',1,2147483647),'offered_quantity'=>ApiInput::integer($data['offered_quantity'],'offered_quantity',0,2147483647),'category_id'=>ApiInput::integer($data['category_id'],'category_id'),'product_type'=>self::identifier($data['product_type'],80),'country'=>self::identifier($data['country'],80)];

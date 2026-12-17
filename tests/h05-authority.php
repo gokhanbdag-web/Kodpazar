@@ -4,7 +4,7 @@ use KodPazar\Core\{Database,HttpError};
 use KodPazar\Domain\HubStockAuthority;
 
 /** Uses H04's real owner, live entitlement, central category and signed service fixtures. */
-function checkH05Authority(Database $db,HubStockAuthority $authority,callable $call,int $tenant,int $connection,int $second,array $ids,string $read,string $grant,string $otherGrant): void
+function checkH05Authority(Database $db,HubStockAuthority $authority,callable $call,array $operator,int $app,int $binding,int $sector,int $tenant,int $connection,int $second,array $ids,string $read,string $grant,string $otherGrant): void
 {
     $check=static function(bool $ok,string $label):void{
         if(!$ok)throw new RuntimeException('H05 '.$label);
@@ -17,11 +17,15 @@ function checkH05Authority(Database $db,HubStockAuthority $authority,callable $c
     $args=['sku'=>'fixture-001','source_version'=>1,'offered_quantity'=>7,'category_id'=>$ids[0],'product_type'=>'shipping','country'=>'tr'];
     $stage=static fn(string $g,array $a)=>$call($g,'stock.write','authority-snapshot',$a);
     $deny(fn()=>$stage($grant,$args),403,'unregistered source denied');
+    $deny(fn()=>$authority->registerLocal($connection,'1','fixture-pool'),403,'owner cannot self claim unreviewed pool');
+    $authority->review($operator,$app,$binding,$sector,$connection,'fixture-pool',true);
+    $authority->review($operator,$app,$binding,$sector,$connection,'fixture-pool',true);
+    $deny(fn()=>$authority->review($operator,$app,$binding,$sector,$second,'fixture-pool',true),409,'operator cannot approve duplicate physical identity');
     $authority->registerLocal($connection,'1','fixture-pool');
     $authority->registerLocal($connection,'1','fixture-pool');
     $check((int)$db->one('SELECT COUNT(*) n FROM hub_stock_authorities WHERE tenant_id=? AND pool_ref=?',[$tenant,'fixture-pool'])['n']===1,'idempotent owner approved authority');
-    $deny(fn()=>$authority->registerLocal($second,'1','fixture-pool'),409,'second connection cannot claim same pool');
-    $deny(fn()=>$authority->registerLocal($connection,'1','other-pool'),409,'authority cannot silently change pool');
+    $deny(fn()=>$authority->registerLocal($second,'1','fixture-pool'),403,'second connection cannot claim same pool');
+    $deny(fn()=>$authority->registerLocal($connection,'1','other-pool'),403,'authority cannot silently change pool');
     $deny(fn()=>$stage($otherGrant,$args),403,'second connection cannot stage authority stock');
     $deny(fn()=>$stage($read,$args),403,'read grant cannot stage authority stock');
     $deny(fn()=>$stage($grant,array_replace($args,['category_id'=>$ids[1]])),403,'ungranted category denied');
