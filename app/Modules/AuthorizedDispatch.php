@@ -24,6 +24,8 @@ final class AuthorizedDispatch
                 }
                 $current=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1 FOR SHARE',[$tenant,$job['connection_id']]);
                 $module=$this->db->one('SELECT manifest FROM modules WHERE id=? AND installed=1 AND active=1 FOR SHARE',[$connection['module_id']]);
+                if($this->db->one('SELECT connection_id FROM hub_connection_bindings WHERE connection_id=? FOR SHARE',[$job['connection_id']]))throw new HttpError(403,'Hub bağlantısı eski Core kuyruğundan çalıştırılamaz.');
+                if($job['operation']==='category_map')throw new HttpError(403,'Kategori hedefi yalnız Hub yönetim işlemidir.');
                 if(!$current||!$module||$current['module_id']!==$connection['module_id']||$current['credentials']!==$connection['credentials']||!self::sameManifest(json_decode($module['manifest'],true,512,JSON_THROW_ON_ERROR),$manifest))throw new HttpError(403,'Bağlantı veya modül değişti.');
                 if(!$this->db->one("SELECT id FROM jobs WHERE id=? AND tenant_id=? AND connection_id=? AND operation=? AND dedupe_key=? AND status='running' AND attempts=? FOR UPDATE",[$job['id'],$tenant,$job['connection_id'],$job['operation'],$job['dedupe_key'],(int)$job['attempts']+1]))throw new HttpError(403,'İş artık çalıştırılabilir değil.');
                 // The module and connection are locked before taking a consistent entitlement snapshot.

@@ -17,7 +17,7 @@ final class Webhooks
         return $this->db->transaction(function()use($tenant,$connection,$headers,$body){
             if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(404,'Bağlantı bulunamadı.');
             $account=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1 FOR UPDATE',[$tenant,$connection]);
-            if(!$account)throw new HttpError(404,'Bağlantı bulunamadı.');
+            if(!$account||$this->db->one('SELECT connection_id FROM hub_connection_bindings WHERE connection_id=? FOR SHARE',[$connection]))throw new HttpError(404,'Bağlantı bulunamadı.');
             try{$this->registry->lockEntitlements($tenant,$account['module_id']);}
             catch(HttpError $e){throw new HttpError(404,'Webhook desteklenmiyor.');}
             $module=$this->registry->require($tenant,$account['module_id']);

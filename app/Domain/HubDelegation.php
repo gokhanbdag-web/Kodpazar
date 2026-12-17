@@ -11,7 +11,7 @@ final class HubDelegation
 
     private static function scope(string $scope): void
     {
-        if(!in_array($scope,['credential.write','credential.refresh','credential.revoke','connection.read','connection.authenticate'],true))throw new HttpError(403,'Delegasyon kapsamı geçersiz.');
+        if(!in_array($scope,['credential.write','credential.refresh','credential.revoke','connection.read','connection.authenticate','category.manage'],true))throw new HttpError(403,'Delegasyon kapsamı geçersiz.');
     }
 
     private function connection(int $app,int $binding,int $tenant,int $sector,int $connection): array

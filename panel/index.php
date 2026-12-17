@@ -1,4 +1,4 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__).'/app/bootstrap.php';
-(new KodPazar\Http\Application())->run(true);
+// Legacy panel URL shim; same root entry and authentication/router.
+require dirname(__DIR__).'/index.php';

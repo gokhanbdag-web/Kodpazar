@@ -2,7 +2,13 @@
 
 [852 oturumluk ortak plan](ECOSYSTEM-COMPLETION-PLAN.md) · [Ortak anayasa](ECOSYSTEM-MASTER-PROMPT.md) · [Kabul ölçütleri](CORE-15-CLOSURE.md)
 
-## Güncel kayıt
+## 021 · Universal Hub H04 · IN_PROGRESS / CI_PENDING · accepted=false
+
+17 Aralık 2026. Main temeli `68a87288b2fb899b6091cb63d55611530b0039ae`, çalışma dalı `session/021-h04-universal-hub`. Güncel ortak anayasa ve planın H04 revizyonu esas alınır. Ekosistem: 20/852 kabul, 832 açık; 021 henüz kabul edilmedi.
+
+Aday: kök/panel routing, Hub yönetim UI ve imzalı API, gerçek merkezi katalog eşleme hedefi, açık onay ve revizyon kontrolü, H03 yetki kesişimi, eski Core dispatch ayrımı, sabit SHA-256 PHAR kalite kapıları. H04 veritabanı ve API servis testleri eklendi. Eksik: gerçek tarayıcı kayıt/önizleme/onay, HTTP/TLS private-path kanıtı, ham CI logları ve exact-head push+PR 36/36, birleştirilmiş main 18/18. Canlıya dağıtım yok; H05 başlatılmayacak. Aynı 021 numarasıyla devam edilir.
+
+## Önceki kabul kaydı
 
 **018 · Universal Integration Hub H03 · TAMAMLANDI / KABUL EDİLDİ · accepted=true**
 

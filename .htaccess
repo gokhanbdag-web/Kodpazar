@@ -1,5 +1,12 @@
-# Standard front controller for clean browser routes (Apache / OpenLiteSpeed).
+# Root front controller and explicit HTTP allowlist. No private source or directory listing.
+Options -Indexes -MultiViews
 RewriteEngine On
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(?:panel/?|panel/index\.php)$ index.php [L]
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^assets/(?:app\.(?:css|js)|bootstrap(?:\.bundle)?\.min\.(?:css|js)|mfa-qr\.js|fonts/manrope-75274da\.ttf|vendor/qrcode-generator\.js)$ - [L]
+RewriteRule ^(?:app|bin|db|tests|docs|assets|vendor|config|storage|private|logs|backup|\.git|\.github)(?:/|$) - [F,L,NC]
+RewriteRule (?:^|/)\. - [F,L]
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule !^$ - [F,L]
 RewriteRule ^ index.php [L]

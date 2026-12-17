@@ -54,6 +54,38 @@ final class HubCapabilities
         });
     }
 
+    /** Management admission for an already bound connection; never the independent-local bypass. */
+    public function manageLocal(int $connection,string $clientVersion,callable $operation)
+    {
+        return $this->db->transaction(function()use($connection,$clientVersion,$operation){
+            $owner=(new Auth($this->db))->user();
+            if(!$owner||$owner['role']!=='owner')throw new HttpError(403,'Hub yönetim yetkisi yok.');
+            $tenant=(int)$owner['tenant_id'];
+            $row=$this->db->one('SELECT h.binding_id,h.tenant_id,h.connection_id,h.sector_id,b.app_id,a.revision app_revision,b.revision binding_revision FROM hub_connection_bindings h JOIN hub_tenant_bindings b ON b.id=h.binding_id AND b.tenant_id=h.tenant_id JOIN hub_applications a ON a.id=b.app_id WHERE h.connection_id=? AND h.tenant_id=? AND h.active=1',[$connection,$tenant]);
+            if(!$row)throw new HttpError(403,'Hub bağlantısı yetkili değil.');
+            (new CoreApplicationConnections($this->db))->requireConnection((int)$row['app_id'],(int)$row['binding_id'],$tenant,(int)$row['sector_id'],$connection,(int)$row['app_revision'],(int)$row['binding_revision']);
+            $row['owner_id']=(int)$owner['id'];
+            return $operation($row,$this->metadata($row,$clientVersion));
+        });
+    }
+
+    /** The caller chooses an allowlisted route; a read grant can never approve a target. */
+    public function manageSigned(array $assertion,string $signature,string $grant,string $subject,string $clientVersion,string $action,array $arguments,callable $operation)
+    {
+        if(!in_array($action,['targets','preview','approve','revoke'],true))throw new HttpError(403,'Hub yönetim işlemi geçersiz.');
+        $scope=in_array($action,['approve','revoke'],true)?'category.manage':'connection.read';
+        $payload=json_encode(['h04.management',$clientVersion,$action,$arguments],JSON_THROW_ON_ERROR);
+        return $this->delegation->run($assertion,$signature,$grant,$subject,$scope,$payload,
+            fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));
+    }
+
+    /** Called only in the signed vault operation transaction. */
+    public function credentialAdmission(array $row,string $kind): void
+    {
+        $meta=$this->metadata($row,'1');
+        if($meta['auth']!==$kind)throw new HttpError(403,'Kimlik bilgisi türü yetkili değil.');
+    }
+
     private function metadata(array $row,string $clientVersion): array
     {
         $config=Config::read()??[];

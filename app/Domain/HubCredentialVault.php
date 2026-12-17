@@ -64,7 +64,7 @@ final class HubCredentialVault
     }
 
     /** Write-only API key or OAuth token bundle, never returned in responses. */
-    public function put(array $assertion,string $signature,string $grant,string $subject,string $kind,#[\SensitiveParameter] array $secret,int $expectedRevision): array
+    public function put(array $assertion,string $signature,string $grant,string $subject,string $kind,#[\SensitiveParameter] array $secret,int $expectedRevision,?callable $admission=null): array
     {
         $fields=$kind==='api_key'?['api_key']:($kind==='oauth'?['access_token','refresh_token']:[]);
         if(!$fields||count($fields)!==count($secret)||$expectedRevision<0)throw new HttpError(422,'Geçersiz kimlik bilgisi.');
@@ -76,7 +76,8 @@ final class HubCredentialVault
         }
         $plain=json_encode($ordered,JSON_THROW_ON_ERROR);
         $payload=json_encode([$kind,hash('sha256',$plain),$expectedRevision],JSON_THROW_ON_ERROR);
-        return $this->delegation->run($assertion,$signature,$grant,$subject,'credential.write',$payload,function(array $row)use($kind,$plain,$expectedRevision){
+        return $this->delegation->run($assertion,$signature,$grant,$subject,'credential.write',$payload,function(array $row)use($kind,$plain,$expectedRevision,$admission){
+            if($admission!==null)$admission($row,$kind);
             $prior=$this->db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=? FOR UPDATE',[$row['connection_id']]);
             if((int)($prior['revision']??0)!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
             $revision=$expectedRevision+1;
