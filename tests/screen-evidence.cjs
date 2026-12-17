@@ -43,9 +43,9 @@ function expectedCoverage(mode){
  // The existing fixture corpus is a declared acceptance inventory. Contiguous
  // indexes alone cannot detect deletion of a complete final route/viewport trio.
  const routes={uninstalled:3,'central-locked':4,staff:9,maintenance:1,
-  owner:mode==='personal'?31:mode==='saas'?33:34,guest:mode==='personal'?5:mode==='saas'?11:9};
+  owner:mode==='personal'?33:mode==='saas'?34:35,guest:mode==='personal'?5:mode==='saas'?11:9};
  if(mode==='personal')Object.assign(routes,{'central-admin':1,'central-admin-inactive':1});
- else Object.assign(routes,{'central-platform-active':1,'central-platform-parent':1,platform:mode==='saas'?20:16,cms:8});
+ else Object.assign(routes,{'central-platform-active':1,'central-platform-parent':1,platform:mode==='saas'?21:17,cms:8});
  return Object.fromEntries(Object.entries(routes).map(([group,count])=>{
   const exceptional=group==='staff'?[403]:group==='maintenance'?[503]:['owner','platform'].includes(group)?[404]:
    group==='guest'?(mode==='personal'?[404]:[404,404]):[];
@@ -111,6 +111,9 @@ function inspectEvidence(dir,source){
   assert.ok(Array.isArray(rows)&&rows.length>0&&rows.length%widths.length===0,'Complete viewport report: '+group);
   assert.equal(rows.length,coverage[group].routes*widths.length,'Declared route coverage is preserved: '+group);
   const entries=new Map();
+  const routed=new Set(rows.map(row=>new URL(row.url).searchParams.get('r')));
+  if(group==='owner-'+source.mode){assert.ok(routed.has('hub-management'),'H04 owner Hub route is mandatory');if(source.mode==='personal')assert.ok(routed.has('hub-admin'),'H04 personal Hub admin route is mandatory');}
+  if(group==='platform-'+source.mode)assert.ok(routed.has('hub-admin'),'H04 platform Hub admin route is mandatory');
   for(const row of rows){
    assert.deepEqual(row.evidence,source,'Report belongs to this exact head/run/mode/PHP: '+group);
    assert.equal(typeof row.browser_version,'string','Actual browser version is required');

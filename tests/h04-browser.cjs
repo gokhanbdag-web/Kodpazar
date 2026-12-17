@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright');
 const phase=(name,...args)=>JSON.parse(execFileSync('php',['tests/h04-browser-fixture.php',name,...args],{encoding:'utf8'}));
@@ -11,6 +12,18 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
+  const capture=async(page,selector,label)=>{
+   for(const width of [360,768,1440]){
+    await page.setViewportSize({width,height:900});
+    const el=page.locator(selector).first();await el.scrollIntoViewIfNeeded();
+    const bounds=await page.evaluate(()=>({view:document.documentElement.clientWidth,content:document.documentElement.scrollWidth}));
+    assert.ok(bounds.content<=bounds.view+1,'H04 '+label+' viewport '+width+' overflow');
+    if(process.env.KP_SCREEN_CAPTURE==='1'){
+     fs.mkdirSync('/tmp/kp-screen-audit',{recursive:true});
+     await page.screenshot({path:'/tmp/kp-screen-audit/h04-'+label+'-'+width+'.png',animations:'disabled'});
+    }
+   }
+  };
   const login=async role=>{
    const ctx=await browser.newContext(), p=await ctx.newPage();
    const path=role==='admin'?f.adminPath:role==='staff'?'/personnel/login':'/login';
@@ -55,11 +68,13 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   await op.getByRole('button',{name:'Önizle',exact:true}).click();
   await op.locator('#hub-preview').waitFor();
   assert.equal(phase('inspect').target,null,'preview is read only');
+  await capture(op,'#hub-preview','preview');
   const preview=op.locator('#hub-preview');
   await preview.locator('[name=confirmed]').check();
   await Promise.all([op.waitForNavigation(),preview.getByRole('button',{name:'Hedefi kaydet'}).click()]);
   assert.ok(await op.getByText('Onaylı ve güncel',{exact:false}).count());
   state=phase('inspect');assert.equal(Number(state.target.mapping_id),Number(f.mapping));assert.equal(Number(state.target.active),1);
+  await capture(op,'form:has(input[name=action][value=revoke])','approved');
   const delegate=op.locator('form').filter({has:op.locator('input[name=action][value=delegate]')});
   await delegate.locator('[name=subject]').fill('h04-browser-subject');
   await delegate.locator('[name=scope]').selectOption('connection.read');

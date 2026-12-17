@@ -259,6 +259,9 @@ jobs:
             done
           done
           node tests/h04-browser.cjs "$tmp/cert.pem"
+          if [ "$KP_EXPECTED_PHP" = "8.5" ]; then
+            bash tests/h04-apache-check.sh "$tmp/cert.pem" "$tmp/key.pem"
+          fi
 
       - name: Verify session 15 screen evidence provenance and completeness
         if: ${{ matrix.php == '8.5' }}
