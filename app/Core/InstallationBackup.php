@@ -110,7 +110,7 @@ final class InstallationBackup
                 $db->execute('UPDATE staff_invitations SET expires_at=NOW()');
                 // Hub assertions/grants must never be resurrected by an older snapshot.
                 // Keep ciphertext for recovery, but require explicit reauthorization and fresh credentials.
-                foreach(['hub_service_keys'=>'active=0','hub_delegations'=>'revoked=1','hub_vault_credentials'=>'active=0'] as $table=>$assignment){
+                foreach(['hub_service_keys'=>'active=0','hub_delegations'=>'revoked=1','hub_vault_credentials'=>'active=0','hub_category_targets'=>'active=0,revision=revision+1'] as $table=>$assignment){
                     if($db->one('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=?',[$table]))$db->execute("UPDATE $table SET $assignment");
                 }
             });

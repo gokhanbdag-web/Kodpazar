@@ -5,7 +5,7 @@ use KodPazar\Core\Database;
 /** Disposable CI schema evidence; no public application provisioning is enabled. */
 function checkCoreApplicationSchema(Database $db): void
 {
-    foreach(['hub_service_keys','hub_assertion_replay','hub_delegations','hub_vault_credentials','hub_applications','hub_sector_profiles','hub_application_sectors','hub_tenant_bindings','hub_binding_sectors','hub_provisioning_requests','hub_connection_bindings','hub_auto_provisioning','hub_service_tenants','hub_application_origins'] as $table){
+    foreach(['hub_service_keys','hub_assertion_replay','hub_delegations','hub_vault_credentials','hub_applications','hub_sector_profiles','hub_application_sectors','hub_tenant_bindings','hub_binding_sectors','hub_provisioning_requests','hub_connection_bindings','hub_auto_provisioning','hub_service_tenants','hub_application_origins','hub_category_targets'] as $table){
         if((int)$db->one('SELECT COUNT(*) n FROM '.$table)['n']!==0)throw new RuntimeException('Unexpected initial app registry data: '.$table);
     }
     $db->pdo->beginTransaction();
@@ -190,6 +190,8 @@ function checkCoreApplicationServices(Database $db): void
         checkHubSecurity($db,$operator,$owner,$app,$other,$id,$sector,$connection);
         require_once __DIR__.'/h03-policy.php';
         checkH03Policy($db,$operator,$owner);
+        require_once __DIR__.'/h04-policy.php';
+        checkH04Policy($db,$operator,$owner);
         $bindings->suspend($operator,$app,$id,2);
         $denied(fn()=>$policy->requireSector($app,$id,$tenant,$sector,$revision,3),403);
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-4'),409);
