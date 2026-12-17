@@ -374,3 +374,43 @@ check(rejects(fn()=>\KodPazar\Domain\ReservationExpiry::minutes(['reservation_mi
 
 $refundCheck=\KodPazar\Domain\ProviderSettlementReconciliation::compare(['expected_amount'=>'70.00','status'=>'settled','receipts'=>[['amount'=>'70.00']]],['total'=>'100.00','commission'=>'10.00','refund_amount'=>'20.00']);
 check($refundCheck['state']==='matched'&&$refundCheck['local_net']==='70.00','completed refunds reduce net settlement');
+
+
+// Exercise the actual CLI. Only temporary key paths are passed to the child.
+(function (): void {
+    $dir = sys_get_temp_dir().'/kp-sign-'.bin2hex(random_bytes(12));
+    if (!mkdir($dir, 0700)) throw new RuntimeException('Signing fixture directory');
+    $key = $dir.'/key';
+    $file = $dir.'/package.zip';
+    $run = static function (string $path) use ($key): array {
+        $proc = proc_open([PHP_BINARY, dirname(__DIR__).'/bin/sign-module.php', $path, $key],
+            [['pipe','r'], ['pipe','w'], ['pipe','w']], $pipes);
+        if (!is_resource($proc)) throw new RuntimeException('Cannot start signer');
+        fclose($pipes[0]);
+        $out = stream_get_contents($pipes[1]);
+        $err = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        return [proc_close($proc), $out, $err];
+    };
+    try {
+        $pair = sodium_crypto_sign_keypair();
+        file_put_contents($key, base64_encode(sodium_crypto_sign_secretkey($pair)).PHP_EOL);
+        touch($file);
+        foreach (['missing'=>$dir.'/absent', 'directory'=>$dir, 'empty'=>$file] as $case=>$path) {
+            [$code,$out,$err] = $run($path);
+            check($code===1 && $out==='' && str_contains($err,'module package'), "signer rejects $case package without signature");
+        }
+        $bytes = "PK\x05\x06".str_repeat("\0",18);
+        file_put_contents($file, $bytes);
+        [$code,$out,$err] = $run($file);
+        check($code===0 && $err==='' && sodium_crypto_sign_verify_detached(base64_decode(trim($out),true),$bytes,sodium_crypto_sign_publickey($pair)), 'signer verifies exact binary package');
+        file_put_contents($key, 'invalid!');
+        [$code,$out,$err] = $run($file);
+        check($code===1 && $out==='' && str_contains($err,'Invalid signing key'), 'signer rejects malformed key');
+    } finally {
+        if (is_file($file)) unlink($file);
+        if (is_file($key)) unlink($key);
+        rmdir($dir);
+    }
+})();
