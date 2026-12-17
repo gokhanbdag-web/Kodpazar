@@ -188,6 +188,8 @@ function checkCoreApplicationServices(Database $db): void
         }
         require_once __DIR__.'/hub-security.php';
         checkHubSecurity($db,$operator,$owner,$app,$other,$id,$sector,$connection);
+        require_once __DIR__.'/h03-policy.php';
+        checkH03Policy($db,$operator,$owner);
         $bindings->suspend($operator,$app,$id,2);
         $denied(fn()=>$policy->requireSector($app,$id,$tenant,$sector,$revision,3),403);
         $denied(fn()=>$bindings->bind($operator,$app,$sector,'external-1',(int)$owner['id'],'request-4'),409);

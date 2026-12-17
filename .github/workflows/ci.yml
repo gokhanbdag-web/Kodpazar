@@ -60,6 +60,8 @@ jobs:
           /tmp/kp-quality/vendor/bin/phpcs --standard=phpcs.xml -s
       - run: php tests/architecture.php
       - run: php tests/unit.php
+      - name: H03 universal SDK, sector schema and migration contract acceptance
+        run: php tests/h03-sdk.php
       - name: Core 15 strict XLSX row and cell address acceptance
         run: php tests/xlsx-structure.php
       - name: Exact decimal financial export acceptance
