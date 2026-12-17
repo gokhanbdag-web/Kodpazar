@@ -4,6 +4,14 @@
 
 ## Güncel kayıt
 
+**018 · Universal Integration Hub H03 · GELİŞTİRME ADAYI / KABUL BEKLİYOR · accepted=false**
+
+17 Aralık 2026 UTC. Main temeli `37bb5b9507f35638f9152ea1c79b25772220cdb0`. Çalışma dalı `session/018-h03-universal-sdk`. Universal SDK, sürümlü type/capability registry, renderer metadata, iki sentetik sektör şeması ve retail SKU, migration reader/preview/approval protokolü; H02 imzalı read delegation ile iç servis gate; eski Core/H02 testleri ve 18-job CI matrisi korunur. PR üzerinde kaynak SHA ve CI kayıtları izlenir. 36 Push/PR + 18 Main exact-head ham log, merge ve sıfır kaynak farkı doğrulanmadan kabul yok. Gerçek sağlayıcı, üretim migration, canlı dağıtım ve H04+ rotaları kapsam dışı.
+
+**Ekosistem: 17/852/835 (018 kesin kabul bekliyor).**
+
+## Önceki güncel kayıt (015 H02 kabulü — tarihsel)
+
 **015 · Universal Integration Hub H02 · TAMAMLANDI / KABUL EDİLDİ · accepted=true**
 
 16 Aralık 2026. [PR #22](https://github.com/gokhanbdag-web/Kodpazar/pull/22) merged; kabul edilen kaynak `237d12ceb5ef325b278cc057327ebebf8f136ee7`, birleşmiş ve test edilen main `7794689e953cbf14aba0a987f8b0e48e4527412a`. [Kaynak→merge karşılaştırması](https://github.com/gokhanbdag-web/Kodpazar/compare/237d12ceb5ef325b278cc057327ebebf8f136ee7...7794689e953cbf14aba0a987f8b0e48e4527412a): files=[], ahead=1, behind=0. H02 imzalı servis kimliği, delegation ve credential vault teknik kabulü; önceki Core/H01 kayıtları korunur.
