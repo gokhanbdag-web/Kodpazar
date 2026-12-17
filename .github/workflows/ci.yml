@@ -51,6 +51,228 @@ jobs:
         run: |
           php -v
           php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== getenv("EXPECTED_PHP")) { fwrite(STDERR, "Unexpected PHP runtime: " . PHP_VERSION . PHP_EOL); exit(1); } foreach (["pdo_mysql", "zip", "sodium", "dom", "curl"] as $ext) { if (!extension_loaded($ext)) { fwrite(STDERR, "Missing extension: " . $ext . PHP_EOL); exit(1); } }'
+      - name: H04 verify Composer-free project runtime
+        shell: bash
+        run: |
+          # A preinstalled runner executable is not an application dependency. Remove it
+          # from this disposable CI environment before install/upgrade/backup and all E2E.
+          removed=$(mktemp -d)
+          while executable=$(command -v composer); do
+            test -f "$executable" || test -L "$executable"
+            sudo mv -- "$executable" "$removed/composer-$(date +%s%N)"
+            hash -r
+          done
+          ! command -v composer
+          if git ls-files | grep -Ei '(^|/)(composer\.(json|lock|phar)|vendor/autoload\.php)
+      - run: node --check assets/app.js
+      - name: PHPStan and PHPCS mandatory quality gates
+        run: |
+          mkdir -p /tmp/kp-quality
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 2 -o /tmp/kp-quality/phpstan.phar https://github.com/phpstan/phpstan/releases/download/1.12.28/phpstan.phar
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 --retry 2 -o /tmp/kp-quality/phpcs.phar https://github.com/PHPCSStandards/PHP_CodeSniffer/releases/download/3.13.6/phpcs.phar
+          printf '%s\n' '26b2683c4ed001665f90bdb5f2b6242f3e15f86f5994a3a7a6dfc235b4044244  /tmp/kp-quality/phpstan.phar' 'aed4148cee26285a73e694a98d4675b84f81ef86b2581f811d3c402c0d3d7d23  /tmp/kp-quality/phpcs.phar' | sha256sum --check --strict
+          php /tmp/kp-quality/phpstan.phar analyse --configuration=phpstan.neon --no-progress --memory-limit=512M
+          php /tmp/kp-quality/phpcs.phar --standard=phpcs.xml -s
+      - run: php tests/architecture.php
+      - run: php tests/unit.php
+      - name: H03 universal SDK, sector schema and migration contract acceptance
+        run: php tests/h03-sdk.php
+      - name: Core 15 strict XLSX row and cell address acceptance
+        run: php tests/xlsx-structure.php
+      - name: Exact decimal financial export acceptance
+        run: php tests/financial-precision.php
+      - name: Independent OpenAPI 3.1 validation
+        run: |
+          python3 -m venv /tmp/kp-openapi
+          /tmp/kp-openapi/bin/pip install openapi-spec-validator==0.7.2
+          for contract in openapi.json openapi-provider-webhook.json openapi-billing-webhook.json openapi-hub-management.json; do
+            /tmp/kp-openapi/bin/openapi-spec-validator "$contract"
+          done
+      - run: |
+          if [ "${{ matrix.mode }}" = saas-free ]; then php tests/free-saas.php; else php tests/mysql.php ${{ matrix.mode }}; fi
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: kodpazar_test
+      - name: Installed schema, API and module compatibility
+        run: php tests/core-contracts.php ${{ matrix.mode }}
+      - name: Public site content, navigation, media and concurrent edit acceptance
+        run: php tests/session14-cms.php ${{ matrix.mode }}
+      - name: Real pinned Turkish taxonomy import (isolated database)
+        if: ${{ matrix.php == '8.4' && matrix.mode == 'personal' }}
+        run: |
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          base=https://github.com/Shopify/product-taxonomy/releases/download/v2026-08
+          for name in categories attributes; do
+            curl --fail --location --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --max-time 300 --max-filesize 134217728 "$base/$name.tr.json.gz" -o "$tmp/$name.tr.json.gz"
+          done
+          php -d memory_limit=1536M tests/global-catalog-upstream.php "$tmp/categories.tr.json.gz" "$tmp/attributes.tr.json.gz"
+      - name: Session 9 financial contract and cash acceptance
+        run: php tests/session9.php
+      - name: Session 10 notification, layout and PDF acceptance
+        env:
+          KODPAZAR_MAIL_FROM: 'test@example.invalid'
+        run: |
+          php -d "sendmail_path=php $PWD/tests/fixtures/capture-mail.php" tests/session10.php
+          if ! command -v pdftotext >/dev/null || ! command -v pdfinfo >/dev/null; then
+            # Ubuntu packages only; unrelated runner vendor repositories can return 403.
+            test -s /etc/apt/sources.list.d/ubuntu.sources
+            apt_options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+            sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends poppler-utils
+          fi
+          command -v pdftotext
+          command -v pdfinfo
+          pdftotext "$KODPAZAR_STORAGE/session10-report.pdf" "$KODPAZAR_STORAGE/session10-report.txt"
+          grep -F 'Şişli' "$KODPAZAR_STORAGE/session10-report.txt"
+          grep -F 'İşletme' "$KODPAZAR_STORAGE/session10-report.txt"
+          pdfinfo "$KODPAZAR_STORAGE/session10-report.pdf" | grep -E 'Pages:[[:space:]]+3'
+      - name: Legacy account migration and integrity
+        run: php tests/account-upgrade.php
+      - name: Session 12 signed release, restore and maintenance acceptance
+        run: php tests/session12.php
+      - name: Legacy catalog and financial reconciliation through encrypted rollback
+        run: php tests/core-restore.php
+      - name: Session 13 concurrent stock, quotas and index acceptance
+        run: php tests/session13.php
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: ESLint and Stylelint mandatory quality gates
+        run: |
+          npm install --prefix /tmp/kp-quality --no-save --no-package-lock eslint@9.22.0 stylelint@16.15.0
+          /tmp/kp-quality/node_modules/.bin/eslint --config eslint.config.mjs assets/app.js
+          /tmp/kp-quality/node_modules/.bin/stylelint --config stylelint.config.mjs assets/app.css
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - name: Install browser dependencies and Chromium
+        shell: bash
+        run: bash tests/ci-install-chromium.sh
+      - name: Session 15 isolated pre-install wizard acceptance
+        run: |
+          setup_storage=$(mktemp -d)
+          printf '%s' 'session15-disposable-setup-key' > "$setup_storage/setup.key"
+          chmod 600 "$setup_storage/setup.key"
+          env KODPAZAR_STORAGE="$setup_storage" php -S 127.0.0.1:8093 -t . > /tmp/kodpazar-session15-setup.log 2>&1 &
+          server=$!
+          trap 'kill "$server"; cat /tmp/kodpazar-session15-setup.log; rm -rf -- "$setup_storage"' EXIT
+          for i in $(seq 1 20); do
+            if curl --silent --fail 'http://127.0.0.1:8093/index.php' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/session15-setup.cjs ${{ matrix.mode }}
+          test ! -e "$setup_storage/config.json"
+      - name: Browser and HTTP acceptance
+        run: |
+          php -S 127.0.0.1:8090 -t . > /tmp/kodpazar-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"; cat /tmp/kodpazar-http.log' EXIT
+          for i in $(seq 1 20); do
+            if curl --silent --fail 'http://127.0.0.1:8090/index.php?r=login' >/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "${{ matrix.mode }}" = saas-free ]; then node tests/free-saas-browser.cjs; else node tests/browser.cjs ${{ matrix.mode }}; fi
+          node tests/session-acceptance-browser.cjs ${{ matrix.mode }}
+
+      - name: Session 13 parallel HTTP load and security acceptance
+        run: |
+          setsid env PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8092 -t . > /tmp/kodpazar-session13.log 2>&1 &
+          server=$!
+          trap 'kill -- -"$server" 2>/dev/null || true; cat /tmp/kodpazar-session13.log' EXIT
+          for i in $(seq 1 20); do
+            if curl --silent --fail 'http://127.0.0.1:8092/index.php?r=login' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/session13-http.cjs ${{ matrix.mode }}
+
+      - name: Session 8 purchase and subscription HTTP acceptance
+        env:
+          KODPAZAR_BILLING_WEBHOOK_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          KODPAZAR_CHECKOUT_KEY: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+          KODPAZAR_CHECKOUT_URL: 'https://checkout.example.invalid/hosted'
+          KODPAZAR_MAIL_FROM: 'test@example.invalid'
+        run: |
+          php -d "sendmail_path=php $PWD/tests/fixtures/capture-mail.php" -S 127.0.0.1:8091 -t . > /tmp/kodpazar-session8.log 2>&1 &
+          server=$!
+          trap 'kill "$server"; cat /tmp/kodpazar-session8.log' EXIT
+          for i in $(seq 1 20); do
+            if curl --silent --fail 'http://127.0.0.1:8091/index.php?r=login' >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/session8-browser.cjs ${{ matrix.mode }}
+          node tests/session14-browser.cjs ${{ matrix.mode }}
+          node tests/session14-cms-browser.cjs ${{ matrix.mode }}
+
+      - name: Schema update HTTP security and recovery acceptance
+        run: |
+          export KP_SCHEMA_HTTP_TEST=1
+          export KP_SCHEMA_TEST_TOKEN=$(php -r 'echo bin2hex(random_bytes(32));')
+          export KODPAZAR_SCHEMA_UPDATE_TOKEN_HASH=$(php -r 'echo hash("sha256",getenv("KP_SCHEMA_TEST_TOKEN"));')
+          export KODPAZAR_BACKUP_KEY=$(php -r 'echo bin2hex(random_bytes(32));')
+          setsid env KP_SCHEMA_HTTPS=1 PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8094 -t . tests/schema-http-router.php > /tmp/kp-schema-http.log 2>&1 &
+          server=$!
+          env KP_SCHEMA_HTTPS=0 php -S 127.0.0.1:8095 -t . tests/schema-http-router.php > /tmp/kp-schema-insecure.log 2>&1 &
+          insecure=$!
+          env KP_SCHEMA_HTTPS=1 KODPAZAR_SCHEMA_UPDATE_TOKEN_HASH= php -S 127.0.0.1:8096 -t . tests/schema-http-router.php > /tmp/kp-schema-disabled.log 2>&1 &
+          disabled=$!
+          trap 'kill -- -"$server" 2>/dev/null || true; kill "$insecure" "$disabled" 2>/dev/null || true; cat /tmp/kp-schema-http.log' EXIT
+          for port in 8094 8095 8096; do
+            for i in $(seq 1 20); do
+              if curl --silent "http://127.0.0.1:$port/index.php?r=schema-update" >/dev/null; then break; fi
+              sleep 1
+            done
+          done
+          node tests/schema-http.cjs
+
+      - name: H04 root HTTP and genuine TLS, browser and signed API acceptance
+        shell: bash
+        run: |
+          tmp=$(mktemp -d)
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$tmp/key.pem" -out "$tmp/cert.pem" 2>/dev/null
+          php -S 127.0.0.1:8141 -t . tests/root-http-router.php > "$tmp/http.log" 2>&1 &
+          http=$!
+          KP_H04_TLS=1 php -S 127.0.0.1:8142 -t . tests/root-http-router.php > "$tmp/backend.log" 2>&1 &
+          backend=$!
+          python3 tests/h04-tls-proxy.py "$tmp/cert.pem" "$tmp/key.pem" > "$tmp/tls.log" 2>&1 &
+          tls=$!
+          trap 'kill "$http" "$backend" "$tls" 2>/dev/null || true; cat "$tmp/http.log" "$tmp/backend.log" "$tmp/tls.log"; rm -rf "$tmp"' EXIT
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8141/ >/dev/null && curl --silent --fail --cacert "$tmp/cert.pem" https://127.0.0.1:8143/ >/dev/null; then break; fi
+            sleep 1
+          done
+          for origin in http://127.0.0.1:8141 https://127.0.0.1:8143; do
+            curl --fail --silent --show-error --cacert "$tmp/cert.pem" "$origin/" >/dev/null
+            curl --fail --silent --show-error --cacert "$tmp/cert.pem" "$origin/assets/app.css" >/dev/null
+            for private in /.git/config /.github/workflows/ci.yml /app/bootstrap.php /db/core.sql /db/migrations/3.90.0-core.sql /tests/h04-browser-fixture.php /README.md /config/config.json /vendor/autoload.php /storage/config.json; do
+              code=$(curl --silent --show-error --cacert "$tmp/cert.pem" -o /dev/null -w '%{http_code}' "$origin$private")
+              test "$code" = 404
+              echo "PASS root private path denied: $origin$private ($code)"
+            done
+          done
+          node tests/h04-browser.cjs "$tmp/cert.pem"
+
+      - name: Verify session 15 screen evidence provenance and completeness
+        if: ${{ matrix.php == '8.5' }}
+        run: node tests/screen-evidence.cjs
+
+      - name: Session 15 screen evidence (PHP 8.5 fixtures only)
+        if: ${{ always() && matrix.php == '8.5' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: session15-screens-${{ matrix.mode }}
+          path: /tmp/kp-screen-audit
+          if-no-files-found: error
+          retention-days: 7
+; then
+            echo "Unexpected dependency manifest or generated autoloader" >&2
+            exit 1
+          fi
+          if git grep -nE '(require|include)(_once)?[^;]*vendor/autoload\.php' -- '*.php'; then
+            echo "Unexpected PHP dependency loader" >&2
+            exit 1
+          fi
+          echo "PASS no Composer executable, tracked manifest or generated autoloader"
       - run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: node --check assets/app.js
       - name: PHPStan and PHPCS mandatory quality gates

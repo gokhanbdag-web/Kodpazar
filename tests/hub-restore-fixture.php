@@ -25,7 +25,13 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $nonce=random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
         $blob=$nonce.sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(json_encode(['api_key'=>$secret],JSON_THROW_ON_ERROR),$aad,$nonce,$vaultKey);
         $db->execute("INSERT INTO hub_vault_credentials(connection_id,binding_id,tenant_id,sector_id,credential_kind,key_version,ciphertext) VALUES(?,?,?,?,'api_key','backup-v1',?)",[$connection,$binding,$tenant,$sector,$blob]);
-        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob');
+        // Preserve populated H04 routing intent but require explicit reapproval after restore.
+        $digest=hash('sha256','h04-backup');
+        $db->execute("INSERT INTO global_catalog_releases(source,source_version,locale,content_sha256,status) VALUES('h04-backup','1','tr',?,'approved')",[$digest]);$release=$db->id();
+        $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-backup','fixture','H04 backup category',1,1,?)",[$release]);$category=$db->id();
+        $db->execute("INSERT INTO global_catalog_provider_categories(provider,category_id,external_id,schema_hash,schema_json,status,provenance,verified_at) VALUES('h02-backup-fixture',?,'h04-backup',?,'{}','verified','CI fixture',UTC_TIMESTAMP())",[$category,$digest]);$mapping=$db->id();
+        $db->execute('INSERT INTO hub_category_targets(binding_id,tenant_id,connection_id,sector_id,category_id,mapping_id,schema_hash,approval_digest,policy_digest,app_revision,binding_revision,approved_at) VALUES(?,?,?,?,?,?,?,?,?,1,1,UTC_TIMESTAMP())',[$binding,$tenant,$connection,$sector,$category,$mapping,$digest,$digest,$digest]);
+        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest');
     });
 }
 
@@ -33,6 +39,10 @@ function clearHubBackupFixture(Database $db,array $f): void
 {
     $db->transaction(function()use($db,$f){
         foreach([
+            ['DELETE FROM hub_category_targets WHERE connection_id=?',$f['connection']],
+            ['DELETE FROM global_catalog_provider_categories WHERE id=?',$f['mapping']],
+            ['DELETE FROM global_catalog_categories WHERE id=?',$f['category']],
+            ['DELETE FROM global_catalog_releases WHERE id=?',$f['release']],
             ['DELETE FROM hub_vault_credentials WHERE connection_id=?',$f['connection']],
             ['DELETE FROM hub_delegations WHERE id=?',$f['grant']],
             ['DELETE FROM hub_service_keys WHERE app_id=?',$f['app']],
@@ -66,6 +76,9 @@ function checkHubBackupArchive(string $archive,string $key,string $root,array $f
             check12(is_string($bytes)&&!str_contains($bytes,$f['secret'])&&!str_contains($bytes,base64_encode($f['secret']))&&!str_contains($bytes,base64_encode($f['vaultKey'])),'H02 secret/key exposed in backup');
         }
         echo "PASS H02 populated encrypted backup excludes provider secret and separate vault key\n";
+        $target=json_decode(trim((string)$zip->getFromName('rows/hub_category_targets.jsonl')),true,16,JSON_THROW_ON_ERROR);
+        check12((int)base64_decode($target['mapping_id'],true)===$f['mapping']&&(int)base64_decode($target['active'],true)===1&&base64_decode($target['approval_digest'],true)===$f['digest'],'H04 populated target not archived');
+        echo "PASS H04 target and approval digest included in encrypted backup\n";
     }finally{$zip->close();if(is_file($path))unlink($path);}
 }
 
@@ -76,4 +89,7 @@ function checkHubRestoredFixture(Database $db,array $f): void
     check12((int)$db->one('SELECT active FROM hub_service_keys WHERE app_id=? AND key_id=?',[$f['app'],$f['kid']])['active']===0,'H02 restored service key active');
     check12((int)$db->one('SELECT revoked FROM hub_delegations WHERE id=?',[$f['grant']])['revoked']===1,'H02 restored grant active');
     echo "PASS H02 restore preserves ciphertext but disables old keys grants and credentials\n";
+    $target=$db->one('SELECT active,revision,mapping_id,approval_digest FROM hub_category_targets WHERE connection_id=? AND category_id=?',[$f['connection'],$f['category']]);
+    check12($target!==null&&(int)$target['active']===0&&(int)$target['revision']===2&&(int)$target['mapping_id']===$f['mapping']&&$target['approval_digest']===$f['digest'],'H04 restored target not quarantined');
+    echo "PASS H04 restored approval evidence preserved; old routing intent disabled\n";
 }
