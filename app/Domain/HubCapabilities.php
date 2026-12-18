@@ -87,6 +87,14 @@ final class HubCapabilities
             fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));
     }
 
+    /** Service-owner enrollment has a distinct, domain-separated signed payload; it cannot replay a snapshot. */
+    public function stockEnrollSigned(array $assertion,string $signature,string $grant,string $subject,string $clientVersion,array $arguments,callable $operation): array
+    {
+        $payload=json_encode(['h05.stock.enroll',$clientVersion,$arguments],JSON_THROW_ON_ERROR);
+        return $this->delegation->run($assertion,$signature,$grant,$subject,'stock.write',$payload,
+            fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));
+    }
+
     /** H05 allocation and source cutoff are explicit, separate from read and source staging. */
     public function projectionSigned(array $assertion,string $signature,string $grant,string $subject,string $clientVersion,string $action,array $arguments,callable $operation): array
     {

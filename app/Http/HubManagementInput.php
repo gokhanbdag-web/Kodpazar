@@ -52,19 +52,29 @@ final class HubManagementInput
         return $result;
     }
 
+    private static function token($value): string
+    {
+        $token=self::string($value,64);
+        if(!preg_match('/\A[a-f0-9]{64}\z/D',$token))throw new HttpError(422,'Katalog sürüm özeti geçersiz.');
+        return $token;
+    }
+
     /** Canonical member ordering and types are also the signed management arguments. */
     public static function arguments(string $action,array $data): array
     {
         switch($action){
             case 'catalog-categories':
-                self::keys($data,['after','limit']);
-                return ['after'=>ApiInput::integer($data['after'],'after',0),'limit'=>ApiInput::integer($data['limit'],'limit',1,100)];
+                self::keys($data,['after','limit'],['selection_token']);
+                $categories=['after'=>ApiInput::integer($data['after'],'after',0),'limit'=>ApiInput::integer($data['limit'],'limit',1,100)];
+                if(array_key_exists('selection_token',$data))$categories['selection_token']=self::token($data['selection_token']);
+                return $categories;
             case 'catalog-attributes':case 'catalog-values':
                 $fields=['selected_category_id','category_id','scope_revision','after','limit'];
                 if($action==='catalog-values')$fields[]='attribute_id';
-                self::keys($data,$fields);
+                self::keys($data,$fields,['schema_token']);
                 $page=['selected_category_id'=>ApiInput::integer($data['selected_category_id'],'selected_category_id'),'category_id'=>ApiInput::integer($data['category_id'],'category_id'),'scope_revision'=>ApiInput::integer($data['scope_revision'],'scope_revision'),'after'=>ApiInput::integer($data['after'],'after',0),'limit'=>ApiInput::integer($data['limit'],'limit',1,100)];
                 if($action==='catalog-values')$page['attribute_id']=ApiInput::integer($data['attribute_id'],'attribute_id');
+                if(array_key_exists('schema_token',$data))$page['schema_token']=self::token($data['schema_token']);
                 return $page;
             case 'projection-stage':
                 self::keys($data,['sku','source_version','target_connection_id','expected_revision','quantity','title','price_minor','currency'],['product_ref','attributes']);
@@ -85,6 +95,10 @@ final class HubManagementInput
                 $ref=self::string($data['ref'],32);$digest=self::string($data['digest'],64);
                 if(!preg_match('/\A[a-f0-9]{32}\z/D',$ref)||!preg_match('/\A[a-f0-9]{64}\z/D',$digest))throw new HttpError(422,'Projeksiyon kimliği geçersiz.');
                 return ['ref'=>$ref,'revision'=>ApiInput::integer($data['revision'],'revision',1,2147483647),'digest'=>$digest];
+            case 'source-enroll':
+                self::keys($data,['pool_ref','confirmed']);
+                if($data['confirmed']!==true)throw new HttpError(422,'Stok kaynağı açıkça onaylanmalıdır.');
+                return ['pool_ref'=>self::identifier($data['pool_ref'],190),'confirmed'=>true];
             case 'authority-snapshot':
                 self::keys($data,['sku','source_version','offered_quantity','category_id','product_type','country']);
                 return ['sku'=>self::identifier($data['sku'],190),'source_version'=>ApiInput::integer($data['source_version'],'source_version',1,2147483647),'offered_quantity'=>ApiInput::integer($data['offered_quantity'],'offered_quantity',0,2147483647),'category_id'=>ApiInput::integer($data['category_id'],'category_id'),'product_type'=>self::identifier($data['product_type'],80),'country'=>self::identifier($data['country'],80)];

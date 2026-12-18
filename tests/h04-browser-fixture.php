@@ -93,6 +93,14 @@ if($phase==='h05-setup'){
     }
     $config['universal_sdk']=['registry'=>$defs,'grants'=>$grants];$config['hub_source_snapshot_ttl']=300;$config['hub_projection_currency_scales']=['TRY'=>2];$config['hub_projection_commission_caps']=[$f['tag'].'-independent-1'=>800,$f['tag'].'-independent-2'=>800];Config::write($config);
     $registry=new CoreApplicationRegistry($db);$identity=new HubServiceIdentity($db,'h04-browser');$policy=new HubProjectionPolicy($db);
+    // Independent target bootstrap uses actual selected/structural categories and enum values.
+    $release=(int)$db->one('SELECT release_id FROM global_catalog_categories WHERE id=?',[$f['category']])['release_id'];
+    $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES(?,'h05-parent','H05 structural parent',1,0,?)",[$f['tag'],$release]);$parent=$db->id();
+    $db->execute('UPDATE global_catalog_categories SET parent_id=? WHERE id=?',[$parent,$f['category']]);
+    $db->execute("INSERT INTO global_catalog_categories(source,source_key,parent_id,name,active,selectable,release_id) VALUES(?,'h05-sibling',?,'H05 first target only',1,1,?)",[$f['tag'],$parent,$release]);$sibling=$db->id();
+    $db->execute("INSERT INTO global_catalog_attributes(source,source_key,name,data_type,active,release_id) VALUES(?,'h05-attr','H05 optional color','enum',1,?)",[$f['tag'],$release]);$attribute=$db->id();
+    foreach(['red','blue'] as $value)$db->execute('INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES(?,?,?,1,?)',[$attribute,$value,$value,$release]);
+    $db->execute('INSERT INTO global_catalog_category_attributes(category_id,attribute_id,required,variation,active) VALUES(?,?,0,0,1)',[$f['category'],$attribute]);
     $principals=[];$targetApps=[];$targetDbs=[];
     foreach([$f['tag'],$newModule] as $i=>$module){
         $issuer=$f['tag'].'-independent-'.($i+1);
@@ -102,6 +110,7 @@ if($phase==='h05-setup'){
         $targetKey=$identity->rotate($actor,$id,sodium_crypto_sign_publickey($pair));
         $policy->registerTarget($actor,$id,$module,true);
         $policy->selectCategory($actor,$id,(int)$f['category'],true,true);
+        if($i===0)$policy->selectCategory($actor,$id,$sibling,true,true);
         $policy->approveTariff($actor,$id,(int)$f['category'],0,($i+1)*300,2000,false,true);
         $principals[]=['issuer'=>$issuer,'key'=>$targetKey,'private'=>base64_encode(sodium_crypto_sign_secretkey($pair))];
         $targetDbs[]=h05TargetDbCreate($db,$config,$id);
@@ -115,7 +124,7 @@ if($phase==='h05-setup'){
     $project=$d->approve($appId,$bindingId,$sectorId,$source,$subject,'projection.write');
     $f['h05']=['stock'=>$stock,'project'=>$project,'subject'=>$subject,'targets'=>$targets,'principals'=>$principals,'targetDbs'=>$targetDbs];
     file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
-    echo json_encode(['targets'=>$targets,'category'=>(int)$f['category'],'app'=>$appId,'binding'=>$bindingId,'sector'=>$sectorId,'source'=>$source,'modules'=>[$f['tag'],$newModule],'targetApps'=>$targetApps],JSON_THROW_ON_ERROR);exit;
+    echo json_encode(['targets'=>$targets,'category'=>(int)$f['category'],'app'=>$appId,'binding'=>$bindingId,'sector'=>$sectorId,'source'=>$source,'modules'=>[$f['tag'],$newModule],'targetApps'=>$targetApps,'parent'=>$parent,'sibling'=>$sibling,'attribute'=>$attribute],JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='h05-sign'){
     $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
@@ -125,12 +134,18 @@ if($phase==='h05-sign'){
         $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?'catalog.read':($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
         $extra=[];$private=base64_decode($p['private'],true);
     }else{
-        $grant=$action==='authority-snapshot'?$h['stock']:$h['project'];
-        $body=json_encode($action==='authority-snapshot'?['h05.stock.snapshot','1',$args]:['h05.projection','1',$action,$args],JSON_THROW_ON_ERROR);
-        $claim=['issuer'=>$f['tag'],'audience'=>'h04-browser','key_id'=>$key['key_id'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$action==='authority-snapshot'?'stock.write':'projection.write','payload_hash'=>hash('sha256',json_encode([$grant,$h['subject'],hash('sha256',$body)],JSON_THROW_ON_ERROR))];
+        $stockAction=in_array($action,['authority-snapshot','source-enroll'],true);
+        $grant=$stockAction?$h['stock']:$h['project'];
+        $body=json_encode($stockAction?[$action==='source-enroll'?'h05.stock.enroll':'h05.stock.snapshot','1',$args]:['h05.projection','1',$action,$args],JSON_THROW_ON_ERROR);
+        $claim=['issuer'=>$f['tag'],'audience'=>'h04-browser','key_id'=>$key['key_id'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$stockAction?'stock.write':'projection.write','payload_hash'=>hash('sha256',json_encode([$grant,$h['subject'],hash('sha256',$body)],JSON_THROW_ON_ERROR))];
         $extra=['grant'=>$grant,'subject'=>$h['subject'],'client_version'=>'1'];$private=base64_decode($f['private'],true);
     }
     echo json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$private)),'arguments'=>$args]+$extra,JSON_THROW_ON_ERROR);exit;
+}
+if(in_array($phase,['h05-target-catalog','h05-target-local-title'],true)){
+    $target=$f['h05']['targetDbs'][(int)($argv[2]??0)];
+    $payload=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);
+    echo json_encode($phase==='h05-target-catalog'?h05TargetDbCatalogApply($target,$payload):h05TargetDbCatalogLocalTitle($target,$payload),JSON_THROW_ON_ERROR);exit;
 }
 if(in_array($phase,['h05-target-apply','h05-target-close'],true)){
     $target=$f['h05']['targetDbs'][(int)($argv[2]??0)];

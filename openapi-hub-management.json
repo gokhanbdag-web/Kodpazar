@@ -36,7 +36,8 @@
                 "api/hub/v1/source-reconcile",
                 "api/hub/v1/catalog-categories",
                 "api/hub/v1/catalog-attributes",
-                "api/hub/v1/catalog-values"
+                "api/hub/v1/catalog-values",
+                "api/hub/v1/source-enroll"
               ]
             }
           }
@@ -100,6 +101,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_catalog_values"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_source_enroll"
                   }
                 ]
               }
@@ -1066,13 +1070,34 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100
+              },
+              "selection_token": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Required on continuation (after > 0); from prior response."
               }
             },
             "required": [
               "after",
               "limit"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "after": {
+                      "minimum": 1
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "selection_token"
+                  ]
+                }
+              }
+            ]
           }
         },
         "required": [
@@ -1117,6 +1142,11 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100
+              },
+              "schema_token": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Required for value requests and attribute continuations; from first attribute page."
               }
             },
             "required": [
@@ -1126,7 +1156,23 @@
               "after",
               "limit"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "after": {
+                      "minimum": 1
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "schema_token"
+                  ]
+                }
+              }
+            ]
           }
         },
         "required": [
@@ -1175,6 +1221,11 @@
               "attribute_id": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "schema_token": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Required for value requests and attribute continuations; from first attribute page."
               }
             },
             "required": [
@@ -1183,7 +1234,8 @@
               "scope_revision",
               "after",
               "limit",
-              "attribute_id"
+              "attribute_id",
+              "schema_token"
             ],
             "additionalProperties": false
           }
@@ -1195,6 +1247,61 @@
         ],
         "additionalProperties": false,
         "description": "Read-only, target-owned catalog page; signed catalog.read assertion over [\"h05.catalog\", action, canonical_arguments]. Current scope is checked on every request."
+      },
+      "Request_source_enroll": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "client_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "pool_ref": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._:-]{0,189}$"
+              },
+              "confirmed": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "pool_ref",
+              "confirmed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "subject",
+          "grant",
+          "client_version",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Requires a service-owned tenant's signed stock.write grant and explicit pre-reviewed pool. Canonical signed payload [\"h05.stock.enroll\", client_version, arguments]. Does not recover a cutoff or release a hold."
       }
     }
   }

@@ -47,10 +47,13 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $p1=$targetCalls[1]('catalog-categories',$catalogArgs);
     $check(count($p0['categories'])===1&&$p0['next_after']===null&&array_column($p0['categories'][0]['path'],'id')===[$parent,$category]&&$p0['categories'][0]['path'][0]['selectable']===false,'catalog leaf export includes structural ancestor without selecting it');
     $check(count($p1['categories'])===1&&$p1['next_after']===$category&&$p1['target_app_id']!==$p0['target_app_id'],'catalog pagination isolated by independently signed target');
-    $p2=$targetCalls[1]('catalog-categories',['after'=>$p1['next_after'],'limit'=>1]);
+    $p2=$targetCalls[1]('catalog-categories',['after'=>$p1['next_after'],'limit'=>1,'selection_token'=>$p1['selection_token']]);
+    $deny(fn()=>$targetCalls[1]('catalog-categories',['after'=>$p1['next_after'],'limit'=>1]),409,'category continuation requires scope token');
+    $deny(fn()=>$targetCalls[1]('catalog-categories',['after'=>$p1['next_after'],'limit'=>1,'selection_token'=>$p0['selection_token']]),409,'a different target selection token is rejected');
     $check(count($p2['categories'])===1&&$p2['categories'][0]['category_id']===$parent&&$p2['next_after']===null,'catalog keyset cursor reaches second explicit selection exactly once');
     $scopeArgs=['selected_category_id'=>$category,'category_id'=>$parent,'scope_revision'=>$p0['categories'][0]['scope_revision'],'after'=>0,'limit'=>2];
-    $check($targetCalls[0]('catalog-attributes',$scopeArgs)['attributes']===[],'structural ancestor schema can be read through selected path');
+    $parentAttrs=$targetCalls[0]('catalog-attributes',$scopeArgs);
+    $check($parentAttrs['attributes']===[],'structural ancestor schema can be read through selected path');
     $deny(fn()=>$targetCalls[0]('catalog-attributes',array_replace($scopeArgs,['selected_category_id'=>$parent])),403,'structural ancestor alone is not selected scope');
     $deny(fn()=>$targetCalls[0]('catalog-attributes',array_replace($scopeArgs,['scope_revision'=>99])),409,'stale catalog scope revision rejected');
     $deny(fn()=>$targetCalls[0]('catalog-categories',['after'=>0,'limit'=>101]),422,'catalog page size bounded');
@@ -92,11 +95,18 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $leafArgs=array_replace($scopeArgs,['category_id'=>$category,'limit'=>1]);
     $attrs=$targetCalls[0]('catalog-attributes',$leafArgs);
     $check(count($attrs['attributes'])===1&&$attrs['attributes'][0]['attribute_id']===$attribute&&$attrs['attributes'][0]['required']&&$attrs['attributes'][0]['variation']&&$attrs['next_after']===null,'catalog provides required and variation rule with stable attribute ID');
-    $valueArgs=$leafArgs+['attribute_id'=>$attribute];
+    $db->execute('UPDATE global_catalog_attributes SET active=0 WHERE id=?',[$attribute]);
+    $deny(fn()=>$targetCalls[0]('catalog-attributes',$leafArgs),409,'active rule referencing inactive definition fails closed instead of silently omitting required attribute');
+    $db->execute('UPDATE global_catalog_attributes SET active=1 WHERE id=?',[$attribute]);
+    $valueArgs=$leafArgs+['attribute_id'=>$attribute,'schema_token'=>$attrs['schema_token']];
+    $deny(fn()=>$targetCalls[0]('catalog-values',$leafArgs+['attribute_id'=>$attribute]),409,'enum page requires exact schema snapshot token');
     $vpage=$targetCalls[0]('catalog-values',$valueArgs);
     $vnext=$targetCalls[0]('catalog-values',array_replace($valueArgs,['after'=>$vpage['next_after']]));
     $check($vpage['values'][0]['id']===$red&&$vpage['next_after']===$red&&$vnext['values'][0]['id']===$blue&&$vnext['next_after']===null,'enum values independently paged in stable ID order');
-    $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($valueArgs,['category_id'=>$parent])),403,'attribute cannot be read outside its exact category rule');
+    $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($valueArgs,['category_id'=>$parent,'schema_token'=>$parentAttrs['schema_token']])),403,'attribute cannot be read outside its exact category rule');
+    $db->execute("UPDATE global_catalog_values SET name='H05 red revised' WHERE id=?",[$red]);
+    $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($valueArgs,['after'=>$red])),409,'definition change between pages invalidates full schema token');
+    $db->execute("UPDATE global_catalog_values SET name='H05 red' WHERE id=?",[$red]);
     // A large category only approved for the first target. Never grant second target from taxonomy ancestry.
     $db->execute("INSERT INTO global_catalog_categories(source,source_key,parent_id,name,active,selectable,release_id) VALUES('h04-fixture','h05-large',?,'H05 large schema fixture',1,1,?)",[$parent,$release]);$large=$db->id();
     $db->execute("INSERT INTO global_catalog_attributes(source,source_key,name,data_type,active,release_id) VALUES('h04-fixture','h05-large-enum','H05 large enum','enum',1,?)",[$release]);$largeAttr=$db->id();
@@ -105,7 +115,10 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     for($i=1;$i<=502;$i++){$values[]='(?,?,?,1,?)';array_push($params,$largeAttr,'v-'.$i,'Value '.$i,$release);}
     $db->execute('INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES'.implode(',',$values),$params);
     $policy->selectCategory($operator,$apps[0],$large,true,true);
-    $largeArgs=['selected_category_id'=>$large,'category_id'=>$large,'scope_revision'=>1,'after'=>0,'limit'=>100,'attribute_id'=>$largeAttr];
+    $deny(fn()=>$targetCalls[0]('catalog-categories',['after'=>$category,'limit'=>1,'selection_token'=>$p0['selection_token']]),409,'changed selection invalidates original catalog cursor');
+    $largeSchemaArgs=['selected_category_id'=>$large,'category_id'=>$large,'scope_revision'=>1,'after'=>0,'limit'=>100];
+    $largeSchema=$targetCalls[0]('catalog-attributes',$largeSchemaArgs);
+    $largeArgs=$largeSchemaArgs+['attribute_id'=>$largeAttr,'schema_token'=>$largeSchema['schema_token']];
     $deny(fn()=>$targetCalls[1]('catalog-values',$largeArgs),403,'target with selected ancestor cannot read unselected sibling taxonomy');
     $seenValues=[];
     do{

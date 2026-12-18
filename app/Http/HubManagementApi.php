@@ -52,6 +52,10 @@ final class HubManagementApi
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
                 if(!is_array($input['arguments']))throw new HttpError(422,'Projeksiyon işlem alanları gerekli.');
                 return (new HubStockProjection($this->db,$hub,$identity))->signed($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),$action,HubManagementInput::arguments($action,$input['arguments']));
+            case 'source-enroll':
+                HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
+                if(!is_array($input['arguments']))throw new HttpError(422,'Stok kaynağı alanları gerekli.');
+                return (new HubStockAuthority($this->db,$hub))->registerSigned($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),HubManagementInput::arguments($action,$input['arguments']));
             case 'authority-snapshot':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
                 if(!is_array($input['arguments']))throw new HttpError(422,'Hub işlem alanları gerekli.');

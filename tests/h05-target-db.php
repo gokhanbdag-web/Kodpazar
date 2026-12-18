@@ -9,6 +9,9 @@ function h05TargetDbCreate(Database $root,array $config,int $app): array
     // All identifiers and account credentials are locally generated ASCII hex, never request data.
     $root->pdo->exec('CREATE DATABASE '.$name.' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     $root->pdo->exec("CREATE TABLE ".$name.".listing (ref CHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, revision INT UNSIGNED NOT NULL, digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, quantity INT UNSIGNED NOT NULL, active TINYINT NOT NULL, payload_json MEDIUMTEXT NOT NULL) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_category (id BIGINT UNSIGNED PRIMARY KEY, parent_id BIGINT UNSIGNED NULL, central_name VARCHAR(255) NOT NULL, selectable TINYINT NOT NULL, release_id BIGINT UNSIGNED NOT NULL, scope_revision INT UNSIGNED NULL, local_title VARCHAR(255) NOT NULL DEFAULT '', FOREIGN KEY(parent_id) REFERENCES taxonomy_category(id)) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_attribute (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(category_id,attribute_id), FOREIGN KEY(category_id) REFERENCES taxonomy_category(id)) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_value (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(category_id,attribute_id,id), FOREIGN KEY(category_id,attribute_id) REFERENCES taxonomy_attribute(category_id,attribute_id)) ENGINE=InnoDB");
     $root->pdo->exec("CREATE USER '".$user."'@'%' IDENTIFIED BY '".$password."'");
     $root->pdo->exec("GRANT SELECT,INSERT,UPDATE,DELETE ON ".$name.".* TO '".$user."'@'%'");
     $target=array_replace($config,['database'=>$name,'username'=>$user,'password'=>$password]);
@@ -48,6 +51,56 @@ function h05TargetDbClose(array $target,array $ref): array
         if((int)$row['active']!==0||(int)$row['quantity']!==0)throw new RuntimeException('H05 target closure not persisted');
         return ['closed'=>true,'quantity'=>0];
     });
+}
+
+/** Apply actual signed-TLS page responses into the disposable target's separate SQL schema.
+ * This is test-only target integration evidence, not a production target importer.
+ */
+function h05TargetDbCatalogApply(array $target,array $response): array
+{
+    if(($response['target_app_id']??null)!==$target['app'])throw new RuntimeException('H05 catalog target identity mismatch');
+    $db=new Database($target['db']);
+    return $db->transaction(function()use($db,$response){
+        if(isset($response['categories'])){
+            foreach($response['categories'] as $selection){
+                $parent=null;
+                foreach($selection['path'] as $node){
+                    if($node['parent_id']!==$parent)throw new RuntimeException('H05 catalog path is incomplete');
+                    $selected=$node['id']===$selection['category_id']?$selection['scope_revision']:null;
+                    $old=$db->one('SELECT parent_id,scope_revision FROM taxonomy_category WHERE id=? FOR UPDATE',[$node['id']]);
+                    if($selected!==null&&$old&&$old['scope_revision']!==null&&(int)$old['scope_revision']>$selected)throw new RuntimeException('H05 catalog selection is stale');
+                    $db->execute('INSERT INTO taxonomy_category(id,parent_id,central_name,selectable,release_id,scope_revision) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),central_name=VALUES(central_name),selectable=VALUES(selectable),release_id=VALUES(release_id),scope_revision=COALESCE(VALUES(scope_revision),scope_revision)',[$node['id'],$parent,$node['name'],(int)$node['selectable'],$node['release_id'],$selected]);
+                    $parent=$node['id'];
+                }
+                if($parent!==$selection['category_id'])throw new RuntimeException('H05 catalog selected node unavailable');
+            }
+        }else{
+            $scope=$db->one('SELECT id,parent_id,scope_revision FROM taxonomy_category WHERE id=? FOR UPDATE',[$response['selected_category_id']]);
+            if(!$scope||(int)$scope['scope_revision']!==$response['scope_revision'])throw new RuntimeException('H05 target scope revision mismatch');
+            $seen=[];$node=$scope;
+            while($node&&(int)$node['id']!==$response['category_id']){
+                if($node['parent_id']===null||count($seen)>=64||isset($seen[$node['id']]))throw new RuntimeException('H05 target category outside scope path');
+                $seen[$node['id']]=true;
+                $node=$db->one('SELECT id,parent_id FROM taxonomy_category WHERE id=? FOR UPDATE',[$node['parent_id']]);
+            }
+            if(!$node)throw new RuntimeException('H05 target path missing');
+            if(isset($response['attributes'])){
+                foreach($response['attributes'] as $a)$db->execute('INSERT INTO taxonomy_attribute(category_id,attribute_id,payload_json) VALUES(?,?,?) ON DUPLICATE KEY UPDATE payload_json=VALUES(payload_json)',[$response['category_id'],$a['attribute_id'],json_encode($a,JSON_THROW_ON_ERROR)]);
+            }else{
+                if(!$db->one('SELECT attribute_id FROM taxonomy_attribute WHERE category_id=? AND attribute_id=? FOR UPDATE',[$response['category_id'],$response['attribute_id']]))throw new RuntimeException('H05 target attribute missing');
+                foreach($response['values'] as $v)$db->execute('INSERT INTO taxonomy_value(category_id,attribute_id,id,payload_json) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE payload_json=VALUES(payload_json)',[$response['category_id'],$response['attribute_id'],$v['id'],json_encode($v,JSON_THROW_ON_ERROR)]);
+            }
+        }
+        $rows=$db->all('SELECT id,parent_id,scope_revision,local_title FROM taxonomy_category ORDER BY id');
+        return ['nodes'=>$rows,'attributes'=>(int)$db->one('SELECT COUNT(*) n FROM taxonomy_attribute')['n'],'values'=>(int)$db->one('SELECT COUNT(*) n FROM taxonomy_value')['n']];
+    });
+}
+
+function h05TargetDbCatalogLocalTitle(array $target,array $payload): array
+{
+    $db=new Database($target['db']);
+    $db->execute('UPDATE taxonomy_category SET local_title=? WHERE id=?',[$payload['title'],$payload['id']]);
+    return ['updated'=>true];
 }
 
 function h05TargetDbClean(Database $root,array $target): void

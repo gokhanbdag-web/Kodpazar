@@ -46,24 +46,40 @@ final class HubStockAuthority
     public function registerLocal(int $connection,string $clientVersion,string $pool): void
     {
         self::pool($pool);
-        $this->hub->manageLocal($connection,$clientVersion,function(array $row,array $metadata)use($pool){
-            self::capacity($metadata);
-            $tenant=(int)$row['tenant_id'];$connection=(int)$row['connection_id'];
-            // Serialize both existing and initially absent pool claims within this tenant.
-            if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(403,'Firma etkin değil.');
-            if(!$this->db->one('SELECT connection_id FROM hub_source_pool_reviews WHERE tenant_id=? AND pool_ref=? AND binding_id=? AND connection_id=? AND sector_id=? FOR UPDATE',[$tenant,$pool,$row['binding_id'],$connection,$row['sector_id']]))throw new HttpError(403,'Stok kaynağı önceden doğrulanmamış.');
-            $binding=$this->db->one('SELECT authority_pool_ref FROM hub_connection_bindings WHERE binding_id=? AND tenant_id=? AND connection_id=? AND sector_id=? AND active=1 FOR UPDATE',[$row['binding_id'],$tenant,$connection,$row['sector_id']]);
-            if(!$binding||($binding['authority_pool_ref']!==null&&$binding['authority_pool_ref']!==$pool))throw new HttpError(409,'Bağlantının stok otoritesi değiştirilemez.');
-            $existing=$this->db->one('SELECT binding_id,connection_id,sector_id FROM hub_stock_authorities WHERE tenant_id=? AND pool_ref=? FOR UPDATE',[$tenant,$pool]);
-            if($existing){
-                if((int)$existing['connection_id']!==$connection||(int)$existing['binding_id']!==(int)$row['binding_id']||(int)$existing['sector_id']!==(int)$row['sector_id']||$binding['authority_pool_ref']!==$pool)throw new HttpError(409,'Stok havuzunun başka bir otoritesi var.');
-                return;
-            }
-            if($this->db->one('SELECT connection_id FROM hub_stock_authorities WHERE connection_id=? FOR UPDATE',[$connection]))throw new HttpError(409,'Bağlantı başka stok havuzuna ait.');
-            $this->db->execute('INSERT INTO hub_stock_authorities(tenant_id,pool_ref,binding_id,connection_id,sector_id) VALUES(?,?,?,?,?)',[$tenant,$pool,$row['binding_id'],$connection,$row['sector_id']]);
-            $this->db->execute('UPDATE hub_connection_bindings SET authority_pool_ref=? WHERE binding_id=? AND tenant_id=? AND connection_id=? AND sector_id=?',[$pool,$row['binding_id'],$tenant,$connection,$row['sector_id']]);
-            Audit::record($this->db,['id'=>$row['owner_id'],'tenant_id'=>$tenant],'hub.stock.register','connection='.$connection);
+        $this->hub->manageLocal($connection,$clientVersion,fn(array $row,array $metadata)=>$this->register($row,$metadata,$pool,false));
+    }
+
+    /** A service-owned tenant has no local interactive owner. Require a current signed owner grant and exact review. */
+    public function registerSigned(array $claim,string $signature,string $grant,string $subject,string $clientVersion,array $args): array
+    {
+        self::pool($args['pool_ref']);
+        if($args['confirmed']!==true)throw new HttpError(422,'Stok kaynağı açıkça onaylanmalıdır.');
+        return $this->hub->stockEnrollSigned($claim,$signature,$grant,$subject,$clientVersion,$args,function(array $row,array $metadata)use($args){
+            if($row['owner_id']!==null)throw new HttpError(403,'Hizmet sahipli firma delegasyonu gerekli.');
+            return $this->register($row,$metadata,$args['pool_ref'],true);
         });
+    }
+
+    private function register(array $row,array $metadata,string $pool,bool $service): array
+    {
+        self::capacity($metadata);
+        $tenant=(int)$row['tenant_id'];$connection=(int)$row['connection_id'];
+        // Serialize both existing and initially absent pool claims within this tenant.
+        if(!$this->db->one('SELECT id FROM tenants WHERE id=? AND active=1 FOR UPDATE',[$tenant]))throw new HttpError(403,'Firma etkin değil.');
+        if(!$this->db->one('SELECT connection_id FROM hub_source_pool_reviews WHERE tenant_id=? AND pool_ref=? AND binding_id=? AND connection_id=? AND sector_id=? FOR UPDATE',[$tenant,$pool,$row['binding_id'],$connection,$row['sector_id']]))throw new HttpError(403,'Stok kaynağı önceden doğrulanmamış.');
+        $binding=$this->db->one('SELECT authority_pool_ref FROM hub_connection_bindings WHERE binding_id=? AND tenant_id=? AND connection_id=? AND sector_id=? AND active=1 FOR UPDATE',[$row['binding_id'],$tenant,$connection,$row['sector_id']]);
+        if(!$binding||($binding['authority_pool_ref']!==null&&$binding['authority_pool_ref']!==$pool))throw new HttpError(409,'Bağlantının stok otoritesi değiştirilemez.');
+        $existing=$this->db->one('SELECT binding_id,connection_id,sector_id FROM hub_stock_authorities WHERE tenant_id=? AND pool_ref=? FOR UPDATE',[$tenant,$pool]);
+        if($existing){
+            if($service&&$this->db->one('SELECT tenant_id FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref=? FOR SHARE',[$tenant,$pool]))throw new HttpError(409,'Kapalı kaynak yeniden kayıtla açılamaz.');
+            if((int)$existing['connection_id']!==$connection||(int)$existing['binding_id']!==(int)$row['binding_id']||(int)$existing['sector_id']!==(int)$row['sector_id']||$binding['authority_pool_ref']!==$pool)throw new HttpError(409,'Stok havuzunun başka bir otoritesi var.');
+            return ['registered'=>true,'duplicate'=>true];
+        }
+        if($this->db->one('SELECT connection_id FROM hub_stock_authorities WHERE connection_id=? FOR UPDATE',[$connection]))throw new HttpError(409,'Bağlantı başka stok havuzuna ait.');
+        $this->db->execute('INSERT INTO hub_stock_authorities(tenant_id,pool_ref,binding_id,connection_id,sector_id) VALUES(?,?,?,?,?)',[$tenant,$pool,$row['binding_id'],$connection,$row['sector_id']]);
+        $this->db->execute('UPDATE hub_connection_bindings SET authority_pool_ref=? WHERE binding_id=? AND tenant_id=? AND connection_id=? AND sector_id=?',[$pool,$row['binding_id'],$tenant,$connection,$row['sector_id']]);
+        Audit::record($this->db,['id'=>$row['owner_id'],'tenant_id'=>$tenant],'hub.stock.register','connection='.$connection);
+        return ['registered'=>true,'duplicate'=>false];
     }
 
     /** All input members are typed and canonically ordered by the HTTP boundary. */
