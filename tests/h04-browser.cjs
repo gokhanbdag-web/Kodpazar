@@ -109,6 +109,17 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   const sign=(action,args,index=0)=>phase('h05-sign',action,JSON.stringify(args),String(index));
   const call=(action,args,index=0)=>secure(url(action),sign(action,args,index));
   const status=(action,args,index=0)=>Number(execFileSync('curl',['--silent','--show-error','--cacert',cert,'-o','/dev/null','-w','%{http_code}','-H','Content-Type: application/json','--data-binary',JSON.stringify(sign(action,args,index)),tls+url(action)],{encoding:'utf8'}));
+  const catalog=call('catalog-categories',{after:0,limit:1},0);
+  const otherCatalog=call('catalog-categories',{after:0,limit:1},1);
+  assert.equal(catalog.target_app_id,Number(h.targetApps[0]));
+  assert.equal(otherCatalog.target_app_id,Number(h.targetApps[1]));
+  assert.equal(catalog.categories[0].category_id,h.category);
+  const catalogArgs={selected_category_id:h.category,category_id:h.category,scope_revision:catalog.categories[0].scope_revision,after:0,limit:100};
+  assert.deepEqual(call('catalog-attributes',catalogArgs).attributes,[]);
+  assert.equal(status('catalog-attributes',{...catalogArgs,scope_revision:999}),409);
+  assert.equal(status('catalog-categories',{after:0,limit:101}),422);
+  assert.equal((await owner.ctx.request.post(root+url('catalog-categories'),{data:sign('catalog-categories',{after:0,limit:1})})).status(),403);
+  console.log('PASS H05 real signed HTTPS catalog bootstrap, independent targets, scope revision and bounded pagination');
   const stock={sku:'h05-http-item',source_version:1,offered_quantity:5,category_id:h.category,product_type:'shipping',country:'tr'};
   assert.equal((await owner.ctx.request.post(root+url('authority-snapshot'),{data:sign('authority-snapshot',stock)})).status(),403);
   assert.equal(call('authority-snapshot',stock).staged,true);

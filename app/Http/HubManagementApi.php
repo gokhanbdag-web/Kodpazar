@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Http;
 
 use KodPazar\Core\{Database,HttpError};
-use KodPazar\Domain\{HubCapabilities,HubDelegation,HubManagement,HubServiceIdentity,HubStockAuthority,HubStockProjection};
+use KodPazar\Domain\{HubCapabilities,HubCatalogExport,HubDelegation,HubManagement,HubServiceIdentity,HubStockAuthority,HubStockProjection};
 
 final class HubManagementApi
 {
@@ -19,6 +19,11 @@ final class HubManagementApi
         if(!is_array($input['assertion']??null))throw new HttpError(403,'Servis doğrulaması gerekli.');
         $claim=$input['assertion'];
         $signature=HubManagementInput::signature($input['signature']??null);
+        if(in_array($action,['catalog-categories','catalog-attributes','catalog-values'],true)){
+            HubManagementInput::keys($input,['assertion','signature','arguments']);
+            if(!is_array($input['arguments']))throw new HttpError(422,'Katalog işlem alanları gerekli.');
+            return (new HubCatalogExport($this->db,$identity))->signed($claim,$signature,$action,HubManagementInput::arguments($action,$input['arguments']));
+        }
         if(in_array($action,['projection-fetch','projection-close'],true)){
             HubManagementInput::keys($input,['assertion','signature','arguments']);
             if(!is_array($input['arguments']))throw new HttpError(422,'Hedef işlem alanları gerekli.');

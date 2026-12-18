@@ -120,9 +120,9 @@ if($phase==='h05-setup'){
 if($phase==='h05-sign'){
     $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
     $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-    if(in_array($action,['projection-fetch','projection-close'],true)){
+    if(in_array($action,['projection-fetch','projection-close','catalog-categories','catalog-attributes','catalog-values'],true)){
         $p=$h['principals'][$index];
-        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$action==='projection-fetch'?'projection.fetch':'projection.close','payload_hash'=>hash('sha256',json_encode(['h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?'catalog.read':($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
         $extra=[];$private=base64_decode($p['private'],true);
     }else{
         $grant=$action==='authority-snapshot'?$h['stock']:$h['project'];

@@ -56,6 +56,16 @@ final class HubManagementInput
     public static function arguments(string $action,array $data): array
     {
         switch($action){
+            case 'catalog-categories':
+                self::keys($data,['after','limit']);
+                return ['after'=>ApiInput::integer($data['after'],'after',0),'limit'=>ApiInput::integer($data['limit'],'limit',1,100)];
+            case 'catalog-attributes':case 'catalog-values':
+                $fields=['selected_category_id','category_id','scope_revision','after','limit'];
+                if($action==='catalog-values')$fields[]='attribute_id';
+                self::keys($data,$fields);
+                $page=['selected_category_id'=>ApiInput::integer($data['selected_category_id'],'selected_category_id'),'category_id'=>ApiInput::integer($data['category_id'],'category_id'),'scope_revision'=>ApiInput::integer($data['scope_revision'],'scope_revision'),'after'=>ApiInput::integer($data['after'],'after',0),'limit'=>ApiInput::integer($data['limit'],'limit',1,100)];
+                if($action==='catalog-values')$page['attribute_id']=ApiInput::integer($data['attribute_id'],'attribute_id');
+                return $page;
             case 'projection-stage':
                 self::keys($data,['sku','source_version','target_connection_id','expected_revision','quantity','title','price_minor','currency'],['product_ref','attributes']);
                 $currency=self::string($data['currency'],3);

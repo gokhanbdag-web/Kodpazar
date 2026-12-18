@@ -1,0 +1,90 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\{Database,HttpError};
+
+/** Read-only, bounded central taxonomy bootstrap for an independently authenticated first-party target. */
+final class HubCatalogExport
+{
+    public function __construct(private Database $db,private HubServiceIdentity $identity){}
+
+    public function signed(array $claim,string $signature,string $action,array $args): array
+    {
+        if(!in_array($action,['catalog-categories','catalog-attributes','catalog-values'],true))throw new HttpError(404,'Katalog işlemi bulunamadı.');
+        $payload=json_encode(['h05.catalog',$action,$args],JSON_THROW_ON_ERROR);
+        $result=$this->db->transaction(function()use($claim,$signature,$action,$args,$payload){
+            $app=$this->identity->consume($claim,$signature,'catalog.read',$payload);
+            // A valid signed nonce is consumed even if the current target scope rejects the read.
+            try{return $this->db->transaction(function()use($app,$action,$args,$claim){
+                $target=$this->db->one("SELECT t.target_app_id,a.revision FROM hub_projection_targets t JOIN hub_applications a ON a.id=t.target_app_id JOIN modules m ON m.id=t.module_id WHERE t.target_app_id=? AND t.active=1 AND a.status='active' AND a.source_kind='web_panel' AND m.type='marketplace' AND m.installed=1 AND m.active=1 FOR SHARE",[$app]);
+                if(!$target||!$this->db->one('SELECT s.id FROM hub_application_sectors g JOIN hub_sector_profiles s ON s.id=g.sector_id WHERE g.app_id=? AND g.active=1 AND s.active=1 LIMIT 1 FOR SHARE',[$app])||
+                    !$this->db->one('SELECT k.key_id FROM hub_service_keys k WHERE k.app_id=? AND k.key_id=? AND NOT EXISTS (SELECT 1 FROM hub_service_keys k2 WHERE k2.app_id<>k.app_id AND k2.public_key=k.public_key) FOR SHARE',[$app,$claim['key_id']]))throw new HttpError(403,'Bağımsız katalog hedefi yetkili değil.');
+                if($args['limit']<1||$args['limit']>100||$args['after']<0)throw new HttpError(422,'Katalog sayfası geçersiz.');
+                $page=$action==='catalog-categories'?$this->categories($app,$args):$this->schema($app,$action,$args);
+                return ['value'=>['target_app_id'=>$app,'target_app_revision'=>(int)$target['revision']]+$page];
+            });}catch(HttpError $e){return ['error'=>$e];}
+        });
+        if(isset($result['error']))throw $result['error'];
+        return $result['value'];
+    }
+
+    /** Structural ancestors are included only along the explicitly selected path. */
+    private function path(int $id,array &$cache): array
+    {
+        $path=[];$seen=[];$current=$id;
+        while($current!==null){
+            if(count($path)>=64||isset($seen[$current]))throw new HttpError(409,'Merkezi kategori ağacı geçersiz.');
+            $seen[$current]=true;
+            if(!isset($cache[$current])){
+                $row=$this->db->one("SELECT c.id,c.parent_id,c.name,c.selectable,c.release_id FROM global_catalog_categories c JOIN global_catalog_releases r ON r.id=c.release_id WHERE c.id=? AND c.active=1 AND r.status='approved' FOR SHARE",[$current]);
+                if(!$row)throw new HttpError(409,'Merkezi kategori yolu güncel değil.');
+                $cache[$current]=['id'=>(int)$row['id'],'parent_id'=>$row['parent_id']===null?null:(int)$row['parent_id'],'name'=>$row['name'],'selectable'=>(int)$row['selectable']===1,'release_id'=>(int)$row['release_id']];
+            }
+            $node=$cache[$current];$path[]=$node;$current=$node['parent_id'];
+        }
+        return array_reverse($path);
+    }
+
+    private function categories(int $app,array $args): array
+    {
+        $limit=$args['limit'];$fetch=$limit+1;$cache=[];
+        // Numeric limit comes from the validated, bounded integer; all identities use bound parameters.
+        $rows=$this->db->all('SELECT category_id,revision FROM hub_projection_categories WHERE target_app_id=? AND active=1 AND category_id>? ORDER BY category_id LIMIT '.$fetch.' FOR SHARE',[$app,$args['after']]);
+        $next=count($rows)>$limit?(int)$rows[$limit-1]['category_id']:null;
+        $items=[];
+        foreach(array_slice($rows,0,$limit) as $r){
+            $id=(int)$r['category_id'];$items[]=['category_id'=>$id,'scope_revision'=>(int)$r['revision'],'path'=>$this->path($id,$cache)];
+        }
+        return ['categories'=>$items,'next_after'=>$next];
+    }
+
+    private function schema(int $app,string $action,array $args): array
+    {
+        $selected=$args['selected_category_id'];$node=$args['category_id'];
+        $scope=$this->db->one('SELECT revision FROM hub_projection_categories WHERE target_app_id=? AND category_id=? AND active=1 FOR SHARE',[$app,$selected]);
+        if(!$scope)throw new HttpError(403,'Merkezi kategori hedefe onaylanmamış.');
+        if((int)$scope['revision']!==$args['scope_revision'])throw new HttpError(409,'Kategori kapsam sürümü değişti.');
+        $cache=[];$path=$this->path($selected,$cache);
+        if(!in_array($node,array_column($path,'id'),true))throw new HttpError(403,'Kategori bu hedef yolunda değil.');
+        $limit=$args['limit'];$fetch=$limit+1;
+        $base=" FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id JOIN global_catalog_releases l ON l.id=a.release_id WHERE r.category_id=? AND r.active=1 AND a.active=1 AND l.status='approved'";
+        if($action==='catalog-attributes'){
+            $rows=$this->db->all('SELECT a.id,a.name,a.data_type,a.release_id,r.required,r.variation'.$base.' AND a.id>? ORDER BY a.id LIMIT '.$fetch.' FOR SHARE',[$node,$args['after']]);
+            $next=count($rows)>$limit?(int)$rows[$limit-1]['id']:null;
+            $items=[];
+            foreach(array_slice($rows,0,$limit) as $r){
+                if(!in_array($r['data_type'],['enum','text'],true)||((int)$r['variation']===1&&$r['data_type']!=='enum'))throw new HttpError(409,'Merkezi nitelik şeması uyumsuz.');
+                $items[]=['attribute_id'=>(int)$r['id'],'name'=>$r['name'],'data_type'=>$r['data_type'],'release_id'=>(int)$r['release_id'],'required'=>(int)$r['required']===1,'variation'=>(int)$r['variation']===1];
+            }
+            return ['selected_category_id'=>$selected,'category_id'=>$node,'scope_revision'=>(int)$scope['revision'],'attributes'=>$items,'next_after'=>$next];
+        }
+        $attribute=$args['attribute_id'];
+        $rule=$this->db->one('SELECT a.data_type'.$base.' AND a.id=? FOR SHARE',[$node,$attribute]);
+        if(!$rule||$rule['data_type']!=='enum')throw new HttpError(403,'Seçimli nitelik bu kategoriye yetkili değil.');
+        $rows=$this->db->all("SELECT v.id,v.name,v.release_id FROM global_catalog_values v JOIN global_catalog_releases l ON l.id=v.release_id WHERE v.attribute_id=? AND v.active=1 AND l.status='approved' AND v.id>? ORDER BY v.id LIMIT ".$fetch.' FOR SHARE',[$attribute,$args['after']]);
+        $next=count($rows)>$limit?(int)$rows[$limit-1]['id']:null;
+        $items=[];foreach(array_slice($rows,0,$limit) as $r)$items[]=['id'=>(int)$r['id'],'name'=>$r['name'],'release_id'=>(int)$r['release_id']];
+        return ['selected_category_id'=>$selected,'category_id'=>$node,'scope_revision'=>(int)$scope['revision'],'attribute_id'=>$attribute,'values'=>$items,'next_after'=>$next];
+    }
+}

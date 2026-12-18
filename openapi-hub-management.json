@@ -33,7 +33,10 @@
                 "api/hub/v1/source-cutoff",
                 "api/hub/v1/projection-fetch",
                 "api/hub/v1/projection-close",
-                "api/hub/v1/source-reconcile"
+                "api/hub/v1/source-reconcile",
+                "api/hub/v1/catalog-categories",
+                "api/hub/v1/catalog-attributes",
+                "api/hub/v1/catalog-values"
               ]
             }
           }
@@ -88,6 +91,15 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_source_reconcile"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_catalog_categories"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_catalog_attributes"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_catalog_values"
                   }
                 ]
               }
@@ -1031,6 +1043,158 @@
           "arguments"
         ],
         "additionalProperties": false
+      },
+      "Request_catalog_categories": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "after": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "after",
+              "limit"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Read-only, target-owned catalog page; signed catalog.read assertion over [\"h05.catalog\", action, canonical_arguments]. Current scope is checked on every request."
+      },
+      "Request_catalog_attributes": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "selected_category_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "category_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "scope_revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "after": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "selected_category_id",
+              "category_id",
+              "scope_revision",
+              "after",
+              "limit"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Read-only, target-owned catalog page; signed catalog.read assertion over [\"h05.catalog\", action, canonical_arguments]. Current scope is checked on every request."
+      },
+      "Request_catalog_values": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "selected_category_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "category_id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "scope_revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "after": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "attribute_id": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "selected_category_id",
+              "category_id",
+              "scope_revision",
+              "after",
+              "limit",
+              "attribute_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Read-only, target-owned catalog page; signed catalog.read assertion over [\"h05.catalog\", action, canonical_arguments]. Current scope is checked on every request."
       }
     }
   }

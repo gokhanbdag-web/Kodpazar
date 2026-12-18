@@ -26,7 +26,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
         $policy->selectCategory($operator,$app,$category,true,true);
         $targetCalls[]=static function(string $action,array $args)use($db,$issuer,$key,$sk,$config):array{
             $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-            $claim=['issuer'=>$issuer,'audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$action==='projection-fetch'?'projection.fetch':'projection.close','payload_hash'=>hash('sha256',json_encode(['h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+            $claim=['issuer'=>$issuer,'audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?'catalog.read':($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
             return (new HubManagementApi($db,$config))->dispatch($action,['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$sk)),'arguments'=>$args]);
         };
     }
@@ -41,6 +41,20 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-fixture','h05-parent','H05 parent fixture',1,0,?)",[$release]);$parent=$db->id();
     $db->execute('UPDATE global_catalog_categories SET parent_id=? WHERE id=?',[$parent,$category]);
     $policy->selectCategory($operator,$apps[1],$parent,true,true);
+    // Bootstrap is independently authenticated and exposes only selected nodes and their paths.
+    $catalogArgs=['after'=>0,'limit'=>1];
+    $p0=$targetCalls[0]('catalog-categories',$catalogArgs);
+    $p1=$targetCalls[1]('catalog-categories',$catalogArgs);
+    $check(count($p0['categories'])===1&&$p0['next_after']===null&&array_column($p0['categories'][0]['path'],'id')===[$parent,$category]&&$p0['categories'][0]['path'][0]['selectable']===false,'catalog leaf export includes structural ancestor without selecting it');
+    $check(count($p1['categories'])===1&&$p1['next_after']===$category&&$p1['target_app_id']!==$p0['target_app_id'],'catalog pagination isolated by independently signed target');
+    $p2=$targetCalls[1]('catalog-categories',['after'=>$p1['next_after'],'limit'=>1]);
+    $check(count($p2['categories'])===1&&$p2['categories'][0]['category_id']===$parent&&$p2['next_after']===null,'catalog keyset cursor reaches second explicit selection exactly once');
+    $scopeArgs=['selected_category_id'=>$category,'category_id'=>$parent,'scope_revision'=>$p0['categories'][0]['scope_revision'],'after'=>0,'limit'=>2];
+    $check($targetCalls[0]('catalog-attributes',$scopeArgs)['attributes']===[],'structural ancestor schema can be read through selected path');
+    $deny(fn()=>$targetCalls[0]('catalog-attributes',array_replace($scopeArgs,['selected_category_id'=>$parent])),403,'structural ancestor alone is not selected scope');
+    $deny(fn()=>$targetCalls[0]('catalog-attributes',array_replace($scopeArgs,['scope_revision'=>99])),409,'stale catalog scope revision rejected');
+    $deny(fn()=>$targetCalls[0]('catalog-categories',['after'=>0,'limit'=>101]),422,'catalog page size bounded');
+    $deny(fn()=>$targetCalls[0]('catalog-categories',['after'=>0,'limit'=>1,'target_app_id'=>$apps[1]]),422,'catalog cannot supply another target identity');
     $policy->approveTariff($operator,$apps[1],$parent,0,700,2000,true,true);
     $deny(fn()=>$call($read,'projection.write','projection-stage',$args),403,'read grant cannot hold stock');
     $one=$stage($args);
@@ -75,6 +89,36 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $db->execute("INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES(?,'red','H05 red',1,?)",[$attribute,$release]);$red=$db->id();
     $db->execute("INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES(?,'blue','H05 blue',1,?)",[$attribute,$release]);$blue=$db->id();
     $db->execute('INSERT INTO global_catalog_category_attributes(category_id,attribute_id,required,variation,active) VALUES(?,?,1,1,1)',[$category,$attribute]);
+    $leafArgs=array_replace($scopeArgs,['category_id'=>$category,'limit'=>1]);
+    $attrs=$targetCalls[0]('catalog-attributes',$leafArgs);
+    $check(count($attrs['attributes'])===1&&$attrs['attributes'][0]['attribute_id']===$attribute&&$attrs['attributes'][0]['required']&&$attrs['attributes'][0]['variation']&&$attrs['next_after']===null,'catalog provides required and variation rule with stable attribute ID');
+    $valueArgs=$leafArgs+['attribute_id'=>$attribute];
+    $vpage=$targetCalls[0]('catalog-values',$valueArgs);
+    $vnext=$targetCalls[0]('catalog-values',array_replace($valueArgs,['after'=>$vpage['next_after']]));
+    $check($vpage['values'][0]['id']===$red&&$vpage['next_after']===$red&&$vnext['values'][0]['id']===$blue&&$vnext['next_after']===null,'enum values independently paged in stable ID order');
+    $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($valueArgs,['category_id'=>$parent])),403,'attribute cannot be read outside its exact category rule');
+    // A large category only approved for the first target. Never grant second target from taxonomy ancestry.
+    $db->execute("INSERT INTO global_catalog_categories(source,source_key,parent_id,name,active,selectable,release_id) VALUES('h04-fixture','h05-large',?,'H05 large schema fixture',1,1,?)",[$parent,$release]);$large=$db->id();
+    $db->execute("INSERT INTO global_catalog_attributes(source,source_key,name,data_type,active,release_id) VALUES('h04-fixture','h05-large-enum','H05 large enum','enum',1,?)",[$release]);$largeAttr=$db->id();
+    $db->execute('INSERT INTO global_catalog_category_attributes(category_id,attribute_id,required,variation,active) VALUES(?,?,1,0,1)',[$large,$largeAttr]);
+    $params=[];$values=[];
+    for($i=1;$i<=502;$i++){$values[]='(?,?,?,1,?)';array_push($params,$largeAttr,'v-'.$i,'Value '.$i,$release);}
+    $db->execute('INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES'.implode(',',$values),$params);
+    $policy->selectCategory($operator,$apps[0],$large,true,true);
+    $largeArgs=['selected_category_id'=>$large,'category_id'=>$large,'scope_revision'=>1,'after'=>0,'limit'=>100,'attribute_id'=>$largeAttr];
+    $deny(fn()=>$targetCalls[1]('catalog-values',$largeArgs),403,'target with selected ancestor cannot read unselected sibling taxonomy');
+    $seenValues=[];
+    do{
+        $chunk=$targetCalls[0]('catalog-values',$largeArgs);
+        foreach($chunk['values'] as $value)$seenValues[]=$value['id'];
+        $largeArgs['after']=$chunk['next_after'];
+    }while($largeArgs['after']!==null&&count($seenValues)<=502);
+    $check(count($seenValues)===502&&count(array_unique($seenValues))===502,'large enum exports all 502 values without truncation or duplication');
+    $policy->selectCategory($operator,$apps[0],$large,false,true);
+    $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($largeArgs,['after'=>0])),403,'revoked catalog scope denies the next request');
+    $policy->selectCategory($operator,$apps[0],$large,true,true);
+    $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($largeArgs,['after'=>0])),409,'reselected category invalidates old scope revision');
+    $policy->selectCategory($operator,$apps[0],$large,false,true);
     $variantStock=array_replace($stock,['sku'=>'variant-one','source_version'=>1,'offered_quantity'=>1]);
     $call($stockGrant,'stock.write','authority-snapshot',$variantStock);
     $call($stockGrant,'stock.write','authority-snapshot',array_replace($variantStock,['sku'=>'variant-two']));
