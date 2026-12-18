@@ -104,7 +104,12 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $vnext=$targetCalls[0]('catalog-values',array_replace($valueArgs,['after'=>$vpage['next_after']]));
     $check($vpage['values'][0]['id']===$red&&$vpage['next_after']===$red&&$vnext['values'][0]['id']===$blue&&$vnext['next_after']===null,'enum values independently paged in stable ID order');
     $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($valueArgs,['category_id'=>$parent,'schema_token'=>$parentAttrs['schema_token']])),403,'attribute cannot be read outside its exact category rule');
+    $snapshot=$targetCalls[0]('catalog-snapshot',[]);
+    $otherSnapshot=$targetCalls[1]('catalog-snapshot',[]);
+    $check($snapshot['selected_count']===1&&$snapshot['node_count']===2&&$snapshot['attribute_count']===1&&$snapshot['value_count']===2&&$snapshot['snapshot_token']!==$otherSnapshot['snapshot_token']&&$targetCalls[0]('catalog-snapshot',['snapshot_token'=>$snapshot['snapshot_token']])===$snapshot,'whole catalog fingerprint covers full selected path and node schema, bound to target');
+    $deny(fn()=>$targetCalls[1]('catalog-snapshot',['snapshot_token'=>$snapshot['snapshot_token']]),409,'whole catalog token is not transferable');
     $db->execute("UPDATE global_catalog_values SET name='H05 red revised' WHERE id=?",[$red]);
+    $deny(fn()=>$targetCalls[0]('catalog-snapshot',['snapshot_token'=>$snapshot['snapshot_token']]),409,'whole catalog token detects schema change anywhere in selected scope');
     $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($valueArgs,['after'=>$red])),409,'definition change between pages invalidates full schema token');
     $db->execute("UPDATE global_catalog_values SET name='H05 red' WHERE id=?",[$red]);
     // A large category only approved for the first target. Never grant second target from taxonomy ancestry.

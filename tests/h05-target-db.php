@@ -2,6 +2,7 @@
 declare(strict_types=1);
 // Included only by the CLI-only KP_BROWSER_FIXTURE runner. Two physically separate schemas and restricted SQL accounts.
 use KodPazar\Core\Database;
+use KodPazar\Modules\HubCatalogSnapshot;
 
 function h05TargetDbCreate(Database $root,array $config,int $app): array
 {
@@ -9,9 +10,11 @@ function h05TargetDbCreate(Database $root,array $config,int $app): array
     // All identifiers and account credentials are locally generated ASCII hex, never request data.
     $root->pdo->exec('CREATE DATABASE '.$name.' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     $root->pdo->exec("CREATE TABLE ".$name.".listing (ref CHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, revision INT UNSIGNED NOT NULL, digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, quantity INT UNSIGNED NOT NULL, active TINYINT NOT NULL, payload_json MEDIUMTEXT NOT NULL) ENGINE=InnoDB");
-    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_category (id BIGINT UNSIGNED PRIMARY KEY, parent_id BIGINT UNSIGNED NULL, central_name VARCHAR(255) NOT NULL, selectable TINYINT NOT NULL, release_id BIGINT UNSIGNED NOT NULL, scope_revision INT UNSIGNED NULL, local_title VARCHAR(255) NOT NULL DEFAULT '', FOREIGN KEY(parent_id) REFERENCES taxonomy_category(id)) ENGINE=InnoDB");
-    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_attribute (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(category_id,attribute_id), FOREIGN KEY(category_id) REFERENCES taxonomy_category(id)) ENGINE=InnoDB");
-    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_value (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, PRIMARY KEY(category_id,attribute_id,id), FOREIGN KEY(category_id,attribute_id) REFERENCES taxonomy_attribute(category_id,attribute_id)) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_category (id BIGINT UNSIGNED PRIMARY KEY, parent_id BIGINT UNSIGNED NULL, central_name VARCHAR(255) NOT NULL, selectable TINYINT NOT NULL, release_id BIGINT UNSIGNED NOT NULL, scope_revision INT UNSIGNED NULL, central_active TINYINT NOT NULL DEFAULT 1, local_title VARCHAR(255) NOT NULL DEFAULT '', FOREIGN KEY(parent_id) REFERENCES taxonomy_category(id)) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_attribute (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, central_active TINYINT NOT NULL DEFAULT 1, PRIMARY KEY(category_id,attribute_id), FOREIGN KEY(category_id) REFERENCES taxonomy_category(id)) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_value (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, central_active TINYINT NOT NULL DEFAULT 1, PRIMARY KEY(category_id,attribute_id,id), FOREIGN KEY(category_id,attribute_id) REFERENCES taxonomy_attribute(category_id,attribute_id)) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".catalog_receipt (id INT PRIMARY KEY, token CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL) ENGINE=InnoDB");
+    $root->pdo->exec("INSERT INTO ".$name.".catalog_receipt(id,token) VALUES(1,NULL)");
     $root->pdo->exec("CREATE USER '".$user."'@'%' IDENTIFIED BY '".$password."'");
     $root->pdo->exec("GRANT SELECT,INSERT,UPDATE,DELETE ON ".$name.".* TO '".$user."'@'%'");
     $target=array_replace($config,['database'=>$name,'username'=>$user,'password'=>$password]);
@@ -61,6 +64,13 @@ function h05TargetDbCatalogApply(array $target,array $response): array
     if(($response['target_app_id']??null)!==$target['app'])throw new RuntimeException('H05 catalog target identity mismatch');
     $db=new Database($target['db']);
     return $db->transaction(function()use($db,$response){
+        h05TargetDbCatalogWrite($db,$response);
+        return h05TargetDbCatalogState($db);
+    });
+}
+
+function h05TargetDbCatalogWrite(Database $db,array $response): void
+{
         if(isset($response['categories'])){
             foreach($response['categories'] as $selection){
                 $parent=null;
@@ -69,7 +79,7 @@ function h05TargetDbCatalogApply(array $target,array $response): array
                     $selected=$node['id']===$selection['category_id']?$selection['scope_revision']:null;
                     $old=$db->one('SELECT parent_id,scope_revision FROM taxonomy_category WHERE id=? FOR UPDATE',[$node['id']]);
                     if($selected!==null&&$old&&$old['scope_revision']!==null&&(int)$old['scope_revision']>$selected)throw new RuntimeException('H05 catalog selection is stale');
-                    $db->execute('INSERT INTO taxonomy_category(id,parent_id,central_name,selectable,release_id,scope_revision) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),central_name=VALUES(central_name),selectable=VALUES(selectable),release_id=VALUES(release_id),scope_revision=COALESCE(VALUES(scope_revision),scope_revision)',[$node['id'],$parent,$node['name'],(int)$node['selectable'],$node['release_id'],$selected]);
+                    $db->execute('INSERT INTO taxonomy_category(id,parent_id,central_name,selectable,release_id,scope_revision) VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),central_name=VALUES(central_name),selectable=VALUES(selectable),release_id=VALUES(release_id),scope_revision=COALESCE(VALUES(scope_revision),scope_revision),central_active=1',[$node['id'],$parent,$node['name'],(int)$node['selectable'],$node['release_id'],$selected]);
                     $parent=$node['id'];
                 }
                 if($parent!==$selection['category_id'])throw new RuntimeException('H05 catalog selected node unavailable');
@@ -85,15 +95,46 @@ function h05TargetDbCatalogApply(array $target,array $response): array
             }
             if(!$node)throw new RuntimeException('H05 target path missing');
             if(isset($response['attributes'])){
-                foreach($response['attributes'] as $a)$db->execute('INSERT INTO taxonomy_attribute(category_id,attribute_id,payload_json) VALUES(?,?,?) ON DUPLICATE KEY UPDATE payload_json=VALUES(payload_json)',[$response['category_id'],$a['attribute_id'],json_encode($a,JSON_THROW_ON_ERROR)]);
+                foreach($response['attributes'] as $a)$db->execute('INSERT INTO taxonomy_attribute(category_id,attribute_id,payload_json) VALUES(?,?,?) ON DUPLICATE KEY UPDATE payload_json=VALUES(payload_json),central_active=1',[$response['category_id'],$a['attribute_id'],json_encode($a,JSON_THROW_ON_ERROR)]);
             }else{
                 if(!$db->one('SELECT attribute_id FROM taxonomy_attribute WHERE category_id=? AND attribute_id=? FOR UPDATE',[$response['category_id'],$response['attribute_id']]))throw new RuntimeException('H05 target attribute missing');
-                foreach($response['values'] as $v)$db->execute('INSERT INTO taxonomy_value(category_id,attribute_id,id,payload_json) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE payload_json=VALUES(payload_json)',[$response['category_id'],$response['attribute_id'],$v['id'],json_encode($v,JSON_THROW_ON_ERROR)]);
+                foreach($response['values'] as $v)$db->execute('INSERT INTO taxonomy_value(category_id,attribute_id,id,payload_json) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE payload_json=VALUES(payload_json),central_active=1',[$response['category_id'],$response['attribute_id'],$v['id'],json_encode($v,JSON_THROW_ON_ERROR)]);
             }
         }
-        $rows=$db->all('SELECT id,parent_id,scope_revision,local_title FROM taxonomy_category ORDER BY id');
-        return ['nodes'=>$rows,'attributes'=>(int)$db->one('SELECT COUNT(*) n FROM taxonomy_attribute')['n'],'values'=>(int)$db->one('SELECT COUNT(*) n FROM taxonomy_value')['n']];
-    });
+}
+
+function h05TargetDbCatalogState(Database $db): array
+{
+    $rows=$db->all('SELECT id,parent_id,scope_revision,local_title,central_active FROM taxonomy_category ORDER BY id');
+    $payloadHash=hash('sha256',json_encode([$db->all('SELECT * FROM taxonomy_category ORDER BY id'),$db->all('SELECT * FROM taxonomy_attribute ORDER BY category_id,attribute_id'),$db->all('SELECT * FROM taxonomy_value ORDER BY category_id,attribute_id,id')],JSON_THROW_ON_ERROR));
+    return ['nodes'=>$rows,'attributes'=>(int)$db->one('SELECT COUNT(*) n FROM taxonomy_attribute WHERE central_active=1')['n'],'values'=>(int)$db->one('SELECT COUNT(*) n FROM taxonomy_value WHERE central_active=1')['n'],'payload_digest'=>$payloadHash,'receipt'=>$db->one('SELECT token FROM catalog_receipt WHERE id=1')['token']];
+}
+
+/** Use the real transport-neutral source client with a physically independent DB transaction.
+ * Historical rows/local presentation survive; removal disables rather than deletes.
+ */
+function h05TargetDbCatalogSnapshot(array $target,callable $call,bool $expectRollback=false): array
+{
+    $db=new Database($target['db']);$before=h05TargetDbCatalogState($db);
+    try{
+        $manifest=HubCatalogSnapshot::import($target['app'],$call,[$db,'transaction'],static function(string $phase,array $response)use($db){
+            if($phase==='begin'){
+                $db->one('SELECT id FROM catalog_receipt WHERE id=1 FOR UPDATE');
+                $db->execute('UPDATE taxonomy_value SET central_active=0');
+                $db->execute('UPDATE taxonomy_attribute SET central_active=0');
+                $db->execute('UPDATE taxonomy_category SET central_active=0,scope_revision=NULL');
+            }elseif($phase==='receipt'){
+                $db->execute('UPDATE catalog_receipt SET token=? WHERE id=1',[$response['snapshot_token']]);
+            }else h05TargetDbCatalogWrite($db,$response);
+        });
+    }catch(RuntimeException $e){
+        if(!$expectRollback||$e->getMessage()!=='Incomplete, stale or conflicting central catalog snapshot.'||h05TargetDbCatalogState($db)!==$before)throw $e;
+        return ['rolled_back'=>true,'state'=>$before];
+    }
+    if($expectRollback)throw new RuntimeException('H05 incomplete snapshot was unexpectedly committed');
+    $state=h05TargetDbCatalogState($db);
+    if($state['receipt']!==$manifest['snapshot_token']||$state['attributes']!==$manifest['attribute_count']||$state['values']!==$manifest['value_count'])throw new RuntimeException('H05 target receipt/content mismatch after commit');
+    return ['manifest'=>$manifest,'state'=>$state];
 }
 
 function h05TargetDbCatalogLocalTitle(array $target,array $payload): array

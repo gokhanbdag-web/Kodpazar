@@ -37,7 +37,8 @@
                 "api/hub/v1/catalog-categories",
                 "api/hub/v1/catalog-attributes",
                 "api/hub/v1/catalog-values",
-                "api/hub/v1/source-enroll"
+                "api/hub/v1/source-enroll",
+                "api/hub/v1/catalog-snapshot"
               ]
             }
           }
@@ -104,6 +105,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_source_enroll"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_catalog_snapshot"
                   }
                 ]
               }
@@ -1302,6 +1306,37 @@
         ],
         "additionalProperties": false,
         "description": "Requires a service-owned tenant's signed stock.write grant and explicit pre-reviewed pool. Canonical signed payload [\"h05.stock.enroll\", client_version, arguments]. Does not recover a cutoff or release a hold."
+      },
+      "Request_catalog_snapshot": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "snapshot_token": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Optional exact whole-catalog fingerprint from first call; mismatches return 409."
+              }
+            }
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Independent target signed catalog.read request; canonical payload [\"h05.catalog\",\"catalog-snapshot\",arguments]. Whole target scope manifest with selected_count/node_count/attribute_count/value_count and snapshot_token. Read-only; not a durable delivery acknowledgement."
       }
     }
   }

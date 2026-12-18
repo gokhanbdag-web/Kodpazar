@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Domain;
 
 use KodPazar\Core\{Database,HttpError};
+use KodPazar\Modules\HubCatalogSnapshot;
 
 /** Read-only, bounded central taxonomy bootstrap for an independently authenticated first-party target. */
 final class HubCatalogExport
@@ -11,7 +12,7 @@ final class HubCatalogExport
 
     public function signed(array $claim,string $signature,string $action,array $args): array
     {
-        if(!in_array($action,['catalog-categories','catalog-attributes','catalog-values'],true))throw new HttpError(404,'Katalog işlemi bulunamadı.');
+        if(!in_array($action,['catalog-categories','catalog-attributes','catalog-values','catalog-snapshot'],true))throw new HttpError(404,'Katalog işlemi bulunamadı.');
         $payload=json_encode(['h05.catalog',$action,$args],JSON_THROW_ON_ERROR);
         $result=$this->db->transaction(function()use($claim,$signature,$action,$args,$payload){
             $app=$this->identity->consume($claim,$signature,'catalog.read',$payload);
@@ -20,9 +21,12 @@ final class HubCatalogExport
                 $target=$this->db->one("SELECT t.target_app_id,a.revision FROM hub_projection_targets t JOIN hub_applications a ON a.id=t.target_app_id JOIN modules m ON m.id=t.module_id WHERE t.target_app_id=? AND t.active=1 AND a.status='active' AND a.source_kind='web_panel' AND m.type='marketplace' AND m.installed=1 AND m.active=1 FOR SHARE",[$app]);
                 if(!$target||!$this->db->one('SELECT s.id FROM hub_application_sectors g JOIN hub_sector_profiles s ON s.id=g.sector_id WHERE g.app_id=? AND g.active=1 AND s.active=1 LIMIT 1 FOR SHARE',[$app])||
                     !$this->db->one('SELECT k.key_id FROM hub_service_keys k WHERE k.app_id=? AND k.key_id=? AND NOT EXISTS (SELECT 1 FROM hub_service_keys k2 WHERE k2.app_id<>k.app_id AND k2.public_key=k.public_key) FOR SHARE',[$app,$claim['key_id']]))throw new HttpError(403,'Bağımsız katalog hedefi yetkili değil.');
-                if($args['limit']<1||$args['limit']>100||$args['after']<0)throw new HttpError(422,'Katalog sayfası geçersiz.');
                 $revision=(int)$target['revision'];
-                $page=$action==='catalog-categories'?$this->categories($app,$revision,$args):$this->schema($app,$revision,$action,$args);
+                if($action==='catalog-snapshot')$page=$this->snapshot($app,$revision,$args);
+                else{
+                    if($args['limit']<1||$args['limit']>100||$args['after']<0)throw new HttpError(422,'Katalog sayfası geçersiz.');
+                    $page=$action==='catalog-categories'?$this->categories($app,$revision,$args):$this->schema($app,$revision,$action,$args);
+                }
                 return ['value'=>['target_app_id'=>$app,'target_app_revision'=>(int)$target['revision']]+$page];
             });}catch(HttpError $e){return ['error'=>$e];}
         });
@@ -69,19 +73,55 @@ final class HubCatalogExport
         return ['selection_token'=>$token,'categories'=>$items,'next_after'=>$next];
     }
 
-    /** The hash covers the complete current node schema, even when it spans multiple response pages. */
-    private function schemaToken(int $app,int $appRevision,int $selected,int $scopeRevision,int $node,array $path): string
+    /** All active selected paths and every distinct node's full schema, independent of page sizes.
+     * No remote write or durable delivery claim is made by this read operation.
+     */
+    private function snapshot(int $app,int $appRevision,array $args): array
     {
-        $hash=hash_init('sha256');
-        hash_update($hash,json_encode(['h05.catalog.schema',$app,$appRevision,$selected,$scopeRevision,$node,$path],JSON_THROW_ON_ERROR)."\n");
+        $rows=$this->db->all('SELECT category_id,revision FROM hub_projection_categories WHERE target_app_id=? AND active=1 ORDER BY category_id LIMIT '.(HubCatalogSnapshot::MAX_SELECTIONS+1).' FOR SHARE',[$app]);
+        if(count($rows)>HubCatalogSnapshot::MAX_SELECTIONS)throw new HttpError(409,'Katalog seçim sınırı aşıldı.');
+        $hash=HubCatalogSnapshot::begin($app,$appRevision);$cache=[];$nodes=[];$pathCount=0;
+        foreach($rows as $row){
+            $id=(int)$row['category_id'];$path=$this->path($id,$cache);
+            $pathCount+=count($path);
+            if($pathCount>HubCatalogSnapshot::MAX_PATH_ENTRIES)throw new HttpError(409,'Katalog üst yol sınırı aşıldı.');
+            HubCatalogSnapshot::add($hash,['selection',$id,(int)$row['revision'],$path]);
+            foreach($path as $node)$nodes[$node['id']]=true;
+        }
+        if(count($nodes)>HubCatalogSnapshot::MAX_NODES)throw new HttpError(409,'Katalog düğüm sınırı aşıldı.');
+        ksort($nodes,SORT_NUMERIC);$attributes=0;$values=0;
+        foreach($nodes as $id=>$unused){
+            $schema=$this->schemaFingerprints($id,null);
+            $attributes+=$schema['attribute_count'];$values+=$schema['value_count'];
+            if($attributes>HubCatalogSnapshot::MAX_ATTRIBUTES||$values>HubCatalogSnapshot::MAX_VALUES)throw new HttpError(409,'Katalog şema sınırı aşıldı.');
+            HubCatalogSnapshot::add($hash,['node',$id,$schema['node_token']]);
+        }
+        $token=hash_final($hash);
+        if(isset($args['snapshot_token'])&&!hash_equals($token,$args['snapshot_token']))throw new HttpError(409,'Katalog aktarım sürümü değişti; baştan alın.');
+        return ['snapshot_token'=>$token,'selected_count'=>count($rows),'node_count'=>count($nodes),'attribute_count'=>$attributes,'value_count'=>$values];
+    }
+
+    /** The scoped hash and independent node hash cover all rules and values, not just the page. */
+    private function schemaFingerprints(int $node,?array $context): array
+    {
+        $nodeHash=HubCatalogSnapshot::node($node);
+        $scopeHash=$context===null?null:hash_init('sha256');
+        if($scopeHash!==null)HubCatalogSnapshot::add($scopeHash,$context);
+        $attributes=0;$values=0;$previous=null;
         $statement=$this->db->execute("SELECT a.id,a.name,a.data_type,a.release_id,a.active,r.required,r.variation,l.status release_status,v.id value_id,v.name value_name,v.release_id value_release_id,vl.status value_release_status FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id JOIN global_catalog_releases l ON l.id=a.release_id LEFT JOIN global_catalog_values v ON v.attribute_id=a.id AND v.active=1 AND a.data_type='enum' LEFT JOIN global_catalog_releases vl ON vl.id=v.release_id WHERE r.category_id=? AND r.active=1 ORDER BY a.id,v.id FOR SHARE",[$node]);
         try{
             while($r=$statement->fetch()){
                 if((int)$r['active']!==1||$r['release_status']!=='approved'||!in_array($r['data_type'],['enum','text'],true)||((int)$r['variation']===1&&$r['data_type']!=='enum')||($r['value_id']!==null&&$r['value_release_status']!=='approved'))throw new HttpError(409,'Merkezi nitelik şeması uyumsuz.');
-                hash_update($hash,json_encode([(int)$r['id'],$r['name'],$r['data_type'],(int)$r['release_id'],(int)$r['required'],(int)$r['variation'],$r['value_id']===null?null:(int)$r['value_id'],$r['value_name'],$r['value_release_id']===null?null:(int)$r['value_release_id']],JSON_THROW_ON_ERROR)."\n");
+                $id=(int)$r['id'];
+                if($id!==$previous){$attributes++;$previous=$id;}
+                if($r['value_id']!==null)$values++;
+                if($attributes>HubCatalogSnapshot::MAX_ATTRIBUTES||$values>HubCatalogSnapshot::MAX_VALUES)throw new HttpError(409,'Kategori şema sınırı aşıldı.');
+                $line=[$id,$r['name'],$r['data_type'],(int)$r['release_id'],(int)$r['required'],(int)$r['variation'],$r['value_id']===null?null:(int)$r['value_id'],$r['value_name'],$r['value_release_id']===null?null:(int)$r['value_release_id']];
+                HubCatalogSnapshot::add($nodeHash,$line);
+                if($scopeHash!==null)HubCatalogSnapshot::add($scopeHash,$line);
             }
         }finally{$statement->closeCursor();}
-        return hash_final($hash);
+        return ['node_token'=>hash_final($nodeHash),'schema_token'=>$scopeHash===null?null:hash_final($scopeHash),'attribute_count'=>$attributes,'value_count'=>$values];
     }
 
     private function schema(int $app,int $appRevision,string $action,array $args): array
@@ -92,7 +132,8 @@ final class HubCatalogExport
         if((int)$scope['revision']!==$args['scope_revision'])throw new HttpError(409,'Kategori kapsam sürümü değişti.');
         $cache=[];$path=$this->path($selected,$cache);
         if(!in_array($node,array_column($path,'id'),true))throw new HttpError(403,'Kategori bu hedef yolunda değil.');
-        $token=$this->schemaToken($app,$appRevision,$selected,(int)$scope['revision'],$node,$path);
+        $fingerprints=$this->schemaFingerprints($node,['h05.catalog.schema',$app,$appRevision,$selected,(int)$scope['revision'],$node,$path]);
+        $token=$fingerprints['schema_token'];
         if((($args['after']>0||$action==='catalog-values')&&!isset($args['schema_token']))||(isset($args['schema_token'])&&!hash_equals($token,$args['schema_token'])))throw new HttpError(409,'Kategori şema sürümü değişti; baştan alın.');
         $limit=$args['limit'];$fetch=$limit+1;
         $base=" FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id JOIN global_catalog_releases l ON l.id=a.release_id WHERE r.category_id=? AND r.active=1";
@@ -104,7 +145,7 @@ final class HubCatalogExport
                 if((int)$r['attribute_active']!==1||$r['release_status']!=='approved'||!in_array($r['data_type'],['enum','text'],true)||((int)$r['variation']===1&&$r['data_type']!=='enum'))throw new HttpError(409,'Merkezi nitelik şeması uyumsuz.');
                 $items[]=['attribute_id'=>(int)$r['id'],'name'=>$r['name'],'data_type'=>$r['data_type'],'release_id'=>(int)$r['release_id'],'required'=>(int)$r['required']===1,'variation'=>(int)$r['variation']===1];
             }
-            return ['selected_category_id'=>$selected,'category_id'=>$node,'scope_revision'=>(int)$scope['revision'],'schema_token'=>$token,'attributes'=>$items,'next_after'=>$next];
+            return ['selected_category_id'=>$selected,'category_id'=>$node,'scope_revision'=>(int)$scope['revision'],'schema_token'=>$token,'node_token'=>$fingerprints['node_token'],'attributes'=>$items,'next_after'=>$next];
         }
         $attribute=$args['attribute_id'];
         $rule=$this->db->one('SELECT a.data_type'.$base." AND a.id=? AND a.active=1 AND l.status='approved' FOR SHARE",[$node,$attribute]);
@@ -115,6 +156,6 @@ final class HubCatalogExport
             if($r['release_status']!=='approved')throw new HttpError(409,'Merkezi nitelik değer sürümü güncel değil.');
             $items[]=['id'=>(int)$r['id'],'name'=>$r['name'],'release_id'=>(int)$r['release_id']];
         }
-        return ['selected_category_id'=>$selected,'category_id'=>$node,'scope_revision'=>(int)$scope['revision'],'schema_token'=>$token,'attribute_id'=>$attribute,'values'=>$items,'next_after'=>$next];
+        return ['selected_category_id'=>$selected,'category_id'=>$node,'scope_revision'=>(int)$scope['revision'],'schema_token'=>$token,'node_token'=>$fingerprints['node_token'],'attribute_id'=>$attribute,'values'=>$items,'next_after'=>$next];
     }
 }

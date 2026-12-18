@@ -63,6 +63,9 @@ final class HubManagementInput
     public static function arguments(string $action,array $data): array
     {
         switch($action){
+            case 'catalog-snapshot':
+                self::keys($data,[],['snapshot_token']);
+                return array_key_exists('snapshot_token',$data)?['snapshot_token'=>self::token($data['snapshot_token'])]:[];
             case 'catalog-categories':
                 self::keys($data,['after','limit'],['selection_token']);
                 $categories=['after'=>ApiInput::integer($data['after'],'after',0),'limit'=>ApiInput::integer($data['limit'],'limit',1,100)];

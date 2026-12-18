@@ -19,7 +19,7 @@ final class HubManagementApi
         if(!is_array($input['assertion']??null))throw new HttpError(403,'Servis doğrulaması gerekli.');
         $claim=$input['assertion'];
         $signature=HubManagementInput::signature($input['signature']??null);
-        if(in_array($action,['catalog-categories','catalog-attributes','catalog-values'],true)){
+        if(in_array($action,['catalog-categories','catalog-attributes','catalog-values','catalog-snapshot'],true)){
             HubManagementInput::keys($input,['assertion','signature','arguments']);
             if(!is_array($input['arguments']))throw new HttpError(422,'Katalog işlem alanları gerekli.');
             return (new HubCatalogExport($this->db,$identity))->signed($claim,$signature,$action,HubManagementInput::arguments($action,$input['arguments']));

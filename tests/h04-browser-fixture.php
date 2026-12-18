@@ -126,10 +126,29 @@ if($phase==='h05-setup'){
     file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
     echo json_encode(['targets'=>$targets,'category'=>(int)$f['category'],'app'=>$appId,'binding'=>$bindingId,'sector'=>$sectorId,'source'=>$source,'modules'=>[$f['tag'],$newModule],'targetApps'=>$targetApps,'parent'=>$parent,'sibling'=>$sibling,'attribute'=>$attribute],JSON_THROW_ON_ERROR);exit;
 }
+if($phase==='h05-target-snapshot'){
+    $index=(int)($argv[2]??0);$cert=$argv[3]??'';$fault=($argv[4]??'')==='truncate';
+    $h=$f['h05'];$p=$h['principals'][$index];$target=$h['targetDbs'][$index];
+    if(!is_file($cert))throw new RuntimeException('H05 TLS fixture CA missing');
+    $call=static function(string $action,array $args)use($db,$p,$cert,$fault):array{
+        $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>'catalog.read','payload_hash'=>hash('sha256',json_encode(['h05.catalog',$action,$args],JSON_THROW_ON_ERROR))];
+        $body=json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),base64_decode($p['private'],true))),'arguments'=>$args],JSON_THROW_ON_ERROR);
+        $proc=proc_open(['curl','--silent','--show-error','--fail','--cacert',$cert,'--connect-timeout','5','--max-time','30','-H','Content-Type: application/json','--data-binary','@-','https://127.0.0.1:8143/index.php?r=api/hub/v1/'.$action],[['pipe','r'],['pipe','w'],['pipe','w']],$pipes);
+        if(!is_resource($proc))throw new RuntimeException('H05 TLS fixture curl start failed');
+        fwrite($pipes[0],$body);fclose($pipes[0]);$out=stream_get_contents($pipes[1]);fclose($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[2]);
+        if(proc_close($proc)!==0)throw new RuntimeException('H05 TLS fixture curl failed: '.$err);
+        $result=json_decode($out,true,32,JSON_THROW_ON_ERROR);
+        // Deliberately truncate an actual valid TLS page in the receiver, not a fabricated server success.
+        if($fault&&$action==='catalog-values'&&$result['values']){$result['values']=[];$result['next_after']=null;}
+        return $result;
+    };
+    echo json_encode(h05TargetDbCatalogSnapshot($target,$call,$fault),JSON_THROW_ON_ERROR);exit;
+}
 if($phase==='h05-sign'){
     $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
     $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-    if(in_array($action,['projection-fetch','projection-close','catalog-categories','catalog-attributes','catalog-values'],true)){
+    if(in_array($action,['projection-fetch','projection-close','catalog-categories','catalog-attributes','catalog-values','catalog-snapshot'],true)){
         $p=$h['principals'][$index];
         $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?'catalog.read':($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
         $extra=[];$private=base64_decode($p['private'],true);
