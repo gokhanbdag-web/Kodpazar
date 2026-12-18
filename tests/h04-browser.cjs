@@ -172,6 +172,34 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   assert.equal(revised.state.nodes.find(n=>Number(n.id)===h.category).local_title,'Local presentation title');
   assert.deepEqual(phase('h05-target-snapshot','1',cert),full1);
   console.log('PASS H05 complete HTTPS catalog snapshot independently verified and atomically committed, truncation rollback, revocation history and local title preserved');
+  const wizard=route('hub-admin','&catalog=1&q='+encodeURIComponent('H05 structural parent'));
+  assert.equal((await p.goto(wizard)).status(),200);
+  let wf=p.locator('form').filter({has:p.locator('input[name=action][value=preview]')});
+  await wf.locator('[name=app_id]').selectOption(String(h.targetApps[0]));
+  await wf.locator('[name="root_ids[]"]').selectOption(String(h.parent));
+  await wf.getByRole('button',{name:'Tam kapsamı önizle'}).click();
+  await p.locator('#catalog-bulk-preview').waitFor();
+  assert.ok(await p.locator('#catalog-bulk-preview').getByText('H05 first target only',{exact:false}).count());
+  assert.equal(call('catalog-snapshot',{},0).snapshot_token,revised.manifest.snapshot_token,'bulk preview is read-only');
+  await capture(p,'#catalog-bulk-preview','h05-catalog-bulk-preview');
+  const profileKey=f.tag+'-profile';
+  const profileForm=p.locator('#catalog-profile-save');
+  await profileForm.locator('[name=profile_key]').fill(profileKey);
+  await profileForm.locator('[name=profile_name]').fill('H05 saved selection');
+  await profileForm.locator('[name=confirmed]').check();
+  await Promise.all([p.waitForNavigation(),profileForm.getByRole('button',{name:'Profil sürümünü kaydet'}).click()]);
+  assert.equal(call('catalog-snapshot',{},0).snapshot_token,revised.manifest.snapshot_token,'profile persistence must not grant target scope');
+  wf=p.locator('form').filter({has:p.locator('input[name=action][value=preview]')});
+  await wf.locator('[name=app_id]').selectOption(String(h.targetApps[0]));
+  await wf.locator('[name=profile]').selectOption(profileKey+'@1');
+  await wf.getByRole('button',{name:'Tam kapsamı önizle'}).click();
+  const bulkApprove=p.locator('#catalog-bulk-approve');await bulkApprove.waitFor();
+  await bulkApprove.locator('[name=confirmed]').check();
+  await Promise.all([p.waitForNavigation(),bulkApprove.getByRole('button',{name:'Tam kapsamı onayla'}).click()]);
+  assert.equal(call('catalog-snapshot',{},0).selected_count,2);
+  assert.equal(call('catalog-snapshot',{},1).snapshot_token,full1.manifest.snapshot_token);
+  console.log('PASS H05 real admin bulk subtree preview, profile save without grant, profile reuse and explicit scoped approval over HTTP');
+
 
   assert.equal(status('source-enroll',{pool_ref:'h05-http-pool',confirmed:true}),403,'local-owner grant denied at real TLS service enrollment endpoint');
   const stock={sku:'h05-http-item',source_version:1,offered_quantity:5,category_id:h.category,product_type:'shipping',country:'tr'};

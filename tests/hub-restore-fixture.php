@@ -29,6 +29,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $digest=hash('sha256','h04-backup');
         $db->execute("INSERT INTO global_catalog_releases(source,source_version,locale,content_sha256,status) VALUES('h04-backup','1','tr',?,'approved')",[$digest]);$release=$db->id();
         $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-backup','fixture','H04 backup category',1,1,?)",[$release]);$category=$db->id();
+        $db->execute("INSERT INTO hub_catalog_selection_profiles(owner_scope,profile_key,revision,name,category_ids_json) VALUES(?,'h05-backup-profile',1,'H05 backup profile',?)",[$tenant,json_encode([$category],JSON_THROW_ON_ERROR)]);
         $db->execute("INSERT INTO global_catalog_provider_categories(provider,category_id,external_id,schema_hash,schema_json,status,provenance,verified_at) VALUES('h02-backup-fixture',?,'h04-backup',?,'{}','verified','CI fixture',UTC_TIMESTAMP())",[$category,$digest]);$mapping=$db->id();
         $db->execute('INSERT INTO hub_category_targets(binding_id,tenant_id,connection_id,sector_id,category_id,mapping_id,schema_hash,approval_digest,policy_digest,app_revision,binding_revision,approved_at) VALUES(?,?,?,?,?,?,?,?,?,1,1,UTC_TIMESTAMP())',[$binding,$tenant,$connection,$sector,$category,$mapping,$digest,$digest,$digest]);
         // H05: preserved pending remote hold is a safety obligation, not available stock after restore.
@@ -53,6 +54,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
 function clearHubBackupFixture(Database $db,array $f): void
 {
     $db->transaction(function()use($db,$f){
+        $db->execute("DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-backup-profile'",[$f['tenant']]);
         foreach([
             ['DELETE FROM hub_projection_variant_keys WHERE projection_ref=?',$f['projection']],
             ['DELETE FROM hub_projection_versions WHERE projection_ref=?',$f['projection']],
@@ -107,6 +109,9 @@ function checkHubBackupArchive(string $archive,string $key,string $root,array $f
         $target=json_decode(trim((string)$zip->getFromName('rows/hub_category_targets.jsonl')),true,16,JSON_THROW_ON_ERROR);
         check12((int)base64_decode($target['mapping_id'],true)===$f['mapping']&&(int)base64_decode($target['active'],true)===1&&base64_decode($target['approval_digest'],true)===$f['digest'],'H04 populated target not archived');
         echo "PASS H04 target and approval digest included in encrypted backup\n";
+        $profile=json_decode(trim((string)$zip->getFromName('rows/hub_catalog_selection_profiles.jsonl')),true,16,JSON_THROW_ON_ERROR);
+        check12(base64_decode($profile['profile_key'],true)==='h05-backup-profile'&&(int)base64_decode($profile['revision'],true)===1&&base64_decode($profile['category_ids_json'],true)===json_encode([$f['category']],JSON_THROW_ON_ERROR),'H05 profile backup data mismatch');
+        echo "PASS H05 exact reviewed selection profile archived\n";
         $p=json_decode(trim((string)$zip->getFromName('rows/hub_stock_projections.jsonl')),true,16,JSON_THROW_ON_ERROR);
         $v=json_decode(trim((string)$zip->getFromName('rows/hub_projection_versions.jsonl')),true,16,JSON_THROW_ON_ERROR);
         check12(base64_decode($p['ref'],true)===$f['projection']&&base64_decode($p['state'],true)==='held'&&base64_decode($v['payload_digest'],true)===$f['payloadHash'],'H05 held projection history not archived');
@@ -124,6 +129,9 @@ function checkHubRestoredFixture(Database $db,array $f): void
     $target=$db->one('SELECT active,revision,mapping_id,approval_digest FROM hub_category_targets WHERE connection_id=? AND category_id=?',[$f['connection'],$f['category']]);
     check12($target!==null&&(int)$target['active']===0&&(int)$target['revision']===2&&(int)$target['mapping_id']===$f['mapping']&&$target['approval_digest']===$f['digest'],'H04 restored target not quarantined');
     echo "PASS H04 restored approval evidence preserved; old routing intent disabled\n";
+    $profile=$db->one("SELECT revision,category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-backup-profile'",[$f['tenant']]);
+    check12($profile&&(int)$profile['revision']===1&&$profile['category_ids_json']===json_encode([$f['category']],JSON_THROW_ON_ERROR),'H05 reviewed profile lost on restore');
+    echo "PASS H05 reviewed selection profile retained on restore without granting scope\n";
     $hold=$db->one('SELECT state,quantity FROM hub_stock_projections WHERE ref=?',[$f['projection']]);
     $version=$db->one('SELECT payload_digest,closed_at FROM hub_projection_versions WHERE projection_ref=?',[$f['projection']]);
     check12($hold&&$hold['state']==='held'&&(int)$hold['quantity']===3&&$version&&$version['payload_digest']===$f['payloadHash']&&$version['closed_at']===null,'H05 restore released or lost unconfirmed allocation');

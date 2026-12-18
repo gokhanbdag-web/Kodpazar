@@ -19,6 +19,7 @@ final class HubAdminController
 
     public static function handle(Database $db,array $config,array $user,array $menu,bool $post): void
     {
+        if(($_GET['catalog']??null)==='1'){HubCatalogAdminController::handle($db,$user,$menu,$post);return;}
         $registry=new CoreApplicationRegistry($db);
         $data=$db->transaction(function()use($db,$registry,$user,$config,$post){
             $actor=$registry->operator($user);

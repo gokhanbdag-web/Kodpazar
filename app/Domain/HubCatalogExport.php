@@ -79,26 +79,35 @@ final class HubCatalogExport
     private function snapshot(int $app,int $appRevision,array $args): array
     {
         $rows=$this->db->all('SELECT category_id,revision FROM hub_projection_categories WHERE target_app_id=? AND active=1 ORDER BY category_id LIMIT '.(HubCatalogSnapshot::MAX_SELECTIONS+1).' FOR SHARE',[$app]);
+        $manifest=$this->selectionManifest($app,$appRevision,$rows);
+        if(isset($args['snapshot_token'])&&!hash_equals($manifest['snapshot_token'],$args['snapshot_token']))throw new HttpError(409,'Katalog aktarım sürümü değişti; baştan alın.');
+        unset($manifest['preview_paths'],$manifest['variation_count']);
+        return $manifest;
+    }
+
+    /** Internal operator preview calls this only inside its authorized target/selection transaction. */
+    public function selectionManifest(int $app,int $appRevision,array $rows): array
+    {
+        if(!$this->db->pdo->inTransaction())throw new \LogicException('Catalog manifest requires transaction.');
         if(count($rows)>HubCatalogSnapshot::MAX_SELECTIONS)throw new HttpError(409,'Katalog seçim sınırı aşıldı.');
-        $hash=HubCatalogSnapshot::begin($app,$appRevision);$cache=[];$nodes=[];$pathCount=0;
+        $hash=HubCatalogSnapshot::begin($app,$appRevision);$cache=[];$nodes=[];$pathCount=0;$preview=[];
         foreach($rows as $row){
             $id=(int)$row['category_id'];$path=$this->path($id,$cache);
             $pathCount+=count($path);
             if($pathCount>HubCatalogSnapshot::MAX_PATH_ENTRIES)throw new HttpError(409,'Katalog üst yol sınırı aşıldı.');
             HubCatalogSnapshot::add($hash,['selection',$id,(int)$row['revision'],$path]);
+            if(count($preview)<100)$preview[]=['id'=>$id,'path'=>implode(' / ',array_column($path,'name'))];
             foreach($path as $node)$nodes[$node['id']]=true;
         }
         if(count($nodes)>HubCatalogSnapshot::MAX_NODES)throw new HttpError(409,'Katalog düğüm sınırı aşıldı.');
-        ksort($nodes,SORT_NUMERIC);$attributes=0;$values=0;
+        ksort($nodes,SORT_NUMERIC);$attributes=0;$values=0;$variations=0;
         foreach($nodes as $id=>$unused){
             $schema=$this->schemaFingerprints($id,null);
-            $attributes+=$schema['attribute_count'];$values+=$schema['value_count'];
+            $attributes+=$schema['attribute_count'];$values+=$schema['value_count'];$variations+=$schema['variation_count'];
             if($attributes>HubCatalogSnapshot::MAX_ATTRIBUTES||$values>HubCatalogSnapshot::MAX_VALUES)throw new HttpError(409,'Katalog şema sınırı aşıldı.');
             HubCatalogSnapshot::add($hash,['node',$id,$schema['node_token']]);
         }
-        $token=hash_final($hash);
-        if(isset($args['snapshot_token'])&&!hash_equals($token,$args['snapshot_token']))throw new HttpError(409,'Katalog aktarım sürümü değişti; baştan alın.');
-        return ['snapshot_token'=>$token,'selected_count'=>count($rows),'node_count'=>count($nodes),'attribute_count'=>$attributes,'value_count'=>$values];
+        return ['snapshot_token'=>hash_final($hash),'selected_count'=>count($rows),'node_count'=>count($nodes),'attribute_count'=>$attributes,'value_count'=>$values,'variation_count'=>$variations,'preview_paths'=>$preview];
     }
 
     /** The scoped hash and independent node hash cover all rules and values, not just the page. */
@@ -107,13 +116,13 @@ final class HubCatalogExport
         $nodeHash=HubCatalogSnapshot::node($node);
         $scopeHash=$context===null?null:hash_init('sha256');
         if($scopeHash!==null)HubCatalogSnapshot::add($scopeHash,$context);
-        $attributes=0;$values=0;$previous=null;
+        $attributes=0;$values=0;$variations=0;$previous=null;
         $statement=$this->db->execute("SELECT a.id,a.name,a.data_type,a.release_id,a.active,r.required,r.variation,l.status release_status,v.id value_id,v.name value_name,v.release_id value_release_id,vl.status value_release_status FROM global_catalog_category_attributes r JOIN global_catalog_attributes a ON a.id=r.attribute_id JOIN global_catalog_releases l ON l.id=a.release_id LEFT JOIN global_catalog_values v ON v.attribute_id=a.id AND v.active=1 AND a.data_type='enum' LEFT JOIN global_catalog_releases vl ON vl.id=v.release_id WHERE r.category_id=? AND r.active=1 ORDER BY a.id,v.id FOR SHARE",[$node]);
         try{
             while($r=$statement->fetch()){
                 if((int)$r['active']!==1||$r['release_status']!=='approved'||!in_array($r['data_type'],['enum','text'],true)||((int)$r['variation']===1&&$r['data_type']!=='enum')||($r['value_id']!==null&&$r['value_release_status']!=='approved'))throw new HttpError(409,'Merkezi nitelik şeması uyumsuz.');
                 $id=(int)$r['id'];
-                if($id!==$previous){$attributes++;$previous=$id;}
+                if($id!==$previous){$attributes++;$variations+=(int)$r['variation'];$previous=$id;}
                 if($r['value_id']!==null)$values++;
                 if($attributes>HubCatalogSnapshot::MAX_ATTRIBUTES||$values>HubCatalogSnapshot::MAX_VALUES)throw new HttpError(409,'Kategori şema sınırı aşıldı.');
                 $line=[$id,$r['name'],$r['data_type'],(int)$r['release_id'],(int)$r['required'],(int)$r['variation'],$r['value_id']===null?null:(int)$r['value_id'],$r['value_name'],$r['value_release_id']===null?null:(int)$r['value_release_id']];
@@ -121,7 +130,7 @@ final class HubCatalogExport
                 if($scopeHash!==null)HubCatalogSnapshot::add($scopeHash,$line);
             }
         }finally{$statement->closeCursor();}
-        return ['node_token'=>hash_final($nodeHash),'schema_token'=>$scopeHash===null?null:hash_final($scopeHash),'attribute_count'=>$attributes,'value_count'=>$values];
+        return ['node_token'=>hash_final($nodeHash),'schema_token'=>$scopeHash===null?null:hash_final($scopeHash),'attribute_count'=>$attributes,'value_count'=>$values,'variation_count'=>$variations];
     }
 
     private function schema(int $app,int $appRevision,string $action,array $args): array

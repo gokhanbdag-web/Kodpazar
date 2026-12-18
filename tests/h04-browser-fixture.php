@@ -172,6 +172,7 @@ if(in_array($phase,['h05-target-apply','h05-target-close'],true)){
     echo json_encode($phase==='h05-target-apply'?h05TargetDbApply($target,$payload):h05TargetDbClose($target,$payload),JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='h05-clean'){
+    $db->execute('DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=?',[$mode==='personal'?(int)$f['tenant']:0,$f['tag'].'-profile']);
     foreach($f['h05']['targetDbs']??[] as $target)h05TargetDbClean($db,$target);
     echo '{}';exit;
 }

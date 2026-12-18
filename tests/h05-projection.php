@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 use KodPazar\Core\{Database,HttpError};
-use KodPazar\Domain\{CoreApplicationRegistry,HubProjectionPolicy,HubServiceIdentity};
+use KodPazar\Domain\{CoreApplicationRegistry,HubCatalogBulk,HubProjectionPolicy,HubServiceIdentity};
 use KodPazar\Http\HubManagementApi;
 
 function checkH05Projection(Database $db,array $operator,HubServiceIdentity $identity,callable $call,array $config,int $sector,int $tenant,int $first,int $second,int $category,string $stockGrant,string $grant,string $read): void
@@ -41,6 +41,26 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-fixture','h05-parent','H05 parent fixture',1,0,?)",[$release]);$parent=$db->id();
     $db->execute('UPDATE global_catalog_categories SET parent_id=? WHERE id=?',[$parent,$category]);
     $policy->selectCategory($operator,$apps[1],$parent,true,true);
+    // The exact bulk preview and the immutable profile are independent of target authorization.
+    $bulk=new HubCatalogBulk($db);
+    $preview=$bulk->preview($operator,$apps[0],[$parent],[]);
+    $check($preview['selected_ids']===[$category]&&$preview['selected_count']===1&&$preview['node_count']===2&&$preview['add']===[]&&$preview['remove']===[],'bulk preview expands approved subtree and retains structural ancestors');
+    $deny(fn()=>$bulk->approve($operator,$apps[0],[$parent],[],'',$preview['digest'],false),422,'bulk requires explicit confirmation');
+    $deny(fn()=>$bulk->preview(array_replace($operator,['role'=>'staff']),$apps[0],[$parent],[]),403,'bulk preview denies unauthorized staff');
+    $check($bulk->saveProfile($operator,$apps[0],[$parent],[],'',$preview['digest'],'h05-retail','H05 retail fixture',0,true)===1,'profile saves immutable reviewed IDs without granting scope');
+    $deny(fn()=>$bulk->saveProfile($operator,$apps[0],[$parent],[],'',$preview['digest'],'h05-retail','Stale edit',0,true),409,'stale profile expected revision denied');
+    $db->execute("INSERT INTO global_catalog_categories(source,source_key,parent_id,name,active,selectable,release_id) VALUES('h04-fixture','h05-new-child',?,'H05 added child',1,1,?)",[$parent,$release]);$newChild=$db->id();
+    $deny(fn()=>$bulk->approve($operator,$apps[0],[$parent],[],'',$preview['digest'],true),409,'new descendant invalidates exact bulk preview before approval');
+    $saved=$bulk->preview($operator,$apps[0],[],[],'h05-retail@1');
+    $check($saved['selected_ids']===[$category],'saved profile does not implicitly include later descendants');
+    $except=$bulk->preview($operator,$apps[0],[$parent],[$newChild]);
+    $check($except['selected_ids']===[$category]&&$except['excluded_count']===1,'bulk exclusion omits selected descendant');
+    $new=$bulk->preview($operator,$apps[0],[$parent],[]);
+    $check($new['add']===[$newChild]&&$bulk->saveProfile($operator,$apps[0],[$parent],[],'',$new['digest'],'h05-retail','Expanded fixture',1,true)===2,'explicit profile revision covers new reviewed category');
+    $check($bulk->approve($operator,$apps[0],[$parent],[],'',$new['digest'],true)['add']===[$newChild]&&(int)$db->one('SELECT active FROM hub_projection_categories WHERE target_app_id=? AND category_id=?',[$apps[0],$newChild])['active']===1,'bulk approval atomically applies exact reviewed scope');
+    $deny(fn()=>$bulk->approve($operator,$apps[0],[$parent],[],'',$new['digest'],true),409,'old bulk preview cannot overwrite a newer scope');
+    $back=$bulk->preview($operator,$apps[0],[],[],'h05-retail@1');
+    $check($back['remove']===[$newChild]&&$bulk->approve($operator,$apps[0],[],[],'h05-retail@1',$back['digest'],true)['remove']===[$newChild]&&(int)$db->one('SELECT active FROM hub_projection_categories WHERE target_app_id=? AND category_id=?',[$apps[0],$newChild])['active']===0,'bulk profile reuse revokes only selected target and retains historical scope row');
     // Bootstrap is independently authenticated and exposes only selected nodes and their paths.
     $catalogArgs=['after'=>0,'limit'=>1];
     $p0=$targetCalls[0]('catalog-categories',$catalogArgs);

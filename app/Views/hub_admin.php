@@ -74,6 +74,7 @@ $confirm=static fn()=>'<label class="form-check mb-3"><input class="form-check-i
 <?php endif;?>
 <?php if($targetOptions): $targetSelect=array_map(static fn($a)=>['id'=>$a['id'],'name'=>$a['name']],$targetOptions);?>
 <section class="panel mt-3"><h2>Merkezi hedef kategori kapsamı</h2>
+    <p><a class="btn btn-outline-primary" href="<?=V::e(V::url('hub-admin',['catalog'=>'1']))?>">Toplu kategori seçim ve profil sihirbazı</a></p>
     <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="projection-category">
         <?=V::options('app_id','Hedef',$targetSelect)?><?=V::field('category_id','Merkezi kategori kimliği','number')?><?=V::options('enabled','Durum',[['id'=>'1','name'=>'Hedefe ekle'],['id'=>'0','name'=>'Hedeften kaldır']])?>
         <?=$confirm()?><button class="btn btn-primary">Kategori kapsamını kaydet</button>
