@@ -176,6 +176,16 @@ if($phase==='h05-clean'){
     foreach($f['h05']['targetDbs']??[] as $target)h05TargetDbClean($db,$target);
     echo '{}';exit;
 }
+if($phase==='h05-page-fixture'){
+    $release=(int)$db->one('SELECT release_id FROM global_catalog_categories WHERE id=?',[(int)$f['category']])['release_id'];
+    $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES(?,'h05-page-root','H05 paging fixture root',1,0,?)",[$f['tag'],$release]);$pageRoot=$db->id();
+    $rows=[];$params=[];
+    for($i=1;$i<=105;$i++){$rows[]='(?,?,?,?,1,1,?)';array_push($params,$f['tag'],'h05-page-'.$i,$pageRoot,'H05 paging fixture child '.$i,$release);}
+    $db->execute('INSERT INTO global_catalog_categories(source,source_key,parent_id,name,active,selectable,release_id) VALUES'.implode(',',$rows),$params);
+    $first=(int)$db->one("SELECT id FROM global_catalog_categories WHERE source=? AND source_key='h05-page-1'",[$f['tag']])['id'];
+    $last=(int)$db->one("SELECT id FROM global_catalog_categories WHERE source=? AND source_key='h05-page-105'",[$f['tag']])['id'];
+    echo json_encode(['root'=>$pageRoot,'first'=>$first,'last'=>$last],JSON_THROW_ON_ERROR);exit;
+}
 if($phase==='h05-large-schema'){
     $attribute=(int)($argv[2]??0);
     $row=$db->one("SELECT a.id,a.release_id FROM global_catalog_attributes a JOIN global_catalog_category_attributes r ON r.attribute_id=a.id WHERE a.id=? AND a.source=? AND r.category_id=? AND r.active=1 FOR SHARE",[$attribute,$f['tag'],(int)$f['category']]);

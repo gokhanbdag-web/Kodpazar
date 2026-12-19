@@ -222,6 +222,37 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   assert.equal(call('catalog-snapshot',{},1).snapshot_token,full1.manifest.snapshot_token);
   console.log('PASS H05 real admin bulk subtree preview, profile save without grant, profile reuse and explicit scoped approval over HTTP');
 
+  const paged=phase('h05-page-fixture');
+  assert.equal((await p.goto(route('hub-admin','&catalog=1&q='+encodeURIComponent('#'+paged.root)))).status(),200);
+  wf=p.locator('form').filter({has:p.locator('input[name=action][value=preview]')});
+  await wf.locator('[name=app_id]').selectOption(String(h.targetApps[0]));
+  await wf.locator('[name=branch_id]').selectOption(String(paged.root));
+  await Promise.all([p.waitForNavigation(),wf.getByRole('button',{name:'Dalı aç',exact:true}).click()]);
+  assert.equal(await wf.locator('[name="single_ids[]"] option').count(),100);
+  await wf.locator('[name="single_ids[]"]').selectOption(String(paged.first));
+  await Promise.all([p.waitForNavigation(),wf.getByRole('button',{name:'Sonraki sayfa',exact:true}).click()]);
+  assert.equal(await wf.locator('[name=singles_text]').inputValue(),String(paged.first));
+  assert.equal(await wf.locator('[name="single_ids[]"] option').count(),5);
+  await wf.locator('[name="single_ids[]"]').selectOption(String(paged.last));
+  await wf.locator('[name=search]').fill('#'+paged.last);
+  await Promise.all([p.waitForNavigation(),wf.getByRole('button',{name:'Kategorileri bul',exact:true}).click()]);
+  assert.equal(await wf.locator('[name=singles_text]').inputValue(),paged.first+','+paged.last);
+  await Promise.all([p.waitForNavigation(),wf.getByRole('button',{name:'Tam kapsamı önizle',exact:true}).click()]);
+  assert.equal(await p.locator('#catalog-bulk-preview ul').first().locator('li').count(),2);
+  await Promise.all([p.waitForNavigation(),wf.getByRole('button',{name:'Seçimi temizle',exact:true}).click()]);
+  assert.equal(await wf.locator('[name=singles_text]').inputValue(),'');
+  await wf.locator('[name=roots_text]').fill(String(paged.root));
+  await Promise.all([p.waitForNavigation(),wf.getByRole('button',{name:'Tam kapsamı önizle',exact:true}).click()]);
+  const previewPanel=p.locator('#catalog-bulk-preview');
+  const oldDigest=await p.locator('#catalog-bulk-approve [name=digest]').inputValue();
+  assert.equal(await previewPanel.locator('ul').first().locator('li').count(),100);
+  await Promise.all([p.waitForNavigation(),previewPanel.getByRole('button',{name:'Sonraki önizleme',exact:true}).click()]);
+  assert.equal(await previewPanel.locator('ul').first().locator('li').count(),5);
+  assert.equal(await p.locator('#catalog-bulk-approve [name=digest]').inputValue(),oldDigest);
+  assert.ok(await previewPanel.getByText('H05 paging fixture child 105',{exact:false}).count());
+  assert.equal(call('catalog-snapshot',{},0).selected_count,2,'browse and preview never grant a target');
+  console.log('PASS H05 real admin branch and ID search, page selection preservation, clear, digest-pinned preview paging and no scope mutation');
+
 
   assert.equal(status('source-enroll',{pool_ref:'h05-http-pool',confirmed:true}),403,'local-owner grant denied at real TLS service enrollment endpoint');
   const stock={sku:'h05-http-item',source_version:1,offered_quantity:5,category_id:h.category,product_type:'shipping',country:'tr'};

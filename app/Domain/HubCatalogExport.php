@@ -129,17 +129,20 @@ final class HubCatalogExport
     }
 
     /** Internal operator preview calls this only inside its authorized target/selection transaction. */
-    public function selectionManifest(int $app,int $appRevision,array $rows): array
+    public function selectionManifest(int $app,int $appRevision,array $rows,int $previewPage=1): array
     {
         if(!$this->db->pdo->inTransaction())throw new \LogicException('Catalog manifest requires transaction.');
         if(count($rows)>HubCatalogSnapshot::MAX_SELECTIONS)throw new HttpError(409,'Katalog seçim sınırı aşıldı.');
+        if($previewPage<1||$previewPage>1001)throw new HttpError(422,'Geçersiz katalog önizleme sayfası.');
+        $offset=($previewPage-1)*100;$index=0;
         $hash=HubCatalogSnapshot::begin($app,$appRevision);$cache=[];$nodes=[];$pathCount=0;$preview=[];
         foreach($rows as $row){
             $id=(int)$row['category_id'];$path=$this->path($id,$cache);
             $pathCount+=count($path);
             if($pathCount>HubCatalogSnapshot::MAX_PATH_ENTRIES)throw new HttpError(409,'Katalog üst yol sınırı aşıldı.');
             HubCatalogSnapshot::add($hash,['selection',$id,(int)$row['revision'],$path]);
-            if(count($preview)<100)$preview[]=['id'=>$id,'path'=>implode(' / ',array_column($path,'name'))];
+            if($index>=$offset&&count($preview)<100)$preview[]=['id'=>$id,'path'=>implode(' / ',array_column($path,'name'))];
+            $index++;
             foreach($path as $node)$nodes[$node['id']]=true;
         }
         if(count($nodes)>HubCatalogSnapshot::MAX_NODES)throw new HttpError(409,'Katalog düğüm sınırı aşıldı.');

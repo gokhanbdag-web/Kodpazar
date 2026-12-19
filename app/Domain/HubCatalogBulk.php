@@ -40,17 +40,62 @@ final class HubCatalogBulk
         return $target;
     }
 
-    /** Display dynamic target registry and latest profile versions within the operator's own scope. */
-    public function options(array $actor,string $query): array
+    /** Starter recommendations use verified pinned taxonomy source identities, never installation IDs.
+     * General is an intentionally small starting subset; none is a publishing permission or tariff.
+     */
+    public function starterProfiles(): array
     {
-        return $this->db->transaction(function()use($actor,$query){
+        $templates=[
+            'jewelry'=>['Kuyumculuk',['aa-6']],
+            'clothing'=>['Giyim',['aa-1']],
+            'electronics'=>['Elektronik',['el']],
+            'general'=>['Genel pazaryeri (başlangıç)',['aa','el','hg','fr','os','tg']],
+        ];
+        $available=[];
+        foreach($templates as $key=>$template){
+            $roots=[];
+            foreach($template[1] as $code){
+                $row=$this->db->one("SELECT c.id FROM global_catalog_categories c JOIN global_catalog_releases r ON r.id=c.release_id WHERE c.source='shopify' AND c.source_key=? AND c.active=1 AND r.source='shopify' AND r.source_version=? AND r.locale='tr' AND r.status='approved' FOR SHARE",['gid://shopify/TaxonomyCategory/'.$code,GlobalCatalogImport::VERSION]);
+                if(!$row){$roots=[];break;}
+                $roots[]=(int)$row['id'];
+            }
+            if($roots)$available[$key]=['name'=>$template[0],'roots'=>$roots];
+        }
+        return $available;
+    }
+
+    /** Bounded central category browse, independent of option selection. The operator gate is in options(). */
+    public function categoryOptions(string $query,int $page=1,int $parent=0): array
+    {
+        if($page<1||$page>1000||$parent<0||strlen($query)>180)throw new HttpError(422,'Geçersiz kategori sayfası.');
+        $base=" FROM global_catalog_categories c JOIN global_catalog_releases r ON r.id=c.release_id WHERE c.active=1 AND r.status='approved'";
+        $branch=$parent===0?null:$this->db->one('SELECT c.id,c.name,c.parent_id'.$base.' AND c.id=?',[$parent]);
+        if($parent!==0&&!$branch)throw new HttpError(409,'Kategori dalı güncel değil.');
+        $args=[];
+        if($query===''){
+            $where=$parent===0?' AND c.parent_id IS NULL':' AND c.parent_id=?';
+            if($parent!==0)$args[]=$parent;
+        }elseif(preg_match('/\\A#([1-9][0-9]{0,18})\\z/D',$query,$m)){
+            $id=filter_var($m[1],FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if($id===false)throw new HttpError(422,'Kategori kimliği geçersiz.');
+            $where=' AND c.id=?';$args[]=$id;
+        }else{$where=' AND LOCATE(?,c.name)>0';$args[]=$query;}
+        $offset=($page-1)*100;
+        $count=(int)$this->db->one('SELECT COUNT(*) n'.$base.$where,$args)['n'];
+        $rows=$this->db->all("SELECT c.id,c.name,c.selectable,c.parent_id,EXISTS (SELECT 1 FROM global_catalog_categories cc JOIN global_catalog_releases rr ON rr.id=cc.release_id WHERE cc.parent_id=c.id AND cc.active=1 AND rr.status='approved') has_children".$base.$where.' ORDER BY c.id LIMIT 101 OFFSET '.$offset,$args);
+        return ['categories'=>array_slice($rows,0,100),'category_page'=>$page,'category_parent'=>$parent,'category_branch'=>$branch,'category_total'=>$count,'category_has_next'=>count($rows)>100];
+    }
+
+    /** Display dynamic target registry and latest profile versions within the operator's own scope. */
+    public function options(array $actor,string $query,int $page=1,int $parent=0): array
+    {
+        return $this->db->transaction(function()use($actor,$query,$page,$parent){
             $actor=$this->operator($actor);
             $filter=$actor['tenant_id']===null?'':' AND NOT EXISTS (SELECT 1 FROM hub_tenant_bindings b WHERE b.app_id=a.id AND b.tenant_id<>?)';
             $params=$actor['tenant_id']===null?[]:[$actor['tenant_id']];
             $targets=$this->db->all("SELECT a.id,a.name FROM hub_projection_targets t JOIN hub_applications a ON a.id=t.target_app_id JOIN modules m ON m.id=t.module_id WHERE t.active=1 AND a.status='active' AND a.source_kind='web_panel' AND m.active=1 AND m.installed=1 AND m.type='marketplace'".$filter." ORDER BY a.name,a.id LIMIT 200",$params);
             $profiles=$this->db->all('SELECT p.profile_key,p.revision,p.name FROM hub_catalog_selection_profiles p WHERE p.owner_scope=? AND NOT EXISTS (SELECT 1 FROM hub_catalog_selection_profiles n WHERE n.owner_scope=p.owner_scope AND n.profile_key=p.profile_key AND n.revision>p.revision) ORDER BY p.name,p.profile_key LIMIT 200',[self::ownerScope($actor)]);
-            $categories=$this->db->all("SELECT c.id,c.name,c.selectable FROM global_catalog_categories c JOIN global_catalog_releases r ON r.id=c.release_id WHERE c.active=1 AND r.status='approved' AND ".($query===''?'c.parent_id IS NULL':'c.name LIKE ?')." ORDER BY c.name,c.id LIMIT 100",$query===''?[]:['%'.$query.'%']);
-            return ['targets'=>$targets,'profiles'=>$profiles,'categories'=>$categories];
+            return ['targets'=>$targets,'profiles'=>$profiles,'starter_profiles'=>$this->starterProfiles()]+$this->categoryOptions($query,$page,$parent);
         });
     }
 
@@ -68,9 +113,10 @@ final class HubCatalogBulk
         return $seen;
     }
 
-    private function build(array $actor,int $app,array $roots,array $exclusions,string $profile): array
+    private function build(array $actor,int $app,array $roots,array $exclusions,string $profile,array $singles=[],bool $includeAll=false,int $previewPage=1): array
     {
-        $roots=self::ids($roots,200);$exclusions=self::ids($exclusions,200);
+        $roots=self::ids($roots,200);$exclusions=self::ids($exclusions,200);$singles=self::ids($singles,200);
+        if($previewPage<1||$previewPage>1001)throw new HttpError(422,'Geçersiz önizleme sayfası.');
         $target=$this->target($actor,$app);
         $tree=[];$children=[];
         $rows=$this->db->all("SELECT c.id,c.parent_id,c.name,c.selectable,c.active,r.status FROM global_catalog_categories c JOIN global_catalog_releases r ON r.id=c.release_id ORDER BY c.id LIMIT 100001 FOR SHARE");
@@ -80,8 +126,12 @@ final class HubCatalogBulk
             $tree[$id]=['name'=>$r['name'],'approved'=>(int)$r['active']===1&&$r['status']==='approved','selectable'=>(int)$r['selectable']===1];
             if($r['parent_id']!==null)$children[(int)$r['parent_id']][]=$id;
         }
-        $selected=[];
-        if($profile!==''){
+        $selected=[];$resolvedRoots=$roots;
+        if(str_starts_with($profile,'starter:')){
+            $starter=$this->starterProfiles()[substr($profile,8)]??null;
+            if(!$starter)throw new HttpError(409,'Başlangıç profili için onaylı kaynak kategorileri mevcut değil.');
+            $resolvedRoots=self::ids(array_merge($roots,$starter['roots']),206);
+        }elseif($profile!==''){
             if(!preg_match('/\A([a-z0-9][a-z0-9._-]{0,63})@([1-9][0-9]{0,9})\z/D',$profile,$m))throw new HttpError(422,'Profil sürümü geçersiz.');
             $saved=$this->db->one('SELECT category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? AND revision=? FOR SHARE',[self::ownerScope($actor),$m[1],(int)$m[2]]);
             if(!$saved)throw new HttpError(403,'Profil kapsamı yetkili değil.');
@@ -92,8 +142,20 @@ final class HubCatalogBulk
                 $selected[$id]=true;
             }
         }
+        foreach($singles as $id){
+            if(!isset($tree[$id])||!$tree[$id]['approved']||!$tree[$id]['selectable'])throw new HttpError(409,'Tekil kategori artık seçilebilir değil.');
+            $selected[$id]=true;
+        }
         $ineligible=[];
-        foreach(self::walk($roots,$tree,$children) as $id=>$unused){
+        // "All" means this target's already authorized scope, not all central sectors.
+        if($includeAll){
+            foreach($this->db->all('SELECT category_id FROM hub_projection_categories WHERE target_app_id=? AND active=1 ORDER BY category_id FOR UPDATE',[$app]) as $row){
+                $id=(int)$row['category_id'];
+                if(!isset($tree[$id])||!$tree[$id]['approved'])throw new HttpError(409,'Hedefin mevcut kategori kapsamı güncel değil.');
+                if($tree[$id]['selectable'])$selected[$id]=true;
+            }
+        }
+        foreach(self::walk($resolvedRoots,$tree,$children) as $id=>$unused){
             if(!$tree[$id]['approved']){$ineligible[]=$id;continue;}
             if($tree[$id]['selectable'])$selected[$id]=true;
         }
@@ -113,22 +175,28 @@ final class HubCatalogBulk
             if($rev>2147483647)throw new HttpError(409,'Kategori kapsam sürümü sınırda.');
             $proposed[]=['category_id'=>$id,'revision'=>$rev];
         }
-        $manifest=(new HubCatalogExport($this->db,new HubServiceIdentity($this->db,'local-management')))->selectionManifest($app,(int)$target['revision'],$proposed);
-        $digest=hash('sha256',json_encode(['h05.catalog.bulk.v1',$app,(int)$target['revision'],$roots,$exclusions,$profile,$current,$excluded,$ineligible,$manifest['snapshot_token']],JSON_THROW_ON_ERROR));
-        $removedPreview=[];foreach(array_slice($remove,0,100) as $id)$removedPreview[]=['id'=>$id,'name'=>$tree[$id]['name']??('#'.$id)];
-        return ['app_id'=>$app,'target_name'=>$target['name'],'digest'=>$digest,'roots'=>$roots,'exclusions'=>$exclusions,'profile'=>$profile,'selected_ids'=>array_keys($selected),'proposed'=>$proposed,'add'=>$add,'remove'=>$remove,'removed_preview'=>$removedPreview,'excluded_count'=>count($excluded),'excluded_preview'=>array_slice($excluded,0,100),'ineligible_count'=>count($ineligible)]+$manifest;
+        $manifest=(new HubCatalogExport($this->db,new HubServiceIdentity($this->db,'local-management')))->selectionManifest($app,(int)$target['revision'],$proposed,$previewPage);
+        $digest=hash('sha256',json_encode(['h05.catalog.bulk.v2',$app,(int)$target['revision'],$roots,$exclusions,$profile,$singles,$includeAll,$resolvedRoots,$current,$excluded,$ineligible,$manifest['snapshot_token']],JSON_THROW_ON_ERROR));
+        $offset=($previewPage-1)*100;$removedPreview=[];foreach(array_slice($remove,$offset,100) as $id)$removedPreview[]=['id'=>$id,'name'=>$tree[$id]['name']??('#'.$id)];
+        $pages=max(1,(int)ceil(max(count($selected),count($remove),count($excluded))/100));
+        return ['app_id'=>$app,'target_name'=>$target['name'],'digest'=>$digest,'roots'=>$roots,'exclusions'=>$exclusions,'profile'=>$profile,'singles'=>$singles,'include_all'=>$includeAll,'preview_page'=>$previewPage,'preview_pages'=>$pages,'selected_ids'=>array_keys($selected),'proposed'=>$proposed,'add'=>$add,'remove'=>$remove,'removed_preview'=>$removedPreview,'excluded_count'=>count($excluded),'excluded_preview'=>array_slice($excluded,$offset,100),'ineligible_count'=>count($ineligible)]+$manifest;
     }
 
-    public function preview(array $actor,int $app,array $roots,array $exclusions,string $profile=''): array
+    public function preview(array $actor,int $app,array $roots,array $exclusions,string $profile='',array $singles=[],bool $includeAll=false,int $page=1,?string $expectedDigest=null): array
     {
-        return $this->db->transaction(fn()=>$this->build($this->operator($actor),$app,$roots,$exclusions,$profile));
+        return $this->db->transaction(function()use($actor,$app,$roots,$exclusions,$profile,$singles,$includeAll,$page,$expectedDigest){
+            $result=$this->build($this->operator($actor),$app,$roots,$exclusions,$profile,$singles,$includeAll,$page);
+            if($expectedDigest!==null&&!hash_equals($result['digest'],$expectedDigest))throw new HttpError(409,'Önizleme değişti; ilk sayfadan tekrar inceleyin.');
+            if($page>$result['preview_pages'])throw new HttpError(422,'Önizleme sayfası bulunamadı.');
+            return $result;
+        });
     }
 
-    public function approve(array $actor,int $app,array $roots,array $exclusions,string $profile,string $digest,bool $confirmed): array
+    public function approve(array $actor,int $app,array $roots,array $exclusions,string $profile,string $digest,bool $confirmed,array $singles=[],bool $includeAll=false): array
     {
         if(!$confirmed)throw new HttpError(422,'Tam kategori değişimi açıkça onaylanmalıdır.');
-        return $this->db->transaction(function()use($actor,$app,$roots,$exclusions,$profile,$digest){
-            $actor=$this->operator($actor);$preview=$this->build($actor,$app,$roots,$exclusions,$profile);
+        return $this->db->transaction(function()use($actor,$app,$roots,$exclusions,$profile,$digest,$singles,$includeAll){
+            $actor=$this->operator($actor);$preview=$this->build($actor,$app,$roots,$exclusions,$profile,$singles,$includeAll);
             if(!hash_equals($preview['digest'],$digest))throw new HttpError(409,'Kategori önizlemesi değişti; tekrar inceleyin.');
             foreach($preview['remove'] as $id)$this->db->execute('UPDATE hub_projection_categories SET active=0,revision=revision+1 WHERE target_app_id=? AND category_id=? AND active=1',[$app,$id]);
             foreach($preview['add'] as $id)$this->db->execute('INSERT INTO hub_projection_categories(target_app_id,category_id,active) VALUES(?,?,1) ON DUPLICATE KEY UPDATE active=1,revision=revision+1',[$app,$id]);
@@ -141,12 +209,12 @@ final class HubCatalogBulk
     }
 
     /** Profiles save exactly the reviewed IDs as a new immutable version; no target scope is written. */
-    public function saveProfile(array $actor,int $app,array $roots,array $exclusions,string $profile,string $digest,string $key,string $name,int $expected,bool $confirmed): int
+    public function saveProfile(array $actor,int $app,array $roots,array $exclusions,string $profile,string $digest,string $key,string $name,int $expected,bool $confirmed,array $singles=[],bool $includeAll=false): int
     {
         self::profileKey($key);$name=trim($name);
         if(!$confirmed||$expected<0||$expected>=2147483647||!preg_match('/\A.{1,180}\z/usD',$name)||preg_match('/[\x00-\x1f\x7f]/',$name))throw new HttpError(422,'Profil onayı geçersiz.');
-        return $this->db->transaction(function()use($actor,$app,$roots,$exclusions,$profile,$digest,$key,$name,$expected){
-            $actor=$this->operator($actor);$preview=$this->build($actor,$app,$roots,$exclusions,$profile);
+        return $this->db->transaction(function()use($actor,$app,$roots,$exclusions,$profile,$digest,$key,$name,$expected,$singles,$includeAll){
+            $actor=$this->operator($actor);$preview=$this->build($actor,$app,$roots,$exclusions,$profile,$singles,$includeAll);
             if(!hash_equals($preview['digest'],$digest))throw new HttpError(409,'Profil önizlemesi değişti.');
             $scope=self::ownerScope($actor);
             $latest=$this->db->one('SELECT revision FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? ORDER BY revision DESC LIMIT 1 FOR UPDATE',[$scope,$key]);

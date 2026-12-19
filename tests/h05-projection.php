@@ -61,6 +61,26 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $deny(fn()=>$bulk->approve($operator,$apps[0],[$parent],[],'',$new['digest'],true),409,'old bulk preview cannot overwrite a newer scope');
     $back=$bulk->preview($operator,$apps[0],[],[],'h05-retail@1');
     $check($back['remove']===[$newChild]&&$bulk->approve($operator,$apps[0],[],[],'h05-retail@1',$back['digest'],true)['remove']===[$newChild]&&(int)$db->one('SELECT active FROM hub_projection_categories WHERE target_app_id=? AND category_id=?',[$apps[0],$newChild])['active']===0,'bulk profile reuse revokes only selected target and retains historical scope row');
+    // A separate large branch exercises bounded selection and preview paging, without granting scope.
+    $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-fixture','h05-page-root','H05 pagination root',1,0,?)",[$release]);$pageRoot=$db->id();
+    $pageRows=[];$pageArgs=[];
+    for($i=1;$i<=105;$i++){$pageRows[]="('h04-fixture',?,?,?,1,1,?)";array_push($pageArgs,'h05-page-'.$i,$pageRoot,'H05 pagination row '.$i,$release);}
+    $db->execute('INSERT INTO global_catalog_categories(source,source_key,parent_id,name,active,selectable,release_id) VALUES'.implode(',',$pageRows),$pageArgs);
+    $firstPage=$bulk->categoryOptions('H05 pagination row',1);
+    $secondPage=$bulk->categoryOptions('',2,$pageRoot);
+    $firstId=(int)$firstPage['categories'][0]['id'];$lastId=(int)$secondPage['categories'][4]['id'];
+    $check(count($firstPage['categories'])===100&&$firstPage['category_has_next']&&$secondPage['category_total']===105&&count($secondPage['categories'])===5&&!$secondPage['category_has_next']&&$firstId!==$lastId,'operator catalog browse supports bounded search and branch pagination');
+    $check((int)$bulk->categoryOptions('#'.$lastId)['categories'][0]['id']===$lastId,'operator catalog browse exact central ID');
+    $single=$bulk->preview($operator,$apps[0],[],[],'',[$firstId,$lastId]);
+    $check($single['selected_ids']===[$firstId,$lastId]&&$single['node_count']===3,'single selection across pages does not expand the subtree');
+    $page1=$bulk->preview($operator,$apps[0],[$pageRoot],[]);
+    $page2=$bulk->preview($operator,$apps[0],[$pageRoot],[],'',[],false,2,$page1['digest']);
+    $check($page1['selected_count']===105&&$page1['preview_pages']===2&&count($page1['preview_paths'])===100&&count($page2['preview_paths'])===5&&$page2['digest']===$page1['digest']&&$page2['preview_paths'][4]['id']===$lastId,'whole-scope digest is stable across preview pages and includes final row');
+    $db->execute("UPDATE global_catalog_categories SET name='H05 pagination row renamed' WHERE id=?",[$lastId]);
+    $deny(fn()=>$bulk->preview($operator,$apps[0],[$pageRoot],[],'',[],false,2,$page1['digest']),409,'preview page rejects changed central content');
+    $check($bulk->preview($operator,$apps[0],[],[])['selected_count']===0,'clear preview has no implicit scope');
+    $deny(fn()=>$bulk->preview($operator,$apps[0],[],[],'starter:unknown'),409,'unknown starter does not fabricate central category identities');
+    $check($bulk->preview($operator,$apps[0],[],[],'',[],true)['selected_ids']===[$category],'select all retains only this target current selectable scope without granting another branch');
     // Bootstrap is independently authenticated and exposes only selected nodes and their paths.
     $catalogArgs=['after'=>0,'limit'=>1];
     $p0=$targetCalls[0]('catalog-categories',$catalogArgs);
