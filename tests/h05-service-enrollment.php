@@ -43,7 +43,7 @@ function checkH05ServiceEnrollment(Database $db,array $operator,array $config,in
     $deny(fn()=>$delegate('stock.write','other-service-owner'),403,'service delegation cannot substitute another subject');
     $grant=$delegate('stock.write',$subject);$read=$delegate('connection.read',$subject);$project=$delegate('projection.write',$subject);
     $requestFor=static function(string $g,string $scope,string $action,array $args)use($sign,$subject):array{
-        $body=$action==='source-enroll'?['h05.stock.enroll','1',$args]:($action==='authority-snapshot'?['h05.stock.snapshot','1',$args]:['h05.projection','1',$action,$args]);
+        $body=$action==='source-recover'?['h05.stock.recover','1',$args]:($action==='source-enroll'?['h05.stock.enroll','1',$args]:($action==='authority-snapshot'?['h05.stock.snapshot','1',$args]:['h05.projection','1',$action,$args]));
         return $sign($scope,[$g,$subject,hash('sha256',json_encode($body,JSON_THROW_ON_ERROR))])+['subject'=>$subject,'grant'=>$g,'client_version'=>'1','arguments'=>$args];
     };
     $enroll=['pool_ref'=>'service-canonical-pool','confirmed'=>true];
@@ -64,4 +64,24 @@ function checkH05ServiceEnrollment(Database $db,array $operator,array $config,in
     $check($api->dispatch('source-cutoff',$requestFor($project,'projection.write','source-cutoff',[]))['cutoff']===true,'service-owned source supports existing signed cutoff');
     $deny(fn()=>$enrollCall($grant,$enroll),409,'repeat enrollment cannot reactivate cut-off source');
     $deny(fn()=>$api->dispatch('authority-snapshot',$requestFor($grant,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>2]))),403,'cutoff remains fail-closed after service reenrollment attempt');
+    $recovery=static fn(string $g,array $a)=>$api->dispatch('source-recover',$requestFor($g,'stock.write','source-recover',$a));
+    $missing=['review_ref'=>str_repeat('0',32),'confirmed'=>true];
+    $deny(fn()=>$recovery($grant,$missing),409,'service recovery requires current operator review');
+    $deny(fn()=>$authority->reviewRecovery($operator,$app,$binding,$sector,$connection,$enroll['pool_ref'],false),422,'operator recovery requires explicit consent');
+    $review=$authority->reviewRecovery($operator,$app,$binding,$sector,$connection,$enroll['pool_ref'],true);
+    $active=['review_ref'=>$review,'confirmed'=>true];
+    $deny(fn()=>$recovery($read,$active),403,'read grant cannot recover source');
+    $deny(fn()=>$recovery($grant,array_replace($active,['confirmed'=>false])),422,'service recovery requires explicit owner consent');
+    $newReview=$authority->reviewRecovery($operator,$app,$binding,$sector,$connection,$enroll['pool_ref'],true);
+    $deny(fn()=>$recovery($grant,$active),409,'superseded review cannot recover source');
+    $args=['review_ref'=>$newReview,'confirmed'=>true];
+    $signed=$requestFor($grant,'stock.write','source-recover',$args);
+    $result=$api->dispatch('source-recover',$signed);
+    $check($result===['recovered'=>true,'fresh_snapshot_required'=>true,'fresh_write_grants_required'=>true]&&$db->one('SELECT completed_at FROM hub_stock_recovery_reviews WHERE review_ref=? AND active=0',[$newReview])['completed_at']!==null,'service recovery consumes current review and preserves version floor');
+    $deny(fn()=>$api->dispatch('source-recover',$signed),409,'service recovery nonce replay denied');
+    $deny(fn()=>$api->dispatch('authority-snapshot',$requestFor($grant,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>2]))),403,'old write grant revoked during recovery');
+    $newGrant=$delegate('stock.write',$subject);
+    $deny(fn()=>$recovery($newGrant,$args),409,'completed recovery review cannot be used twice');
+    $deny(fn()=>$api->dispatch('authority-snapshot',$requestFor($newGrant,'stock.write','authority-snapshot',$stock)),409,'identical old snapshot cannot be refreshed after recovery');
+    $check($api->dispatch('authority-snapshot',$requestFor($newGrant,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>2])))['staged']===true,'new signed grant and newer source snapshot accepted after recovery');
 }

@@ -57,7 +57,8 @@ final class HubStockProjection
         $ttl=(Config::read()??[])['hub_source_snapshot_ttl']??null;
         if(!is_int($ttl)||$ttl<1||$ttl>300)throw new HttpError(503,'Kaynak tazelik politikası yapılandırılmamış.');
         $s=$this->db->one('SELECT *,TIMESTAMPDIFF(SECOND,received_at,UTC_TIMESTAMP()) age_seconds FROM hub_stock_snapshots WHERE tenant_id=? AND pool_ref=? AND sku=? FOR UPDATE',[$context['tenant_id'],$authority['pool_ref'],$sku]);
-        if(!$s||(int)$s['source_version']!==$version||(int)$s['age_seconds']<0||(int)$s['age_seconds']>$ttl||(int)$s['app_revision']!==(int)$context['app_revision']||(int)$s['binding_revision']!==(int)$context['binding_revision']||!hash_equals($s['policy_digest'],self::digest($metadata))||
+        $floor=$this->db->one('SELECT minimum_version FROM hub_stock_recovery_floors WHERE tenant_id=? AND pool_ref=? AND sku=? FOR SHARE',[$context['tenant_id'],$authority['pool_ref'],$sku]);
+        if(($floor&&$version<=(int)$floor['minimum_version'])||!$s||(int)$s['source_version']!==$version||(int)$s['age_seconds']<0||(int)$s['age_seconds']>$ttl||(int)$s['app_revision']!==(int)$context['app_revision']||(int)$s['binding_revision']!==(int)$context['binding_revision']||!hash_equals($s['policy_digest'],self::digest($metadata))||
             !isset($metadata['operations']['sync_stock'])||!in_array(HubCategoryTargets::categoryKey((int)$s['category_id']),$metadata['categories'],true)||!in_array($s['product_type'],$metadata['products'],true)||!in_array($s['country'],$metadata['countries'],true))throw new HttpError(409,'Kaynak snapshot güncel değil.');
         return $s;
     }

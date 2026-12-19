@@ -333,5 +333,29 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   assert.ok(report.records.every(p=>p.state==='closed'&&p.closed_at));
   console.log('PASS H05 distinct restricted target DBs applied central product/price/stock contracts and closed listings before signed reconciliation');
   console.log('PASS H05 real root-index HTTPS signed source and two independent target contracts, exact tariff/price snapshots, bounded holds, cutoff and scoped close acknowledgments');
+  // Both restricted target databases already closed before the operator can review.
+  assert.equal((await op.goto(route('hub-management','&connection_id='+h.source))).status(),200);
+  assert.equal(await op.locator('form:has(input[name=action][value=stock-recover])').count(),0);
+  assert.equal((await p.goto(route('hub-admin'))).status(),200);
+  await submit('source-recovery-review',{app_id:h.app,binding_id:h.binding,sector_id:h.sector,connection_id:h.source,pool_ref:'h05-http-pool'});
+  await capture(p,'form:has(input[name=action][value=source-recovery-review])','h05-recovery-review');
+  assert.equal((await op.goto(route('hub-management','&connection_id='+h.source))).status(),200);
+  const recovery=op.locator('form:has(input[name=action][value=stock-recover])');
+  assert.match(await recovery.locator('[name=review_ref]').inputValue(),/^[a-f0-9]{32}$/);
+  await capture(op,'form:has(input[name=action][value=stock-recover])','h05-recovery-owner');
+  await recovery.locator('[name=confirmed]').check();
+  await Promise.all([op.waitForNavigation(),recovery.locator('button').click()]);
+  assert.equal(await op.locator('form:has(input[name=action][value=stock-recover])').count(),0);
+  assert.equal(status('authority-snapshot',{...stock,source_version:2}),403);
+  const newGrantForm=op.locator('form:has(input[name=action][value=delegate])');
+  await newGrantForm.locator('[name=scope]').selectOption('stock.write');
+  await newGrantForm.locator('[name=subject]').fill('h05-http-fixture');
+  await newGrantForm.locator('[name=confirmed]').check();
+  await newGrantForm.getByRole('button',{name:'Yetki oluştur'}).click();
+  await op.locator('#hub-grant').waitFor();
+  phase('h05-recovery-grant',await op.locator('#hub-grant').inputValue());
+  assert.equal(status('authority-snapshot',stock),409);
+  assert.equal(call('authority-snapshot',{...stock,source_version:2}).staged,true);
+  console.log('PASS H05 real operator and owner recovery UI, independent closure, old signed grant and retained snapshot denial, fresh grant and version over HTTPS');
  }finally{if(h05)phase('h05-clean');await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

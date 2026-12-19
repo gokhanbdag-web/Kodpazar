@@ -38,6 +38,7 @@
                 "api/hub/v1/catalog-attributes",
                 "api/hub/v1/catalog-values",
                 "api/hub/v1/source-enroll",
+                "api/hub/v1/source-recover",
                 "api/hub/v1/catalog-snapshot",
                 "api/hub/v1/catalog-ack",
                 "api/hub/v1/catalog-receipt"
@@ -107,6 +108,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_source_enroll"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_source_recover"
                   },
                   {
                     "$ref": "#/components/schemas/Request_catalog_snapshot"
@@ -1439,6 +1443,61 @@
         ],
         "additionalProperties": false,
         "description": "Independent target signed catalog.read; canonical payload [\"h05.catalog\",\"catalog-receipt\",arguments]. Reports the current whole snapshot manifest and acknowledged boolean plus nullable acknowledged_at. Historical, revoked, stale or restored receipt is not current evidence."
+      },
+      "Request_source_recover": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "client_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "review_ref": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "confirmed": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "review_ref",
+              "confirmed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "subject",
+          "grant",
+          "client_version",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Service-owned tenant only; requires signed stock.write and a current explicit operator review after exact closure of all allocations. Canonical payload [\"h05.stock.recover\", client_version, arguments]. One-use review; new write grants and newer snapshots required."
       }
     }
   }

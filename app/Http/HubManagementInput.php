@@ -107,6 +107,11 @@ final class HubManagementInput
                 $ref=self::string($data['ref'],32);$digest=self::string($data['digest'],64);
                 if(!preg_match('/\A[a-f0-9]{32}\z/D',$ref)||!preg_match('/\A[a-f0-9]{64}\z/D',$digest))throw new HttpError(422,'Projeksiyon kimliği geçersiz.');
                 return ['ref'=>$ref,'revision'=>ApiInput::integer($data['revision'],'revision',1,2147483647),'digest'=>$digest];
+            case 'source-recover':
+                self::keys($data,['review_ref','confirmed']);
+                $ref=self::string($data['review_ref'],32);
+                if(!preg_match('/\A[a-f0-9]{32}\z/D',$ref)||$data['confirmed']!==true)throw new HttpError(422,'Kurtarma incelemesi ve açık onay gerekli.');
+                return ['review_ref'=>$ref,'confirmed'=>true];
             case 'source-enroll':
                 self::keys($data,['pool_ref','confirmed']);
                 if($data['confirmed']!==true)throw new HttpError(422,'Stok kaynağı açıkça onaylanmalıdır.');

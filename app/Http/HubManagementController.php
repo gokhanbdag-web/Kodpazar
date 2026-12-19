@@ -18,6 +18,11 @@ final class HubManagementController
         if($post){
             if(!$connection)throw new HttpError(422,'Bağlantı seçin.');
             $action=HubManagementInput::string($_POST['action']??null,32);
+            if($action==='stock-recover'){
+                HubManagementInput::confirm($_POST['confirmed']??null);
+                (new HubStockAuthority($db,$capabilities))->recoverLocal($connection,'1',HubManagementInput::string($_POST['review_ref']??null,32),true);
+                View::redirect('hub-management',['connection_id'=>$connection]);
+            }
             if($action==='stock-register'){
                 HubManagementInput::confirm($_POST['confirmed']??null);
                 $meta=$capabilities->manageLocal($connection,'1',static fn(array $row,array $metadata)=>$metadata);
@@ -64,6 +69,6 @@ final class HubManagementController
     private static function source(Database $db,int $tenant,int $connection): array
     {
         $r=$db->one('SELECT r.pool_ref,a.connection_id registered_connection,k.tenant_id cutoff_tenant FROM hub_source_pool_reviews r LEFT JOIN hub_stock_authorities a ON a.tenant_id=r.tenant_id AND a.pool_ref=r.pool_ref AND a.connection_id=r.connection_id LEFT JOIN hub_stock_cutoffs k ON k.tenant_id=a.tenant_id AND k.pool_ref=a.pool_ref WHERE r.tenant_id=? AND r.connection_id=?',[$tenant,$connection]);
-        return ['pool'=>$r['pool_ref']??null,'registered'=>$r&&$r['registered_connection']!==null&&$r['cutoff_tenant']===null,'cutoff'=>$r&&$r['cutoff_tenant']!==null];
+        return ['review_ref'=>$r&&$r['cutoff_tenant']!==null?($db->one('SELECT review_ref FROM hub_stock_recovery_reviews WHERE tenant_id=? AND pool_ref=? AND active=1 ORDER BY reviewed_at DESC,review_ref DESC LIMIT 1',[$tenant,$r['pool_ref']])['review_ref']??null):null,'pool'=>$r['pool_ref']??null,'registered'=>$r&&$r['registered_connection']!==null&&$r['cutoff_tenant']===null,'cutoff'=>$r&&$r['cutoff_tenant']!==null];
     }
 }

@@ -60,6 +60,12 @@ $confirm=static fn()=>'<label class="form-check mb-3"><input class="form-check-i
         <?=V::options('app_id','Kaynak uygulama',$appOptions)?><?=V::options('binding_id','Firma bağlantısı',$bindingOptions)?><?=V::options('sector_id','Sektör',$sectors)?><?=V::options('connection_id','Kaynak bağlantı',$boundConnections)?>
         <?=V::field('pool_ref','Doğrulanmış değişmez fiziksel havuz referansı')?>
         <?=$confirm()?><button class="btn btn-primary">Kaynak kimliğini inceleyip kaydet</button>
+    </form>
+    <form method="post" class="mt-3"><?=V::csrf()?><input type="hidden" name="action" value="source-recovery-review">
+        <?=V::options('app_id','Kaynak uygulama',$appOptions)?><?=V::options('binding_id','Firma bağlantısı',$bindingOptions)?><?=V::options('sector_id','Sektör',$sectors)?><?=V::options('connection_id','Kaynak bağlantı',$boundConnections)?>
+        <?=V::field('pool_ref','Kapalı fiziksel havuz referansı')?>
+        <p>Tüm tahsislerin kesin hedef kapanışı bulunmalıdır. Kurtarma eski stok sürümlerini etkinleştirmez.</p>
+        <?=$confirm()?><button class="btn btn-primary">Kaynak kurtarmasını incele</button>
     </form><p>Firma sahibi ayrıca bu kaynağı onaylar. İkinci kaynak veya sessiz havuz değişimi yapılamaz.</p>
 </section>
 <?php endif;?>

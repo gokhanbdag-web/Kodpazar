@@ -145,6 +145,14 @@ if($phase==='h05-target-snapshot'){
     };
     echo json_encode(h05TargetDbCatalogSnapshot($target,$call,$fault),JSON_THROW_ON_ERROR);exit;
 }
+if($phase==='h05-recovery-grant'){
+    $grant=$argv[2]??'';
+    $row=$db->one("SELECT id FROM hub_delegations WHERE id=? AND tenant_id=? AND connection_id=? AND scope_name='stock.write' AND subject_hash=? AND revoked=0 AND expires_at>UTC_TIMESTAMP()",[$grant,$f['tenant'],$db->one("SELECT connection_id FROM hub_stock_authorities WHERE tenant_id=? AND pool_ref='h05-http-pool'",[$f['tenant']])['connection_id'],hash('sha256',$f['h05']['subject'])]);
+    if(!$row)throw new RuntimeException('H05 fresh owner grant not persisted');
+    $f['h05']['stock']=$grant;
+    file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
+    echo '{}';exit;
+}
 if($phase==='h05-sign'){
     $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
     $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];

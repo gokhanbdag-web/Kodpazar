@@ -36,7 +36,9 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $db->execute("UPDATE hub_connection_bindings SET authority_pool_ref='backup-pool' WHERE connection_id=?",[$connection]);
         $db->execute("INSERT INTO hub_source_pool_reviews(tenant_id,pool_ref,binding_id,connection_id,sector_id) VALUES(?,'backup-pool',?,?,?)",[$tenant,$binding,$connection,$sector]);
         $db->execute("INSERT INTO hub_stock_authorities(tenant_id,pool_ref,binding_id,connection_id,sector_id) VALUES(?,'backup-pool',?,?,?)",[$tenant,$binding,$connection,$sector]);
+        $db->execute("INSERT INTO hub_stock_recovery_reviews(review_ref,tenant_id,pool_ref,context_digest,reviewed_at) VALUES(? ,?,'backup-pool',?,UTC_TIMESTAMP())",[str_repeat('a',32),$tenant,$digest]);
         $db->execute("INSERT INTO hub_stock_snapshots(tenant_id,pool_ref,sku,source_version,offered_quantity,category_id,product_type,country,payload_digest,policy_digest,app_revision,binding_revision,received_at) VALUES(?,'backup-pool','backup-sku',1,5,?,'shipping','tr',?,?,1,1,UTC_TIMESTAMP())",[$tenant,$category,$digest,$digest]);
+        $db->execute("INSERT INTO hub_stock_recovery_floors(tenant_id,pool_ref,sku,minimum_version) VALUES(?,'backup-pool','backup-sku',1)",[$tenant]);
         $db->execute("INSERT INTO hub_applications(app_key,name,contract_version,source_kind,status) VALUES('h05-backup-target','H05 backup target','1','web_panel','active')");$targetApp=$db->id();
         $db->execute("INSERT INTO hub_projection_targets(target_app_id,module_id) VALUES(?,'h02-backup-fixture')",[$targetApp]);
         $db->execute('INSERT INTO hub_catalog_receipts(target_app_id,snapshot_token,key_id,target_app_revision,selected_count,node_count,attribute_count,value_count,acknowledged_at) VALUES(?,?,?,1,1,1,0,0,UTC_TIMESTAMP())',[$targetApp,$digest,$kid]);
@@ -65,6 +67,8 @@ function clearHubBackupFixture(Database $db,array $f): void
             ['DELETE FROM hub_catalog_receipts WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_projection_targets WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_applications WHERE id=?',$f['targetApp']],
+            ['DELETE FROM hub_stock_recovery_floors WHERE tenant_id=?',$f['tenant']],
+            ['DELETE FROM hub_stock_recovery_reviews WHERE tenant_id=?',$f['tenant']],
             ['DELETE FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref=\'backup-pool\'',$f['tenant']],
             ['DELETE FROM hub_stock_snapshots WHERE tenant_id=? AND pool_ref=\'backup-pool\'',$f['tenant']],
             ['DELETE FROM hub_stock_authorities WHERE connection_id=?',$f['connection']],
@@ -142,5 +146,8 @@ function checkHubRestoredFixture(Database $db,array $f): void
     check12($hold&&$hold['state']==='held'&&(int)$hold['quantity']===3&&$version&&$version['payload_digest']===$f['payloadHash']&&$version['closed_at']===null,'H05 restore released or lost unconfirmed allocation');
     check12($db->one("SELECT tenant_id FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref='backup-pool'",[$f['tenant']])!==null&&(int)$db->one('SELECT active FROM hub_projection_targets WHERE target_app_id=?',[$f['targetApp']])['active']===0,'H05 restore reactivated outdated projection');
     check12($db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE projection_ref=? AND product_ref=\'backup-product\'',[$f['projection']])!==null,'H05 restore lost product/variant association');
+    check12((int)$db->one('SELECT active FROM hub_stock_recovery_reviews WHERE tenant_id=? AND review_ref=?',[$f['tenant'],str_repeat('a',32)])['active']===0,'H05 restore reactivated old source recovery review');
+    check12((int)$db->one("SELECT minimum_version FROM hub_stock_recovery_floors WHERE tenant_id=? AND pool_ref='backup-pool' AND sku='backup-sku'",[$f['tenant']])['minimum_version']===1,'H05 restore lost stock recovery version floor');
+    echo "PASS H05 restore quarantines outstanding recovery review and retains version floor\n";
     echo "PASS H05 restore preserves unconfirmed holds and disables old source and target\n";
 }

@@ -18,6 +18,12 @@
     <?php if($meta['fields']):?><h3>Bağlantı alanları</h3><ul><?php foreach($meta['fields'] as $field):?><li><?=V::e($field['label'])?><?= $field['required']?' (zorunlu)':''?><?= $field['write_only']?' — yalnız yazma':''?></li><?php endforeach;?></ul><?php endif;?>
     <?php if($stockSource&&$stockSource['pool']!==null&&($meta['operations']['sync_stock']['ui']??false)):?>
     <h3>Fiziksel stok kaynağı</h3><p>İncelenmiş havuz: <?=V::e($stockSource['pool'])?> · <?= $stockSource['cutoff']?'Kaynak kesilmiş':($stockSource['registered']?'Onaylı':'Sahip onayı bekliyor')?></p>
+    <?php if($stockSource['cutoff']&&$stockSource['review_ref']!==null):?>
+    <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="stock-recover"><input type="hidden" name="connection_id" value="<?=V::e($connection)?>"><input type="hidden" name="review_ref" value="<?=V::e($stockSource['review_ref'])?>">
+        <p>Operatör incelemesi hazır. Her mevcut SKU için daha yeni kaynak stok sürümü ve yeni yazma delegasyonları gerekir.</p>
+        <label class="form-check"><input class="form-check-input" type="checkbox" name="confirmed" value="1" required> İncelenen kaynağı yeniden etkinleştirmeyi onaylıyorum.</label>
+        <button class="btn btn-primary">Stok kaynağını kurtar</button>
+    </form><?php elseif($stockSource['cutoff']):?><p>Kesilmiş kaynak için yeni operatör incelemesi bekleniyor.</p><?php endif;?>
     <?php if(!$stockSource['registered']&&!$stockSource['cutoff']):?>
     <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="stock-register"><input type="hidden" name="connection_id" value="<?=V::e($connection)?>"><input type="hidden" name="pool_ref" value="<?=V::e($stockSource['pool'])?>">
         <label class="form-check"><input class="form-check-input" type="checkbox" name="confirmed" value="1" required> İncelenmiş tek fiziksel stok kaynağını onaylıyorum.</label>

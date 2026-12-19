@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 use KodPazar\Core\{Database,HttpError};
-use KodPazar\Domain\{CoreApplicationRegistry,HubCatalogBulk,HubProjectionPolicy,HubServiceIdentity};
+use KodPazar\Domain\{CoreApplicationRegistry,HubCapabilities,HubDelegation,HubStockAuthority,HubCatalogBulk,HubProjectionPolicy,HubServiceIdentity};
 use KodPazar\Http\HubManagementApi;
 
-function checkH05Projection(Database $db,array $operator,HubServiceIdentity $identity,callable $call,array $config,int $sector,int $tenant,int $first,int $second,int $category,string $stockGrant,string $grant,string $read): void
+function checkH05Projection(Database $db,array $operator,HubServiceIdentity $identity,callable $call,array $config,int $sector,int $tenant,int $first,int $second,int $category,string $stockGrant,string $grant,string $read,callable $renew): void
 {
     $check=static function(bool $ok,string $label):void{
         if(!$ok)throw new RuntimeException('H05 '.$label);
@@ -226,6 +226,10 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $deny(fn()=>$targetCalls[0]('projection-fetch',$request($lp)),409,'catalog schema drift blocks cached referenced projection');
     $check($targetCalls[0]('projection-close',$request($lp))['closed']===true,'stale catalog hold can still close with exact target acknowledgment');
     $call($grant,'projection.write','source-cutoff',[]);
+    $source=$db->one("SELECT a.connection_id,a.binding_id,b.app_id FROM hub_stock_authorities a JOIN hub_tenant_bindings b ON b.id=a.binding_id WHERE a.tenant_id=? AND a.pool_ref='fixture-pool'",[$tenant]);
+    $authority=new HubStockAuthority($db,new HubCapabilities($db,new HubDelegation($db,$identity)));
+    $review=static fn()=>$authority->reviewRecovery($operator,(int)$source['app_id'],(int)$source['binding_id'],$sector,(int)$source['connection_id'],'fixture-pool',true);
+    $deny($review,409,'operator cannot recover source with outstanding unconfirmed hold');
     $deny(fn()=>$targetCalls[0]('projection-fetch',$request($oneAgain)),403,'source cutoff blocks fetch');
     $deny(fn()=>$call($stockGrant,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>5])),403,'source cutoff blocks new snapshots');
     $held=$db->one("SELECT SUM(quantity) n FROM hub_stock_projections WHERE tenant_id=? AND state='held'",[$tenant]);
@@ -247,4 +251,23 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $report=$call($grant,'projection.write','source-reconcile',['sku'=>'fixture-001']);
     $check($report['held_quantity']===3,'shared key denial never releases outstanding hold');
     $check($targetCalls[0]('projection-close',$request($oneAgain))['closed']===true,'original independently authenticated target remains able to close after failed rotation');
+    $connection=(int)$source['connection_id'];
+    $deny(fn()=>$authority->recoverLocal($connection,'1',str_repeat('0',32),true),409,'local source cannot recover without operator review');
+    $ref=$review();
+    $deny(fn()=>$call($stockGrant,'stock.write','source-enroll',['pool_ref'=>'fixture-pool','confirmed'=>true]),403,'local-owner grant cannot use service-tenant enrollment');
+    $deny(fn()=>$call($stockGrant,'stock.write','source-recover',['review_ref'=>$ref,'confirmed'=>true]),403,'local-owner grant cannot use service-tenant recovery');
+    $deny(fn()=>$authority->recoverLocal($second,'1',$ref,true),403,'different connection cannot use source recovery review');
+    $deny(fn()=>$authority->recoverLocal($connection,'1',$ref,false),422,'local source recovery requires explicit owner confirmation');
+    $old=$db->all('SELECT * FROM hub_stock_snapshots WHERE tenant_id=? ORDER BY sku',[$tenant]);
+    $restored=$authority->recoverLocal($connection,'1',$ref,true);
+    $check($restored['recovered']===true&&$restored['fresh_write_grants_required']===true&&$db->all('SELECT * FROM hub_stock_snapshots WHERE tenant_id=? ORDER BY sku',[$tenant])===$old,'local recovery preserves old snapshots and requires fresh grants');
+    $deny(fn()=>$authority->recoverLocal($connection,'1',$ref,true),409,'local recovery cannot reuse consumed review');
+    $deny(fn()=>$call($stockGrant,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>5])),403,'recovery revokes previous stock write grants');
+    $deny(fn()=>$call($grant,'projection.write','source-reconcile',['sku'=>'fixture-001']),403,'recovery revokes previous projection write grants');
+    $newStock=$renew('stock.write');$newProject=$renew('projection.write');
+    $deny(fn()=>$call($newProject,'projection.write','projection-stage',array_replace($args,['source_version'=>4,'expected_revision'=>$oneAgain['revision']])),409,'pre-recovery snapshot cannot drive projection with new grant');
+    $deny(fn()=>$call($newStock,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>4,'offered_quantity'=>6])),409,'pre-recovery snapshot version cannot be restaged');
+    $check($call($newStock,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>5,'offered_quantity'=>6]))['staged']===true,'new snapshot accepted under new write grant');
+    $call($newProject,'projection.write','source-cutoff',[]);
+    $deny(fn()=>$authority->recoverLocal($connection,'1',$ref,true),409,'previous review cannot recover subsequent cutoff even within same second');
 }
