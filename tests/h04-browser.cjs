@@ -268,6 +268,28 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   assert.equal(phase('h05-target-close',String(winner),JSON.stringify(raceRef)).closed,true);
   assert.equal(call('projection-close',raceRef,winner).closed,true);
   console.log('PASS H05 real two DB connection last-unit race admits exactly one hold');
+  // Expand an already authorized central leaf beyond the inline schema bound; only a current,
+  // independently committed snapshot may enable a bounded reference projection.
+  const large=phase('h05-large-schema',String(h.attribute));
+  const largeStock={...stock,sku:'h05-http-large-schema',offered_quantity:1};
+  assert.equal(call('authority-snapshot',largeStock).staged,true);
+  const largeArgs={...a,sku:largeStock.sku,quantity:1,attributes:[{attribute_id:h.attribute,value_id:large.value_id}]};
+  assert.equal(status('projection-stage',largeArgs),409,'unacknowledged large schema must never be projected');
+  const largeCatalog=phase('h05-target-snapshot','0',cert);
+  assert.equal(largeCatalog.manifest.value_count,502);
+  assert.equal(call('catalog-receipt',{},0).acknowledged,true);
+  assert.equal(call('catalog-receipt',{},1).acknowledged,false);
+  assert.equal(status('projection-stage',{...largeArgs,target_connection_id:Number(h.targets[1])}),409,'first target receipt never authorizes second target');
+  assert.equal(status('projection-stage',{...largeArgs,attributes:[{attribute_id:h.attribute,value_id:999999999}]}),422);
+  const lr=ref(call('projection-stage',largeArgs));
+  const largeResponse=call('projection-fetch',lr,0);
+  assert.equal(largeResponse.projection.policy.schema_mode,'catalog-reference-v1');
+  assert.equal(largeResponse.projection.policy.catalog_snapshot_token,largeCatalog.manifest.snapshot_token);
+  assert.ok(largeResponse.projection.policy.category_path.every(n=>typeof n.node_token==='string'&&!Object.hasOwn(n,'attributes')));
+  assert.equal(phase('h05-target-apply','0',JSON.stringify(largeResponse)).quantity,1);
+  assert.equal(phase('h05-target-close','0',JSON.stringify(lr)).closed,true);
+  assert.equal(call('projection-close',lr,0).closed,true);
+  console.log('PASS H05 real HTTPS large catalog reference after independent committed receipt, selected value validation, isolated second target and bounded payload');
   assert.equal(call('source-cutoff',[]).cutoff,true);
   assert.equal(status('projection-fetch',ref(one),0),403);
   assert.equal(phase('h05-target-close','0',JSON.stringify(ref(one))).closed,true);

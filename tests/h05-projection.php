@@ -183,6 +183,28 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $v2=$stage($variant2);
     $check($v2['ref']!==$v1['ref'],'second valid variation is independently mapped and held');
     $check($targetCalls[0]('projection-close',$request($v1))['closed']===true&&$targetCalls[0]('projection-close',$request($v2))['closed']===true,'variant holds retain independent signed closure');
+    // The existing H03 approved leaf is now too large for inline delivery. The same
+    // signed source/target pipeline must require a current target-owned full catalog receipt.
+    $params=[];$rows=[];
+    for($i=1;$i<=500;$i++){$rows[]='(?,?,?,1,?)';array_push($params,$attribute,'projection-large-'.$i,'Projection value '.$i,$release);}
+    $db->execute('INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES'.implode(',',$rows),$params);
+    $last=(int)$db->one("SELECT id FROM global_catalog_values WHERE attribute_id=? AND source_key='projection-large-500'",[$attribute])['id'];
+    $largeStock=array_replace($variantStock,['sku'=>'large-projection']);
+    $call($stockGrant,'stock.write','authority-snapshot',$largeStock);
+    $largeProjection=array_replace($variant,['sku'=>'large-projection','product_ref'=>'large-public-model','attributes'=>[['attribute_id'=>$attribute,'value_id'=>$last]]]);
+    $deny(fn()=>$stage($largeProjection),409,'large projection rejects missing current receipt');
+    $largeManifest=$targetCalls[0]('catalog-snapshot',[]);
+    $receipt=\KodPazar\Modules\HubCatalogSnapshot::acknowledge($apps[0],$targetCalls[0],$largeManifest);
+    $check($receipt['acknowledged']===true&&$largeManifest['value_count']===502,'full current large schema acknowledged by exact independent target');
+    $deny(fn()=>$stage(array_replace($largeProjection,['attributes'=>[]])),422,'large referenced schema retains required and variation constraints');
+    $deny(fn()=>$stage(array_replace($largeProjection,['attributes'=>[['attribute_id'=>$attribute,'value_id'=>999999999]]])),422,'large referenced schema rejects absent enum value');
+    $deny(fn()=>$stage(array_replace($largeProjection,['target_connection_id'=>$second])),409,'other target cannot use first catalog receipt');
+    $lp=$stage($largeProjection);
+    $lref=$targetCalls[0]('projection-fetch',$request($lp))['projection'];
+    $check($lref['policy']['schema_mode']==='catalog-reference-v1'&&$lref['policy']['catalog_snapshot_token']===$largeManifest['snapshot_token']&&$lref['policy']['variation_values']===$largeProjection['attributes']&&!isset($lref['policy']['category_path'][1]['attributes'])&&strlen($lref['policy']['category_path'][1]['node_token'])===64,'large projection uses exact catalog reference and preserves variant IDs');
+    $db->execute("UPDATE global_catalog_values SET name='Changed large value' WHERE id=?",[$last]);
+    $deny(fn()=>$targetCalls[0]('projection-fetch',$request($lp)),409,'catalog schema drift blocks cached referenced projection');
+    $check($targetCalls[0]('projection-close',$request($lp))['closed']===true,'stale catalog hold can still close with exact target acknowledgment');
     $call($grant,'projection.write','source-cutoff',[]);
     $deny(fn()=>$targetCalls[0]('projection-fetch',$request($oneAgain)),403,'source cutoff blocks fetch');
     $deny(fn()=>$call($stockGrant,'stock.write','authority-snapshot',array_replace($stock,['source_version'=>5])),403,'source cutoff blocks new snapshots');

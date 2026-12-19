@@ -111,6 +111,23 @@ final class HubCatalogExport
         return $manifest+['acknowledged'=>true,'acknowledged_at'=>$row['acknowledged_at'],'duplicate'=>$duplicate];
     }
 
+    /** Internal, already-authorized projection policy reference. The target's current complete
+     * catalog must be acknowledged by its current independent key; never use a historical receipt.
+     */
+    public function projectionReference(int $app,int $revision,string $key,array $path): array
+    {
+        if(!$this->db->pdo->inTransaction())throw new \LogicException('Catalog reference requires transaction.');
+        $receipt=$this->receipt($app,$revision,$key,'catalog-receipt',[]);
+        if(!$receipt['acknowledged'])throw new HttpError(409,'Güncel tam katalog teslim teyidi gerekli.');
+        $refs=[];
+        foreach($path as $node){
+            unset($node['attributes']);
+            $node['node_token']=$this->schemaFingerprints($node['id'],null)['node_token'];
+            $refs[]=$node;
+        }
+        return ['catalog_snapshot_token'=>$receipt['snapshot_token'],'category_path'=>$refs];
+    }
+
     /** Internal operator preview calls this only inside its authorized target/selection transaction. */
     public function selectionManifest(int $app,int $appRevision,array $rows): array
     {

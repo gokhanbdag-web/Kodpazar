@@ -176,6 +176,16 @@ if($phase==='h05-clean'){
     foreach($f['h05']['targetDbs']??[] as $target)h05TargetDbClean($db,$target);
     echo '{}';exit;
 }
+if($phase==='h05-large-schema'){
+    $attribute=(int)($argv[2]??0);
+    $row=$db->one("SELECT a.id,a.release_id FROM global_catalog_attributes a JOIN global_catalog_category_attributes r ON r.attribute_id=a.id WHERE a.id=? AND a.source=? AND r.category_id=? AND r.active=1 FOR SHARE",[$attribute,$f['tag'],(int)$f['category']]);
+    if(!$row)throw new RuntimeException('H05 large schema fixture identity mismatch');
+    $params=[];$rows=[];
+    for($i=1;$i<=500;$i++){$rows[]='(?,?,?,1,?)';array_push($params,$attribute,'large-'.$i,'Large value '.$i,(int)$row['release_id']);}
+    $db->execute('INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES'.implode(',',$rows),$params);
+    $id=(int)$db->one("SELECT id FROM global_catalog_values WHERE attribute_id=? AND source_key='large-500'",[$attribute])['id'];
+    echo json_encode(['value_id'=>$id],JSON_THROW_ON_ERROR);exit;
+}
 if($phase==='h05-race-lock'){
     $db->pdo->beginTransaction();
     try{

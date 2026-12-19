@@ -32,6 +32,7 @@ function h05TargetDbApply(array $target,array $response): array
     if(!is_array($p)||!is_string($digest)||!hash_equals(hash('sha256',json_encode($p,JSON_THROW_ON_ERROR)),$digest)||($p['policy']['target_app_id']??null)!==$target['app'])throw new RuntimeException('H05 target contract digest or identity mismatch');
     $db=new Database($target['db']);
     return $db->transaction(function()use($db,$p,$digest){
+        if(($p['policy']['schema_mode']??null)==='catalog-reference-v1')h05TargetDbVerifyCatalogReference($db,$p);
         $old=$db->one('SELECT revision,digest,active FROM listing WHERE ref=? FOR UPDATE',[$p['ref']]);
         if($old&&(int)$old['revision']>=$p['revision']){
             if((int)$old['revision']!==$p['revision']||!hash_equals($old['digest'],$digest)||(int)$old['active']!==1)throw new RuntimeException('H05 target stale or conflicting projection');
@@ -41,6 +42,49 @@ function h05TargetDbApply(array $target,array $response): array
         $row=$db->one('SELECT quantity,active,payload_json FROM listing WHERE ref=?',[$p['ref']]);
         return ['active'=>(int)$row['active']===1,'quantity'=>(int)$row['quantity'],'stored'=>json_decode($row['payload_json'],true,32,JSON_THROW_ON_ERROR)];
     });
+}
+
+/** Independently check the persisted local catalog, not just the received token. */
+function h05TargetDbVerifyCatalogReference(Database $db,array $projection): void
+{
+    $policy=$projection['policy'];
+    $receipt=$db->one('SELECT token,manifest_json FROM catalog_receipt WHERE id=1 FOR UPDATE');
+    $manifest=json_decode($receipt['manifest_json']??'null',true,32,JSON_THROW_ON_ERROR);
+    if(!$manifest||$receipt['token']!==$policy['catalog_snapshot_token']||$manifest['snapshot_token']!==$receipt['token']||$manifest['target_app_id']!==$policy['target_app_id']||$manifest['target_app_revision']!==$policy['target_app_revision'])throw new RuntimeException('H05 target catalog reference lacks committed matching receipt');
+    $selected=[];foreach($projection['attributes'] as $a)$selected[$a['attribute_id']]=$a;
+    $previous=null;$variations=[];$seen=[];
+    foreach($policy['category_path'] as $ref){
+        $id=$ref['id'];$node=$db->one('SELECT * FROM taxonomy_category WHERE id=? AND central_active=1 FOR UPDATE',[$id]);
+        if(!$node||($node['parent_id']===null?null:(int)$node['parent_id'])!==$previous||$ref['parent_id']!==$previous||$node['central_name']!==$ref['name']||(int)$node['release_id']!==$ref['release_id'])throw new RuntimeException('H05 target catalog reference path mismatch');
+        $previous=$id;$leaf=$id===$projection['category_id'];
+        if($leaf&&((int)$node['scope_revision']!==$policy['category_revision']||(int)$node['selectable']!==1))throw new RuntimeException('H05 target catalog selection mismatch');
+        $hash=HubCatalogSnapshot::node($id);
+        foreach($db->all('SELECT attribute_id,payload_json FROM taxonomy_attribute WHERE category_id=? AND central_active=1 ORDER BY attribute_id FOR SHARE',[$id]) as $ar){
+            $a=json_decode($ar['payload_json'],true,32,JSON_THROW_ON_ERROR);
+            $aid=(int)$ar['attribute_id'];
+            if($a['attribute_id']!==$aid)throw new RuntimeException('H05 local catalog attribute ID mismatch');
+            $line=[$aid,$a['name'],$a['data_type'],$a['release_id'],(int)$a['required'],(int)$a['variation']];
+            $values=$db->all('SELECT id,payload_json FROM taxonomy_value WHERE category_id=? AND attribute_id=? AND central_active=1 ORDER BY id FOR SHARE',[$id,$aid]);
+            $validIds=[];
+            foreach($values as $v){
+                $row=json_decode($v['payload_json'],true,32,JSON_THROW_ON_ERROR);
+                if($row['id']!==(int)$v['id'])throw new RuntimeException('H05 local catalog value ID mismatch');
+                $validIds[]=$row['id'];HubCatalogSnapshot::add($hash,array_merge($line,[$row['id'],$row['name'],$row['release_id']]));
+            }
+            if(!$values)HubCatalogSnapshot::add($hash,array_merge($line,[null,null,null]));
+            if(!$leaf)continue;
+            $choice=$selected[$aid]??null;
+            if(($a['required']||$a['variation'])&&$choice===null)throw new RuntimeException('H05 target required catalog value missing');
+            if($choice===null)continue;
+            $seen[$aid]=true;
+            if($a['data_type']==='enum'){
+                if(!in_array($choice['value_id']??null,$validIds,true))throw new RuntimeException('H05 target catalog enum mismatch');
+                if($a['variation'])$variations[]=['attribute_id'=>$aid,'value_id'=>$choice['value_id']];
+            }elseif(!is_string($choice['text']??null)||trim($choice['text'])==='')throw new RuntimeException('H05 target catalog text mismatch');
+        }
+        if(!hash_equals($ref['node_token'],hash_final($hash)))throw new RuntimeException('H05 target catalog node digest mismatch');
+    }
+    if($previous!==$projection['category_id']||count($seen)!==count($selected)||$variations!==$policy['variation_values'])throw new RuntimeException('H05 target catalog reference leaf or variant mismatch');
 }
 
 function h05TargetDbClose(array $target,array $ref): array
