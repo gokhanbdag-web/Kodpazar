@@ -3,8 +3,9 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'||getenv('KP_BROWSER_FIXTURE')!=='1'){http_response_code(404);exit(2);}
 require dirname(__DIR__).'/app/bootstrap.php';
 require_once __DIR__.'/h03-fixtures.php';
-use KodPazar\Core\{AccountCredentials,Config,Database,Mfa,Mode,Roles,Totp};
-use KodPazar\Domain\{GlobalCatalogMappings,HubServiceIdentity};
+require_once __DIR__.'/h05-target-db.php';
+use KodPazar\Core\{AccountCredentials,Config,Database,Mfa,Mode,Roles,Totp,SessionStore};
+use KodPazar\Domain\{GlobalCatalogMappings,HubServiceIdentity,CoreApplicationRegistry,CoreApplicationConnections,HubCapabilities,HubDelegation,HubProjectionPolicy,HubStockAuthority};
 use KodPazar\Http\AdminLoginPath;
 $config=Config::read();$db=new Database($config);
 $mode=Mode::packages($config)?'saas':(Mode::saas($config)?'saas-free':'personal');
@@ -66,5 +67,138 @@ if($phase==='sign'){
     $body=json_encode(['h04.management','1','targets',$args],JSON_THROW_ON_ERROR);
     $claim=['issuer'=>$f['tag'],'audience'=>'h04-browser','key_id'=>$key['key_id'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>'connection.read','payload_hash'=>hash('sha256',json_encode([$grant,$subject,hash('sha256',$body)],JSON_THROW_ON_ERROR))];
     echo json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),base64_decode($f['private'],true))),'grant'=>$grant,'subject'=>$subject,'client_version'=>'1','arguments'=>$args],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='h05-setup'){
+    if(!$app||!$sector||!$binding||!$connection||!$key)throw new RuntimeException('H05 source fixture unavailable');
+    $tenant=(int)$f['tenant'];$owner=(int)$f['owner'];$appId=(int)$app['id'];$bindingId=(int)$binding['id'];$sectorId=(int)$sector['id'];$source=(int)$connection['id'];
+    $actor=$mode==='personal'?$db->one('SELECT id,tenant_id,role FROM account_identities WHERE id=?',[$owner]):$db->one('SELECT id,tenant_id,role FROM account_identities WHERE email=?',[$f['adminEmail']]);
+    $ops=['category_map','sync_stock','sync_price','publish_product'];
+    $newModule=$f['tag'].'-target';$m=h03Module('marketplace');$m['id']=$f['tag'];$m['name']='H05 HTTP fixture';$m['capabilities']=$ops;
+    $db->execute('UPDATE modules SET manifest=? WHERE id=?',[json_encode($m,JSON_THROW_ON_ERROR),$m['id']]);
+    $m['id']=$newModule;
+    $db->execute('INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,?,?,?,1,1)',[$newModule,$m['name'],'marketplace','1.0.0',json_encode($m,JSON_THROW_ON_ERROR)]);
+    $db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,1)',[$tenant,$newModule]);
+    if($mode==='saas'){
+        $plan=(int)$db->one('SELECT plan_id FROM subscriptions WHERE tenant_id=?',[$tenant])['plan_id'];
+        $db->execute('INSERT INTO plan_modules(plan_id,module_id) VALUES(?,?)',[$plan,$newModule]);
+    }
+    $connections=new CoreApplicationConnections($db);
+    $targets=[$connections->create($actor,$appId,$bindingId,$sectorId,$f['tag'],'H05 HTTP target one'),$connections->create($actor,$appId,$bindingId,$sectorId,$newModule,'H05 HTTP target two')];
+    $defs=h03Registry();foreach($ops as $op)$defs['types']['marketplace']['1'][]=$op;
+    $profile=$defs['profiles']['h03-marketplace']['1.0.0'];$profile['operations']=array_fill_keys($ops,h03Operation(false));$profile['categories']=['category-'.$f['category']];
+    foreach([$f['tag'],$newModule] as $module)$defs['profiles'][$module]['1.0.0']=$profile;
+    $grants=[];
+    foreach([$source=>$f['tag'],$targets[0]=>$f['tag'],$targets[1]=>$newModule] as $id=>$module){
+        $grants[implode(':',[$appId,$bindingId,$tenant,$sectorId,$id])]=['module'=>$module,'module_version'=>'1.0.0','application'=>$ops,'sector'=>$ops,'tenant'=>$ops,'role'=>$ops,'provider'=>$ops,'countries'=>['tr'],'products'=>['shipping'],'categories'=>$profile['categories'],'mode'=>$mode,'quota'=>20];
+    }
+    $config['universal_sdk']=['registry'=>$defs,'grants'=>$grants];$config['hub_source_snapshot_ttl']=300;$config['hub_projection_currency_scales']=['TRY'=>2];$config['hub_projection_commission_caps']=[$f['tag'].'-independent-1'=>800,$f['tag'].'-independent-2'=>800];Config::write($config);
+    $registry=new CoreApplicationRegistry($db);$identity=new HubServiceIdentity($db,'h04-browser');$policy=new HubProjectionPolicy($db);
+    // Independent target bootstrap uses actual selected/structural categories and enum values.
+    $release=(int)$db->one('SELECT release_id FROM global_catalog_categories WHERE id=?',[$f['category']])['release_id'];
+    $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES(?,'h05-parent','H05 structural parent',1,0,?)",[$f['tag'],$release]);$parent=$db->id();
+    $db->execute('UPDATE global_catalog_categories SET parent_id=? WHERE id=?',[$parent,$f['category']]);
+    $db->execute("INSERT INTO global_catalog_categories(source,source_key,parent_id,name,active,selectable,release_id) VALUES(?,'h05-sibling',?,'H05 first target only',1,1,?)",[$f['tag'],$parent,$release]);$sibling=$db->id();
+    $db->execute("INSERT INTO global_catalog_attributes(source,source_key,name,data_type,active,release_id) VALUES(?,'h05-attr','H05 optional color','enum',1,?)",[$f['tag'],$release]);$attribute=$db->id();
+    foreach(['red','blue'] as $value)$db->execute('INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES(?,?,?,1,?)',[$attribute,$value,$value,$release]);
+    $db->execute('INSERT INTO global_catalog_category_attributes(category_id,attribute_id,required,variation,active) VALUES(?,?,0,0,1)',[$f['category'],$attribute]);
+    $principals=[];$targetApps=[];$targetDbs=[];
+    foreach([$f['tag'],$newModule] as $i=>$module){
+        $issuer=$f['tag'].'-independent-'.($i+1);
+        $id=$registry->register($actor,$issuer,'H05 HTTP independent target','1','web_panel');$targetApps[]=$id;
+        $registry->status($actor,$id,1,'active');$registry->grant($actor,$id,$sectorId,true);
+        $pair=sodium_crypto_sign_keypair();
+        $targetKey=$identity->rotate($actor,$id,sodium_crypto_sign_publickey($pair));
+        $policy->registerTarget($actor,$id,$module,true);
+        $policy->selectCategory($actor,$id,(int)$f['category'],true,true);
+        if($i===0)$policy->selectCategory($actor,$id,$sibling,true,true);
+        $policy->approveTariff($actor,$id,(int)$f['category'],0,($i+1)*300,2000,false,true);
+        $principals[]=['issuer'=>$issuer,'key'=>$targetKey,'private'=>base64_encode(sodium_crypto_sign_secretkey($pair))];
+        $targetDbs[]=h05TargetDbCreate($db,$config,$id);
+    }
+    $stamp=hash('sha256',(new AccountCredentials($db))->hash($owner));
+    $_SESSION=['uid'=>$owner,'account_role'=>'owner','credential_stamp'=>$stamp,'session_token'=>(new SessionStore($db))->issue($owner,$stamp,'H05 disposable HTTP fixture')];
+    $d=new HubDelegation($db,$identity);$hub=new HubCapabilities($db,$d);
+    $authority=new HubStockAuthority($db,$hub);$authority->review($actor,$appId,$bindingId,$sectorId,$source,'h05-http-pool',true);$authority->registerLocal($source,'1','h05-http-pool');
+    $subject='h05-http-fixture';
+    $stock=$d->approve($appId,$bindingId,$sectorId,$source,$subject,'stock.write');
+    $project=$d->approve($appId,$bindingId,$sectorId,$source,$subject,'projection.write');
+    $f['h05']=['stock'=>$stock,'project'=>$project,'subject'=>$subject,'targets'=>$targets,'principals'=>$principals,'targetDbs'=>$targetDbs];
+    file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
+    echo json_encode(['targets'=>$targets,'category'=>(int)$f['category'],'app'=>$appId,'binding'=>$bindingId,'sector'=>$sectorId,'source'=>$source,'modules'=>[$f['tag'],$newModule],'targetApps'=>$targetApps,'parent'=>$parent,'sibling'=>$sibling,'attribute'=>$attribute],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='h05-target-snapshot'){
+    $index=(int)($argv[2]??0);$cert=$argv[3]??'';$fault=($argv[4]??'')==='truncate';
+    $h=$f['h05'];$p=$h['principals'][$index];$target=$h['targetDbs'][$index];
+    if(!is_file($cert))throw new RuntimeException('H05 TLS fixture CA missing');
+    $call=static function(string $action,array $args)use($db,$p,$cert,$fault):array{
+        $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$action==='catalog-ack'?'catalog.ack':'catalog.read','payload_hash'=>hash('sha256',json_encode(['h05.catalog',$action,$args],JSON_THROW_ON_ERROR))];
+        $body=json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),base64_decode($p['private'],true))),'arguments'=>$args],JSON_THROW_ON_ERROR);
+        $proc=proc_open(['curl','--silent','--show-error','--fail','--cacert',$cert,'--connect-timeout','5','--max-time','30','-H','Content-Type: application/json','--data-binary','@-','https://127.0.0.1:8143/index.php?r=api/hub/v1/'.$action],[['pipe','r'],['pipe','w'],['pipe','w']],$pipes);
+        if(!is_resource($proc))throw new RuntimeException('H05 TLS fixture curl start failed');
+        fwrite($pipes[0],$body);fclose($pipes[0]);$out=stream_get_contents($pipes[1]);fclose($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[2]);
+        if(proc_close($proc)!==0)throw new RuntimeException('H05 TLS fixture curl failed: '.$err);
+        $result=json_decode($out,true,32,JSON_THROW_ON_ERROR);
+        // Deliberately truncate an actual valid TLS page in the receiver, not a fabricated server success.
+        if($fault&&$action==='catalog-values'&&$result['values']){$result['values']=[];$result['next_after']=null;}
+        return $result;
+    };
+    echo json_encode(h05TargetDbCatalogSnapshot($target,$call,$fault),JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='h05-sign'){
+    $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
+    $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+    if(in_array($action,['projection-fetch','projection-close','catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true)){
+        $p=$h['principals'][$index];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+        $extra=[];$private=base64_decode($p['private'],true);
+    }else{
+        $stockAction=in_array($action,['authority-snapshot','source-enroll'],true);
+        $grant=$stockAction?$h['stock']:$h['project'];
+        $body=json_encode($stockAction?[$action==='source-enroll'?'h05.stock.enroll':'h05.stock.snapshot','1',$args]:['h05.projection','1',$action,$args],JSON_THROW_ON_ERROR);
+        $claim=['issuer'=>$f['tag'],'audience'=>'h04-browser','key_id'=>$key['key_id'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$stockAction?'stock.write':'projection.write','payload_hash'=>hash('sha256',json_encode([$grant,$h['subject'],hash('sha256',$body)],JSON_THROW_ON_ERROR))];
+        $extra=['grant'=>$grant,'subject'=>$h['subject'],'client_version'=>'1'];$private=base64_decode($f['private'],true);
+    }
+    echo json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$private)),'arguments'=>$args]+$extra,JSON_THROW_ON_ERROR);exit;
+}
+if(in_array($phase,['h05-target-catalog','h05-target-local-title'],true)){
+    $target=$f['h05']['targetDbs'][(int)($argv[2]??0)];
+    $payload=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);
+    echo json_encode($phase==='h05-target-catalog'?h05TargetDbCatalogApply($target,$payload):h05TargetDbCatalogLocalTitle($target,$payload),JSON_THROW_ON_ERROR);exit;
+}
+if(in_array($phase,['h05-target-apply','h05-target-close'],true)){
+    $target=$f['h05']['targetDbs'][(int)($argv[2]??0)];
+    $payload=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);
+    echo json_encode($phase==='h05-target-apply'?h05TargetDbApply($target,$payload):h05TargetDbClose($target,$payload),JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='h05-clean'){
+    $db->execute('DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=?',[$mode==='personal'?(int)$f['tenant']:0,$f['tag'].'-profile']);
+    foreach($f['h05']['targetDbs']??[] as $target)h05TargetDbClean($db,$target);
+    echo '{}';exit;
+}
+if($phase==='h05-large-schema'){
+    $attribute=(int)($argv[2]??0);
+    $row=$db->one("SELECT a.id,a.release_id FROM global_catalog_attributes a JOIN global_catalog_category_attributes r ON r.attribute_id=a.id WHERE a.id=? AND a.source=? AND r.category_id=? AND r.active=1 FOR SHARE",[$attribute,$f['tag'],(int)$f['category']]);
+    if(!$row)throw new RuntimeException('H05 large schema fixture identity mismatch');
+    $params=[];$rows=[];
+    for($i=1;$i<=500;$i++){$rows[]='(?,?,?,1,?)';array_push($params,$attribute,'large-'.$i,'Large value '.$i,(int)$row['release_id']);}
+    $db->execute('INSERT INTO global_catalog_values(attribute_id,source_key,name,active,release_id) VALUES'.implode(',',$rows),$params);
+    $id=(int)$db->one("SELECT id FROM global_catalog_values WHERE attribute_id=? AND source_key='large-500'",[$attribute])['id'];
+    echo json_encode(['value_id'=>$id],JSON_THROW_ON_ERROR);exit;
+}
+if($phase==='h05-race-lock'){
+    $db->pdo->beginTransaction();
+    try{
+        if(!$db->one("SELECT tenant_id FROM hub_stock_authorities WHERE tenant_id=? AND pool_ref='h05-http-pool' FOR UPDATE",[$f['tenant']]))throw new RuntimeException('H05 race lock unavailable');
+        echo "LOCKED\n";flush();usleep(1500000);
+        $db->pdo->commit();
+    }finally{if($db->pdo->inTransaction())$db->pdo->rollBack();}
+    exit;
+}
+if($phase==='h05-race-dispatch'){
+    $payload=json_decode($argv[2]??'',true,32,JSON_THROW_ON_ERROR);
+    try{$result=(new \KodPazar\Http\HubManagementApi($db,$config))->dispatch('projection-stage',$payload);echo json_encode(['status'=>200,'result'=>$result],JSON_THROW_ON_ERROR);}
+    catch(\KodPazar\Core\HttpError $e){echo json_encode(['status'=>$e->status],JSON_THROW_ON_ERROR);}
+    exit;
 }
 throw new RuntimeException('Unknown browser phase');
