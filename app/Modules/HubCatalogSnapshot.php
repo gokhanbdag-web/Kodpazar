@@ -64,6 +64,24 @@ final class HubCatalogSnapshot
         return $next;
     }
 
+    /** Send only a locally persisted receipt AFTER the host transaction commits.
+     * On transport failure the host may retry the same exact receipt with a fresh signed nonce.
+     * Core rechecks its current manifest and target identity; a stale receipt cannot acknowledge a newer snapshot.
+     */
+    public static function acknowledge(int $app,callable $call,array $receipt): array
+    {
+        self::ensure(($receipt['target_app_id']??null)===$app&&self::positive($receipt['target_app_revision']??null)&&self::digest($receipt['snapshot_token']??null));
+        $args=['snapshot_token'=>$receipt['snapshot_token'],'target_app_revision'=>$receipt['target_app_revision']];
+        foreach(['selected_count'=>self::MAX_SELECTIONS,'node_count'=>self::MAX_NODES,'attribute_count'=>self::MAX_ATTRIBUTES,'value_count'=>self::MAX_VALUES] as $field=>$max){
+            self::ensure(is_int($receipt[$field]??null)&&$receipt[$field]>=0&&$receipt[$field]<=$max);
+            $args[$field]=$receipt[$field];
+        }
+        $result=self::page($call,'catalog-ack',$args,$app,$receipt['target_app_revision']);
+        foreach($args as $field=>$value)self::ensure(($result[$field]??null)===$value);
+        self::ensure(($result['acknowledged']??null)===true&&is_bool($result['duplicate']??null)&&is_string($result['acknowledged_at']??null)&&$result['acknowledged_at']!=='');
+        return $result;
+    }
+
     /** Transaction must execute its work exactly once and commit only on success. The writer stages
      * begin/categories/attributes/values/receipt in that same transaction; failures must roll back.
      * The receipt means this target validated the complete content, not that Core holds a remote ack.

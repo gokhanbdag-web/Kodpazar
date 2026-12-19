@@ -39,6 +39,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $db->execute("INSERT INTO hub_stock_snapshots(tenant_id,pool_ref,sku,source_version,offered_quantity,category_id,product_type,country,payload_digest,policy_digest,app_revision,binding_revision,received_at) VALUES(?,'backup-pool','backup-sku',1,5,?,'shipping','tr',?,?,1,1,UTC_TIMESTAMP())",[$tenant,$category,$digest,$digest]);
         $db->execute("INSERT INTO hub_applications(app_key,name,contract_version,source_kind,status) VALUES('h05-backup-target','H05 backup target','1','web_panel','active')");$targetApp=$db->id();
         $db->execute("INSERT INTO hub_projection_targets(target_app_id,module_id) VALUES(?,'h02-backup-fixture')",[$targetApp]);
+        $db->execute('INSERT INTO hub_catalog_receipts(target_app_id,snapshot_token,key_id,target_app_revision,selected_count,node_count,attribute_count,value_count,acknowledged_at) VALUES(?,?,?,1,1,1,0,0,UTC_TIMESTAMP())',[$targetApp,$digest,$kid]);
         $db->execute('INSERT INTO hub_projection_categories(target_app_id,category_id) VALUES(?,?)',[$targetApp,$category]);
         $db->execute('INSERT INTO hub_projection_tariffs(target_app_id,category_id,revision,valid_from,commission_bps,vat_bps,inherit_children) VALUES(?,?,1,UTC_TIMESTAMP(),400,2000,0)',[$targetApp,$category]);
         $db->execute("INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,'h02-backup-fixture','H05 backup target','',1)",[$tenant]);$targetConnection=$db->id();
@@ -61,6 +62,7 @@ function clearHubBackupFixture(Database $db,array $f): void
             ['DELETE FROM hub_stock_projections WHERE ref=?',$f['projection']],
             ['DELETE FROM hub_projection_tariffs WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_projection_categories WHERE target_app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_catalog_receipts WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_projection_targets WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_applications WHERE id=?',$f['targetApp']],
             ['DELETE FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref=\'backup-pool\'',$f['tenant']],
@@ -132,6 +134,9 @@ function checkHubRestoredFixture(Database $db,array $f): void
     $profile=$db->one("SELECT revision,category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-backup-profile'",[$f['tenant']]);
     check12($profile&&(int)$profile['revision']===1&&$profile['category_ids_json']===json_encode([$f['category']],JSON_THROW_ON_ERROR),'H05 reviewed profile lost on restore');
     echo "PASS H05 reviewed selection profile retained on restore without granting scope\n";
+    $receipt=$db->one('SELECT active,snapshot_token,selected_count FROM hub_catalog_receipts WHERE target_app_id=?',[$f['targetApp']]);
+    check12($receipt&&(int)$receipt['active']===0&&$receipt['snapshot_token']===$f['digest']&&(int)$receipt['selected_count']===1,'H05 restored catalog receipt lost or active');
+    echo "PASS H05 restored catalog receipt history retained and quarantined\n";
     $hold=$db->one('SELECT state,quantity FROM hub_stock_projections WHERE ref=?',[$f['projection']]);
     $version=$db->one('SELECT payload_digest,closed_at FROM hub_projection_versions WHERE projection_ref=?',[$f['projection']]);
     check12($hold&&$hold['state']==='held'&&(int)$hold['quantity']===3&&$version&&$version['payload_digest']===$f['payloadHash']&&$version['closed_at']===null,'H05 restore released or lost unconfirmed allocation');

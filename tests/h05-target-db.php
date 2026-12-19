@@ -13,7 +13,7 @@ function h05TargetDbCreate(Database $root,array $config,int $app): array
     $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_category (id BIGINT UNSIGNED PRIMARY KEY, parent_id BIGINT UNSIGNED NULL, central_name VARCHAR(255) NOT NULL, selectable TINYINT NOT NULL, release_id BIGINT UNSIGNED NOT NULL, scope_revision INT UNSIGNED NULL, central_active TINYINT NOT NULL DEFAULT 1, local_title VARCHAR(255) NOT NULL DEFAULT '', FOREIGN KEY(parent_id) REFERENCES taxonomy_category(id)) ENGINE=InnoDB");
     $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_attribute (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, central_active TINYINT NOT NULL DEFAULT 1, PRIMARY KEY(category_id,attribute_id), FOREIGN KEY(category_id) REFERENCES taxonomy_category(id)) ENGINE=InnoDB");
     $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_value (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, central_active TINYINT NOT NULL DEFAULT 1, PRIMARY KEY(category_id,attribute_id,id), FOREIGN KEY(category_id,attribute_id) REFERENCES taxonomy_attribute(category_id,attribute_id)) ENGINE=InnoDB");
-    $root->pdo->exec("CREATE TABLE ".$name.".catalog_receipt (id INT PRIMARY KEY, token CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".catalog_receipt (id INT PRIMARY KEY, token CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, manifest_json TEXT NULL) ENGINE=InnoDB");
     $root->pdo->exec("INSERT INTO ".$name.".catalog_receipt(id,token) VALUES(1,NULL)");
     $root->pdo->exec("CREATE USER '".$user."'@'%' IDENTIFIED BY '".$password."'");
     $root->pdo->exec("GRANT SELECT,INSERT,UPDATE,DELETE ON ".$name.".* TO '".$user."'@'%'");
@@ -124,7 +124,7 @@ function h05TargetDbCatalogSnapshot(array $target,callable $call,bool $expectRol
                 $db->execute('UPDATE taxonomy_attribute SET central_active=0');
                 $db->execute('UPDATE taxonomy_category SET central_active=0,scope_revision=NULL');
             }elseif($phase==='receipt'){
-                $db->execute('UPDATE catalog_receipt SET token=? WHERE id=1',[$response['snapshot_token']]);
+                $db->execute('UPDATE catalog_receipt SET token=?,manifest_json=? WHERE id=1',[$response['snapshot_token'],json_encode($response,JSON_THROW_ON_ERROR)]);
             }else h05TargetDbCatalogWrite($db,$response);
         });
     }catch(RuntimeException $e){
@@ -134,6 +134,9 @@ function h05TargetDbCatalogSnapshot(array $target,callable $call,bool $expectRol
     if($expectRollback)throw new RuntimeException('H05 incomplete snapshot was unexpectedly committed');
     $state=h05TargetDbCatalogState($db);
     if($state['receipt']!==$manifest['snapshot_token']||$state['attributes']!==$manifest['attribute_count']||$state['values']!==$manifest['value_count'])throw new RuntimeException('H05 target receipt/content mismatch after commit');
+    $persisted=json_decode($db->one('SELECT manifest_json FROM catalog_receipt WHERE id=1')['manifest_json'],true,32,JSON_THROW_ON_ERROR);
+    if($db->pdo->inTransaction()||$persisted!==$manifest)throw new RuntimeException('H05 catalog acknowledgment requires committed local receipt');
+    HubCatalogSnapshot::acknowledge($target['app'],$call,$persisted);
     return ['manifest'=>$manifest,'state'=>$state];
 }
 

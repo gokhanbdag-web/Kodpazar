@@ -26,7 +26,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
         $policy->selectCategory($operator,$app,$category,true,true);
         $targetCalls[]=static function(string $action,array $args)use($db,$issuer,$key,$sk,$config):array{
             $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-            $claim=['issuer'=>$issuer,'audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?'catalog.read':($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+            $claim=['issuer'=>$issuer,'audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
             return (new HubManagementApi($db,$config))->dispatch($action,['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$sk)),'arguments'=>$args]);
         };
     }
@@ -128,8 +128,18 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $otherSnapshot=$targetCalls[1]('catalog-snapshot',[]);
     $check($snapshot['selected_count']===1&&$snapshot['node_count']===2&&$snapshot['attribute_count']===1&&$snapshot['value_count']===2&&$snapshot['snapshot_token']!==$otherSnapshot['snapshot_token']&&$targetCalls[0]('catalog-snapshot',['snapshot_token'=>$snapshot['snapshot_token']])===$snapshot,'whole catalog fingerprint covers full selected path and node schema, bound to target');
     $deny(fn()=>$targetCalls[1]('catalog-snapshot',['snapshot_token'=>$snapshot['snapshot_token']]),409,'whole catalog token is not transferable');
+    $receiptArgs=['snapshot_token'=>$snapshot['snapshot_token'],'target_app_revision'=>$snapshot['target_app_revision'],'selected_count'=>$snapshot['selected_count'],'node_count'=>$snapshot['node_count'],'attribute_count'=>$snapshot['attribute_count'],'value_count'=>$snapshot['value_count']];
+    $check($targetCalls[0]('catalog-receipt',[])['acknowledged']===false,'catalog read is not acknowledgment');
+    $deny(fn()=>$targetCalls[1]('catalog-ack',$receiptArgs),409,'different target cannot acknowledge a catalog');
+    $deny(fn()=>$targetCalls[0]('catalog-ack',array_replace($receiptArgs,['value_count'=>0])),409,'truncated receipt cannot acknowledge snapshot');
+    $deny(fn()=>$targetCalls[0]('catalog-ack',array_replace($receiptArgs,['target_app_revision'=>99])),409,'incorrect target revision cannot acknowledge snapshot');
+    $ack=$targetCalls[0]('catalog-ack',$receiptArgs);
+    $again=$targetCalls[0]('catalog-ack',$receiptArgs);
+    $check($ack['acknowledged']===true&&$ack['duplicate']===false&&$again['duplicate']===true&&$ack['acknowledged_at']===$again['acknowledged_at']&&$targetCalls[0]('catalog-receipt',[])['acknowledged']===true&&$targetCalls[1]('catalog-receipt',[])['acknowledged']===false,'catalog signed receipt is durable idempotent and target isolated');
     $db->execute("UPDATE global_catalog_values SET name='H05 red revised' WHERE id=?",[$red]);
     $deny(fn()=>$targetCalls[0]('catalog-snapshot',['snapshot_token'=>$snapshot['snapshot_token']]),409,'whole catalog token detects schema change anywhere in selected scope');
+    $deny(fn()=>$targetCalls[0]('catalog-ack',$receiptArgs),409,'stale catalog receipt rejected after definition change');
+    $check($targetCalls[0]('catalog-receipt',[])['acknowledged']===false&&(int)$db->one('SELECT COUNT(*) n FROM hub_catalog_receipts WHERE target_app_id=?',[$apps[0]])['n']===1,'schema drift invalidates current acknowledgement but preserves history');
     $deny(fn()=>$targetCalls[0]('catalog-values',array_replace($valueArgs,['after'=>$red])),409,'definition change between pages invalidates full schema token');
     $db->execute("UPDATE global_catalog_values SET name='H05 red' WHERE id=?",[$red]);
     // A large category only approved for the first target. Never grant second target from taxonomy ancestry.

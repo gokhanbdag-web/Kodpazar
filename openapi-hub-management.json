@@ -38,7 +38,9 @@
                 "api/hub/v1/catalog-attributes",
                 "api/hub/v1/catalog-values",
                 "api/hub/v1/source-enroll",
-                "api/hub/v1/catalog-snapshot"
+                "api/hub/v1/catalog-snapshot",
+                "api/hub/v1/catalog-ack",
+                "api/hub/v1/catalog-receipt"
               ]
             }
           }
@@ -108,6 +110,12 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_catalog_snapshot"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_catalog_ack"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_catalog_receipt"
                   }
                 ]
               }
@@ -1337,6 +1345,100 @@
         ],
         "additionalProperties": false,
         "description": "Independent target signed catalog.read request; canonical payload [\"h05.catalog\",\"catalog-snapshot\",arguments]. Whole target scope manifest with selected_count/node_count/attribute_count/value_count and snapshot_token. Read-only; not a durable delivery acknowledgement."
+      },
+      "Request_catalog_ack": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "snapshot_token": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Exact committed snapshot token."
+              },
+              "target_app_revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "selected_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20000
+              },
+              "node_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 30000
+              },
+              "attribute_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              "value_count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 250000
+              }
+            },
+            "required": [
+              "snapshot_token",
+              "target_app_revision",
+              "selected_count",
+              "node_count",
+              "attribute_count",
+              "value_count"
+            ]
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Independent target signed catalog.ack after committed local snapshot; canonical payload [\"h05.catalog\",\"catalog-ack\",arguments]. Revalidates complete current manifest; exact new-nonce retry idempotent, stale or conflicting receipts fail closed. Not listing activation."
+      },
+      "Request_catalog_receipt": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "snapshot_token": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Optional exact whole-catalog fingerprint from first call; mismatches return 409."
+              }
+            }
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Independent target signed catalog.read; canonical payload [\"h05.catalog\",\"catalog-receipt\",arguments]. Reports the current whole snapshot manifest and acknowledged boolean plus nullable acknowledged_at. Historical, revoked, stale or restored receipt is not current evidence."
       }
     }
   }

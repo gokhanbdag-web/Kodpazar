@@ -5,17 +5,17 @@ namespace KodPazar\Domain;
 use KodPazar\Core\{Database,HttpError};
 use KodPazar\Modules\HubCatalogSnapshot;
 
-/** Read-only, bounded central taxonomy bootstrap for an independently authenticated first-party target. */
+/** Bounded central taxonomy bootstrap and target-signed committed receipt ledger. */
 final class HubCatalogExport
 {
     public function __construct(private Database $db,private HubServiceIdentity $identity){}
 
     public function signed(array $claim,string $signature,string $action,array $args): array
     {
-        if(!in_array($action,['catalog-categories','catalog-attributes','catalog-values','catalog-snapshot'],true))throw new HttpError(404,'Katalog işlemi bulunamadı.');
+        if(!in_array($action,['catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true))throw new HttpError(404,'Katalog işlemi bulunamadı.');
         $payload=json_encode(['h05.catalog',$action,$args],JSON_THROW_ON_ERROR);
         $result=$this->db->transaction(function()use($claim,$signature,$action,$args,$payload){
-            $app=$this->identity->consume($claim,$signature,'catalog.read',$payload);
+            $app=$this->identity->consume($claim,$signature,$action==='catalog-ack'?'catalog.ack':'catalog.read',$payload);
             // A valid signed nonce is consumed even if the current target scope rejects the read.
             try{return $this->db->transaction(function()use($app,$action,$args,$claim){
                 $target=$this->db->one("SELECT t.target_app_id,a.revision FROM hub_projection_targets t JOIN hub_applications a ON a.id=t.target_app_id JOIN modules m ON m.id=t.module_id WHERE t.target_app_id=? AND t.active=1 AND a.status='active' AND a.source_kind='web_panel' AND m.type='marketplace' AND m.installed=1 AND m.active=1 FOR SHARE",[$app]);
@@ -23,6 +23,7 @@ final class HubCatalogExport
                     !$this->db->one('SELECT k.key_id FROM hub_service_keys k WHERE k.app_id=? AND k.key_id=? AND NOT EXISTS (SELECT 1 FROM hub_service_keys k2 WHERE k2.app_id<>k.app_id AND k2.public_key=k.public_key) FOR SHARE',[$app,$claim['key_id']]))throw new HttpError(403,'Bağımsız katalog hedefi yetkili değil.');
                 $revision=(int)$target['revision'];
                 if($action==='catalog-snapshot')$page=$this->snapshot($app,$revision,$args);
+                elseif($action==='catalog-ack'||$action==='catalog-receipt')$page=$this->receipt($app,$revision,$claim['key_id'],$action,$args);
                 else{
                     if($args['limit']<1||$args['limit']>100||$args['after']<0)throw new HttpError(422,'Katalog sayfası geçersiz.');
                     $page=$action==='catalog-categories'?$this->categories($app,$revision,$args):$this->schema($app,$revision,$action,$args);
@@ -83,6 +84,31 @@ final class HubCatalogExport
         if(isset($args['snapshot_token'])&&!hash_equals($manifest['snapshot_token'],$args['snapshot_token']))throw new HttpError(409,'Katalog aktarım sürümü değişti; baştan alın.');
         unset($manifest['preview_paths'],$manifest['variation_count']);
         return $manifest;
+    }
+
+    /** A receipt is an authenticated target claim after its local commit, not a distributed transaction.
+     * Recompute and lock the complete current manifest before accepting or reporting a receipt.
+     * Old and restored claims are retained but never reported as current delivery evidence.
+     */
+    private function receipt(int $app,int $revision,string $key,string $action,array $args): array
+    {
+        $manifest=$this->snapshot($app,$revision,$args);
+        $row=$this->db->one('SELECT key_id,target_app_revision,selected_count,node_count,attribute_count,value_count,active,acknowledged_at FROM hub_catalog_receipts WHERE target_app_id=? AND snapshot_token=? FOR UPDATE',[$app,$manifest['snapshot_token']]);
+        $fields=['selected_count','node_count','attribute_count','value_count'];
+        if($action==='catalog-ack'){
+            if($args['target_app_revision']!==$revision)throw new HttpError(409,'Katalog hedef sürümü değişti.');
+            foreach($fields as $field)if($args[$field]!==$manifest[$field])throw new HttpError(409,'Katalog teslim kapsamı eşleşmiyor.');
+        }
+        $current=$row!==null&&(int)$row['active']===1&&$row['key_id']===$key&&(int)$row['target_app_revision']===$revision;
+        if($current)foreach($fields as $field)if((int)$row[$field]!==$manifest[$field])$current=false;
+        if($action==='catalog-receipt')return $manifest+['acknowledged'=>$current,'acknowledged_at'=>$current?$row['acknowledged_at']:null];
+        if($row!==null&&!$current)throw new HttpError(409,'Eski veya çelişkili katalog teslim kaydı.');
+        $duplicate=$current;
+        if(!$current){
+            $this->db->execute('INSERT INTO hub_catalog_receipts(target_app_id,snapshot_token,key_id,target_app_revision,selected_count,node_count,attribute_count,value_count,acknowledged_at) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP())',[$app,$manifest['snapshot_token'],$key,$revision,$manifest['selected_count'],$manifest['node_count'],$manifest['attribute_count'],$manifest['value_count']]);
+            $row=$this->db->one('SELECT acknowledged_at FROM hub_catalog_receipts WHERE target_app_id=? AND snapshot_token=?',[$app,$manifest['snapshot_token']]);
+        }
+        return $manifest+['acknowledged'=>true,'acknowledged_at'=>$row['acknowledged_at'],'duplicate'=>$duplicate];
     }
 
     /** Internal operator preview calls this only inside its authorized target/selection transaction. */

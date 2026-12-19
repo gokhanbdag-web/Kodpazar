@@ -63,6 +63,15 @@ final class HubManagementInput
     public static function arguments(string $action,array $data): array
     {
         switch($action){
+            case 'catalog-ack':
+                self::keys($data,['snapshot_token','target_app_revision','selected_count','node_count','attribute_count','value_count']);
+                return ['snapshot_token'=>self::token($data['snapshot_token']),
+                    'target_app_revision'=>ApiInput::integer($data['target_app_revision'],'target_app_revision'),
+                    'selected_count'=>ApiInput::integer($data['selected_count'],'selected_count',0,20000),
+                    'node_count'=>ApiInput::integer($data['node_count'],'node_count',0,30000),
+                    'attribute_count'=>ApiInput::integer($data['attribute_count'],'attribute_count',0,100000),
+                    'value_count'=>ApiInput::integer($data['value_count'],'value_count',0,250000)];
+            case 'catalog-receipt':
             case 'catalog-snapshot':
                 self::keys($data,[],['snapshot_token']);
                 return array_key_exists('snapshot_token',$data)?['snapshot_token'=>self::token($data['snapshot_token'])]:[];

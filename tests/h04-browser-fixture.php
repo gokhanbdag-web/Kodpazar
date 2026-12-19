@@ -132,7 +132,7 @@ if($phase==='h05-target-snapshot'){
     if(!is_file($cert))throw new RuntimeException('H05 TLS fixture CA missing');
     $call=static function(string $action,array $args)use($db,$p,$cert,$fault):array{
         $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>'catalog.read','payload_hash'=>hash('sha256',json_encode(['h05.catalog',$action,$args],JSON_THROW_ON_ERROR))];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$action==='catalog-ack'?'catalog.ack':'catalog.read','payload_hash'=>hash('sha256',json_encode(['h05.catalog',$action,$args],JSON_THROW_ON_ERROR))];
         $body=json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),base64_decode($p['private'],true))),'arguments'=>$args],JSON_THROW_ON_ERROR);
         $proc=proc_open(['curl','--silent','--show-error','--fail','--cacert',$cert,'--connect-timeout','5','--max-time','30','-H','Content-Type: application/json','--data-binary','@-','https://127.0.0.1:8143/index.php?r=api/hub/v1/'.$action],[['pipe','r'],['pipe','w'],['pipe','w']],$pipes);
         if(!is_resource($proc))throw new RuntimeException('H05 TLS fixture curl start failed');
@@ -148,9 +148,9 @@ if($phase==='h05-target-snapshot'){
 if($phase==='h05-sign'){
     $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
     $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-    if(in_array($action,['projection-fetch','projection-close','catalog-categories','catalog-attributes','catalog-values','catalog-snapshot'],true)){
+    if(in_array($action,['projection-fetch','projection-close','catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true)){
         $p=$h['principals'][$index];
-        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?'catalog.read':($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
         $extra=[];$private=base64_decode($p['private'],true);
     }else{
         $stockAction=in_array($action,['authority-snapshot','source-enroll'],true);
