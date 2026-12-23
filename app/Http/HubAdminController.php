@@ -55,6 +55,10 @@ final class HubAdminController
                             $ref=(new HubStockAuthority($db,new HubCapabilities($db,new HubDelegation($db,$identity))))->reviewRecovery($actor,$app,self::id($p,'binding_id'),self::id($p,'sector_id'),self::id($p,'connection_id'),self::value($p,'pool_ref'),true);return ['review_ref'=>$ref];
                         case 'projection-target':
                             (new HubProjectionPolicy($db))->registerTarget($actor,$app,self::value($p,'module',80),true);break;
+                        case 'projection-prepare-recovery':
+                            (new HubProjectionPolicy($db))->prepareRecovery($actor,$app,self::id($p,'revision'),true);break;
+                        case 'projection-recover':
+                            (new HubProjectionPolicy($db))->recoverTarget($actor,$app,self::id($p,'revision'),true);break;
                         case 'projection-category':
                             if(!in_array($p['enabled']??null,['0','1'],true))throw new HttpError(422,'Kategori hedef durumu gerekli.');
                             (new HubProjectionPolicy($db))->selectCategory($actor,$app,self::id($p,'category_id'),$p['enabled']==='1',true);break;
@@ -83,9 +87,9 @@ final class HubAdminController
             $owners=$db->all("SELECT id,CONCAT('Firma #',tenant_id,' / hesap #',id) name FROM account_identities WHERE role='owner' AND active=1".$tenantFilter.' ORDER BY id DESC LIMIT 200',$params);
             $targetApps=[];foreach($apps as $a){if($a['source_kind']==='web_panel'&&$a['status']==='active')$targetApps[]=$a;}
             $targetModules=$db->all("SELECT id,name FROM modules WHERE installed=1 AND active=1 AND type='marketplace' ORDER BY name LIMIT 200");
-            $targetOptions=[];foreach($targetApps as $a){if($db->one('SELECT target_app_id FROM hub_projection_targets WHERE target_app_id=? AND active=1',[$a['id']]))$targetOptions[]=$a;}
+            $targetOptions=[];$recoveryTargets=[];foreach($targetApps as $a){$target=$db->one('SELECT target_app_id,active FROM hub_projection_targets WHERE target_app_id=?',[$a['id']]);if($target){$recoveryTargets[]=$a+['target_active'=>(int)$target['active']===1,'recovery'=>$db->one('SELECT barrier_revision,state FROM hub_target_recovery_state WHERE target_app_id=?',[$a['id']])];if((int)$target['active']===1)$targetOptions[]=$a;}}
             $boundConnections=$db->all("SELECT h.connection_id id,CONCAT('#',h.connection_id,' · bağ ',h.binding_id,' · sektör ',h.sector_id,' · ',c.name) name FROM hub_connection_bindings h JOIN connections c ON c.id=h.connection_id AND c.tenant_id=h.tenant_id WHERE h.active=1 AND c.active=1".($actor['tenant_id']===null?'':' AND h.tenant_id=?').' ORDER BY h.connection_id DESC LIMIT 200',$params);
-            return ['targetApps'=>$targetApps,'targetModules'=>$targetModules,'targetOptions'=>$targetOptions,'boundConnections'=>$boundConnections,'apps'=>$apps,'bindings'=>$bindings,'owners'=>$owners,'sectors'=>$db->all('SELECT id,namespace name,schema_version FROM hub_sector_profiles WHERE active=1 ORDER BY namespace LIMIT 200'),'modules'=>$db->all('SELECT id,name FROM modules WHERE installed=1 AND active=1 ORDER BY name LIMIT 200'),'autoAllowed'=>Mode::saas($config)&&!Mode::packages($config)];
+            return ['recoveryTargets'=>$recoveryTargets,'targetApps'=>$targetApps,'targetModules'=>$targetModules,'targetOptions'=>$targetOptions,'boundConnections'=>$boundConnections,'apps'=>$apps,'bindings'=>$bindings,'owners'=>$owners,'sectors'=>$db->all('SELECT id,namespace name,schema_version FROM hub_sector_profiles WHERE active=1 ORDER BY namespace LIMIT 200'),'modules'=>$db->all('SELECT id,name FROM modules WHERE installed=1 AND active=1 ORDER BY name LIMIT 200'),'autoAllowed'=>Mode::saas($config)&&!Mode::packages($config)];
         });
         if($post){$_SESSION['flash']=isset($data['review_ref'])?'Kurtarma inceleme referansı: '.$data['review_ref']:'Hub yönetim işlemi kaydedildi.';View::redirect('hub-admin');}
         View::render('hub_admin',['title'=>'Universal Hub yönetimi']+$data,$menu,$user);

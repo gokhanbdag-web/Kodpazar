@@ -44,6 +44,8 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $db->execute('INSERT INTO hub_catalog_receipts(target_app_id,snapshot_token,key_id,target_app_revision,selected_count,node_count,attribute_count,value_count,acknowledged_at) VALUES(?,?,?,1,1,1,0,0,UTC_TIMESTAMP())',[$targetApp,$digest,$kid]);
         $db->execute('INSERT INTO hub_projection_categories(target_app_id,category_id) VALUES(?,?)',[$targetApp,$category]);
         $db->execute('INSERT INTO hub_projection_tariffs(target_app_id,category_id,revision,valid_from,commission_bps,vat_bps,inherit_children) VALUES(?,?,1,UTC_TIMESTAMP(),400,2000,0)',[$targetApp,$category]);
+        $db->execute("INSERT INTO hub_target_recovery_state(target_app_id,barrier_revision,state,recovered_revision,recovered_at) VALUES(?,1,'recovered',2,UTC_TIMESTAMP())",[$targetApp]);
+        $db->execute("INSERT INTO hub_target_tariff_floors(target_app_id,category_id,minimum_revision) VALUES(?,?,1)",[$targetApp,$category]);
         $db->execute("INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,'h02-backup-fixture','H05 backup target','',1)",[$tenant]);$targetConnection=$db->id();
         $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$targetConnection,$sector]);
         $projection=bin2hex(random_bytes(16));$payload=json_encode(['ref'=>$projection,'quantity'=>3,'tariff'=>400],JSON_THROW_ON_ERROR);$payloadHash=hash('sha256',$payload);
@@ -62,6 +64,8 @@ function clearHubBackupFixture(Database $db,array $f): void
             ['DELETE FROM hub_projection_variant_keys WHERE projection_ref=?',$f['projection']],
             ['DELETE FROM hub_projection_versions WHERE projection_ref=?',$f['projection']],
             ['DELETE FROM hub_stock_projections WHERE ref=?',$f['projection']],
+            ['DELETE FROM hub_target_tariff_floors WHERE target_app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_target_recovery_state WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_projection_tariffs WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_projection_categories WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_catalog_receipts WHERE target_app_id=?',$f['targetApp']],
@@ -149,5 +153,10 @@ function checkHubRestoredFixture(Database $db,array $f): void
     check12((int)$db->one('SELECT active FROM hub_stock_recovery_reviews WHERE tenant_id=? AND review_ref=?',[$f['tenant'],str_repeat('a',32)])['active']===0,'H05 restore reactivated old source recovery review');
     check12((int)$db->one("SELECT minimum_version FROM hub_stock_recovery_floors WHERE tenant_id=? AND pool_ref='backup-pool' AND sku='backup-sku'",[$f['tenant']])['minimum_version']===1,'H05 restore lost stock recovery version floor');
     echo "PASS H05 restore quarantines outstanding recovery review and retains version floor\n";
+    $recovery=$db->one('SELECT state,recovered_revision,recovered_at FROM hub_target_recovery_state WHERE target_app_id=?',[$f['targetApp']]);
+    $scope=$db->one('SELECT active,revision FROM hub_projection_categories WHERE target_app_id=? AND category_id=?',[$f['targetApp'],$f['category']]);
+    $floor=$db->one('SELECT minimum_revision FROM hub_target_tariff_floors WHERE target_app_id=? AND category_id=?',[$f['targetApp'],$f['category']]);
+    check12($recovery&&$recovery['state']==='quarantined'&&$recovery['recovered_revision']===null&&$recovery['recovered_at']===null&&$scope&&(int)$scope['active']===0&&(int)$scope['revision']===2&&$floor&&(int)$floor['minimum_revision']===1,'H05 restore reactivated old target scope or lost historical tariff barrier');
+    echo "PASS H05 restore quarantines previous target recovery cycle and retains tariff floor\n";
     echo "PASS H05 restore preserves unconfirmed holds and disables old source and target\n";
 }

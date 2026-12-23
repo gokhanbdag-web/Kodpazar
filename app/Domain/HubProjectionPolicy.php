@@ -37,6 +37,59 @@ final class HubProjectionPolicy
         });
     }
 
+    /** Exact target recovery is distinct from enrollment. It never releases a stock hold. */
+    private function recoveryTarget(array $operator,int $app,int $expected): array
+    {
+        $actor=(new CoreApplicationRegistry($this->db))->operator($operator);
+        $target=$this->db->one("SELECT a.revision,t.active,t.module_id FROM hub_applications a JOIN hub_projection_targets t ON t.target_app_id=a.id JOIN modules m ON m.id=t.module_id WHERE a.id=? AND a.status='active' AND a.source_kind='web_panel' AND m.type='marketplace' AND m.installed=1 AND m.active=1 FOR UPDATE",[$app]);
+        if(!$target||($actor['tenant_id']!==null&&$this->db->one('SELECT id FROM hub_tenant_bindings WHERE app_id=? AND tenant_id<>? LIMIT 1 FOR UPDATE',[$app,$actor['tenant_id']])))throw new HttpError(403,'Hedef kurtarma kapsamı geçersiz.');
+        if((int)$target['revision']!==$expected)throw new HttpError(409,'Hedef uygulama sürümü değişti.');
+        return [$actor,$target];
+    }
+
+    /** Explicit quarantine/review invalidates every previous target key and catalog authorization. */
+    public function prepareRecovery(array $operator,int $app,int $expected,bool $confirmed): int
+    {
+        if(!$confirmed)throw new HttpError(422,'Hedef kurtarma açıkça onaylanmalıdır.');
+        return $this->db->transaction(function()use($operator,$app,$expected){
+            [$actor,$target]=$this->recoveryTarget($operator,$app,$expected);
+            if($expected>=2147483647)throw new HttpError(409,'Hedef sürümü sınırı aşıldı.');
+            (new HubServiceIdentity($this->db,'local-projection'))->revoke($actor,$app);
+            $revision=$expected+1;
+            $this->db->execute('UPDATE hub_projection_targets SET active=0 WHERE target_app_id=?',[$app]);
+            $this->db->execute('UPDATE hub_projection_categories SET active=0,revision=revision+1 WHERE target_app_id=? AND active=1',[$app]);
+            $this->db->execute('UPDATE hub_catalog_receipts SET active=0 WHERE target_app_id=?',[$app]);
+            $this->db->execute("INSERT INTO hub_target_recovery_state(target_app_id,barrier_revision,state) VALUES(?,?,'prepared') ON DUPLICATE KEY UPDATE barrier_revision=VALUES(barrier_revision),state='prepared',recovered_revision=NULL,recovered_at=NULL",[$app,$revision]);
+            Audit::record($this->db,$actor,'hub.target.recovery.prepare','app='.$app.'; barrier='.$revision);
+            return $revision;
+        });
+    }
+
+    /** A fresh independent key can acknowledge historical closure while quarantined.
+     * Only after every current projection is exactly closed may the operator reopen catalog bootstrap.
+     */
+    public function recoverTarget(array $operator,int $app,int $expected,bool $confirmed): void
+    {
+        if(!$confirmed)throw new HttpError(422,'Hedef kurtarma açıkça onaylanmalıdır.');
+        $this->db->transaction(function()use($operator,$app,$expected){
+            [$actor,$target]=$this->recoveryTarget($operator,$app,$expected);
+            $this->cap($app);
+            $review=$this->db->one('SELECT barrier_revision,state FROM hub_target_recovery_state WHERE target_app_id=? FOR UPDATE',[$app]);
+            if((bool)$target['active']||!$review||$review['state']!=='prepared'||$expected<=(int)$review['barrier_revision'])throw new HttpError(409,'Güncel hedef incelemesi ve yeni anahtar gerekli.');
+            if(!$this->db->one("SELECT k.key_id FROM hub_service_keys k WHERE k.app_id=? AND k.active=1 AND k.expires_at>UTC_TIMESTAMP() AND NOT EXISTS (SELECT 1 FROM hub_service_keys k2 WHERE k2.app_id<>k.app_id AND k2.public_key=k.public_key) FOR UPDATE",[$app])||
+                !$this->db->one('SELECT s.id FROM hub_application_sectors g JOIN hub_sector_profiles s ON s.id=g.sector_id WHERE g.app_id=? AND g.active=1 AND s.active=1 LIMIT 1 FOR SHARE',[$app]))throw new HttpError(403,'Yeni bağımsız hedef anahtarı ve sektör yetkisi gerekli.');
+            if($this->db->one("SELECT p.ref FROM hub_stock_projections p LEFT JOIN hub_projection_versions v ON v.projection_ref=p.ref AND v.revision=p.revision WHERE p.target_app_id=? AND (p.state<>'closed' OR v.closed_at IS NULL) LIMIT 1 FOR UPDATE",[$app]))throw new HttpError(409,'Teyitsiz hedef tahsisi var.');
+            // All old tariffs (including scheduled versions) become historical for this recovery cycle.
+            $this->db->execute('INSERT INTO hub_target_tariff_floors(target_app_id,category_id,minimum_revision) SELECT target_app_id,category_id,MAX(revision) FROM hub_projection_tariffs WHERE target_app_id=? GROUP BY target_app_id,category_id ON DUPLICATE KEY UPDATE minimum_revision=GREATEST(hub_target_tariff_floors.minimum_revision,VALUES(minimum_revision))',[$app]);
+            // Keep history but permit no implicit reauthorization even if a scope row was in the restored DB.
+            $this->db->execute('UPDATE hub_projection_categories SET active=0,revision=revision+1 WHERE target_app_id=? AND active=1',[$app]);
+            $this->db->execute('UPDATE hub_catalog_receipts SET active=0 WHERE target_app_id=?',[$app]);
+            $this->db->execute("UPDATE hub_target_recovery_state SET state='recovered',recovered_revision=?,recovered_at=UTC_TIMESTAMP() WHERE target_app_id=?",[$expected,$app]);
+            $this->db->execute('UPDATE hub_projection_targets SET active=1 WHERE target_app_id=?',[$app]);
+            Audit::record($this->db,$actor,'hub.target.recovery.complete','app='.$app.'; revision='.$expected);
+        });
+    }
+
     /** Category scope is independently selected for every target; no seller-created central mapping. */
     public function selectCategory(array $operator,int $app,int $category,bool $active,bool $confirmed): void
     {
@@ -152,7 +205,10 @@ final class HubProjectionPolicy
         if(!$key)throw new HttpError(403,'Hedef bağımsız servis anahtarı gerekli.');
         $scope=$this->db->one('SELECT revision FROM hub_projection_categories WHERE target_app_id=? AND category_id=? AND active=1 FOR UPDATE',[$app,$category]);
         if(!$scope)throw new HttpError(403,'Merkezi kategori hedefe onaylanmamış.');
-        $path=[];$seen=[];$current=$category;$budget=0;$referenced=false;
+        $recovery=$this->db->one('SELECT state FROM hub_target_recovery_state WHERE target_app_id=? FOR SHARE',[$app]);
+        if($recovery&&$recovery['state']!=='recovered')throw new HttpError(403,'Hedef kurtarma tamamlanmadı.');
+        // Recovered targets must acknowledge their complete current catalog even for small schemas.
+        $path=[];$seen=[];$current=$category;$budget=0;$referenced=$recovery!==null;
         while($current!==null){
             if(count($path)>=64||isset($seen[$current]))throw new HttpError(409,'Kategori ağacı geçersiz.');
             $seen[$current]=true;
@@ -174,6 +230,8 @@ final class HubProjectionPolicy
         foreach($path as $node){
             $id=$node['id'];
             $row=$this->db->one('SELECT t.category_id,t.revision,t.valid_from,t.commission_bps,t.vat_bps,t.inherit_children FROM hub_projection_tariffs t JOIN hub_projection_categories c ON c.target_app_id=t.target_app_id AND c.category_id=t.category_id WHERE t.target_app_id=? AND t.category_id=? AND c.active=1 AND t.valid_from<=UTC_TIMESTAMP() ORDER BY t.valid_from DESC,t.revision DESC LIMIT 1 FOR SHARE',[$app,$id]);
+            $floor=$this->db->one('SELECT minimum_revision FROM hub_target_tariff_floors WHERE target_app_id=? AND category_id=? FOR SHARE',[$app,$id]);
+            if($floor&&(!$row||(int)$row['revision']<=(int)$floor['minimum_revision']))throw new HttpError(409,'Kurtarma sonrası yeni tarife onayı gerekli.');
             if($row&&($id===$category||(int)$row['inherit_children']===1)){
                 $tariff=['category_id'=>(int)$row['category_id'],'version'=>(int)$row['revision'],'valid_from'=>$row['valid_from'],'commission_bps'=>(int)$row['commission_bps'],'vat_bps'=>(int)$row['vat_bps'],'vat_mode'=>'exclusive','rounding'=>'half_up_minor'];
                 break;

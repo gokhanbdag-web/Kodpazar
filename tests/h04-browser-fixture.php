@@ -146,12 +146,32 @@ if($phase==='h05-target-snapshot'){
     echo json_encode(h05TargetDbCatalogSnapshot($target,$call,$fault),JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='h05-recovery-grant'){
-    $grant=$argv[2]??'';
-    $row=$db->one("SELECT id FROM hub_delegations WHERE id=? AND tenant_id=? AND connection_id=? AND scope_name='stock.write' AND subject_hash=? AND revoked=0 AND expires_at>UTC_TIMESTAMP()",[$grant,$f['tenant'],$db->one("SELECT connection_id FROM hub_stock_authorities WHERE tenant_id=? AND pool_ref='h05-http-pool'",[$f['tenant']])['connection_id'],hash('sha256',$f['h05']['subject'])]);
+    $grant=$argv[2]??'';$scope=$argv[3]??'stock.write';
+    if(!in_array($scope,['stock.write','projection.write'],true))throw new RuntimeException('H05 fixture grant scope');
+    $row=$db->one("SELECT id FROM hub_delegations WHERE id=? AND tenant_id=? AND connection_id=? AND scope_name=? AND subject_hash=? AND revoked=0 AND expires_at>UTC_TIMESTAMP()",[$grant,$f['tenant'],$db->one("SELECT connection_id FROM hub_stock_authorities WHERE tenant_id=? AND pool_ref='h05-http-pool'",[$f['tenant']])['connection_id'],$scope,hash('sha256',$f['h05']['subject'])]);
     if(!$row)throw new RuntimeException('H05 fresh owner grant not persisted');
-    $f['h05']['stock']=$grant;
+    $f['h05'][$scope==='stock.write'?'stock':'project']=$grant;
     file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
     echo '{}';exit;
+}
+if($phase==='h05-target-key-pair'||$phase==='h05-target-key-accept'){
+    $i=(int)($argv[2]??-1);
+    if(!isset($f['h05']['principals'][$i]))throw new RuntimeException('H05 target principal missing');
+    $principal=$f['h05']['principals'][$i];
+    if($phase==='h05-target-key-pair'){
+        $pair=sodium_crypto_sign_keypair();
+        $f['h05']['pending_key'][$i]=['public'=>base64_encode(sodium_crypto_sign_publickey($pair)),'private'=>base64_encode(sodium_crypto_sign_secretkey($pair))];
+        $output=['public'=>$f['h05']['pending_key'][$i]['public']];
+    }else{
+        $pending=$f['h05']['pending_key'][$i]??null;
+        $key=$pending?$db->one('SELECT k.key_id,a.revision FROM hub_service_keys k JOIN hub_applications a ON a.id=k.app_id WHERE a.app_key=? AND k.public_key=? AND k.active=1 AND k.expires_at>UTC_TIMESTAMP()',[$principal['issuer'],base64_decode($pending['public'],true)]):null;
+        if(!$key)throw new RuntimeException('H05 GUI rotated key not persisted');
+        $f['h05']['principals'][$i]=['issuer'=>$principal['issuer'],'key'=>$key['key_id'],'private'=>$pending['private']];
+        unset($f['h05']['pending_key'][$i]);
+        $output=['revision'=>(int)$key['revision']];
+    }
+    file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
+    echo json_encode($output,JSON_THROW_ON_ERROR);exit;
 }
 if($phase==='h05-sign'){
     $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
