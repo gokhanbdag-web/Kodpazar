@@ -176,9 +176,9 @@ if($phase==='h05-target-key-pair'||$phase==='h05-target-key-accept'){
 if($phase==='h05-sign'){
     $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
     $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-    if(in_array($action,['projection-fetch','projection-close','order-request','order-status','catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true)){
+    if(in_array($action,['projection-fetch','projection-close','order-request','order-status','order-event','catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true)){
         $p=$h['principals'][$index];
-        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status','order-event'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
         $extra=[];$private=base64_decode($p['private'],true);
     }else{
         $stockAction=in_array($action,['authority-snapshot','source-enroll'],true);
@@ -198,6 +198,66 @@ if(in_array($phase,['h05-target-apply','h05-target-close'],true)){
     $target=$f['h05']['targetDbs'][(int)($argv[2]??0)];
     $payload=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);
     echo json_encode($phase==='h05-target-apply'?h05TargetDbApply($target,$payload):h05TargetDbClose($target,$payload),JSON_THROW_ON_ERROR);exit;
+}
+if(in_array($phase,['h05-target-order-request','h05-target-order-read'],true)){
+    $i=(int)($argv[2]??-1);$input=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$cert=$argv[4]??'';$fault=($argv[5]??'')==='after-request';
+    if(!isset($f['h05']['principals'][$i])||!is_file($cert))throw new RuntimeException('H05 target order fixture arguments');
+    $p=$f['h05']['principals'][$i];$target=$f['h05']['targetDbs'][$i];
+    $call=static function(string $action,array $args)use($db,$p,$cert,$fault):array{
+        $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$action==='order-request'?'order.request':'order.read','payload_hash'=>hash('sha256',json_encode(['h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+        $body=json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),base64_decode($p['private'],true))),'arguments'=>$args],JSON_THROW_ON_ERROR);
+        $proc=proc_open(['curl','--silent','--show-error','--fail','--cacert',$cert,'--connect-timeout','5','--max-time','30','-H','Content-Type: application/json','--data-binary','@-','https://127.0.0.1:8143/index.php?r=api/hub/v1/'.$action],[['pipe','r'],['pipe','w'],['pipe','w']],$pipes);
+        if(!is_resource($proc))throw new RuntimeException('H05 target order SDK curl start failed');
+        fwrite($pipes[0],$body);fclose($pipes[0]);$out=stream_get_contents($pipes[1]);fclose($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[2]);
+        if(proc_close($proc)!==0)throw new RuntimeException('H05 target order SDK TLS curl failed: '.$err);
+        if($fault&&$action==='order-request')throw new RuntimeException('H05 simulated lost target request response');
+        return json_decode($out,true,32,JSON_THROW_ON_ERROR);
+    };
+    try{
+        $result=$phase==='h05-target-order-request'?h05TargetDbOrderRequest($target,$call,$input):h05TargetDbOrderRead($target,$call,$input['order_ref'],$input['order_revision']);
+        echo json_encode($result,JSON_THROW_ON_ERROR);
+    }catch(RuntimeException $e){
+        if(!$fault||$e->getMessage()!=='H05 simulated lost target request response')throw $e;
+        $local=new Database($target['db']);$intent=$local->one('SELECT request_json,event_json FROM order_intent WHERE order_ref=? AND revision=?',[$input['order_ref'],$input['order_revision']+1]);
+        if(!$intent||json_decode($intent['request_json'],true,32,JSON_THROW_ON_ERROR)!==$input||$intent['event_json']!==null)throw new RuntimeException('H05 local intent not committed before lost response');
+        echo json_encode(['interrupted'=>true,'intent_committed'=>true],JSON_THROW_ON_ERROR);
+    }exit;
+}
+if($phase==='h05-order-source-sync'){
+    $event=json_decode($argv[2]??'',true,32,JSON_THROW_ON_ERROR);$cert=$argv[3]??'';$fault=$argv[4]??'';
+    if(!is_file($cert)||!in_array($fault,['','before-ack','after-ack'],true))throw new RuntimeException('H05 source SDK TLS fixture arguments');
+    if(!isset($f['h05']['orderSource'])){
+        $f['h05']['orderSource']=h05OrderSourceCreate($db,$config);
+        file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
+    }
+    $h=$f['h05'];$grant=$h['project'];$local=null;$commits=0;
+    $transport=static function(string $action,array $args)use($db,$f,$h,$grant,$key,$cert,$fault):array{
+        if($action==='source-order-confirm'&&$fault==='before-ack')throw new RuntimeException('H05 simulated loss of connection before acknowledgment');
+        $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+        $payload=json_encode(['h05.projection','1',$action,$args],JSON_THROW_ON_ERROR);
+        $claim=['issuer'=>$f['tag'],'audience'=>'h04-browser','key_id'=>$key['key_id'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>'projection.write','payload_hash'=>hash('sha256',json_encode([$grant,$h['subject'],hash('sha256',$payload)],JSON_THROW_ON_ERROR))];
+        $body=json_encode(['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),base64_decode($f['private'],true))),'grant'=>$grant,'subject'=>$h['subject'],'client_version'=>'1','arguments'=>$args],JSON_THROW_ON_ERROR);
+        $proc=proc_open(['curl','--silent','--show-error','--fail','--cacert',$cert,'--connect-timeout','5','--max-time','30','-H','Content-Type: application/json','--data-binary','@-','https://127.0.0.1:8143/index.php?r=api/hub/v1/'.$action],[['pipe','r'],['pipe','w'],['pipe','w']],$pipes);
+        if(!is_resource($proc))throw new RuntimeException('H05 order SDK curl start failed');
+        fwrite($pipes[0],$body);fclose($pipes[0]);$out=stream_get_contents($pipes[1]);fclose($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[2]);
+        if(proc_close($proc)!==0)throw new RuntimeException('H05 order SDK TLS curl failed: '.$err);
+        if($action==='source-order-confirm'&&$fault==='after-ack')throw new RuntimeException('H05 simulated lost acknowledgment response after real TLS commit');
+        return json_decode($out,true,32,JSON_THROW_ON_ERROR);
+    };
+    $commit=static function(array $fresh)use($h,&$local,&$commits):array{
+        $commits++;$local=h05OrderSourceCommit($h['orderSource'],$fresh);
+        return array_intersect_key($fresh,array_flip(['order_id','order_revision','event_digest','terms_digest']))+array_intersect_key($local,array_flip(['receipt_ref','accepted']));
+    };
+    try{
+        $result=\KodPazar\Modules\HubOrderSync::settle($transport,$commit,$event,$event['sku']);
+        if($fault!=='')throw new RuntimeException('H05 requested network fault not reached');
+        echo json_encode(['result'=>$result,'local'=>$local,'commit_calls'=>$commits],JSON_THROW_ON_ERROR);
+    }catch(RuntimeException $e){
+        if($fault===''||!str_starts_with($e->getMessage(),'H05 simulated ')||$commits!==1||!$local)throw $e;
+        echo json_encode(['interrupted'=>true,'local'=>$local,'commit_calls'=>$commits],JSON_THROW_ON_ERROR);
+    }
+    exit;
 }
 if($phase==='h05-order-source-commit'){
     if(!isset($f['h05']['orderSource'])){
@@ -244,7 +304,8 @@ if($phase==='h05-race-lock'){
 }
 if($phase==='h05-race-dispatch'){
     $payload=json_decode($argv[2]??'',true,32,JSON_THROW_ON_ERROR);
-    try{$result=(new \KodPazar\Http\HubManagementApi($db,$config))->dispatch('projection-stage',$payload);echo json_encode(['status'=>200,'result'=>$result],JSON_THROW_ON_ERROR);}
+    $action=$argv[3]??'projection-stage';if(!in_array($action,['projection-stage','order-request'],true))throw new RuntimeException('H05 fixture race action');
+    try{$result=(new \KodPazar\Http\HubManagementApi($db,$config))->dispatch($action,$payload);echo json_encode(['status'=>200,'result'=>$result],JSON_THROW_ON_ERROR);}
     catch(\KodPazar\Core\HttpError $e){echo json_encode(['status'=>$e->status],JSON_THROW_ON_ERROR);}
     exit;
 }

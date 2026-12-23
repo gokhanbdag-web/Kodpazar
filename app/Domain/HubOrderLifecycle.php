@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Domain;
 
 use KodPazar\Core\{Audit,Database,HttpError};
+use KodPazar\Modules\HubOrderSync;
 
 /** H05 stock coordination, not a marketplace order or ERP financial ledger.
  * Each whole order line has one immutable target identity and one ordered request/ERP receipt stream.
@@ -27,9 +28,15 @@ final class HubOrderLifecycle
 
     private function view(array $order,array $event,array $projection,array $version,bool $duplicate=false): array
     {
+        try{
+            $payload=json_decode($version['payload_json'],true,32,JSON_THROW_ON_ERROR);
+            if(!is_array($payload))throw new \RuntimeException('Invalid projection payload.');
+            $terms=HubOrderSync::terms($payload);
+        }catch(\RuntimeException|\JsonException $e){throw new HttpError(409,'Sipariş projeksiyon fiyat ve tarife kaydı geçersiz.');}
+        if($payload['ref']!==$projection['ref']||$payload['revision']!==(int)$order['projection_revision']||$payload['sku']!==$projection['sku']||$terms['target_app_id']!==(int)$order['target_app_id']||$payload['quantity']<(int)$order['quantity'])throw new HttpError(409,'Sipariş projeksiyon bağlamı geçersiz.');
         return ['order_id'=>$order['id'],'order_ref'=>$order['target_order_ref'],'order_revision'=>(int)$event['revision'],'current_revision'=>(int)$order['order_revision'],'action'=>$event['action'],'event_digest'=>$event['request_digest'],
-            'state'=>$event['result_state']??$event['prior_state'],'pending'=>$event['confirmed_at']===null,'accepted'=>$event['accepted']===null?null:(int)$event['accepted']===1,'receipt_ref'=>$event['receipt_ref'],
-            'ref'=>$projection['ref'],'revision'=>(int)$order['projection_revision'],'digest'=>$version['payload_digest'],'sku'=>$projection['sku'],'quantity'=>(int)$order['quantity'],'duplicate'=>$duplicate];
+            'prior_state'=>$event['prior_state'],'state'=>$event['result_state']??$event['prior_state'],'created_at'=>$event['created_at'],'confirmed_at'=>$event['confirmed_at'],'pending'=>$event['confirmed_at']===null,'accepted'=>$event['accepted']===null?null:(int)$event['accepted']===1,'receipt_ref'=>$event['receipt_ref'],
+            'ref'=>$projection['ref'],'revision'=>(int)$order['projection_revision'],'digest'=>$version['payload_digest'],'sku'=>$projection['sku'],'quantity'=>(int)$order['quantity'],'terms'=>$terms,'terms_digest'=>HubOrderSync::termsDigest($version['payload_digest'],$terms),'duplicate'=>$duplicate];
     }
 
     /** Target may retry an exact historical request; only new reserve needs live publication admission.
@@ -39,9 +46,9 @@ final class HubOrderLifecycle
     {
         $order=$this->db->one('SELECT * FROM hub_order_reservations WHERE target_app_id=? AND target_order_ref=? FOR UPDATE',[$p['target_app_id'],$args['order_ref']]);
         if($order&&($order['projection_ref']!==$p['ref']||(int)$order['projection_revision']!==$args['revision']))throw new HttpError(409,'Sipariş kimliği başka stok projeksiyonuna bağlı.');
-        if($action==='order-status'){
+        if(in_array($action,['order-status','order-event'],true)){
             if(!$order)throw new HttpError(404,'Sipariş stok kaydı bulunamadı.');
-            return $this->view($order,$this->event($order,(int)$order['order_revision']),$p,$v);
+            return $this->view($order,$this->event($order,$action==='order-event'?$args['order_revision']:(int)$order['order_revision']),$p,$v);
         }
         $request=$args['action'];$expected=$args['order_revision'];
         if($expected>=2147483647)throw new HttpError(409,'Sipariş olay sürümü sınırı aşıldı.');
@@ -90,6 +97,13 @@ final class HubOrderLifecycle
             $result[]=$this->view($o,$this->event($o,(int)$o['order_revision']),$p,$v);
         }
         return ['orders'=>$result,'next_after'=>$more?$rows[count($rows)-1]['id']:null];
+    }
+
+    /** Read an exact historical event; receipt and terms remain available after listing closure. */
+    public function sourceEvent(array $authority,array $args): array
+    {
+        [$o,$p,$v]=$this->sourceOrder($authority,$args['order_id']);
+        return $this->view($o,$this->event($o,$args['order_revision']),$p,$v);
     }
 
     private function sourceOrder(array $authority,string $id): array

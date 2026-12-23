@@ -401,7 +401,11 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   const opaque=n=>require('crypto').createHash('sha256').update(n).digest('hex');
   const line={...recovered,order_ref:opaque('http-order-a'),order_revision:0,action:'reserve',quantity:1};
   const lineB={...line,order_ref:opaque('http-order-b')};
-  const aPending=call('order-request',line,0),bPending=call('order-request',lineB,0);
+  const targetLost=phase('h05-target-order-request','0',JSON.stringify(line),cert,'after-request');
+  assert.equal(targetLost.interrupted,true);assert.equal(targetLost.intent_committed,true);
+  const targetRetried=phase('h05-target-order-request','0',JSON.stringify(line),cert);
+  const aPending=targetRetried.event,bPending=call('order-request',lineB,0);
+  assert.equal(targetRetried.intent_committed,true);assert.equal(aPending.duplicate,true);
   assert.equal(aPending.pending,true);assert.equal(bPending.pending,true);
   assert.equal(call('order-request',line,0).duplicate,true);
   assert.equal(status('order-status',{...recovered,order_ref:line.order_ref},1),403);
@@ -411,14 +415,18 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   const commit=event=>{
     const visible=sourceList().find(e=>e.order_id===event.order_id);
     assert.equal(visible.event_digest,event.event_digest);assert.equal(visible.pending,true);
-    const local=phase('h05-order-source-commit',JSON.stringify(visible));
+    const synced=phase('h05-order-source-sync',JSON.stringify(visible),cert);
+    const {result,local}=synced;
+    assert.equal(synced.commit_calls,1);
     const replay=phase('h05-order-source-commit',JSON.stringify(visible));
     assert.deepEqual(replay,local,'ERP exact replay never changes stock twice');
     const ack={order_id:event.order_id,order_revision:event.order_revision,event_digest:event.event_digest,receipt_ref:local.receipt_ref,accepted:local.accepted};
-    const result=call('source-order-confirm',ack);
     assert.equal(result.pending,false);assert.equal(call('source-order-confirm',ack).duplicate,true);
     return {result,local};
   };
+  const interrupted=phase('h05-order-source-sync',JSON.stringify(aPending),cert,'before-ack');
+  assert.equal(interrupted.interrupted,true);assert.equal(interrupted.local.reserved,1);
+  assert.equal(call('order-status',{...recovered,order_ref:line.order_ref},0).pending,true);
   assert.equal(commit(aPending).local.reserved,1);
   assert.equal(commit(bPending).local.reserved,2);
   const c=commit(call('order-request',{...lineB,order_revision:1,action:'cancel'},0));
@@ -429,9 +437,46 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   assert.equal(call('order-status',{...recovered,order_ref:line.order_ref},0).state,'consumed');
   assert.equal(phase('h05-target-close','0',JSON.stringify(recovered)).closed,true);
   assert.equal(call('projection-close',recovered,0).closed,true);
-  const returned=commit(call('order-request',{...line,order_revision:2,action:'return'},0));
-  assert.equal(returned.result.state,'returned');assert.equal(returned.local.on_hand,5);assert.equal(returned.local.reserved,0);
+  const returnPending=call('order-request',{...line,order_revision:2,action:'return'},0);
+  const lostResponse=phase('h05-order-source-sync',JSON.stringify(returnPending),cert,'after-ack');
+  assert.equal(lostResponse.interrupted,true);assert.equal(lostResponse.local.on_hand,5);assert.equal(lostResponse.local.reserved,0);
+  const returned=phase('h05-order-source-sync',JSON.stringify(returnPending),cert);
+  assert.equal(returned.result.state,'returned');assert.equal(returned.commit_calls,0);assert.equal(returned.local,null);
+  const targetStored=phase('h05-target-order-read','0',JSON.stringify({order_ref:line.order_ref,order_revision:1}),cert);
+  const historic=targetStored.event;assert.deepEqual(targetStored.stored,historic);
+  const sourceHistoric=call('source-order-event',{order_id:aPending.order_id,order_revision:1});
+  assert.equal(historic.state,'reserved');assert.equal(historic.receipt_ref,sourceHistoric.receipt_ref);
+  assert.deepEqual(historic.terms,aPending.terms);assert.equal(historic.terms_digest,returned.result.terms_digest);
+  assert.equal(status('order-event',{...recovered,order_ref:line.order_ref,order_revision:1},1),403);
+  console.log('PASS H05 real HTTPS SDK before-ack and lost-response recovery, durable independent ERP receipt and historical immutable price/tariff terms');
   assert.equal(status('projection-stage',{...nextProjection,expected_revision:recovered.revision}),409);
+  // A fresh authoritative version opens exactly one unit; competing signed target requests use
+  // independent DB connections and overlap behind the already-tested authority lock barrier.
+  assert.equal(call('authority-snapshot',{...stock,source_version:3}).staged,true);
+  const orderRaceProjection=ref(call('projection-stage',{...nextProjection,source_version:3,expected_revision:recovered.revision,quantity:1}));
+  const orderRaceResponse=call('projection-fetch',orderRaceProjection,0);
+  assert.equal(phase('h05-target-apply','0',JSON.stringify(orderRaceResponse)).quantity,1);
+  const competing=[0,1].map(i=>({...orderRaceProjection,order_ref:opaque('order-race-'+i),order_revision:0,action:'reserve',quantity:1}));
+  const signedOrders=competing.map(req=>sign('order-request',req,0));
+  const orderLocker=spawn('php',['tests/h04-browser-fixture.php','h05-race-lock'],{stdio:['ignore','pipe','inherit']});
+  const orderLocked=new Promise((resolve,reject)=>{
+    orderLocker.once('error',reject);orderLocker.stdout.once('data',chunk=>{if(String(chunk).includes('LOCKED'))resolve();else reject(new Error('H05 order lock barrier missing'));});
+    orderLocker.once('exit',code=>{if(code!==0)reject(new Error('H05 order lock fixture failed: '+code));});
+  });
+  const orderUnlocked=new Promise((resolve,reject)=>{orderLocker.once('exit',code=>code===0?resolve():reject(new Error('H05 order lock fixture failed')));orderLocker.once('error',reject);});
+  await orderLocked;
+  const competingResults=await Promise.all(signedOrders.map(payload=>new Promise((resolve,reject)=>{
+    execFile('php',['tests/h04-browser-fixture.php','h05-race-dispatch',JSON.stringify(payload),'order-request'],{timeout:30000},(error,stdout)=>{if(error)reject(error);else{try{resolve(JSON.parse(stdout));}catch(e){reject(e);}}});
+  })));
+  await orderUnlocked;
+  assert.deepEqual(competingResults.map(x=>x.status).sort(),[200,409]);
+  const orderWinner=competingResults.findIndex(x=>x.status===200);
+  assert.equal(commit(competingResults[orderWinner].result).local.reserved,1);
+  const settledRace=commit(call('order-request',{...competing[orderWinner],order_revision:1,action:'cancel'},0));
+  assert.equal(settledRace.local.reserved,0);assert.equal(settledRace.local.on_hand,5);
+  assert.equal(phase('h05-target-close','0',JSON.stringify(orderRaceProjection)).closed,true);
+  assert.equal(call('projection-close',orderRaceProjection,0).closed,true);
+  console.log('PASS H05 real competing DB order requests never exceed last held unit, exact ERP cancellation');
   console.log('PASS H05 HTTPS target reserve consume cancel return, independent restricted ERP durable commit, exact idempotent receipts and version floor');
   console.log('PASS H05 real target quarantine and reauthorization UI, independent fresh key, restricted local catalog commit and receipt, explicit scope and new tariff, HTTPS projection and closure');
  }finally{if(h05)phase('h05-clean');await browser.close();}

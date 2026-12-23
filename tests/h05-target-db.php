@@ -15,6 +15,8 @@ function h05TargetDbCreate(Database $root,array $config,int $app): array
     $root->pdo->exec("CREATE TABLE ".$name.".taxonomy_value (category_id BIGINT UNSIGNED NOT NULL, attribute_id BIGINT UNSIGNED NOT NULL, id BIGINT UNSIGNED NOT NULL, payload_json TEXT NOT NULL, central_active TINYINT NOT NULL DEFAULT 1, PRIMARY KEY(category_id,attribute_id,id), FOREIGN KEY(category_id,attribute_id) REFERENCES taxonomy_attribute(category_id,attribute_id)) ENGINE=InnoDB");
     $root->pdo->exec("CREATE TABLE ".$name.".catalog_receipt (id INT PRIMARY KEY, token CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, manifest_json TEXT NULL) ENGINE=InnoDB");
     $root->pdo->exec("INSERT INTO ".$name.".catalog_receipt(id,token) VALUES(1,NULL)");
+    $root->pdo->exec("CREATE TABLE ".$name.".order_line (order_ref CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,projection_ref CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,projection_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,projection_json MEDIUMTEXT NOT NULL,quantity INT UNSIGNED NOT NULL) ENGINE=InnoDB");
+    $root->pdo->exec("CREATE TABLE ".$name.".order_intent (order_ref CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,revision INT UNSIGNED NOT NULL,request_json TEXT NOT NULL,event_json TEXT NULL,PRIMARY KEY(order_ref,revision),FOREIGN KEY(order_ref) REFERENCES order_line(order_ref)) ENGINE=InnoDB");
     $root->pdo->exec("CREATE USER '".$user."'@'%' IDENTIFIED BY '".$password."'");
     $root->pdo->exec("GRANT SELECT,INSERT,UPDATE,DELETE ON ".$name.".* TO '".$user."'@'%'");
     $target=array_replace($config,['database'=>$name,'username'=>$user,'password'=>$password]);
@@ -206,19 +208,20 @@ function h05OrderSourceCreate(Database $root,array $config): array
     $source=h05TargetDbCreate($root,$config,0);$name=$source['db']['database'];
     $root->pdo->exec('CREATE TABLE '.$name.'.erp_stock (id INT PRIMARY KEY,on_hand INT UNSIGNED NOT NULL,reserved INT UNSIGNED NOT NULL) ENGINE=InnoDB');
     $root->pdo->exec('CREATE TABLE '.$name.'.erp_orders (id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,revision INT UNSIGNED NOT NULL,quantity INT UNSIGNED NOT NULL,state VARCHAR(16) NOT NULL) ENGINE=InnoDB');
-    $root->pdo->exec('CREATE TABLE '.$name.'.erp_events (id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,revision INT UNSIGNED NOT NULL,digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,receipt CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,PRIMARY KEY(id,revision)) ENGINE=InnoDB');
+    $root->pdo->exec('CREATE TABLE '.$name.'.erp_events (id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,revision INT UNSIGNED NOT NULL,digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,terms_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,terms_json TEXT NOT NULL,receipt CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,PRIMARY KEY(id,revision)) ENGINE=InnoDB');
     $root->pdo->exec('INSERT INTO '.$name.'.erp_stock VALUES(1,5,0)');
     return $source;
 }
 
 function h05OrderSourceCommit(array $source,array $event): array
 {
+    \KodPazar\Modules\HubOrderSync::validate($event,'h05-http-item');
     $db=new Database($source['db']);
     $receipt=$db->transaction(function()use($db,$event){
         $stock=$db->one('SELECT * FROM erp_stock WHERE id=1 FOR UPDATE');
         $old=$db->one('SELECT * FROM erp_events WHERE id=? AND revision=? FOR UPDATE',[$event['order_id'],$event['order_revision']]);
         if($old){
-            if($old['digest']!==$event['event_digest'])throw new RuntimeException('H05 ERP event digest changed');
+            if($old['digest']!==$event['event_digest']||$old['terms_digest']!==$event['terms_digest']||json_decode($old['terms_json'],true,32,JSON_THROW_ON_ERROR)!==$event['terms'])throw new RuntimeException('H05 ERP event digest or historical terms changed');
             return $old['receipt'];
         }
         if(!$event['pending']||$event['sku']!=='h05-http-item')throw new RuntimeException('H05 ERP source event not pending or out of scope');
@@ -238,12 +241,65 @@ function h05OrderSourceCommit(array $source,array $event): array
             $db->execute('UPDATE erp_orders SET revision=?,state=? WHERE id=?',[$revision,$state,$event['order_id']]);
         }
         $db->execute('UPDATE erp_stock SET on_hand=?,reserved=? WHERE id=1',[$on,$reserved]);
-        $receipt=hash('sha256',json_encode(['erp.commit',$event['order_id'],$revision,$event['event_digest'],$on,$reserved,$state],JSON_THROW_ON_ERROR));
-        $db->execute('INSERT INTO erp_events VALUES(?,?,?,?)',[$event['order_id'],$revision,$event['event_digest'],$receipt]);
+        $receipt=hash('sha256',json_encode(['erp.commit',$event['order_id'],$revision,$event['event_digest'],$event['terms_digest'],$on,$reserved,$state],JSON_THROW_ON_ERROR));
+        $db->execute('INSERT INTO erp_events VALUES(?,?,?,?,?,?)',[$event['order_id'],$revision,$event['event_digest'],$event['terms_digest'],json_encode($event['terms'],JSON_THROW_ON_ERROR),$receipt]);
         return $receipt;
     });
     // Reopen the restricted connection to establish durably persisted state before signing.
     $read=new Database($source['db']);$stock=$read->one('SELECT * FROM erp_stock WHERE id=1');
-    if($read->one('SELECT receipt FROM erp_events WHERE id=? AND revision=?',[$event['order_id'],$event['order_revision']])['receipt']!==$receipt)throw new RuntimeException('H05 ERP commit not durable');
+    $saved=$read->one('SELECT receipt,terms_digest,terms_json FROM erp_events WHERE id=? AND revision=?',[$event['order_id'],$event['order_revision']]);
+    if(!$saved||$saved['receipt']!==$receipt||$saved['terms_digest']!==$event['terms_digest']||json_decode($saved['terms_json'],true,32,JSON_THROW_ON_ERROR)!==$event['terms'])throw new RuntimeException('H05 ERP committed event and terms not durable');
     return ['receipt_ref'=>$receipt,'accepted'=>true,'on_hand'=>(int)$stock['on_hand'],'reserved'=>(int)$stock['reserved']];
+}
+
+
+/** Independently persisted target intent, then real SDK send; exact retry cannot replace local intent. */
+function h05TargetDbOrderRequest(array $target,callable $call,array $args): array
+{
+    $db=new Database($target['db']);$revision=$args['order_revision']+1;
+    $projection=$db->transaction(function()use($db,$args,$revision){
+        $line=$db->one('SELECT * FROM order_line WHERE order_ref=? FOR UPDATE',[$args['order_ref']]);
+        if(!$line){
+            $listing=$db->one('SELECT * FROM listing WHERE ref=? FOR UPDATE',[$args['ref']]);
+            if(!$listing||(int)$listing['active']!==1||(int)$listing['revision']!==$args['revision']||$listing['digest']!==$args['digest']||$args['action']!=='reserve'||$revision!==1||$args['quantity']>(int)$listing['quantity'])throw new RuntimeException('H05 target initial order lacks exact active listing');
+            $db->execute('INSERT INTO order_line VALUES(?,?,?,?,?)',[$args['order_ref'],$args['ref'],$args['digest'],$listing['payload_json'],$args['quantity']]);
+            $line=$db->one('SELECT * FROM order_line WHERE order_ref=? FOR UPDATE',[$args['order_ref']]);
+        }
+        $p=json_decode($line['projection_json'],true,32,JSON_THROW_ON_ERROR);
+        if($line['projection_ref']!==$args['ref']||$line['projection_digest']!==$args['digest']||$p['revision']!==$args['revision']||(int)$line['quantity']!==$args['quantity'])throw new RuntimeException('H05 immutable target order projection mismatch');
+        $intent=json_encode($args,JSON_THROW_ON_ERROR);
+        $old=$db->one('SELECT request_json FROM order_intent WHERE order_ref=? AND revision=? FOR UPDATE',[$args['order_ref'],$revision]);
+        if($old&&$old['request_json']!==$intent)throw new RuntimeException('H05 conflicting local target order intent');
+        if(!$old)$db->execute('INSERT INTO order_intent(order_ref,revision,request_json) VALUES(?,?,?)',[$args['order_ref'],$revision,$intent]);
+        return ['projection'=>$p,'digest'=>$line['projection_digest']];
+    });
+    if($db->pdo->inTransaction())throw new RuntimeException('H05 target intent must commit before send');
+    $event=\KodPazar\Modules\HubOrderSync::targetRequest($call,$projection,$args['order_ref'],$args['order_revision'],$args['action'],$args['quantity']);
+    h05TargetDbStoreOrderEvent($db,$event);
+    return ['event'=>$event,'intent_committed'=>true];
+}
+
+function h05TargetDbStoreOrderEvent(Database $db,array $event): void
+{
+    $db->transaction(function()use($db,$event){
+        $intent=$db->one('SELECT event_json FROM order_intent WHERE order_ref=? AND revision=? FOR UPDATE',[$event['order_ref'],$event['order_revision']]);
+        if(!$intent)throw new RuntimeException('H05 target receipt without local intent');
+        if($intent['event_json']!==null){
+            $old=json_decode($intent['event_json'],true,32,JSON_THROW_ON_ERROR);
+            if($old['event_digest']!==$event['event_digest']||$old['terms_digest']!==$event['terms_digest']||(!$old['pending']&&($event['pending']||$old['receipt_ref']!==$event['receipt_ref']||$old['accepted']!==$event['accepted'])))throw new RuntimeException('H05 target receipt regression or conflict');
+        }
+        $db->execute('UPDATE order_intent SET event_json=? WHERE order_ref=? AND revision=?',[json_encode($event,JSON_THROW_ON_ERROR),$event['order_ref'],$event['order_revision']]);
+    });
+}
+
+function h05TargetDbOrderRead(array $target,callable $call,string $orderRef,int $revision): array
+{
+    $db=new Database($target['db']);
+    $line=$db->one('SELECT * FROM order_line WHERE order_ref=?',[$orderRef]);
+    if(!$line)throw new RuntimeException('H05 target has no persisted line');
+    $projection=['projection'=>json_decode($line['projection_json'],true,32,JSON_THROW_ON_ERROR),'digest'=>$line['projection_digest']];
+    $event=\KodPazar\Modules\HubOrderSync::targetRead($call,$projection,$orderRef,(int)$line['quantity'],$revision);
+    h05TargetDbStoreOrderEvent($db,$event);
+    $read=new Database($target['db']);$row=$read->one('SELECT event_json FROM order_intent WHERE order_ref=? AND revision=?',[$orderRef,$revision]);
+    return ['event'=>$event,'stored'=>json_decode($row['event_json'],true,32,JSON_THROW_ON_ERROR)];
 }

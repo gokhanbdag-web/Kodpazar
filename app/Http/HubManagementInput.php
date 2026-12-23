@@ -101,20 +101,27 @@ final class HubManagementInput
                 $after=$data['after'];
                 if(!is_string($after)||($after!==''&&!preg_match('/\A[a-f0-9]{32}\z/D',$after)))throw new HttpError(422,'Sipariş sayfa kimliği geçersiz.');
                 return ['sku'=>self::identifier($data['sku'],190),'after'=>$after,'limit'=>ApiInput::integer($data['limit'],'limit',1,100)];
+            case 'source-order-event':
+                self::keys($data,['order_id','order_revision']);
+                $id=self::string($data['order_id'],32);
+                if(!preg_match('/\A[a-f0-9]{32}\z/D',$id))throw new HttpError(422,'Sipariş olay kimliği geçersiz.');
+                return ['order_id'=>$id,'order_revision'=>ApiInput::integer($data['order_revision'],'order_revision',1,2147483647)];
             case 'source-order-confirm':
                 self::keys($data,['order_id','order_revision','event_digest','receipt_ref','accepted']);
                 $id=self::string($data['order_id'],32);
                 if(!preg_match('/\A[a-f0-9]{32}\z/D',$id)||!is_bool($data['accepted']))throw new HttpError(422,'Sipariş teyidi geçersiz.');
                 return ['order_id'=>$id,'order_revision'=>ApiInput::integer($data['order_revision'],'order_revision',1,2147483647),'event_digest'=>self::token($data['event_digest']),'receipt_ref'=>self::token($data['receipt_ref']),'accepted'=>$data['accepted']];
-            case 'order-request':case 'order-status':
+            case 'order-request':case 'order-status':case 'order-event':
                 $keys=['ref','revision','digest','order_ref'];
                 if($action==='order-request')$keys=array_merge($keys,['order_revision','action','quantity']);
+                if($action==='order-event')$keys[]='order_revision';
                 self::keys($data,$keys);
                 $order=self::arguments('projection-fetch',array_intersect_key($data,array_flip(['ref','revision','digest'])))+['order_ref'=>self::token($data['order_ref'])];
                 if($action==='order-request'){
                     if(!in_array($data['action'],['reserve','consume','cancel','return'],true))throw new HttpError(422,'Sipariş stok işlemi geçersiz.');
                     $order+=['order_revision'=>ApiInput::integer($data['order_revision'],'order_revision',0,2147483646),'action'=>$data['action'],'quantity'=>ApiInput::integer($data['quantity'],'quantity',1,2147483647)];
                 }
+                if($action==='order-event')$order['order_revision']=ApiInput::integer($data['order_revision'],'order_revision',1,2147483647);
                 return $order;
             case 'source-reconcile':
                 self::keys($data,['sku']);

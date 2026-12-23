@@ -85,6 +85,8 @@ jobs:
       - run: php tests/unit.php
       - name: H03 universal SDK, sector schema and migration contract acceptance
         run: php tests/h03-sdk.php
+      - name: H05 order synchronization SDK contract acceptance
+        run: php tests/h05-order-sync.php
       - name: Core 15 strict XLSX row and cell address acceptance
         run: php tests/xlsx-structure.php
       - name: Exact decimal financial export acceptance
@@ -252,7 +254,7 @@ jobs:
           for origin in http://127.0.0.1:8141 https://127.0.0.1:8143; do
             curl --fail --silent --show-error --cacert "$tmp/cert.pem" "$origin/" >/dev/null
             curl --fail --silent --show-error --cacert "$tmp/cert.pem" "$origin/assets/app.css" >/dev/null
-            for private in /.git/config /.github/workflows/ci.yml /app/bootstrap.php /db/core.sql /db/migrations/3.90.0-core.sql /db/migrations/3.91.0-core.sql /db/migrations/3.92.0-core.sql /db/migrations/3.93.0-core.sql /db/migrations/3.94.0-core.sql /db/migrations/3.95.0-core.sql /db/migrations/3.96.0-core.sql /db/migrations/3.97.0-core.sql /db/migrations/3.98.0-core.sql /app/Domain/HubOrderLifecycle.php /tests/h05-target-db.php /app/Domain/HubStockProjection.php /app/Domain/HubCatalogExport.php /app/Modules/HubCatalogSnapshot.php /app/Domain/HubCatalogBulk.php /app/Views/hub_catalog_admin.php /tests/h04-browser-fixture.php /README.md /config/config.json /vendor/autoload.php /storage/config.json; do
+            for private in /.git/config /.github/workflows/ci.yml /app/bootstrap.php /db/core.sql /db/migrations/3.90.0-core.sql /db/migrations/3.91.0-core.sql /db/migrations/3.92.0-core.sql /db/migrations/3.93.0-core.sql /db/migrations/3.94.0-core.sql /db/migrations/3.95.0-core.sql /db/migrations/3.96.0-core.sql /db/migrations/3.97.0-core.sql /db/migrations/3.98.0-core.sql /app/Domain/HubOrderLifecycle.php /app/Modules/HubOrderSync.php /tests/h05-order-sync.php /tests/h05-target-db.php /app/Domain/HubStockProjection.php /app/Domain/HubCatalogExport.php /app/Modules/HubCatalogSnapshot.php /app/Domain/HubCatalogBulk.php /app/Views/hub_catalog_admin.php /tests/h04-browser-fixture.php /README.md /config/config.json /vendor/autoload.php /storage/config.json; do
               code=$(curl --silent --show-error --cacert "$tmp/cert.pem" -o /dev/null -w '%{http_code}' "$origin$private")
               test "$code" = 404
               echo "PASS root private path denied: $origin$private ($code)"

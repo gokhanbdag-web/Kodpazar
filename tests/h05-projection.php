@@ -26,7 +26,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
         $policy->selectCategory($operator,$app,$category,true,true);
         $targetCalls[]=static function(string $action,array $args)use($db,$issuer,$key,$sk,$config):array{
             $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-            $claim=['issuer'=>$issuer,'audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+            $claim=['issuer'=>$issuer,'audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status','order-event'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
             return (new HubManagementApi($db,$config))->dispatch($action,['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$sk)),'arguments'=>$args]);
         };
     }
@@ -292,7 +292,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $targetNew=static function(string $action,array $a)use($db,$config,$newKey,$newPrivate):array{
         $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
         $catalog=str_starts_with($action,'catalog-');
-        $claim=['issuer'=>'h05-target-1','audience'=>'h04-fixture','key_id'=>$newKey,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$catalog?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([$catalog?'h05.catalog':'h05.target',$action,$a],JSON_THROW_ON_ERROR))];
+        $claim=['issuer'=>'h05-target-1','audience'=>'h04-fixture','key_id'=>$newKey,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$catalog?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status','order-event'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([$catalog?'h05.catalog':'h05.target',$action,$a],JSON_THROW_ON_ERROR))];
         return (new HubManagementApi($db,$config))->dispatch($action,['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$newPrivate)),'arguments'=>$a]);
     };
     $deny(fn()=>$targetNew('catalog-snapshot',[]),403,'fresh key cannot download while target quarantined');
@@ -324,7 +324,8 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $orderProjection=$call($newProject,'projection.write','projection-stage',$orderArgs);
     $orderBase=$request($orderProjection)+['order_ref'=>hash('sha256','h05-order-a')];
     $reserve=$orderBase+['order_revision'=>0,'action'=>'reserve','quantity'=>2];
-    $pendingOrder=$targetNew('order-request',$reserve);
+    $orderResponse=$targetNew('projection-fetch',$request($orderProjection));
+    $pendingOrder=\KodPazar\Modules\HubOrderSync::targetRequest($targetNew,$orderResponse,$orderBase['order_ref'],0,'reserve',2);
     $check($pendingOrder['pending']===true&&$pendingOrder['state']==='requested','H05 order target request is not ERP reservation confirmation');
     $check($targetNew('order-request',$reserve)['duplicate']===true,'H05 exact reservation retry is idempotent');
     $deny(fn()=>$targetNew('order-request',array_replace($reserve,['quantity'=>1])),409,'order quantity immutable');
@@ -348,10 +349,19 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $deny(fn()=>$call($newProject,'projection.write','projection-stage',array_replace($orderArgs,['expected_revision'=>$orderProjection['revision']])),409,'consumed stock snapshot cannot be reused');
     $returned=$targetNew('order-request',array_replace($reserve,['order_revision'=>2,'action'=>'return']));
     $check($ack($returned,true,'return-a')['state']==='returned','H05 historical closed line can return only with source acknowledgment');
+    // Historical tariff and source version must survive later tariff and listing changes.
+    $oldTerms=$pendingOrder['terms'];$oldTermsDigest=$pendingOrder['terms_digest'];
+    $policy->approveTariff($operator,$targetApp,$category,$tariff+1,450,2000,false,true);
+    $oldReserve=\KodPazar\Modules\HubOrderSync::targetRead($targetNew,$orderResponse,$orderBase['order_ref'],2,1);
+    $oldReturn=$call($newProject,'projection.write','source-order-event',['order_id'=>$pendingOrder['order_id'],'order_revision'=>3]);
+    $check($oldReserve['state']==='reserved'&&$oldReserve['receipt_ref']===hash('sha256','reserve-a')&&$oldReturn['state']==='returned'&&$oldReturn['terms']===$oldTerms&&$oldReturn['terms_digest']===$oldTermsDigest&&$oldTerms['tariff']['commission_bps']===400,'historical exact source and target order receipts retain original tariff and price');
+    $deny(fn()=>$targetCalls[1]('order-event',$orderBase+['order_revision'=>1]),403,'other target cannot read historical order event');
+    $deny(fn()=>$call($read,'projection.write','source-order-event',['order_id'=>$pendingOrder['order_id'],'order_revision'=>1]),403,'read grant cannot read source order history');
+    $deny(fn()=>$call($newProject,'projection.write','source-order-event',['order_id'=>str_repeat('f',32),'order_revision'=>1]),403,'unknown or other authority event is denied');
     $call($newStock,'stock.write','authority-snapshot',array_replace($stock3,['source_version'=>4]));
     $cancelProjection=$call($newProject,'projection.write','projection-stage',array_replace($orderArgs,['source_version'=>4,'expected_revision'=>$orderProjection['revision']]));
     $cancelBase=$request($cancelProjection)+['order_ref'=>hash('sha256','h05-order-b'),'order_revision'=>0,'action'=>'reserve','quantity'=>1];
-    $b=$targetNew('order-request',$cancelBase);$ack($b,true,'reserve-b');
+    $b=$targetNew('order-request',$cancelBase);$check($b['terms']['tariff']['commission_bps']===450&&$b['terms_digest']!==$oldTermsDigest,'new order terms use newly approved tariff only');$ack($b,true,'reserve-b');
     $c=$targetNew('order-request',array_replace($cancelBase,['order_revision'=>1,'action'=>'cancel']));
     $check($ack($c,false,'cancel-denial')['state']==='reserved','H05 rejected cancellation does not release reservation');
     $deny(fn()=>$targetNew('projection-close',$request($cancelProjection)),409,'denied cancellation still blocks close');

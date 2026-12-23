@@ -20,10 +20,10 @@ final class HubStockProjection
             function(array $row,array $metadata)use($action,$args,$clientVersion){
                 if($action==='source-cutoff')return $this->cutoff($row);
                 if($action==='source-reconcile')return $this->reconcile($row,$args['sku']);
-                if(in_array($action,['source-order-list','source-order-confirm'],true)){
+                if(in_array($action,['source-order-list','source-order-confirm','source-order-event'],true)){
                     if(!isset($metadata['operations']['sync_stock']))throw new HttpError(403,'Kaynak stok işlem yetkisi yok.');
                     $authority=$this->authority($row,true);$orders=new HubOrderLifecycle($this->db);
-                    return $action==='source-order-list'?$orders->listOrders($authority,$args):$orders->confirm($row,$authority,$args);
+                    return match($action){'source-order-list'=>$orders->listOrders($authority,$args),'source-order-event'=>$orders->sourceEvent($authority,$args),default=>$orders->confirm($row,$authority,$args)};
                 }
                 return $this->stage($row,$metadata,$clientVersion,$args);
             });
@@ -151,16 +151,16 @@ final class HubStockProjection
     /** Direct target service assertions: independently reviewed target app, exact projection and version. */
     public function targetSigned(array $claim,string $signature,string $action,array $args): array
     {
-        if(!in_array($action,['projection-fetch','projection-close','order-request','order-status'],true))throw new HttpError(403,'Hedef işlemi geçersiz.');
+        if(!in_array($action,['projection-fetch','projection-close','order-request','order-status','order-event'],true))throw new HttpError(403,'Hedef işlemi geçersiz.');
         $payload=json_encode(['h05.target',$action,$args],JSON_THROW_ON_ERROR);
         $result=$this->db->transaction(function()use($claim,$signature,$action,$args,$payload){
-            $scope=['projection-fetch'=>'projection.fetch','projection-close'=>'projection.close','order-request'=>'order.request','order-status'=>'order.read'][$action];
+            $scope=['projection-fetch'=>'projection.fetch','projection-close'=>'projection.close','order-request'=>'order.request','order-status'=>'order.read','order-event'=>'order.read'][$action];
             $app=$this->identity->consume($claim,$signature,$scope,$payload);
             try{return $this->db->transaction(function()use($app,$action,$args,$claim){
                 if(!$this->db->one('SELECT k.key_id FROM hub_service_keys k WHERE k.app_id=? AND k.key_id=? AND NOT EXISTS (SELECT 1 FROM hub_service_keys k2 WHERE k2.app_id<>k.app_id AND k2.public_key=k.public_key) FOR SHARE',[$app,$claim['key_id']]))throw new HttpError(403,'Hedef servis anahtarı başka uygulama ile paylaşılıyor.');
                 $p=$this->db->one('SELECT * FROM hub_stock_projections WHERE ref=? AND target_app_id=? FOR UPDATE',[$args['ref'],$app]);
                 if(!$p)throw new HttpError(403,'Projeksiyon hedefi yetkili değil.');
-                if(in_array($action,['order-request','order-status'],true)){
+                if(in_array($action,['order-request','order-status','order-event'],true)){
                     $v=$this->version($p['ref'],$args['revision']);
                     if(!hash_equals($v['payload_digest'],$args['digest']))throw new HttpError(409,'Sipariş projeksiyon özeti geçersiz.');
                     return ['value'=>(new HubOrderLifecycle($this->db))->target($p,$v,$action,$args,fn()=>$this->fetch($p,$v))];
