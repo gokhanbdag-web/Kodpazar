@@ -106,7 +106,7 @@ final class HubCapabilities
     /** H05 allocation and source cutoff are explicit, separate from read and source staging. */
     public function projectionSigned(array $assertion,string $signature,string $grant,string $subject,string $clientVersion,string $action,array $arguments,callable $operation): array
     {
-        if(!in_array($action,['projection-stage','source-cutoff','source-reconcile'],true))throw new HttpError(403,'Projeksiyon işlemi geçersiz.');
+        if(!in_array($action,['projection-stage','source-cutoff','source-reconcile','source-order-list','source-order-confirm'],true))throw new HttpError(403,'Projeksiyon işlemi geçersiz.');
         $payload=json_encode(['h05.projection',$clientVersion,$action,$arguments],JSON_THROW_ON_ERROR);
         return $this->delegation->run($assertion,$signature,$grant,$subject,'projection.write',$payload,
             fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));

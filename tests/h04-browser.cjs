@@ -396,8 +396,43 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   assert.equal(recoveredPayload.projection.policy.catalog_snapshot_token,recoveredCatalog.manifest.snapshot_token);
   assert.equal(recoveredPayload.projection.policy.tariff.version,3);
   assert.equal(phase('h05-target-apply','0',JSON.stringify(recoveredPayload)).quantity,3);
+  // Target signatures alone do not create physical stock transactions. A separate restricted
+  // ERP database commits the exact event, then the source signs the receipt over real TLS.
+  const opaque=n=>require('crypto').createHash('sha256').update(n).digest('hex');
+  const line={...recovered,order_ref:opaque('http-order-a'),order_revision:0,action:'reserve',quantity:1};
+  const lineB={...line,order_ref:opaque('http-order-b')};
+  const aPending=call('order-request',line,0),bPending=call('order-request',lineB,0);
+  assert.equal(aPending.pending,true);assert.equal(bPending.pending,true);
+  assert.equal(call('order-request',line,0).duplicate,true);
+  assert.equal(status('order-status',{...recovered,order_ref:line.order_ref},1),403);
+  assert.equal(status('order-request',{...line,order_ref:opaque('overflow'),quantity:2},0),409);
+  assert.equal(status('projection-close',recovered,0),409);
+  const sourceList=()=>call('source-order-list',{sku:stock.sku,after:'',limit:100}).orders;
+  const commit=event=>{
+    const visible=sourceList().find(e=>e.order_id===event.order_id);
+    assert.equal(visible.event_digest,event.event_digest);assert.equal(visible.pending,true);
+    const local=phase('h05-order-source-commit',JSON.stringify(visible));
+    const replay=phase('h05-order-source-commit',JSON.stringify(visible));
+    assert.deepEqual(replay,local,'ERP exact replay never changes stock twice');
+    const ack={order_id:event.order_id,order_revision:event.order_revision,event_digest:event.event_digest,receipt_ref:local.receipt_ref,accepted:local.accepted};
+    const result=call('source-order-confirm',ack);
+    assert.equal(result.pending,false);assert.equal(call('source-order-confirm',ack).duplicate,true);
+    return {result,local};
+  };
+  assert.equal(commit(aPending).local.reserved,1);
+  assert.equal(commit(bPending).local.reserved,2);
+  const c=commit(call('order-request',{...lineB,order_revision:1,action:'cancel'},0));
+  assert.equal(c.result.state,'cancelled');assert.equal(c.local.on_hand,5);assert.equal(c.local.reserved,1);
+  const consumed=commit(call('order-request',{...line,order_revision:1,action:'consume'},0));
+  assert.equal(consumed.result.state,'consumed');assert.equal(consumed.local.on_hand,4);assert.equal(consumed.local.reserved,0);
+  assert.equal(status('projection-stage',{...nextProjection,expected_revision:recovered.revision}),409);
+  assert.equal(call('order-status',{...recovered,order_ref:line.order_ref},0).state,'consumed');
   assert.equal(phase('h05-target-close','0',JSON.stringify(recovered)).closed,true);
   assert.equal(call('projection-close',recovered,0).closed,true);
+  const returned=commit(call('order-request',{...line,order_revision:2,action:'return'},0));
+  assert.equal(returned.result.state,'returned');assert.equal(returned.local.on_hand,5);assert.equal(returned.local.reserved,0);
+  assert.equal(status('projection-stage',{...nextProjection,expected_revision:recovered.revision}),409);
+  console.log('PASS H05 HTTPS target reserve consume cancel return, independent restricted ERP durable commit, exact idempotent receipts and version floor');
   console.log('PASS H05 real target quarantine and reauthorization UI, independent fresh key, restricted local catalog commit and receipt, explicit scope and new tariff, HTTPS projection and closure');
  }finally{if(h05)phase('h05-clean');await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

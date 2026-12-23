@@ -1,0 +1,134 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\{Audit,Database,HttpError};
+
+/** H05 stock coordination, not a marketplace order or ERP financial ledger.
+ * Each whole order line has one immutable target identity and one ordered request/ERP receipt stream.
+ * Caller must hold the projection (target) or authority (source) transaction boundary.
+ */
+final class HubOrderLifecycle
+{
+    public function __construct(private Database $db){}
+
+    /** A pending or reserved line never releases a listing allocation. */
+    public function requireSettled(string $projection): void
+    {
+        if($this->db->one("SELECT id FROM hub_order_reservations WHERE projection_ref=? AND (pending_action IS NOT NULL OR state IN ('requested','reserved')) LIMIT 1 FOR UPDATE",[$projection]))throw new HttpError(409,'Sipariş stok mutabakatı tamamlanmadı.');
+    }
+
+    private function event(array $order,int $revision): array
+    {
+        $e=$this->db->one('SELECT * FROM hub_order_events WHERE order_id=? AND revision=? FOR UPDATE',[$order['id'],$revision]);
+        if(!$e)throw new HttpError(409,'Sipariş olay kaydı eksik.');
+        return $e;
+    }
+
+    private function view(array $order,array $event,array $projection,array $version,bool $duplicate=false): array
+    {
+        return ['order_id'=>$order['id'],'order_ref'=>$order['target_order_ref'],'order_revision'=>(int)$event['revision'],'current_revision'=>(int)$order['order_revision'],'action'=>$event['action'],'event_digest'=>$event['request_digest'],
+            'state'=>$event['result_state']??$event['prior_state'],'pending'=>$event['confirmed_at']===null,'accepted'=>$event['accepted']===null?null:(int)$event['accepted']===1,'receipt_ref'=>$event['receipt_ref'],
+            'ref'=>$projection['ref'],'revision'=>(int)$order['projection_revision'],'digest'=>$version['payload_digest'],'sku'=>$projection['sku'],'quantity'=>(int)$order['quantity'],'duplicate'=>$duplicate];
+    }
+
+    /** Target may retry an exact historical request; only new reserve needs live publication admission.
+     * Later transitions/reads remain possible for an already-bound line after cutoff or listing closure.
+     */
+    public function target(array $p,array $v,string $action,array $args,callable $admit): array
+    {
+        $order=$this->db->one('SELECT * FROM hub_order_reservations WHERE target_app_id=? AND target_order_ref=? FOR UPDATE',[$p['target_app_id'],$args['order_ref']]);
+        if($order&&($order['projection_ref']!==$p['ref']||(int)$order['projection_revision']!==$args['revision']))throw new HttpError(409,'Sipariş kimliği başka stok projeksiyonuna bağlı.');
+        if($action==='order-status'){
+            if(!$order)throw new HttpError(404,'Sipariş stok kaydı bulunamadı.');
+            return $this->view($order,$this->event($order,(int)$order['order_revision']),$p,$v);
+        }
+        $request=$args['action'];$expected=$args['order_revision'];
+        if($expected>=2147483647)throw new HttpError(409,'Sipariş olay sürümü sınırı aşıldı.');
+        $revision=$expected+1;$digest=hash('sha256',json_encode(['h05.order',$args],JSON_THROW_ON_ERROR));
+        if($order){
+            if((int)$order['quantity']!==$args['quantity'])throw new HttpError(409,'Sipariş satır miktarı değiştirilemez.');
+            if($revision<=(int)$order['order_revision']){
+                $old=$this->event($order,$revision);
+                if(!hash_equals($old['request_digest'],$digest))throw new HttpError(409,'Sipariş olay sürümü başka talebe bağlı.');
+                return $this->view($order,$old,$p,$v,true);
+            }
+            if((int)$order['order_revision']!==$expected||$order['pending_action']!==null)throw new HttpError(409,'Önceki sipariş olayı teyit edilmedi.');
+            $allowed=['reserved'=>['consume','cancel'],'consumed'=>['return']];
+            if(!in_array($request,$allowed[$order['state']]??[],true))throw new HttpError(409,'Sipariş durumu bu işleme izin vermiyor.');
+            $state=$order['state'];
+            $this->db->execute('UPDATE hub_order_reservations SET order_revision=?,pending_action=? WHERE id=?',[$revision,$request,$order['id']]);
+        }else{
+            if($request!=='reserve'||$expected!==0)throw new HttpError(409,'İlk sipariş olayı rezervasyon olmalıdır.');
+            if($p['state']!=='held'||(int)$p['revision']!==$args['revision'])throw new HttpError(409,'Rezervasyon için güncel açık tahsis gerekli.');
+            // Includes the original source grant, authority, snapshot version/TTL, policy and current target proof.
+            $admit();
+            $authority=$this->db->one('SELECT connection_id FROM hub_stock_authorities WHERE tenant_id=? AND pool_ref=? AND binding_id=? AND sector_id=? FOR UPDATE',[$p['tenant_id'],$p['pool_ref'],$p['binding_id'],$p['sector_id']]);
+            if(!$authority)throw new HttpError(403,'Sipariş stok kaynağı yetkili değil.');
+            $used=0;
+            foreach($this->db->all("SELECT quantity FROM hub_order_reservations WHERE projection_ref=? AND projection_revision=? AND (pending_action IS NOT NULL OR state IN ('requested','reserved','consumed')) FOR UPDATE",[$p['ref'],$args['revision']]) as $r)$used+=(int)$r['quantity'];
+            if($used+$args['quantity']>(int)$p['quantity'])throw new HttpError(409,'Sipariş için ayrılmış stok yetersiz.');
+            $id=bin2hex(random_bytes(16));$state='requested';
+            $this->db->execute("INSERT INTO hub_order_reservations(id,target_app_id,target_order_ref,projection_ref,projection_revision,source_connection_id,quantity,order_revision,state,pending_action) VALUES(?,?,?,?,?,?,?,1,'requested','reserve')",[$id,$p['target_app_id'],$args['order_ref'],$p['ref'],$args['revision'],$authority['connection_id'],$args['quantity']]);
+            $order=$this->db->one('SELECT * FROM hub_order_reservations WHERE id=? FOR UPDATE',[$id]);
+        }
+        $this->db->execute('INSERT INTO hub_order_events(order_id,revision,action,request_digest,prior_state,source_connection_id,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP())',[$order['id'],$revision,$request,$digest,$state,$order['source_connection_id']]);
+        Audit::record($this->db,['id'=>null,'tenant_id'=>$p['tenant_id']],'hub.order.request','order='.$order['id'].'; revision='.$revision);
+        $order['order_revision']=$revision;
+        return $this->view($order,$this->event($order,$revision),$p,$v);
+    }
+
+    /** All current order lines for the exact stock authority and SKU, ordered by opaque local ID.
+     * Restart pagination to discover new events on previously read IDs; no automatic acknowledgment on read.
+     */
+    public function listOrders(array $authority,array $args): array
+    {
+        $rows=$this->db->all('SELECT o.id FROM hub_order_reservations o JOIN hub_stock_projections p ON p.ref=o.projection_ref WHERE p.tenant_id=? AND p.pool_ref=? AND p.binding_id=? AND p.sector_id=? AND p.sku=? AND o.source_connection_id=? AND o.id>? ORDER BY o.id LIMIT '.($args['limit']+1).' FOR UPDATE',[$authority['tenant_id'],$authority['pool_ref'],$authority['binding_id'],$authority['sector_id'],$args['sku'],$authority['connection_id'],$args['after']]);
+        $more=count($rows)>$args['limit'];if($more)array_pop($rows);
+        $result=[];foreach($rows as $r){
+            [$o,$p,$v]=$this->sourceOrder($authority,$r['id']);
+            $result[]=$this->view($o,$this->event($o,(int)$o['order_revision']),$p,$v);
+        }
+        return ['orders'=>$result,'next_after'=>$more?$rows[count($rows)-1]['id']:null];
+    }
+
+    private function sourceOrder(array $authority,string $id): array
+    {
+        $o=$this->db->one('SELECT o.* FROM hub_order_reservations o JOIN hub_stock_projections p ON p.ref=o.projection_ref WHERE o.id=? AND o.source_connection_id=? AND p.tenant_id=? AND p.pool_ref=? AND p.binding_id=? AND p.sector_id=? FOR UPDATE',[$id,$authority['connection_id'],$authority['tenant_id'],$authority['pool_ref'],$authority['binding_id'],$authority['sector_id']]);
+        if(!$o)throw new HttpError(403,'Sipariş stok kaynağı yetkili değil.');
+        $p=$this->db->one('SELECT * FROM hub_stock_projections WHERE ref=? FOR UPDATE',[$o['projection_ref']]);
+        $v=$this->db->one('SELECT * FROM hub_projection_versions WHERE projection_ref=? AND revision=? FOR UPDATE',[$o['projection_ref'],$o['projection_revision']]);
+        if(!$p||!$v||!hash_equals($v['payload_digest'],hash('sha256',$v['payload_json'])))throw new HttpError(409,'Sipariş projeksiyon kaydı geçersiz.');
+        return [$o,$p,$v];
+    }
+
+    /** Signed source acknowledgment after its own durable ERP transaction.
+     * Source receipt is an opaque, non-reusable commit digest, not proof of a distributed transaction.
+     */
+    public function confirm(array $context,array $authority,array $args): array
+    {
+        [$o,$p,$v]=$this->sourceOrder($authority,$args['order_id']);
+        $e=$this->event($o,$args['order_revision']);
+        if(!hash_equals($e['request_digest'],$args['event_digest']))throw new HttpError(409,'Sipariş olay özeti uyuşmuyor.');
+        if($e['confirmed_at']!==null){
+            if($e['receipt_ref']!==$args['receipt_ref']||((int)$e['accepted']===1)!==$args['accepted'])throw new HttpError(409,'Sipariş teyidi değiştirilemez.');
+            return $this->view($o,$e,$p,$v,true);
+        }
+        if((int)$o['order_revision']!==$args['order_revision']||$o['pending_action']!==$e['action']||$o['state']!==$e['prior_state'])throw new HttpError(409,'Sipariş teyidi sırası geçersiz.');
+        if($this->db->one('SELECT order_id FROM hub_order_events WHERE source_connection_id=? AND receipt_ref=? FOR UPDATE',[$authority['connection_id'],$args['receipt_ref']]))throw new HttpError(409,'ERP teyidi başka olaya bağlı.');
+        $states=['reserve'=>'reserved','consume'=>'consumed','cancel'=>'cancelled','return'=>'returned'];
+        $state=$args['accepted']?$states[$e['action']]:($e['action']==='reserve'?'rejected':$o['state']);
+        // After terminal success or a rejected reservation, require a strictly newer authoritative stock snapshot.
+        // Existing holds remain unchanged until individually signed closure. No returned quantity is inferred.
+        if(($args['accepted']&&$e['action']!=='reserve')||(!$args['accepted']&&$e['action']==='reserve')){
+            $key=[$p['tenant_id'],$p['pool_ref'],$p['sku']];
+            $snapshot=$this->db->one('SELECT source_version FROM hub_stock_snapshots WHERE tenant_id=? AND pool_ref=? AND sku=? FOR UPDATE',$key);
+            if(!$snapshot)throw new HttpError(409,'Sipariş stok snapshot eksik.');
+            $this->db->execute('INSERT INTO hub_stock_recovery_floors(tenant_id,pool_ref,sku,minimum_version) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE minimum_version=GREATEST(minimum_version,VALUES(minimum_version))',[...$key,$snapshot['source_version']]);
+        }
+        $this->db->execute('UPDATE hub_order_events SET receipt_ref=?,accepted=?,result_state=?,confirmed_at=UTC_TIMESTAMP() WHERE order_id=? AND revision=?',[$args['receipt_ref'],(int)$args['accepted'],$state,$o['id'],$e['revision']]);
+        $this->db->execute('UPDATE hub_order_reservations SET state=?,pending_action=NULL WHERE id=?',[$state,$o['id']]);
+        Audit::record($this->db,['id'=>$context['owner_id'],'tenant_id'=>$p['tenant_id']],'hub.order.confirm','order='.$o['id'].'; revision='.$e['revision']);
+        return $this->view($o,$this->event($o,(int)$e['revision']),$p,$v);
+    }
+}

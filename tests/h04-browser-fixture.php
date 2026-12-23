@@ -176,9 +176,9 @@ if($phase==='h05-target-key-pair'||$phase==='h05-target-key-accept'){
 if($phase==='h05-sign'){
     $action=$argv[2]??'';$args=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);$index=(int)($argv[4]??0);$h=$f['h05'];
     $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-    if(in_array($action,['projection-fetch','projection-close','catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true)){
+    if(in_array($action,['projection-fetch','projection-close','order-request','order-status','catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true)){
         $p=$h['principals'][$index];
-        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+        $claim=['issuer'=>$p['issuer'],'audience'=>'h04-browser','key_id'=>$p['key'],'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
         $extra=[];$private=base64_decode($p['private'],true);
     }else{
         $stockAction=in_array($action,['authority-snapshot','source-enroll'],true);
@@ -199,7 +199,16 @@ if(in_array($phase,['h05-target-apply','h05-target-close'],true)){
     $payload=json_decode($argv[3]??'',true,32,JSON_THROW_ON_ERROR);
     echo json_encode($phase==='h05-target-apply'?h05TargetDbApply($target,$payload):h05TargetDbClose($target,$payload),JSON_THROW_ON_ERROR);exit;
 }
+if($phase==='h05-order-source-commit'){
+    if(!isset($f['h05']['orderSource'])){
+        $f['h05']['orderSource']=h05OrderSourceCreate($db,$config);
+        file_put_contents($path,json_encode($f,JSON_THROW_ON_ERROR),LOCK_EX);chmod($path,0600);
+    }
+    $event=json_decode($argv[2]??'',true,32,JSON_THROW_ON_ERROR);
+    echo json_encode(h05OrderSourceCommit($f['h05']['orderSource'],$event),JSON_THROW_ON_ERROR);exit;
+}
 if($phase==='h05-clean'){
+    if(isset($f['h05']['orderSource']))h05TargetDbClean($db,$f['h05']['orderSource']);
     $db->execute('DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=?',[$mode==='personal'?(int)$f['tenant']:0,$f['tag'].'-profile']);
     foreach($f['h05']['targetDbs']??[] as $target)h05TargetDbClean($db,$target);
     echo '{}';exit;

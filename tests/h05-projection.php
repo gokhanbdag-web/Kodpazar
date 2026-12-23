@@ -26,7 +26,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
         $policy->selectCategory($operator,$app,$category,true,true);
         $targetCalls[]=static function(string $action,array $args)use($db,$issuer,$key,$sk,$config):array{
             $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
-            $claim=['issuer'=>$issuer,'audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
+            $claim=['issuer'=>$issuer,'audience'=>'h04-fixture','key_id'=>$key,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>str_starts_with($action,'catalog-')?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([str_starts_with($action,'catalog-')?'h05.catalog':'h05.target',$action,$args],JSON_THROW_ON_ERROR))];
             return (new HubManagementApi($db,$config))->dispatch($action,['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$sk)),'arguments'=>$args]);
         };
     }
@@ -292,7 +292,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $targetNew=static function(string $action,array $a)use($db,$config,$newKey,$newPrivate):array{
         $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
         $catalog=str_starts_with($action,'catalog-');
-        $claim=['issuer'=>'h05-target-1','audience'=>'h04-fixture','key_id'=>$newKey,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$catalog?($action==='catalog-ack'?'catalog.ack':'catalog.read'):($action==='projection-fetch'?'projection.fetch':'projection.close'),'payload_hash'=>hash('sha256',json_encode([$catalog?'h05.catalog':'h05.target',$action,$a],JSON_THROW_ON_ERROR))];
+        $claim=['issuer'=>'h05-target-1','audience'=>'h04-fixture','key_id'=>$newKey,'nonce'=>bin2hex(random_bytes(32)),'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$catalog?($action==='catalog-ack'?'catalog.ack':'catalog.read'):(match($action){'projection-fetch'=>'projection.fetch','order-request'=>'order.request','order-status'=>'order.read',default=>'projection.close'}),'payload_hash'=>hash('sha256',json_encode([$catalog?'h05.catalog':'h05.target',$action,$a],JSON_THROW_ON_ERROR))];
         return (new HubManagementApi($db,$config))->dispatch($action,['assertion'=>$claim,'signature'=>base64_encode(sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$newPrivate)),'arguments'=>$a]);
     };
     $deny(fn()=>$targetNew('catalog-snapshot',[]),403,'fresh key cannot download while target quarantined');
@@ -317,6 +317,59 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $finalPayload=$targetNew('projection-fetch',$request($final))['projection'];
     $check($finalPayload['policy']['catalog_snapshot_token']===$newCatalog['snapshot_token']&&$finalPayload['policy']['tariff']['version']===$tariff+1,'recovered target resumes only with independently fresh receipt and new tariff');
     $check($targetNew('projection-close',$request($final))['closed']===true,'recovered target closes new version independently');
+    // Whole order-line reservation requires independent durable source acknowledgment.
+    $stock3=array_replace($largeStock,['source_version'=>3,'offered_quantity'=>3]);
+    $call($newStock,'stock.write','authority-snapshot',$stock3);
+    $orderArgs=array_replace($nextArgs,['source_version'=>3,'expected_revision'=>$final['revision'],'quantity'=>3]);
+    $orderProjection=$call($newProject,'projection.write','projection-stage',$orderArgs);
+    $orderBase=$request($orderProjection)+['order_ref'=>hash('sha256','h05-order-a')];
+    $reserve=$orderBase+['order_revision'=>0,'action'=>'reserve','quantity'=>2];
+    $pendingOrder=$targetNew('order-request',$reserve);
+    $check($pendingOrder['pending']===true&&$pendingOrder['state']==='requested','H05 order target request is not ERP reservation confirmation');
+    $check($targetNew('order-request',$reserve)['duplicate']===true,'H05 exact reservation retry is idempotent');
+    $deny(fn()=>$targetNew('order-request',array_replace($reserve,['quantity'=>1])),409,'order quantity immutable');
+    $deny(fn()=>$targetCalls[1]('order-status',$orderBase),403,'other target cannot read order');
+    $deny(fn()=>$targetNew('order-request',array_replace($reserve,['order_ref'=>hash('sha256','h05-order-overflow')])),409,'order quantities cannot exceed held allocation');
+    $deny(fn()=>$targetNew('order-request',array_replace($reserve,['order_revision'=>1,'action'=>'consume'])),409,'unconfirmed reserve cannot consume');
+    $deny(fn()=>$targetNew('projection-close',$request($orderProjection)),409,'pending order blocks allocation release');
+    $list=['sku'=>$stock3['sku'],'after'=>'','limit'=>1];
+    $deny(fn()=>$call($read,'projection.write','source-order-list',$list),403,'read grant cannot access source order contract');
+    $sourceOrders=$call($newProject,'projection.write','source-order-list',$list);
+    $check($sourceOrders['orders'][0]['event_digest']===$pendingOrder['event_digest']&&$sourceOrders['next_after']===null,'H05 authorized source sees exact pending order event');
+    $ackArgs=static fn(array $event,bool $accepted,string $receipt):array=>['order_id'=>$event['order_id'],'order_revision'=>$event['order_revision'],'event_digest'=>$event['event_digest'],'receipt_ref'=>hash('sha256',$receipt),'accepted'=>$accepted];
+    $ack=static fn(array $event,bool $accepted,string $receipt):array=>$call($newProject,'projection.write','source-order-confirm',$ackArgs($event,$accepted,$receipt));
+    $deny(fn()=>$call($newProject,'projection.write','source-order-confirm',array_replace($ackArgs($pendingOrder,true,'reserve-a'),['event_digest'=>str_repeat('0',64)])),409,'wrong request digest cannot acknowledge order');
+    $check($ack($pendingOrder,true,'reserve-a')['state']==='reserved'&&$ack($pendingOrder,true,'reserve-a')['duplicate']===true,'H05 exact source reservation acknowledgment is immutable');
+    $deny(fn()=>$targetNew('projection-close',$request($orderProjection)),409,'reserved order blocks closure even after acknowledgment');
+    $consume=$targetNew('order-request',array_replace($reserve,['order_revision'=>1,'action'=>'consume']));
+    $deny(fn()=>$ack($consume,true,'reserve-a'),409,'receipt cannot be reused for a different order event');
+    $check($targetNew('order-status',$orderBase)['pending']===true&&$ack($consume,true,'consume-a')['state']==='consumed','H05 source consumption must be explicitly acknowledged');
+    $check($targetNew('projection-close',$request($orderProjection))['closed']===true,'settled consumed order permits exact target closure');
+    $deny(fn()=>$call($newProject,'projection.write','projection-stage',array_replace($orderArgs,['expected_revision'=>$orderProjection['revision']])),409,'consumed stock snapshot cannot be reused');
+    $returned=$targetNew('order-request',array_replace($reserve,['order_revision'=>2,'action'=>'return']));
+    $check($ack($returned,true,'return-a')['state']==='returned','H05 historical closed line can return only with source acknowledgment');
+    $call($newStock,'stock.write','authority-snapshot',array_replace($stock3,['source_version'=>4]));
+    $cancelProjection=$call($newProject,'projection.write','projection-stage',array_replace($orderArgs,['source_version'=>4,'expected_revision'=>$orderProjection['revision']]));
+    $cancelBase=$request($cancelProjection)+['order_ref'=>hash('sha256','h05-order-b'),'order_revision'=>0,'action'=>'reserve','quantity'=>1];
+    $b=$targetNew('order-request',$cancelBase);$ack($b,true,'reserve-b');
+    $c=$targetNew('order-request',array_replace($cancelBase,['order_revision'=>1,'action'=>'cancel']));
+    $check($ack($c,false,'cancel-denial')['state']==='reserved','H05 rejected cancellation does not release reservation');
+    $deny(fn()=>$targetNew('projection-close',$request($cancelProjection)),409,'denied cancellation still blocks close');
+    $c=$targetNew('order-request',array_replace($cancelBase,['order_revision'=>2,'action'=>'cancel']));
+    $check($ack($c,true,'cancel-b')['state']==='cancelled','H05 accepted cancellation requires new exact event');
+    $check($targetNew('projection-close',$request($cancelProjection))['closed']===true,'H05 explicitly cancelled order permits closure');
+    $deny(fn()=>$call($newProject,'projection.write','projection-stage',array_replace($orderArgs,['source_version'=>4,'expected_revision'=>$cancelProjection['revision']])),409,'cancelled stock snapshot cannot be reused');
+    $call($newStock,'stock.write','authority-snapshot',array_replace($stock3,['source_version'=>5]));
+    $rejectProjection=$call($newProject,'projection.write','projection-stage',array_replace($orderArgs,['source_version'=>5,'expected_revision'=>$cancelProjection['revision']]));
+    $rejectBase=$request($rejectProjection)+['order_ref'=>hash('sha256','h05-order-c'),'order_revision'=>0,'action'=>'reserve','quantity'=>1];
+    $r=$targetNew('order-request',$rejectBase);
+    $check($ack($r,false,'reserve-rejected')['state']==='rejected','H05 rejected reserve never becomes usable stock');
+    $deny(fn()=>$targetNew('order-request',array_replace($rejectBase,['order_revision'=>1,'action'=>'consume'])),409,'rejected reserve cannot consume');
+    $check($targetNew('projection-close',$request($rejectProjection))['closed']===true,'H05 rejected reserve permits exact closure but not stale reoffer');
+    $page1=$call($newProject,'projection.write','source-order-list',$list);
+    $page2=$call($newProject,'projection.write','source-order-list',array_replace($list,['after'=>$page1['next_after']]));
+    $page3=$call($newProject,'projection.write','source-order-list',array_replace($list,['after'=>$page2['next_after']]));
+    $check(count(array_unique([$page1['orders'][0]['order_id'],$page2['orders'][0]['order_id'],$page3['orders'][0]['order_id']]))===3&&$page3['next_after']===null,'H05 exact SKU bounded source order pagination');
     $call($newProject,'projection.write','source-cutoff',[]);
     $deny(fn()=>$authority->recoverLocal($connection,'1',$ref,true),409,'previous review cannot recover subsequent cutoff even within same second');
 }

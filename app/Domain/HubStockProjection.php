@@ -4,7 +4,7 @@ namespace KodPazar\Domain;
 
 use KodPazar\Core\{AccountCredentials,Audit,Config,Database,HttpError};
 
-/** H05 held projection contract. No Core inventory writes, adapter calls, orders or financial ledger. */
+/** H05 held projection and source-confirmed stock coordination. No Core inventory or financial ledger writes. */
 final class HubStockProjection
 {
     public function __construct(private Database $db,private HubCapabilities $hub,private HubServiceIdentity $identity){}
@@ -17,7 +17,16 @@ final class HubStockProjection
     public function signed(array $claim,string $signature,string $grant,string $subject,string $clientVersion,string $action,array $args): array
     {
         return $this->hub->projectionSigned($claim,$signature,$grant,$subject,$clientVersion,$action,$args,
-            fn(array $row,array $metadata)=>$action==='source-cutoff'?$this->cutoff($row):($action==='source-reconcile'?$this->reconcile($row,$args['sku']):$this->stage($row,$metadata,$clientVersion,$args)));
+            function(array $row,array $metadata)use($action,$args,$clientVersion){
+                if($action==='source-cutoff')return $this->cutoff($row);
+                if($action==='source-reconcile')return $this->reconcile($row,$args['sku']);
+                if(in_array($action,['source-order-list','source-order-confirm'],true)){
+                    if(!isset($metadata['operations']['sync_stock']))throw new HttpError(403,'Kaynak stok işlem yetkisi yok.');
+                    $authority=$this->authority($row,true);$orders=new HubOrderLifecycle($this->db);
+                    return $action==='source-order-list'?$orders->listOrders($authority,$args):$orders->confirm($row,$authority,$args);
+                }
+                return $this->stage($row,$metadata,$clientVersion,$args);
+            });
     }
 
     private function authority(array $context,bool $allowCutoff=false): array
@@ -113,6 +122,7 @@ final class HubStockProjection
                 return ['ref'=>$old['ref'],'revision'=>$oldRevision,'digest'=>$stored['payload_digest'],'duplicate'=>true,'state'=>'held'];
             }
         }
+        if($old)(new HubOrderLifecycle($this->db))->requireSettled($old['ref']);
         $identity=$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE tenant_id=? AND pool_ref=? AND target_connection_id=? AND product_ref=? AND variant_digest=? FOR UPDATE',[$key[0],$key[1],$key[3],$productRef,$variantDigest]);
         if($identity&&(!$old||$identity['projection_ref']!==$old['ref']))throw new HttpError(409,'Ürün/varyasyon kimliği başka SKU ile eşleşiyor.');
         if($old&&$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE projection_ref=? AND (product_ref<>? OR variant_digest<>?) FOR UPDATE',[$old['ref'],$productRef,$variantDigest]))throw new HttpError(409,'Ürün/varyasyon kimliği örtük değiştirilemez.');
@@ -141,20 +151,27 @@ final class HubStockProjection
     /** Direct target service assertions: independently reviewed target app, exact projection and version. */
     public function targetSigned(array $claim,string $signature,string $action,array $args): array
     {
-        if(!in_array($action,['projection-fetch','projection-close'],true))throw new HttpError(403,'Hedef işlemi geçersiz.');
+        if(!in_array($action,['projection-fetch','projection-close','order-request','order-status'],true))throw new HttpError(403,'Hedef işlemi geçersiz.');
         $payload=json_encode(['h05.target',$action,$args],JSON_THROW_ON_ERROR);
         $result=$this->db->transaction(function()use($claim,$signature,$action,$args,$payload){
-            $app=$this->identity->consume($claim,$signature,$action==='projection-fetch'?'projection.fetch':'projection.close',$payload);
+            $scope=['projection-fetch'=>'projection.fetch','projection-close'=>'projection.close','order-request'=>'order.request','order-status'=>'order.read'][$action];
+            $app=$this->identity->consume($claim,$signature,$scope,$payload);
             try{return $this->db->transaction(function()use($app,$action,$args,$claim){
                 if(!$this->db->one('SELECT k.key_id FROM hub_service_keys k WHERE k.app_id=? AND k.key_id=? AND NOT EXISTS (SELECT 1 FROM hub_service_keys k2 WHERE k2.app_id<>k.app_id AND k2.public_key=k.public_key) FOR SHARE',[$app,$claim['key_id']]))throw new HttpError(403,'Hedef servis anahtarı başka uygulama ile paylaşılıyor.');
                 $p=$this->db->one('SELECT * FROM hub_stock_projections WHERE ref=? AND target_app_id=? FOR UPDATE',[$args['ref'],$app]);
                 if(!$p)throw new HttpError(403,'Projeksiyon hedefi yetkili değil.');
+                if(in_array($action,['order-request','order-status'],true)){
+                    $v=$this->version($p['ref'],$args['revision']);
+                    if(!hash_equals($v['payload_digest'],$args['digest']))throw new HttpError(409,'Sipariş projeksiyon özeti geçersiz.');
+                    return ['value'=>(new HubOrderLifecycle($this->db))->target($p,$v,$action,$args,fn()=>$this->fetch($p,$v))];
+                }
                 if((int)$p['revision']!==$args['revision'])throw new HttpError(409,'Hedef projeksiyon sürümü eski.');
                 $v=$this->version($p['ref'],(int)$p['revision']);
                 if(!hash_equals($v['payload_digest'],$args['digest']))throw new HttpError(409,'Hedef projeksiyon özeti geçersiz.');
                 // Closure is allowed even after source cutoff or entitlement loss, but only from the bound target identity.
                 if($action==='projection-close'){
                     if($p['state']==='closed')return ['value'=>['closed'=>true,'duplicate'=>true]];
+                    (new HubOrderLifecycle($this->db))->requireSettled($p['ref']);
                     $this->db->execute("UPDATE hub_stock_projections SET state='closed' WHERE ref=?",[$p['ref']]);
                     $this->db->execute('UPDATE hub_projection_versions SET closed_at=UTC_TIMESTAMP() WHERE projection_ref=? AND revision=?',[$p['ref'],$p['revision']]);
                     Audit::record($this->db,['id'=>null,'tenant_id'=>$p['tenant_id']],'hub.projection.closed','target='.$app.'; revision='.$p['revision']);

@@ -129,6 +129,7 @@ final class HubStockAuthority
         $cut=$this->db->one('SELECT cut_at FROM hub_stock_cutoffs WHERE tenant_id=? AND pool_ref=? FOR UPDATE',$key);
         if(!$cut)throw new HttpError(409,'Kaynak kurtarma için kapalı olmalıdır.');
         // Allocation staging also locks this authority. Closed means exact acknowledged history, never a missing row.
+        if($this->db->one("SELECT o.id FROM hub_order_reservations o JOIN hub_stock_projections p ON p.ref=o.projection_ref WHERE p.tenant_id=? AND p.pool_ref=? AND (o.pending_action IS NOT NULL OR o.state IN ('requested','reserved')) LIMIT 1 FOR UPDATE",$key))throw new HttpError(409,'Teyitsiz sipariş stok mutabakatı var.');
         if($this->db->one("SELECT p.ref FROM hub_stock_projections p LEFT JOIN hub_projection_versions v ON v.projection_ref=p.ref AND v.revision=p.revision WHERE p.tenant_id=? AND p.pool_ref=? AND (p.state<>'closed' OR v.closed_at IS NULL) LIMIT 1 FOR UPDATE",$key))throw new HttpError(409,'Teyitsiz stok tahsisi var; kurtarma engellendi.');
         $context=[(int)$row['tenant_id'],$a['pool_ref'],(int)$row['app_id'],(int)$row['binding_id'],(int)$row['sector_id'],(int)$row['connection_id'],(int)$row['app_revision'],(int)$row['binding_revision'],$cut['cut_at']];
         return [$a,hash('sha256',json_encode($context,JSON_THROW_ON_ERROR))];

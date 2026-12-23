@@ -198,3 +198,52 @@ function h05TargetDbClean(Database $root,array $target): void
     $root->pdo->exec('DROP DATABASE IF EXISTS '.$name);
     $root->pdo->exec("DROP USER IF EXISTS '".$user."'@'%'");
 }
+
+
+/** Independent restricted ERP fixture, no Core write privilege; commits before reporting receipt. */
+function h05OrderSourceCreate(Database $root,array $config): array
+{
+    $source=h05TargetDbCreate($root,$config,0);$name=$source['db']['database'];
+    $root->pdo->exec('CREATE TABLE '.$name.'.erp_stock (id INT PRIMARY KEY,on_hand INT UNSIGNED NOT NULL,reserved INT UNSIGNED NOT NULL) ENGINE=InnoDB');
+    $root->pdo->exec('CREATE TABLE '.$name.'.erp_orders (id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,revision INT UNSIGNED NOT NULL,quantity INT UNSIGNED NOT NULL,state VARCHAR(16) NOT NULL) ENGINE=InnoDB');
+    $root->pdo->exec('CREATE TABLE '.$name.'.erp_events (id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,revision INT UNSIGNED NOT NULL,digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,receipt CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,PRIMARY KEY(id,revision)) ENGINE=InnoDB');
+    $root->pdo->exec('INSERT INTO '.$name.'.erp_stock VALUES(1,5,0)');
+    return $source;
+}
+
+function h05OrderSourceCommit(array $source,array $event): array
+{
+    $db=new Database($source['db']);
+    $receipt=$db->transaction(function()use($db,$event){
+        $stock=$db->one('SELECT * FROM erp_stock WHERE id=1 FOR UPDATE');
+        $old=$db->one('SELECT * FROM erp_events WHERE id=? AND revision=? FOR UPDATE',[$event['order_id'],$event['order_revision']]);
+        if($old){
+            if($old['digest']!==$event['event_digest'])throw new RuntimeException('H05 ERP event digest changed');
+            return $old['receipt'];
+        }
+        if(!$event['pending']||$event['sku']!=='h05-http-item')throw new RuntimeException('H05 ERP source event not pending or out of scope');
+        $order=$db->one('SELECT * FROM erp_orders WHERE id=? FOR UPDATE',[$event['order_id']]);
+        $q=$event['quantity'];$on=(int)$stock['on_hand'];$reserved=(int)$stock['reserved'];
+        $action=$event['action'];$revision=$event['order_revision'];
+        if(!$order){
+            if($action!=='reserve'||$revision!==1||$on-$reserved<$q)throw new RuntimeException('H05 ERP insufficient or invalid initial reserve');
+            $reserved+=$q;$state='reserved';
+            $db->execute('INSERT INTO erp_orders VALUES(?,?,?,?)',[$event['order_id'],$revision,$q,$state]);
+        }else{
+            if((int)$order['revision']+1!==$revision||(int)$order['quantity']!==$q)throw new RuntimeException('H05 ERP order revision mismatch');
+            if($action==='consume'&&$order['state']==='reserved'&&$reserved>=$q&&$on>=$q){$on-=$q;$reserved-=$q;$state='consumed';}
+            elseif($action==='cancel'&&$order['state']==='reserved'&&$reserved>=$q){$reserved-=$q;$state='cancelled';}
+            elseif($action==='return'&&$order['state']==='consumed'){$on+=$q;$state='returned';}
+            else throw new RuntimeException('H05 ERP invalid transition');
+            $db->execute('UPDATE erp_orders SET revision=?,state=? WHERE id=?',[$revision,$state,$event['order_id']]);
+        }
+        $db->execute('UPDATE erp_stock SET on_hand=?,reserved=? WHERE id=1',[$on,$reserved]);
+        $receipt=hash('sha256',json_encode(['erp.commit',$event['order_id'],$revision,$event['event_digest'],$on,$reserved,$state],JSON_THROW_ON_ERROR));
+        $db->execute('INSERT INTO erp_events VALUES(?,?,?,?)',[$event['order_id'],$revision,$event['event_digest'],$receipt]);
+        return $receipt;
+    });
+    // Reopen the restricted connection to establish durably persisted state before signing.
+    $read=new Database($source['db']);$stock=$read->one('SELECT * FROM erp_stock WHERE id=1');
+    if($read->one('SELECT receipt FROM erp_events WHERE id=? AND revision=?',[$event['order_id'],$event['order_revision']])['receipt']!==$receipt)throw new RuntimeException('H05 ERP commit not durable');
+    return ['receipt_ref'=>$receipt,'accepted'=>true,'on_hand'=>(int)$stock['on_hand'],'reserved'=>(int)$stock['reserved']];
+}

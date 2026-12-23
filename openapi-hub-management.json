@@ -41,7 +41,11 @@
                 "api/hub/v1/source-recover",
                 "api/hub/v1/catalog-snapshot",
                 "api/hub/v1/catalog-ack",
-                "api/hub/v1/catalog-receipt"
+                "api/hub/v1/catalog-receipt",
+                "api/hub/v1/order-request",
+                "api/hub/v1/order-status",
+                "api/hub/v1/source-order-list",
+                "api/hub/v1/source-order-confirm"
               ]
             }
           }
@@ -120,6 +124,18 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_catalog_receipt"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_order_request"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_order_status"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_source_order_list"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_source_order_confirm"
                   }
                 ]
               }
@@ -1498,6 +1514,254 @@
         ],
         "additionalProperties": false,
         "description": "Service-owned tenant only; requires signed stock.write and a current explicit operator review after exact closure of all allocations. Canonical payload [\"h05.stock.recover\", client_version, arguments]. One-use review; new write grants and newer snapshots required."
+      },
+      "Request_order_request": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "order_ref": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "order_revision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483646
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "reserve",
+                  "consume",
+                  "cancel",
+                  "return"
+                ]
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "ref",
+              "revision",
+              "digest",
+              "order_ref",
+              "order_revision",
+              "action",
+              "quantity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Target h05.target/order.request; exact immutable line; order_revision is prior revision, zero for reserve. Pending is not source acknowledgment."
+      },
+      "Request_order_status": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "order_ref": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "ref",
+              "revision",
+              "digest",
+              "order_ref"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Target h05.target/order.read; exact bound line and projection version."
+      },
+      "Request_source_order_list": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "client_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "sku": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 190
+              },
+              "after": {
+                "type": "string",
+                "pattern": "^(|[a-f0-9]{32})$"
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "sku",
+              "after",
+              "limit"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "subject",
+          "grant",
+          "client_version",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Source h05.projection/projection.write; exact authority/SKU, opaque pagination, restart to discover updates."
+      },
+      "Request_source_order_confirm": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grant": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "client_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "order_id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "order_revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "event_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "receipt_ref": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "accepted": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "order_id",
+              "order_revision",
+              "event_digest",
+              "receipt_ref",
+              "accepted"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "subject",
+          "grant",
+          "client_version",
+          "arguments"
+        ],
+        "additionalProperties": false,
+        "description": "Source h05.projection/projection.write; only after independent durable ERP transaction. Exact idempotent non-reusable receipt."
       }
     }
   }

@@ -52,7 +52,10 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $db->execute("INSERT INTO hub_stock_projections(ref,tenant_id,pool_ref,sku,binding_id,sector_id,target_connection_id,target_app_id,revision,quantity,state) VALUES(?,?,'backup-pool','backup-sku',?,?,?,?,1,3,'held')",[$projection,$tenant,$binding,$sector,$targetConnection,$targetApp]);
         $db->execute('INSERT INTO hub_projection_versions(projection_ref,revision,source_version,source_grant,app_revision,binding_revision,target_app_revision,source_policy_digest,target_policy_digest,request_digest,payload_digest,payload_json,created_at) VALUES(?,1,1,?,1,1,1,?,?,?,?,?,UTC_TIMESTAMP())',[$projection,$grant,$digest,$digest,$digest,$payloadHash,$payload]);
         $db->execute("INSERT INTO hub_projection_variant_keys(tenant_id,pool_ref,target_connection_id,product_ref,variant_digest,projection_ref) VALUES(?,'backup-pool',?,'backup-product',?,?)",[$tenant,$targetConnection,$digest,$projection]);
-        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash');
+        $orderId=bin2hex(random_bytes(16));
+        $db->execute("INSERT INTO hub_order_reservations(id,target_app_id,target_order_ref,projection_ref,projection_revision,source_connection_id,quantity,order_revision,state,pending_action) VALUES(?,?,?,?,1,?,1,1,'requested','reserve')",[$orderId,$targetApp,$digest,$projection,$connection]);
+        $db->execute("INSERT INTO hub_order_events(order_id,revision,action,request_digest,prior_state,source_connection_id,created_at) VALUES(?,1,'reserve',?,'requested',?,UTC_TIMESTAMP())",[$orderId,$digest,$connection]);
+        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash','orderId');
     });
 }
 
@@ -61,6 +64,8 @@ function clearHubBackupFixture(Database $db,array $f): void
     $db->transaction(function()use($db,$f){
         $db->execute("DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-backup-profile'",[$f['tenant']]);
         foreach([
+            ['DELETE FROM hub_order_events WHERE order_id=?',$f['orderId']],
+            ['DELETE FROM hub_order_reservations WHERE id=?',$f['orderId']],
             ['DELETE FROM hub_projection_variant_keys WHERE projection_ref=?',$f['projection']],
             ['DELETE FROM hub_projection_versions WHERE projection_ref=?',$f['projection']],
             ['DELETE FROM hub_stock_projections WHERE ref=?',$f['projection']],
@@ -125,6 +130,10 @@ function checkHubBackupArchive(string $archive,string $key,string $root,array $f
         $p=json_decode(trim((string)$zip->getFromName('rows/hub_stock_projections.jsonl')),true,16,JSON_THROW_ON_ERROR);
         $v=json_decode(trim((string)$zip->getFromName('rows/hub_projection_versions.jsonl')),true,16,JSON_THROW_ON_ERROR);
         check12(base64_decode($p['ref'],true)===$f['projection']&&base64_decode($p['state'],true)==='held'&&base64_decode($v['payload_digest'],true)===$f['payloadHash'],'H05 held projection history not archived');
+        $order=json_decode(trim((string)$zip->getFromName('rows/hub_order_reservations.jsonl')),true,16,JSON_THROW_ON_ERROR);
+        $event=json_decode(trim((string)$zip->getFromName('rows/hub_order_events.jsonl')),true,16,JSON_THROW_ON_ERROR);
+        check12(base64_decode($order['id'],true)===$f['orderId']&&base64_decode($order['pending_action'],true)==='reserve'&&base64_decode($event['request_digest'],true)===$f['digest'],'H05 pending order evidence missing from encrypted archive');
+        echo "PASS H05 encrypted backup preserves pending order evidence\n";
         echo "PASS H05 encrypted backup preserves held allocation and version digest\n";
     }finally{$zip->close();if(is_file($path))unlink($path);}
 }
@@ -158,5 +167,9 @@ function checkHubRestoredFixture(Database $db,array $f): void
     $floor=$db->one('SELECT minimum_revision FROM hub_target_tariff_floors WHERE target_app_id=? AND category_id=?',[$f['targetApp'],$f['category']]);
     check12($recovery&&$recovery['state']==='quarantined'&&$recovery['recovered_revision']===null&&$recovery['recovered_at']===null&&$scope&&(int)$scope['active']===0&&(int)$scope['revision']===2&&$floor&&(int)$floor['minimum_revision']===1,'H05 restore reactivated old target scope or lost historical tariff barrier');
     echo "PASS H05 restore quarantines previous target recovery cycle and retains tariff floor\n";
+    $order=$db->one('SELECT state,pending_action FROM hub_order_reservations WHERE id=?',[$f['orderId']]);
+    $event=$db->one('SELECT confirmed_at,receipt_ref,request_digest FROM hub_order_events WHERE order_id=? AND revision=1',[$f['orderId']]);
+    check12($order&&$order['state']==='requested'&&$order['pending_action']==='reserve'&&$event&&$event['confirmed_at']===null&&$event['receipt_ref']===null&&$event['request_digest']===$f['digest'],'H05 restore fabricated order confirmation or lost pending event');
+    echo "PASS H05 restore preserves unacknowledged order without inventing ERP receipt\n";
     echo "PASS H05 restore preserves unconfirmed holds and disables old source and target\n";
 }

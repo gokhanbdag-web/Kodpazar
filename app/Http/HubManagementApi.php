@@ -24,7 +24,7 @@ final class HubManagementApi
             if(!is_array($input['arguments']))throw new HttpError(422,'Katalog işlem alanları gerekli.');
             return (new HubCatalogExport($this->db,$identity))->signed($claim,$signature,$action,HubManagementInput::arguments($action,$input['arguments']));
         }
-        if(in_array($action,['projection-fetch','projection-close'],true)){
+        if(in_array($action,['projection-fetch','projection-close','order-request','order-status'],true)){
             HubManagementInput::keys($input,['assertion','signature','arguments']);
             if(!is_array($input['arguments']))throw new HttpError(422,'Hedef işlem alanları gerekli.');
             return (new HubStockProjection($this->db,$hub,$identity))->targetSigned($claim,$signature,$action,HubManagementInput::arguments($action,$input['arguments']));
@@ -48,7 +48,7 @@ final class HubManagementApi
             case 'discover':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version']);
                 return $hub->discover($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32));
-            case 'projection-stage':case 'source-cutoff':case 'source-reconcile':
+            case 'projection-stage':case 'source-cutoff':case 'source-reconcile':case 'source-order-list':case 'source-order-confirm':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
                 if(!is_array($input['arguments']))throw new HttpError(422,'Projeksiyon işlem alanları gerekli.');
                 return (new HubStockProjection($this->db,$hub,$identity))->signed($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),$action,HubManagementInput::arguments($action,$input['arguments']));

@@ -96,6 +96,26 @@ final class HubManagementInput
                 if(array_key_exists('product_ref',$data))$projection['product_ref']=self::identifier($data['product_ref'],190);
                 if(array_key_exists('attributes',$data))$projection['attributes']=self::attributes($data['attributes']);
                 return $projection;
+            case 'source-order-list':
+                self::keys($data,['sku','after','limit']);
+                $after=$data['after'];
+                if(!is_string($after)||($after!==''&&!preg_match('/\A[a-f0-9]{32}\z/D',$after)))throw new HttpError(422,'Sipariş sayfa kimliği geçersiz.');
+                return ['sku'=>self::identifier($data['sku'],190),'after'=>$after,'limit'=>ApiInput::integer($data['limit'],'limit',1,100)];
+            case 'source-order-confirm':
+                self::keys($data,['order_id','order_revision','event_digest','receipt_ref','accepted']);
+                $id=self::string($data['order_id'],32);
+                if(!preg_match('/\A[a-f0-9]{32}\z/D',$id)||!is_bool($data['accepted']))throw new HttpError(422,'Sipariş teyidi geçersiz.');
+                return ['order_id'=>$id,'order_revision'=>ApiInput::integer($data['order_revision'],'order_revision',1,2147483647),'event_digest'=>self::token($data['event_digest']),'receipt_ref'=>self::token($data['receipt_ref']),'accepted'=>$data['accepted']];
+            case 'order-request':case 'order-status':
+                $keys=['ref','revision','digest','order_ref'];
+                if($action==='order-request')$keys=array_merge($keys,['order_revision','action','quantity']);
+                self::keys($data,$keys);
+                $order=self::arguments('projection-fetch',array_intersect_key($data,array_flip(['ref','revision','digest'])))+['order_ref'=>self::token($data['order_ref'])];
+                if($action==='order-request'){
+                    if(!in_array($data['action'],['reserve','consume','cancel','return'],true))throw new HttpError(422,'Sipariş stok işlemi geçersiz.');
+                    $order+=['order_revision'=>ApiInput::integer($data['order_revision'],'order_revision',0,2147483646),'action'=>$data['action'],'quantity'=>ApiInput::integer($data['quantity'],'quantity',1,2147483647)];
+                }
+                return $order;
             case 'source-reconcile':
                 self::keys($data,['sku']);
                 return ['sku'=>self::identifier($data['sku'],190)];
