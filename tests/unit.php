@@ -25,6 +25,15 @@ check(\KodPazar\Domain\ChannelPricing::calculate('100','0','20','10','20')==='17
 check(rejects(fn()=>\KodPazar\Domain\ChannelPricing::calculate('100','0','20','80','30')),'impossible channel margin rejected');
 check(\KodPazar\Core\Totp::code('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',1)==='287082','RFC TOTP vector');
 check(\KodPazar\Core\Totp::match('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ','287082',59,1)===null,'TOTP replay denied');
+unset($_SESSION);
+set_error_handler(static function(int $severity,string $message): bool {throw new ErrorException($message,0,$severity);});
+try {
+    ob_start();View::render('error',['status'=>503,'message'=>'Service unavailable']);$errorHtml=ob_get_clean();
+    check(!isset($_SESSION)&&str_contains($errorHtml,'Service unavailable'),'503 renders without session or PHP warning');
+    $_SESSION=['flash'=>'flash-once','keep'=>42];
+    ob_start();View::render('error',['status'=>503,'message'=>'Service unavailable']);$errorHtml=ob_get_clean();
+    check($_SESSION===['keep'=>42]&&substr_count($errorHtml,'flash-once')===1,'error view consumes only the one-time flash');
+} finally {restore_error_handler();}
 $_SESSION=[];ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[],'days'=>30,'route'=>'dashboard'],$personal,$owner);$html=ob_get_clean();check(!str_contains($html,'Etkin entegrasyonlar')&&!str_contains($html,'Abonelik'),'empty dashboard omits modules and SaaS');
 ob_start();View::render('dashboard',['title'=>'Test','metrics'=>['Ürünler'=>0],'series'=>[],'modules'=>[['id'=>'fixture-module','name'=>'Test Fixture','type'=>'marketplace','accounts'=>1,'jobs'=>2,'errors'=>0]],'days'=>30,'route'=>'dashboard'],$with,$owner);$html=ob_get_clean();check(str_contains($html,'Test Fixture')&&str_contains($html,'Etkin entegrasyonlar'),'new module dashboard contribution');
 $restricted=['role'=>'staff','permissions'=>['orders.read']];

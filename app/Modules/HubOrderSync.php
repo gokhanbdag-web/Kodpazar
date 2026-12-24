@@ -32,7 +32,8 @@ final class HubOrderSync
 
     private static function timestamp($value): bool
     {
-        return is_string($value)&&preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\z/D',$value)===1;
+        return is_string($value)&&preg_match('/\A([0-9]{4})-([0-9]{2})-([0-9]{2}) (?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\z/D',$value,$parts)===1
+            &&checkdate((int)$parts[2],(int)$parts[3],(int)$parts[1]);
     }
 
     /** Explicit allowlist of immutable commercial terms from the exact published projection.
@@ -188,8 +189,9 @@ final class HubOrderSync
         self::ensure(self::id($sku)&&($after===''||self::hex($after,32))&&$limit>=1&&$limit<=100);
         $page=$call('source-order-list',['sku'=>$sku,'after'=>$after,'limit'=>$limit]);
         self::ensure(is_array($page)&&is_array($page['orders']??null)&&count($page['orders'])<=$limit&&array_key_exists('next_after',$page));
-        $last=$after;
-        foreach($page['orders'] as $e){
+        $last=$after;$index=0;
+        foreach($page['orders'] as $key=>$e){
+            self::ensure($key===$index++);
             self::ensure(is_array($e));self::validate($e,$sku);
             self::ensure($e['current_revision']===$e['order_revision']&&strcmp($e['order_id'],$last)>0);
             $last=$e['order_id'];

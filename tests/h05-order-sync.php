@@ -44,3 +44,16 @@ $check(HubOrderSync::targetRead(fn($action,$body)=>$action==='order-event'&&$bod
 $check(HubOrderSync::reconcileReceipt($call,$pending,$receipt,$p['sku'])===$confirmed&&$writes===2&&$acks===1,'local durable receipt independently reconciles exact confirmed history');
 $deny(fn()=>HubOrderSync::reconcileReceipt($call,$pending,array_replace($receipt,['receipt_ref'=>str_repeat('e',64)]),$p['sku']),'disagreeing receipt after recovery fails closed');
 $deny(fn()=>HubOrderSync::reconcileReceipt(fn()=>throw new RuntimeException('history absent'),$pending,$receipt,$p['sku']),'missing remote history never creates new order');
+
+$deny(fn()=>HubOrderSync::validate(array_replace($pending,['created_at'=>'2026-02-29 12:00:00']),$p['sku']),'nonexistent calendar day rejected');
+$deny(fn()=>HubOrderSync::validate(array_replace($confirmed,['confirmed_at'=>'2026-01-01 24:00:00']),$p['sku']),'impossible confirmation time rejected');
+$invalidTariff=$terms;$invalidTariff['tariff']['valid_from']='2026-04-31 00:00:00';
+$deny(fn()=>HubOrderSync::termsDigest($digest,$invalidTariff),'invalid tariff effective date rejected');
+HubOrderSync::validate(array_replace($pending,['created_at'=>'2024-02-29 23:59:59']),$p['sku']);
+$reads=0;
+$sparse=static function($action)use(&$reads,$pending,$confirmed){
+    if($action==='source-order-list')return ['orders'=>[1=>$pending],'next_after'=>null];
+    $reads++;return $confirmed;
+};
+$deny(fn()=>HubOrderSync::sourcePage($sparse,$commit,$p['sku']),'sparse order page rejected');
+$check($reads===0&&$writes===2,'malformed list rejected before reread or ERP commit');
