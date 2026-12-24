@@ -79,6 +79,47 @@ final class HubCapabilities
             fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));
     }
 
+    /** Exact H05 source snapshot scope: cannot be substituted for discovery or H04 category approval. */
+    public function stockSigned(array $assertion,string $signature,string $grant,string $subject,string $clientVersion,array $arguments,callable $operation): array
+    {
+        $payload=json_encode(['h05.stock.snapshot',$clientVersion,$arguments],JSON_THROW_ON_ERROR);
+        return $this->delegation->run($assertion,$signature,$grant,$subject,'stock.write',$payload,
+            fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));
+    }
+
+    /** Service-owner enrollment has a distinct, domain-separated signed payload; it cannot replay a snapshot. */
+    public function stockEnrollSigned(array $assertion,string $signature,string $grant,string $subject,string $clientVersion,array $arguments,callable $operation): array
+    {
+        $payload=json_encode(['h05.stock.enroll',$clientVersion,$arguments],JSON_THROW_ON_ERROR);
+        return $this->delegation->run($assertion,$signature,$grant,$subject,'stock.write',$payload,
+            fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));
+    }
+
+    /** Service-owner recovery is separate from registration or stock staging. */
+    public function stockRecoverSigned(array $assertion,string $signature,string $grant,string $subject,string $clientVersion,array $arguments,callable $operation): array
+    {
+        $payload=json_encode(['h05.stock.recover',$clientVersion,$arguments],JSON_THROW_ON_ERROR);
+        return $this->delegation->run($assertion,$signature,$grant,$subject,'stock.write',$payload,
+            fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));
+    }
+
+    /** H05 allocation and source cutoff are explicit, separate from read and source staging. */
+    public function projectionSigned(array $assertion,string $signature,string $grant,string $subject,string $clientVersion,string $action,array $arguments,callable $operation): array
+    {
+        if(!in_array($action,['projection-stage','source-cutoff','source-reconcile','source-order-list','source-order-confirm','source-order-event'],true))throw new HttpError(403,'Projeksiyon işlemi geçersiz.');
+        $payload=json_encode(['h05.projection',$clientVersion,$action,$arguments],JSON_THROW_ON_ERROR);
+        return $this->delegation->run($assertion,$signature,$grant,$subject,'projection.write',$payload,
+            fn(array $row)=>$operation($row,$this->metadata($row,$clientVersion)));
+    }
+
+    /** An internal same-binding connection check; the request never supplies an authority context. */
+    public function relatedMetadata(array $context,int $connection,string $clientVersion): array
+    {
+        if(!$this->db->pdo->inTransaction())throw new \LogicException('Related SDK context requires transaction.');
+        (new CoreApplicationConnections($this->db))->requireConnection((int)$context['app_id'],(int)$context['binding_id'],(int)$context['tenant_id'],(int)$context['sector_id'],$connection,(int)$context['app_revision'],(int)$context['binding_revision']);
+        return $this->metadata(array_replace($context,['connection_id'=>$connection]),$clientVersion);
+    }
+
     /** Called only in the signed vault operation transaction. */
     public function credentialAdmission(array $row,string $kind): void
     {
