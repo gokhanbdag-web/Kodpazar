@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Http;
 
 use KodPazar\Core\{Database,HttpError};
-use KodPazar\Domain\{HubCapabilities,HubDelegation,HubManagement,HubServiceIdentity};
+use KodPazar\Domain\{HubCapabilities,HubCatalogExport,HubDelegation,HubManagement,HubServiceIdentity,HubStockAuthority,HubStockProjection};
 
 final class HubManagementApi
 {
@@ -19,6 +19,16 @@ final class HubManagementApi
         if(!is_array($input['assertion']??null))throw new HttpError(403,'Servis doğrulaması gerekli.');
         $claim=$input['assertion'];
         $signature=HubManagementInput::signature($input['signature']??null);
+        if(in_array($action,['catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true)){
+            HubManagementInput::keys($input,['assertion','signature','arguments']);
+            if(!is_array($input['arguments']))throw new HttpError(422,'Katalog işlem alanları gerekli.');
+            return (new HubCatalogExport($this->db,$identity))->signed($claim,$signature,$action,HubManagementInput::arguments($action,$input['arguments']));
+        }
+        if(in_array($action,['projection-fetch','projection-close','order-request','order-status','order-event'],true)){
+            HubManagementInput::keys($input,['assertion','signature','arguments']);
+            if(!is_array($input['arguments']))throw new HttpError(422,'Hedef işlem alanları gerekli.');
+            return (new HubStockProjection($this->db,$hub,$identity))->targetSigned($claim,$signature,$action,HubManagementInput::arguments($action,$input['arguments']));
+        }
         $subject=HubManagementInput::string($input['subject']??null);
         switch($action){
             case 'provision':
@@ -38,6 +48,23 @@ final class HubManagementApi
             case 'discover':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version']);
                 return $hub->discover($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32));
+            case 'projection-stage':case 'source-cutoff':case 'source-reconcile':case 'source-order-list':case 'source-order-confirm':case 'source-order-event':
+                HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
+                if(!is_array($input['arguments']))throw new HttpError(422,'Projeksiyon işlem alanları gerekli.');
+                return (new HubStockProjection($this->db,$hub,$identity))->signed($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),$action,HubManagementInput::arguments($action,$input['arguments']));
+            case 'source-recover':
+                HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
+                if(!is_array($input['arguments']))throw new HttpError(422,'Stok kurtarma alanları gerekli.');
+                return (new HubStockAuthority($this->db,$hub))->recoverSigned($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),HubManagementInput::arguments($action,$input['arguments']));
+            case 'source-enroll':
+                HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
+                if(!is_array($input['arguments']))throw new HttpError(422,'Stok kaynağı alanları gerekli.');
+                return (new HubStockAuthority($this->db,$hub))->registerSigned($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),HubManagementInput::arguments($action,$input['arguments']));
+            case 'authority-snapshot':
+                HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
+                if(!is_array($input['arguments']))throw new HttpError(422,'Hub işlem alanları gerekli.');
+                $args=HubManagementInput::arguments($action,$input['arguments']);
+                return (new HubStockAuthority($this->db,$hub))->signed($claim,$signature,HubManagementInput::string($input['grant'],32),$subject,HubManagementInput::string($input['client_version'],32),$args);
             case 'targets':case 'preview':case 'approve':case 'revoke':
                 HubManagementInput::keys($input,['assertion','signature','subject','grant','client_version','arguments']);
                 if(!is_array($input['arguments']))throw new HttpError(422,'Hub işlem alanları gerekli.');

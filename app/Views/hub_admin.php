@@ -54,6 +54,62 @@ $confirm=static fn()=>'<label class="form-check mb-3"><input class="form-check-i
         <?=$confirm()?><button class="btn btn-outline-danger">Servis anahtarını iptal et</button>
     </form>
 </section>
+<?php if($boundConnections&&$bindings&&$sectors):?>
+<section class="panel mt-3"><h2>Tek fiziksel stok kaynağı incelemesi</h2>
+    <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="source-review">
+        <?=V::options('app_id','Kaynak uygulama',$appOptions)?><?=V::options('binding_id','Firma bağlantısı',$bindingOptions)?><?=V::options('sector_id','Sektör',$sectors)?><?=V::options('connection_id','Kaynak bağlantı',$boundConnections)?>
+        <?=V::field('pool_ref','Doğrulanmış değişmez fiziksel havuz referansı')?>
+        <?=$confirm()?><button class="btn btn-primary">Kaynak kimliğini inceleyip kaydet</button>
+    </form>
+    <form method="post" class="mt-3"><?=V::csrf()?><input type="hidden" name="action" value="source-recovery-review">
+        <?=V::options('app_id','Kaynak uygulama',$appOptions)?><?=V::options('binding_id','Firma bağlantısı',$bindingOptions)?><?=V::options('sector_id','Sektör',$sectors)?><?=V::options('connection_id','Kaynak bağlantı',$boundConnections)?>
+        <?=V::field('pool_ref','Kapalı fiziksel havuz referansı')?>
+        <p>Tüm tahsislerin kesin hedef kapanışı bulunmalıdır. Kurtarma eski stok sürümlerini etkinleştirmez.</p>
+        <?=$confirm()?><button class="btn btn-primary">Kaynak kurtarmasını incele</button>
+    </form><p>Firma sahibi ayrıca bu kaynağı onaylar. İkinci kaynak veya sessiz havuz değişimi yapılamaz.</p>
+</section>
+<?php endif;?>
+<?php if($targetApps&&$targetModules):?>
+<section class="panel mt-3"><h2>Bağımsız kendi pazaryeri hedefi</h2>
+    <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="projection-target">
+        <?=V::options('app_id','Doğrulanmış hedef uygulama',array_map(static fn($a)=>['id'=>$a['id'],'name'=>$a['name']],$targetApps))?>
+        <?=V::options('module','Hedef modül',$targetModules)?>
+        <?=$confirm()?><button class="btn btn-primary">Hedefi onayla</button>
+    </form>
+</section>
+<?php endif;?>
+<?php if($recoveryTargets):?>
+<section class="panel mt-3"><h2>Hedef karantina ve yeniden yetkilendirme</h2>
+    <p>Karantina eski anahtarları, kategori ve katalog teyitlerini iptal eder; tahsisler yalnız hedefin kesin kapanışı ile açılır. Yeni anahtar, yeni kapsam, yeni tarife ve yeni katalog teslimi gerekir.</p>
+    <?php foreach($recoveryTargets as $t):?>
+    <div class="border-bottom py-3"><p><?=V::e($t['name'].' · sürüm '.$t['revision'].' · '.($t['target_active']?'Etkin':($t['recovery']['state']??'Karantina')))?></p>
+    <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="projection-prepare-recovery"><input type="hidden" name="app_id" value="<?=V::e($t['id'])?>"><input type="hidden" name="revision" value="<?=V::e($t['revision'])?>">
+        <?=$confirm()?><button class="btn btn-outline-danger">Karantinayı incele ve anahtarları iptal et</button>
+    </form>
+    <?php if(!$t['target_active']&&($t['recovery']['state']??null)==='prepared'&&$t['service_key']&&(int)$t['revision']>(int)$t['recovery']['barrier_revision']):?>
+    <form method="post" class="mt-2"><?=V::csrf()?><input type="hidden" name="action" value="projection-recover"><input type="hidden" name="app_id" value="<?=V::e($t['id'])?>"><input type="hidden" name="revision" value="<?=V::e($t['revision'])?>">
+        <?=$confirm()?><button class="btn btn-primary">Hedefi yeniden yetkilendir</button>
+    </form><?php endif;?></div><?php endforeach;?>
+</section><?php endif;?>
+<?php if($targetOptions): $targetSelect=array_map(static fn($a)=>['id'=>$a['id'],'name'=>$a['name']],$targetOptions);?>
+<section class="panel mt-3"><h2>Merkezi hedef kategori kapsamı</h2>
+    <p><a class="btn btn-outline-primary" href="<?=V::e(V::url('hub-admin',['catalog'=>'1']))?>">Toplu kategori seçim ve profil sihirbazı</a></p>
+    <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="projection-category">
+        <?=V::options('app_id','Hedef',$targetSelect)?><?=V::field('category_id','Merkezi kategori kimliği','number')?><?=V::options('enabled','Durum',[['id'=>'1','name'=>'Hedefe ekle'],['id'=>'0','name'=>'Hedeften kaldır']])?>
+        <?=$confirm()?><button class="btn btn-primary">Kategori kapsamını kaydet</button>
+    </form>
+    <h3>Hedefe özel tarife sürümü</h3>
+    <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="projection-tariff">
+        <?=V::options('app_id','Hedef',$targetSelect)?><?=V::field('category_id','Merkezi kategori kimliği','number')?>
+        <?=V::field('expected_revision','Beklenen mevcut tarife sürümü (ilk kayıt 0)','number','0')?>
+        <?=V::field('commission_bps','Komisyon (baz puan; 100 = %1)','number')?>
+        <?=V::field('vat_bps','Komisyon KDV (baz puan)','number')?>
+        <?=V::options('inherit','Alt kategoriye devir',[['id'=>'0','name'=>'Devretme'],['id'=>'1','name'=>'Açıkça devret']])?>
+        <label>Geçerlilik başlangıcı UTC (boş = şimdi)<input type="text" class="form-control" name="effective" placeholder="YYYY-MM-DD HH:MM:SS"></label>
+        <?=$confirm()?><button class="btn btn-primary">Yeni tarife sürümünü onayla</button>
+    </form><p>Gerçek oran girilmeden fiyat/tarife projeksiyonu etkinleşmez. Onay geçmiş sürümleri değiştirmez.</p>
+</section>
+<?php endif;?>
 <?php if($autoAllowed):?>
 <section class="panel mt-3"><h2>Ücretsiz ERP otomatik bağlantı izni</h2>
     <form method="post"><?=V::csrf()?><input type="hidden" name="action" value="auto">

@@ -35,6 +35,17 @@ try{
     $expected=0;foreach($categories['verticals'] as $vertical)$expected+=count($vertical['categories']);
     if($expected<5000||$result['categories']!==$expected||$result['attributes']!==count($attributes['attributes'])||$result['attributes']<1000||$result['values']<10000)throw new RuntimeException('Incomplete real distribution import.');
     if((int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']!==$expected||(int)$db->one('SELECT COUNT(*) n FROM global_catalog_provider_categories')['n']!==0)throw new RuntimeException('Unexpected catalog state.');
+    $wiz=new \KodPazar\Domain\HubCatalogBulk($db);
+    $profiles=$wiz->starterProfiles();
+    if(count($profiles)!==4||count($profiles['general']['roots']??[])!==6)throw new RuntimeException('Pinned real taxonomy starter profiles unavailable.');
+    foreach(['jewelry'=>'aa-6','clothing'=>'aa-1','electronics'=>'el'] as $key=>$code){
+        $root=$profiles[$key]['roots'][0];
+        $row=$db->one('SELECT source_key FROM global_catalog_categories WHERE id=?',[$root]);
+        if($row['source_key']!=='gid://shopify/TaxonomyCategory/'.$code||count($wiz->categoryOptions('',1,$root)['categories'])===0||(int)$wiz->categoryOptions('#'.$root)['categories'][0]['id']!==$root)throw new RuntimeException('Real taxonomy profile root or exact ID browse mismatch.');
+    }
+    $p1=$wiz->categoryOptions('a',1);$p2=$wiz->categoryOptions('a',2);
+    if(count($p1['categories'])!==100||!$p1['category_has_next']||count($p2['categories'])!==100||array_intersect(array_column($p1['categories'],'id'),array_column($p2['categories'],'id')))throw new RuntimeException('Real large taxonomy paging mismatch.');
+    echo "PASS H05 pinned real Turkish taxonomy starter identities and bounded search pagination\n";
     $cutover=new \KodPazar\Domain\GlobalCatalogCutover($db);
     $policy=new \KodPazar\Domain\GlobalCatalogPolicy($db);
     if($policy->locked()||!$cutover->readiness()['ready'])throw new RuntimeException('Fresh central taxonomy is not ready.');

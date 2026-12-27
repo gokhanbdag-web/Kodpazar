@@ -21,7 +21,14 @@ final class HubServiceIdentity
             $id=bin2hex(random_bytes(16));
             $this->db->execute('UPDATE hub_service_keys SET active=0 WHERE app_id=?',[$app]);
             $this->db->execute('UPDATE hub_applications SET revision=revision+1 WHERE id=?',[$app]);
-            $this->db->execute('INSERT INTO hub_service_keys(app_id,key_id,public_key,expires_at) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND))',[$app,$id,$publicKey,$ttl]);
+            // The UNIQUE public key constraint is the concurrency-safe authority. Never
+            // reuse a published key, even after revocation; rollback also preserves the old active key.
+            try{
+                $this->db->execute('INSERT INTO hub_service_keys(app_id,key_id,public_key,expires_at) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND))',[$app,$id,$publicKey,$ttl]);
+            }catch(\PDOException $e){
+                if((string)$e->getCode()!=='23000'||(int)($e->errorInfo[1]??0)!==1062)throw $e;
+                throw new HttpError(409,'Servis anahtarı veya kimliği zaten kayıtlı.');
+            }
             Audit::record($this->db,$actor,'hub.key.rotate','app='.$app.'; key='.$id);
             return $id;
         });
