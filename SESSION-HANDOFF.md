@@ -2,7 +2,21 @@
 
 [852 oturumluk ortak plan](ECOSYSTEM-COMPLETION-PLAN.md) · [Ortak anayasa](ECOSYSTEM-MASTER-PROMPT.md) · [Kabul ölçütleri](CORE-15-CLOSURE.md)
 
-## 024 · Universal Hub H05 · AKTİF / KABUL EDİLMEDİ · accepted=false
+## 024 · Universal Hub H05 · TAMAMLANDI / KABUL EDİLDİ · accepted=true
+
+27 Aralık 2026 UTC · **Ekosistem 24 / 852 / 828** · [PR #26](https://github.com/gokhanbdag-web/Kodpazar/pull/26) · [Kesin teknik kabul kanıtı ve Main işleri](https://github.com/gokhanbdag-web/Kodpazar/pull/26#issuecomment-8119132564).
+
+Onaylı ortak planda Oturumlar satır 9. Üç depoda `docs/ecosystem-master-prompt` dalındaki anayasa blobu `12e4fecdc44be8bd7d1407187bbe06acd8b003f0`, plan blobu `abdf241c8d3a379f0beaa8c9d280704036a896b1`. Önceki 23 kabul korundu.
+
+`session/024-h05-authority` kaynak `de87facce14175a8a9e8185e672f7aa5c7bece93`, önceki main `6451aad1faac5c0d459338c7737cce0121b6c1e2`, normal merge `3440331ac8f399ff498049701307e530fd2c914d`. Kaynak ve merge aynı tree `7ca20a67153f7e5aa831963f4d278bca085b3017`. İki ebeveyn doğrulandı, [kaynak farkı sıfır](https://github.com/gokhanbdag-web/Kodpazar/compare/de87facce14175a8a9e8185e672f7aa5c7bece93...3440331ac8f399ff498049701307e530fd2c914d). [Push 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/51539946557) + [PR 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/51539953429) + [Main 18/18](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52100287265) = **54/54**. PHP 8.0–8.5 × personal, saas, saas-free. [36 kaynak günlüğü](https://github.com/gokhanbdag-web/Kodpazar/pull/26#issuecomment-8026019692) ve 18 Main günlüğü kendi SHA’larıyla doğrulandı. Belge güncellemesi ayrı bir sürümdür.
+
+İki bağımsız hedefin ayrı veritabanlarında imzalı HTTPS üzerinden kategori, ürün, fiyat ve tek stok otoritesi doğrulandı. Farklı tarifeler, değişmez geçmiş koşulları, kaynak kesme, eski verinin reddi, eşzamanlı son birim talepleri, ERP makbuzu, rezervasyon, tüketim, iptal, iade ve geri yükleme testleri geçti. Oturumsuz hata sayfası ve geçersiz tarih/liste regresyonları geçti.
+
+Kabul, H05 teknik kapsamını karşılar. Bağımsız GitHub incelemesi ve dış dağıtım güvenliği doğrulanmadı. Geçici kurulumun veritabanına müdahale edilmedi. Canlı kullanım ve sağlayıcı aktivasyonu ayrı değerlendirilir. Sonraki çalışma için 025 Pazardayız P16 eşleştirmesini ve önkoşullarını güncel planla doğrula.
+
+### 024 geliştirme geçmişi
+
+Aşağıdaki ara sürümler ve sayaçlar tarihseldir. Güncel kabul yukarıdadır.
 
 17 Aralık 2026. **Ekosistem 23 / 852 / 829.** 023 Kuyumcu K12 [PR #13](https://github.com/gokhanbdag-web/Kuyumcu/pull/13) kabulü korundu (uygulama merge `258c1bdc186c46e282014b13d32daa563ee9f69b`, kalıcı devir main `9532c16b1c5ed082c5b590dabb9d43f3ae6eb365`). Önceki 021 H04 ve 022 P15 kabulleri aynen korunur. Anayasa blob `12e4fecdc44be8bd7d1407187bbe06acd8b003f0`, plan blob `abdf241c8d3a379f0beaa8c9d280704036a896b1`: üç repo docs dalında eşitlik doğrulandı. H05 Oturumlar satır 9; özgün Excel açılamadı, sahibi hash kayıtlı ortak planı esas almayı açıkça onayladı.
 
@@ -122,6 +136,9 @@ Tamamlanan / Toplam / Kalan: **5 / 852 / 847**. Önceki 25 tarihsel kabul ayrıd
 | 009 | 14 Aralık 2026 | [Core 1.0.3 nihai teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/19#issuecomment-7709402141) |
 | 012 | 16 Aralık 2026 | [H01 teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/21#issuecomment-7763613223) |
 | 015 | 16 Aralık 2026 | [H02 teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/22) |
+| 018 | 17 Aralık 2026 | [H03 teknik kabul](https://github.com/gokhanbdag-web/Kodpazar/pull/23) |
+| 021 | 17 Aralık 2026 | [H04 teknik kabul](https://github.com/gokhanbdag-web/Kodpazar/pull/24) |
+| 024 | 27 Aralık 2026 | [H05 teknik kabul, 54/54 CI](https://github.com/gokhanbdag-web/Kodpazar/pull/26#issuecomment-8119132564) |
 
 Daha önce tamamlanan 14 Core çalışması eski plana aittir. Yeni pencerede güncel bölümü yerinde güncelle ve her kabul numarasını yalnız bir kez işle.
 
