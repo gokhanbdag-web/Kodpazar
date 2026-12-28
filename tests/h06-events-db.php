@@ -15,7 +15,9 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
         try{$call();}catch(HttpError $e){$check($e->status===$status,$name);return;}catch(LogicException $e){$check($status===500,$name);return;}catch(InvalidArgumentException $e){$check($status===400,$name);return;}
         $check(false,$name.' (unexpected success)');
     };
-    $tenant=(int)$db->one('SELECT id FROM tenants ORDER BY id LIMIT 1')['id'];
+    $tenantRow=$db->one('SELECT id FROM tenants ORDER BY id LIMIT 1');
+    if(!$tenantRow){$db->execute("INSERT INTO tenants(name) VALUES('H06 isolated event fixture')");$tenant=(int)$db->pdo->lastInsertId();}
+    else $tenant=(int)$tenantRow['id'];
     $module='h06-fixture-'.bin2hex(random_bytes(4));
     $db->execute('INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,?,?,?,1,1)',
         [$module,'H06 fixture','provider','1.0.0',json_encode(['fixture'=>true],JSON_THROW_ON_ERROR)]);
@@ -32,7 +34,7 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $binding=(int)$db->pdo->lastInsertId();
     $db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1)',[$app,$binding,$sector]);
     $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$connection,$sector]);
-    $audience='h06-fixture';
+    $audience='h06.fixture';
     $queue=new HubEventOutbox($db,$config,new HubServiceIdentity($db,$audience));
     $payload=['order_id'=>bin2hex(random_bytes(16)),'order_ref'=>hash('sha256','external-order-fixture-0'),'order_revision'=>1,'action'=>'reserve',
         'event_digest'=>hash('sha256','h05-order-request-fixture-0'),'projection_ref'=>bin2hex(random_bytes(16)),'projection_revision'=>1,
