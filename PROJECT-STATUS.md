@@ -8,6 +8,9 @@ Tarih: 28 Aralık 2026
 - Önceki 001–026 kabulleri korunur.
 - Aktif oturum: **027 — Universal Hub H06**
 - Teknik kabul: **AÇIK (accepted=false)**
+- Son CI kanıtı incelenen HEAD: `16d3493f7ac52415bec2e28689f47e4ec78be15a`; 18 Push + 18 PR job başarısız.
+- Ham loglardan fixture audience ve tenant setup hataları saptandı; H05 projection authorization için boolean tanılaması eklendi.
+- Düzeltme HEAD: `5bc8579ffda27ea6163d6b8c47405c4e7a724e5d`; bu SHA'nın Push/PR CI sonucu halen bekleniyor.
 - Main merge / canlı dağıtım / sağlayıcı aktivasyonu: **YAPILMADI**
 
 ## Ortak bağlayıcı kaynaklar
