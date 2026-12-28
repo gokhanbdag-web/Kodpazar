@@ -55,7 +55,20 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $orderId=bin2hex(random_bytes(16));
         $db->execute("INSERT INTO hub_order_reservations(id,target_app_id,target_order_ref,projection_ref,projection_revision,source_connection_id,quantity,order_revision,state,pending_action) VALUES(?,?,?,?,1,?,1,1,'requested','reserve')",[$orderId,$targetApp,$digest,$projection,$connection]);
         $db->execute("INSERT INTO hub_order_events(order_id,revision,action,request_digest,prior_state,source_connection_id,created_at) VALUES(?,1,'reserve',?,'requested',?,UTC_TIMESTAMP())",[$orderId,$digest,$connection]);
-        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash','orderId');
+
+        // H06: a leased immutable event must survive encrypted backup but never resume delivery after restore.
+        $eventPayload=['order_id'=>$orderId,'order_ref'=>$digest,'order_revision'=>1,'action'=>'reserve',
+            'event_digest'=>$digest,'projection_ref'=>$projection,'projection_revision'=>1,'sku'=>'backup-sku',
+            'quantity'=>1,'terms_digest'=>$digest];
+        $eventQueue=new \KodPazar\Domain\HubEventOutbox($db,\KodPazar\Core\Config::read()??[],
+            new \KodPazar\Domain\HubServiceIdentity($db,'h06.restore'));
+        $eventId=$eventQueue->enqueue($app,$tenant,$connection,'order.stock.requested',$eventPayload,'restore-fixture-order-request');
+        $leaseToken=bin2hex(random_bytes(16));
+        $db->execute("UPDATE hub_event_outbox SET status='leased',attempts=3,lease_token=?,lease_until=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 SECOND) WHERE event_id=?",[$leaseToken,$eventId]);
+        $eventRow=$db->one('SELECT signature,payload_digest FROM hub_event_outbox WHERE event_id=?',[$eventId]);
+        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash','orderId','eventId','eventSignature','eventDigest')+[
+            'eventSignature'=>$eventRow['signature'],'eventDigest'=>$eventRow['payload_digest'],'leaseToken'=>$leaseToken
+        ];
     });
 }
 
@@ -64,6 +77,9 @@ function clearHubBackupFixture(Database $db,array $f): void
     $db->transaction(function()use($db,$f){
         $db->execute("DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-backup-profile'",[$f['tenant']]);
         foreach([
+            ['DELETE FROM hub_event_inbox WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_event_outbox WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_event_streams WHERE app_id=?',$f['app']],
             ['DELETE FROM hub_order_events WHERE order_id=?',$f['orderId']],
             ['DELETE FROM hub_order_reservations WHERE id=?',$f['orderId']],
             ['DELETE FROM hub_projection_variant_keys WHERE projection_ref=?',$f['projection']],
@@ -134,6 +150,10 @@ function checkHubBackupArchive(string $archive,string $key,string $root,array $f
         $event=json_decode(trim((string)$zip->getFromName('rows/hub_order_events.jsonl')),true,16,JSON_THROW_ON_ERROR);
         check12(base64_decode($order['id'],true)===$f['orderId']&&base64_decode($order['pending_action'],true)==='reserve'&&base64_decode($event['request_digest'],true)===$f['digest'],'H05 pending order evidence missing from encrypted archive');
         echo "PASS H05 encrypted backup preserves pending order evidence\n";
+        $h06=json_decode(trim((string)$zip->getFromName('rows/hub_event_outbox.jsonl')),true,16,JSON_THROW_ON_ERROR);
+        $stream=json_decode(trim((string)$zip->getFromName('rows/hub_event_streams.jsonl')),true,16,JSON_THROW_ON_ERROR);
+        check12(base64_decode($h06['event_id'],true)===$f['eventId']&&base64_decode($h06['status'],true)==='leased'&&base64_decode($h06['signature'],true)===$f['eventSignature'],'H06 encrypted backup preserves exact leased event and signature');
+        check12((int)base64_decode($stream['paused'],true)===0&&(int)base64_decode($stream['acknowledged_sequence'],true)===0,'H06 backup preserves unacknowledged stream checkpoint');
         echo "PASS H05 encrypted backup preserves held allocation and version digest\n";
     }finally{$zip->close();if(is_file($path))unlink($path);}
 }
@@ -171,5 +191,12 @@ function checkHubRestoredFixture(Database $db,array $f): void
     $event=$db->one('SELECT confirmed_at,receipt_ref,request_digest FROM hub_order_events WHERE order_id=? AND revision=1',[$f['orderId']]);
     check12($order&&$order['state']==='requested'&&$order['pending_action']==='reserve'&&$event&&$event['confirmed_at']===null&&$event['receipt_ref']===null&&$event['request_digest']===$f['digest'],'H05 restore fabricated order confirmation or lost pending event');
     echo "PASS H05 restore preserves unacknowledged order without inventing ERP receipt\n";
+    $h06=$db->one('SELECT status,attempts,lease_token,lease_until,signature,payload_digest FROM hub_event_outbox WHERE event_id=?',[$f['eventId']]);
+    $stream=$db->one('SELECT paused,acknowledged_sequence FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=?',[$f['app'],$f['tenant'],$f['connection'],'default']);
+    check12($h06&&$h06['status']==='review'&&(int)$h06['attempts']===3&&$h06['lease_token']===null&&$h06['lease_until']===null&&$h06['signature']===$f['eventSignature']&&$h06['payload_digest']===$f['eventDigest'],
+        'H06 restore preserves immutable event evidence but clears stale delivery lease into review');
+    check12($stream&&(int)$stream['paused']===1&&(int)$stream['acknowledged_sequence']===0,
+        'H06 restore pauses stream and never advances an unacknowledged checkpoint');
+    echo "PASS H06 restore quarantines leased event and requires explicit reconciliation before delivery\n";
     echo "PASS H05 restore preserves unconfirmed holds and disables old source and target\n";
 }
