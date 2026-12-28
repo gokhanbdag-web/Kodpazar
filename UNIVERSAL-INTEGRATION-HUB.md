@@ -249,3 +249,23 @@ New additive 3.98 migration preserves immutable events and pending evidence acro
 Exact historical source and target read routes are authenticated under existing respective scopes and bound projection/order identity. A historical return keeps the original independent tariff/price; later reviewed tariffs apply only to new projections. The response carries allowlisted historical terms and a digest bound to the immutable projection; no finance calculation or new physical stock authority. The reusable `app/Modules/HubOrderSync.php` validates canonical request and terms digests, target projection bytes, ordered event/current revisions and state, immutable receipt, scope and bounded complete page before host writes. Local source transaction and receipt callback must durably deduplicate by exact event; acknowledgment is sent only afterward. Explicit receipt reconciliation detects missing or conflicting history. Host remains responsible for independent physical stock/order persistence and source-key/target-key signing; the SDK does not create a second Hub or provider bypass.
 
 Actual TLS tests now route the target SDK through a separate restricted durable intent DB, then source SDK through an independent restricted physical-stock fixture transaction. Deliberate loss of response after a real target request, source commit before acknowledgment and real remote acknowledgment after commit exercises exact restart/retry, not fabricated HTTP success. Historical source/target receipt read and original tariff compare are covered. Two independently signed competing PHP/DB connections contend for one last held order unit; the winning line is reconciled against the independent ERP fixture and closed. No production ERP or marketplace adapter is claimed; their application-side integration and deployment remain scoped to their own authorized sessions. All existing tests remain, exact-head CI pending.
+
+
+## 027 — Universal Hub H06 (candidate; not accepted)
+
+H06 supplies the durable event outbox/inbox for the accepted H05 projection and order lifecycle. Event envelopes use domain-separated Ed25519 signatures, payload digests, per-app/tenant/connection stream sequence and a key fingerprint. Consumers must provision the installation key fingerprint out-of-band and use `verifyPinned`; a public key delivered inline with an event is not itself a trust anchor.
+
+### KI05/KI07 event mapping
+- `event_id`: immutable event identifier; `sequence` is the per-stream delivery version/checkpoint.
+- `order_ref`: external order reference; `order_id`: stable correlation identifier across request and confirmation.
+- `projection_ref`: H05 stock projection/line reference; `order_revision`: business aggregate revision.
+- `tenant_id` and `connection_id`: binding scope; Ed25519 signature covers envelope and payload digest.
+- `order.stock.requested` is produced with the source-side order request transaction; `order.stock.confirmed` is produced with the authoritative source ERP receipt transaction. An outbox ack is delivery receipt only, never business confirmation.
+- Dedupe keys, ordered sequence, lease expiry fencing, capped exponential retry, review state and explicit replay satisfy the retry/reconciliation contract. Replay keeps the original event id, digest and signature and only releases the next sequence after explicit operator confirmation.
+
+### Quarantine and recovery
+- A quarantined target cannot create new holds or pull events. An authenticated historical close or ERP confirmation is still durably enqueued with its business transaction; delivery remains blocked until target and connection authorization are restored.
+- Worker CLI retains the shared maintenance lock for its full operation and uses a DB worker lease. Backup restore moves leased/pending events to review, clears stale lease tokens and pauses streams; no automatic replay occurs.
+- MariaDB integration tests exercise worker process restart, tenant stream fairness, signed pull/ack, replay fencing and backup/restore quarantine in all three install modes.
+
+H06 remains `accepted=false` until exact-head Push+PR raw logs, all H06 integration gates and independent security review are complete. No Main merge or deployment.

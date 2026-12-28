@@ -847,3 +847,50 @@ Base d2de497b94f37ba60506dd0cf67118c46288c753; historic PR9 19d61eb35d3e5e9eea6a
 - Kaynak düzeltme/diagnostic commit: `5bc8579ffda27ea6163d6b8c47405c4e7a724e5d`.
 - Bu commit için exact-head CI henüz başlatılmadı/doğrulanmadı; eski 36 job yeni SHA için kanıt değildir.
 - Kabul, Main merge ve deploy yok. Bağımsız güvenlik incelemesi ve restart/outage/flood testleri açık.
+
+
+## 027 H06 — 28 Aralık 2026 güncel devir kaydı
+
+**Durum: DEVAM EDİYOR — teknik kabul verilmedi (`accepted=false`).** Ekosistem sayacı 26/852/826 olarak kalır.
+
+### Ortak anayasa ve plan
+- Anayasa v1.12 blob: `e341f2f150f0c5b835f4064e2ac7cf15a19ba535`.
+- Ortak 852 oturum planı blob: `abdf241c8d3a379f0beaa8c9d280704036a896b1`.
+- Bu iki blob SHA KodPazar, Kuyumcu ve Pazardayız `docs/ecosystem-master-prompt` dallarında yeniden eşit doğrulandı.
+- H06, ortak plan Oturumlar satır 10'dur; H05 önkoşulu kabul edilmiş Main kaydıdır. Kuyumcu KI05/KI07 sipariş ve event sözleşmesi korunur; diğer projelerin veri sahipliği/DB sınırları değişmedi.
+
+### Güncel branch ve kaynak kapsamı
+- Branch: `session/027-h06-durable-events`
+- PR: [#28](https://github.com/gokhanbdag-web/Kodpazar/pull/28)
+- Kaynak HEAD (bu doküman commit'inden önce): `59286eac044b323857657a4e0062ea579e0baaf2`.
+- Ed25519 signed event envelope, payload digest, consumer-side pinned key fingerprint doğrulaması (`verifyPinned`).
+- Transactional outbox/inbox; app/tenant/connection/sector bağları; sequence/checkpoint, dedupe, lease fencing, idempotent ack, capped retry/backoff, review ve kontrollü replay.
+- H05 stok hold/close olayları ile KI05 order.requested/order.confirmed bildirimleri iş transaction'ıyla aynı transaction'da kaydedilir. KI05 alan eşlemesi: `order_ref` dış sipariş kimliği, `projection_ref` satır/stok projeksiyon referansı, `event_id` olay kimliği, `order_revision` ve stream `sequence` sürüm, `order_id` korelasyon kimliğidir; tenant/connection ve imza envelope içindedir.
+- Karantina yeni hold ve event teslimini engeller; geçerli tarihsel close ve ERP confirmation olaylarının kalıcı kaydını engellemez. Teslim, hedef ve bağlantı yeniden etkinleşene kadar durur.
+- Worker, shared Maintenance lock kaynağını tüm çalışma boyunca tutar; iç CLI işlemlerinde dış servis audience ayarına bağlı değildir. Ayrı CLI süreçleriyle gerçek worker restart/idempotent lease recovery testi eklendi.
+- MariaDB event fixture personal, SaaS ve free-SaaS test yollarında çalıştırılır. Çok tenant stream fairness, signed pull/ack, retry, dedupe, worker lock/restart, replay guard ve sıra testleri içerir.
+- Backup/restore fixture, leased event imza/digest kanıtını korurken stale lease'i temizler, olayı review'a alır, stream'i pause eder ve ack checkpoint'i ilerletmez.
+- Session 12 rollback testi H06 tablolarını FK sırasına göre kaldırır ve 3.99.0-core migration yeniden uygulamasını doğrular.
+
+### CI ham log bulguları ve düzeltmeler
+- Önceki HEAD `16d3493f7ac52415bec2e28689f47e4ec78be15a`: Push 18/18 + PR 18/18 başarısız; 36 job ham logu indirildi/incelendi. Fixture audience, tenant fixture ve H05 quarantine close uyumluluğu kusurları bulundu.
+- Sonraki run'larda MariaDB retry assertion'ında reserved SQL alias `delayed` tespit edildi; `is_delayed` olarak değiştirildi, ileri tarihli retry kontrolü korundu.
+- 3775 ara HEAD koşumlarında replay testi helper'ında `InvalidArgumentException` sınıfının üst sınıfından sonra yakalanması ve Session 12 rollback testinde H06 FK tablolarının eksik temizlenmesi bulundu. Exception catch sırası ve FK temizleme/migration listesi düzeltildi; test koşulları gevşetilmedi.
+- Worker kod incelemesinde Maintenance lock handle'ın tutulmaması bulundu; worker script düzeltildi ve gerçek ayrı CLI süreçleriyle restart testi eklendi.
+- Eski ara HEAD CI'leri güncel HEAD kanıtı değildir. 3775 ve 9308 run'ları eski SHA'lara aittir; 3775'in tüm matrix job'ları henüz tamamlanmamış/queued durumda.
+
+### Şu anki exact-head CI
+- Bu devir kaydından önceki kaynak HEAD: `59286eac044b323857657a4e0062ea579e0baaf2`.
+- Push run: `52290619153`; PR run: `52290632038`.
+- Son sorguda her iki run da **queued**; 18+18 job için tamamlanmış başarı kanıtı yok. Başka SHA'ların CI sonuçları taşınamaz.
+- Bağımsız güvenlik incelemesi henüz yapılmadı; PR'da uygulama yazarından farklı bir reviewer onayı yok.
+
+### Açık kabul kapıları
+1. Son HEAD'in Push ve PR 18+18 job matrisinin tamamlanması.
+2. 36 ham logun tamamının indirilip incelenmesi; başarılı job logları da doğrulanmalı.
+3. Bulunan gerçek hataların kaynak/test altyapısında düzeltilmesi ve yeni exact-head CI ile tekrar doğrulanması.
+4. Signed HTTP pull/ack, gerçek MariaDB, worker restart, tenant fairness/load, outage/restore, replay ve quarantine senaryolarının geçmesi.
+5. Uygulama yazarından bağımsız bir güvenlik incelemesi ve bulguların kapatılması.
+6. Bu belgelerin son exact-head kanıtlarıyla yeniden güncellenmesi.
+
+**Main merge, production deploy, provider activation ve production DB müdahalesi yapılmadı.** H06 kabul edilmedi; ekosistem sayacı 26/852/826 olarak korunur.
