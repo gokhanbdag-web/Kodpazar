@@ -217,3 +217,27 @@ Daha önce tamamlanan 14 Core çalışması eski plana aittir. Yeni pencerede g�
 - Bu incelemede PR #17 Push artifact 16709421938 ZIP digest ve 204 manifest girdisi (196 görsel, 165 viewport, 8 grup) yeniden doğrulandı. İki örnek 360px görseli gerçekten incelendi: central-admin-personal-00-360-focus.png (9ebd4720510d7fc3be49bf42f7efd6b4984756a22aebdb9bcb42b640ed933239, yatay tablo kesiti ve kaydırma açıklaması okunur); owner-personal-07-360-selection-1.png (a94b8d767c1916561c413e0e82921d9c5825f2649f7068d18ff613a881a132da, seçilen kalemin tam kimliği ve tutarı okunur). SaaS artifactları 16709856069/16708608964 ZIP digest doğru fakat başarısız test yüzünden manifest ve CMS grubu yok; tam kabul sayılmaz. Yeni kaynağın 36/36 CI, tüm benzersiz ekran incelemesi ve gereksinim izlenebilirliği açık; 006 aynı oturum olarak sürer. Main/Hub/diğer projeler değişmedi.
 
 Tamamlanan Oturum: **1** · Toplam Oturum: **852** · Kalan Oturum: **851**. Önceki 25 tarihsel kabul ayrıdır.
+
+
+## 027 H06 — exact-head security audit update (28 Dec 2026)
+
+**Current implementation HEAD:** `795793b673b1f92bb9bba005c825e818877533c3` on `session/027-h06-durable-events`; PR [#28](https://github.com/gokhanbdag-web/Kodpazar/pull/28) remains open and Draft.
+
+### Exact-head CI — verified
+- Push [52310090033](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52310090033): **18/18 jobs successful**.
+- PR [52310097807](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52310097807): **18/18 jobs successful**.
+- All 36 job logs were downloaded and inspected individually, including successful jobs. No Actions error annotation, PHP fatal error, uncaught exception, failed exit code or failing assertion was found. H06-specific MariaDB integration PASS output was present across the matrix.
+- The regression output explicitly confirms: malformed pinned fingerprint rejected; invalid Ed25519 signature rejected; correctly signed payload above 64 KiB rejected; oversized producer payload rejected. MariaDB output confirms transactional enqueue, per-connection ordering, immutable dedupe, transaction requirement, worker process restart/lease recovery, replay fencing, signed HTTP pull/ack, idempotent ack, tenant fairness and restore quarantine.
+- Earlier baseline HEAD `c5606b92dc9c11b3ac78f8aa4f9a9b71be5b4cf2` and its CI are historical evidence only; the current evidence is for the HEAD above.
+
+### Internal security audit update
+- Fixed producer/verifier size-policy mismatch: `HubEventEnvelope::verify()` now rejects payload JSON larger than 65,536 bytes, matching `create()`.
+- Added negative tests for malformed pinned key fingerprint, invalid Ed25519 signature and correctly signed oversized payload. The exact-head CI above executes and passes these tests.
+- This is an implementation-author internal audit, not an independent security review. Independent review remains an unchanged mandatory H06 acceptance gate and has not occurred.
+- The review does not claim a complete external threat-model assessment or production readiness. Remaining work includes the final source-level review of authorization/concurrency and restore edge cases, document evidence verification, and any additional negative tests discovered.
+
+### Acceptance / prohibited actions
+- `accepted=false`; ecosystem counter remains **26/852/826**.
+- Independent security review and closure of its findings remain OPEN.
+- No Main merge, deployment, provider activation or production database mutation has been performed or authorized.
+- This section supersedes earlier H06 statements in this file that described the previous HEAD/CI as pending. Historical records remain intact.

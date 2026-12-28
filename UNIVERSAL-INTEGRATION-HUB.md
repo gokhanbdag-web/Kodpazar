@@ -269,3 +269,27 @@ H06 supplies the durable event outbox/inbox for the accepted H05 projection and 
 - MariaDB integration tests exercise worker process restart, tenant stream fairness, signed pull/ack, replay fencing and backup/restore quarantine in all three install modes.
 
 H06 remains `accepted=false` until exact-head Push+PR raw logs, all H06 integration gates and independent security review are complete. No Main merge or deployment.
+
+
+## 027 H06 — exact-head security audit update (28 Dec 2026)
+
+**Current implementation HEAD:** `795793b673b1f92bb9bba005c825e818877533c3` on `session/027-h06-durable-events`; PR [#28](https://github.com/gokhanbdag-web/Kodpazar/pull/28) remains open and Draft.
+
+### Exact-head CI — verified
+- Push [52310090033](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52310090033): **18/18 jobs successful**.
+- PR [52310097807](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52310097807): **18/18 jobs successful**.
+- All 36 job logs were downloaded and inspected individually, including successful jobs. No Actions error annotation, PHP fatal error, uncaught exception, failed exit code or failing assertion was found. H06-specific MariaDB integration PASS output was present across the matrix.
+- The regression output explicitly confirms: malformed pinned fingerprint rejected; invalid Ed25519 signature rejected; correctly signed payload above 64 KiB rejected; oversized producer payload rejected. MariaDB output confirms transactional enqueue, per-connection ordering, immutable dedupe, transaction requirement, worker process restart/lease recovery, replay fencing, signed HTTP pull/ack, idempotent ack, tenant fairness and restore quarantine.
+- Earlier baseline HEAD `c5606b92dc9c11b3ac78f8aa4f9a9b71be5b4cf2` and its CI are historical evidence only; the current evidence is for the HEAD above.
+
+### Internal security audit update
+- Fixed producer/verifier size-policy mismatch: `HubEventEnvelope::verify()` now rejects payload JSON larger than 65,536 bytes, matching `create()`.
+- Added negative tests for malformed pinned key fingerprint, invalid Ed25519 signature and correctly signed oversized payload. The exact-head CI above executes and passes these tests.
+- This is an implementation-author internal audit, not an independent security review. Independent review remains an unchanged mandatory H06 acceptance gate and has not occurred.
+- The review does not claim a complete external threat-model assessment or production readiness. Remaining work includes the final source-level review of authorization/concurrency and restore edge cases, document evidence verification, and any additional negative tests discovered.
+
+### Acceptance / prohibited actions
+- `accepted=false`; ecosystem counter remains **26/852/826**.
+- Independent security review and closure of its findings remain OPEN.
+- No Main merge, deployment, provider activation or production database mutation has been performed or authorized.
+- This section supersedes earlier H06 statements in this file that described the previous HEAD/CI as pending. Historical records remain intact.
