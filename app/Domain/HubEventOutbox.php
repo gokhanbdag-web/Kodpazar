@@ -38,23 +38,7 @@ final class HubEventOutbox
         $authorized=$type==='order.stock.requested'
             ?$this->activeBinding($app,$tenant,$connection)
             :$this->activeProjectionTarget($app,$tenant,$connection,$payload,true,$type==='stock.projection.closed');
-        if(!$authorized){
-            if(in_array($type,['stock.projection.held','stock.projection.closed'],true)){
-                $ref=$payload['projection_ref']??'';
-                $diag=$this->db->one("SELECT
-                    (p.target_app_id=?) app_match,(p.tenant_id=?) tenant_match,(p.target_connection_id=?) connection_match,
-                    (p.revision=?) revision_match,(t.active=1) target_active,(a.status='active') app_active,
-                    (aps.active=1) sector_active,(sp.active=1) profile_active,
-                    EXISTS(SELECT 1 FROM hub_projection_versions v WHERE v.projection_ref=p.ref AND v.revision=p.revision AND v.payload_digest=?) version_match
-                    FROM hub_stock_projections p
-                    LEFT JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id
-                    LEFT JOIN hub_applications a ON a.id=p.target_app_id
-                    LEFT JOIN hub_application_sectors aps ON aps.app_id=p.target_app_id AND aps.sector_id=p.sector_id
-                    LEFT JOIN hub_sector_profiles sp ON sp.id=p.sector_id WHERE p.ref=?",[$app,$tenant,$connection,(int)($payload['revision']??0),$payload['payload_digest']??'',$ref]);
-                error_log('H06 projection event authorization diagnostics: '.json_encode($diag??['projection_missing'=>true],JSON_THROW_ON_ERROR));
-            }
-            throw new HttpError(403,'H06 event target is not an active authorized H05 binding.');
-        }
+        if(!$authorized)throw new HttpError(403,'H06 event target is not an active authorized H05 binding.');
         $payloadJson=json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         if(strlen($payloadJson)>65536)throw new \InvalidArgumentException('H06 event payload too large.');
         $dedupeKey=hash('sha256',$dedupe);
@@ -180,7 +164,7 @@ final class HubEventOutbox
     {
         $projection=$payload['projection_ref']??null;
         if(!is_string($projection)||!preg_match('/\\A[a-f0-9]{32}\\z/D',$projection))return false;
-        $targetState=$allowQuarantined?"(t.active=1 OR EXISTS (SELECT 1 FROM hub_target_recovery_state r WHERE r.target_app_id=t.target_app_id AND r.state='prepared'))":"t.active=1";
+        $targetState=$allowQuarantined?"(t.active=1 OR EXISTS (SELECT 1 FROM hub_target_recovery_state r WHERE r.target_app_id=t.target_app_id AND r.state IN ('prepared','quarantined')))":"t.active=1";
         $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND ".$targetState." JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?";
         $args=[$projection,$app,$tenant,$connection];
         if(($payload['projection_revision']??null)!==null){
