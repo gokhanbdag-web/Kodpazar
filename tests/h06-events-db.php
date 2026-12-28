@@ -33,9 +33,11 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$connection,$sector]);
     $audience='h06-fixture';
     $queue=new HubEventOutbox($db,$config,new HubServiceIdentity($db,$audience));
-    $payload=['projection_ref'=>bin2hex(random_bytes(16)),'revision'=>1,'sku'=>'H06-FIXTURE-1','quantity'=>2,'payload_digest'=>hash('sha256','projection-v1')];
+    $payload=['order_id'=>bin2hex(random_bytes(16)),'order_ref'=>hash('sha256','external-order-fixture-0'),'order_revision'=>1,'action'=>'reserve',
+        'event_digest'=>hash('sha256','h05-order-request-fixture-0'),'projection_ref'=>bin2hex(random_bytes(16)),'projection_revision'=>1,
+        'sku'=>'H06-FIXTURE-1','quantity'=>2,'terms_digest'=>hash('sha256','h05-terms-fixture-0')];
     $db->transaction(function()use($queue,$app,$tenant,$connection,$payload,&$eventId){
-        $eventId=$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'fixture-hold-1');
+        $eventId=$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$payload,'fixture-order-request-0');
     });
     $check(is_string($eventId)&&preg_match('/\A[a-f0-9]{32}\z/D',$eventId)===1,'transactional enqueue persists opaque event ID');
 
@@ -46,24 +48,24 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $db->transaction(function()use($queue,$app,$tenant,$connection,$request,&$requestEvent){
         $requestEvent=$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$request,'fixture-order-request-1');
     });
-    $receipt=['order_id'=>$orderId,'order_ref'=>$orderRef,'order_revision'=>1,'action'=>'reserve','event_digest'=>$eventDigest,
-        'receipt_ref'=>hash('sha256','erp-receipt-fixture'),'accepted'=>true,'state'=>'reserved',
-        'projection_ref'=>$payload['projection_ref'],'projection_revision'=>1];
-    $db->transaction(function()use($queue,$app,$tenant,$connection,$receipt,&$receiptEvent){
-        $receiptEvent=$queue->enqueue($app,$tenant,$connection,'order.stock.confirmed',$receipt,'fixture-order-confirm-1');
+    $thirdRequest=['order_id'=>bin2hex(random_bytes(16)),'order_ref'=>hash('sha256','external-order-fixture-2'),'order_revision'=>1,'action'=>'reserve',
+        'event_digest'=>hash('sha256','h05-order-request-fixture-2'),'projection_ref'=>$payload['projection_ref'],'projection_revision'=>1,
+        'sku'=>'H06-FIXTURE-1','quantity'=>1,'terms_digest'=>hash('sha256','h05-terms-fixture-2')];
+    $db->transaction(function()use($queue,$app,$tenant,$connection,$thirdRequest,&$thirdEvent){
+        $thirdEvent=$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$thirdRequest,'fixture-order-request-2');
     });
     $ordered=array_map(static fn($row)=>['sequence'=>(int)$row['sequence'],'event_type'=>$row['event_type']],$db->all('SELECT sequence,event_type FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? ORDER BY sequence',[$app,$tenant,$connection]));
-    $check($ordered=== [['sequence'=>1,'event_type'=>'stock.projection.held'],['sequence'=>2,'event_type'=>'order.stock.requested'],['sequence'=>3,'event_type'=>'order.stock.confirmed']],
-        'H05 order request and confirmed ERP receipt share the durable ordered stream');
+    $check($ordered=== [['sequence'=>1,'event_type'=>'order.stock.requested'],['sequence'=>2,'event_type'=>'order.stock.requested'],['sequence'=>3,'event_type'=>'order.stock.requested']],
+        'H06 source request events preserve strict per-connection sequence');
     $db->transaction(function()use($queue,$app,$tenant,$connection,$payload,$eventId,&$duplicate){
-        $duplicate=$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'fixture-hold-1');
+        $duplicate=$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$payload,'fixture-order-request-0');
     });
     $check($duplicate===$eventId&&(int)$db->one('SELECT COUNT(*) n FROM hub_event_outbox WHERE event_id=?',[$eventId])['n']===1,'same dedupe key and payload returns one immutable event');
     $changed=$payload;$changed['quantity']=3;
-    $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$changed,'fixture-hold-1')),409,'dedupe key cannot be reused with changed payload');
-    $deny(fn()=>$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'outside-transaction'),500,'enqueue outside business transaction rejected');
+    $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$changed,'fixture-order-request-0')),409,'dedupe key cannot be reused with changed payload');
+    $deny(fn()=>$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$payload,'outside-transaction'),500,'enqueue outside business transaction rejected');
     $queue->pauseStream($app,$tenant,$connection,true);
-    $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'paused-stream')),409,'paused stream blocks new business events');
+    $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$payload,'paused-stream')),409,'paused stream blocks new business events');
     $queue->resumeStream($app,$tenant,$connection,true);
     $db->execute("UPDATE hub_event_outbox SET status='leased',attempts=1,lease_until=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND) WHERE event_id=?",[$eventId]);
     $recovered=$queue->recoverExpired(10);
