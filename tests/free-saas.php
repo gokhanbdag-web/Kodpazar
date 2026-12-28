@@ -509,4 +509,5 @@ try{
 }finally{$db->pdo->rollBack();}
 require __DIR__.'/core-app-schema.php';
 checkCoreApplicationSchema($db);
+require __DIR__.'/h06-events-db.php';h06EventsDatabaseFixture($db,$config);
 echo "Free SaaS integration suite passed\n";
