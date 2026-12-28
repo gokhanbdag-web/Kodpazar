@@ -11,7 +11,7 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
 {
     $check=static function(bool $ok,string $name):void{if(!$ok)throw new RuntimeException('H06 MariaDB: '.$name);fwrite(STDOUT,'PASS H06 MariaDB '.$name.PHP_EOL);};
     $deny=static function(callable $call,int $status,string $name)use($check):void{
-        try{$call();}catch(HttpError $e){$check($e->status===$status,$name);return;}catch(LogicException $e){$check($status===500,$name);return;}
+        try{$call();}catch(HttpError $e){$check($e->status===$status,$name);return;}catch(LogicException $e){$check($status===500,$name);return;}catch(InvalidArgumentException $e){$check($status===400,$name);return;}
         $check(false,$name.' (unexpected success)');
     };
     $tenant=(int)$db->one('SELECT id FROM tenants ORDER BY id LIMIT 1')['id'];
