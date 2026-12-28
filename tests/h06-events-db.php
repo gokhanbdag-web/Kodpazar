@@ -94,7 +94,7 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $blocked=$workerA->run('worker',fn()=>$workerB->run('worker',fn()=>'unexpected concurrent worker','busy'),'busy');
     $restarted=$workerB->run('worker',fn()=>$workerQueue->recoverExpired(10),'busy');
     $state=$db->one('SELECT status,attempts,available_at FROM hub_event_outbox WHERE event_id=?',[$eventId]);
-    $check($recovered===1&&$blocked==='busy'&&$restarted===0&&$state['status']==='queued'&&(int)$state['attempts']===1&&$db->one('SELECT available_at>UTC_TIMESTAMP() delayed FROM hub_event_outbox WHERE event_id=?',[$eventId])['delayed']==1,
+    $check($recovered===1&&$blocked==='busy'&&$restarted===0&&$state['status']==='queued'&&(int)$state['attempts']===1&&$db->one('SELECT available_at>UTC_TIMESTAMP() is_delayed FROM hub_event_outbox WHERE event_id=?',[$eventId])['is_delayed']==1,
         'worker lease excludes a concurrent process and restart safely resumes without duplicating expired-event recovery');
     $db->execute("UPDATE hub_event_outbox SET status='review',attempts=10,lease_token=NULL,lease_until=NULL WHERE event_id=?",[$eventId]);
     $queue->pauseStream($app,$tenant,$connection,true);

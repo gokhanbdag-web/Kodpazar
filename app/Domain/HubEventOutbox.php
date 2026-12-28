@@ -158,14 +158,14 @@ final class HubEventOutbox
     {
         $suffix=$lock?' FOR UPDATE':'';
         if($this->db->one("SELECT a.id FROM hub_applications a JOIN hub_tenant_bindings b ON b.app_id=a.id AND b.tenant_id=? AND b.status='active' JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=a.id AND aps.sector_id=bs.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=bs.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.sector_id=bs.sector_id AND h.connection_id=? AND h.active=1 JOIN connections c ON c.tenant_id=h.tenant_id AND c.id=h.connection_id AND c.active=1 WHERE a.id=? AND a.status='active'".$suffix,[$tenant,$connection,$app])!==null)return true;
-        return $this->db->one("SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' JOIN hub_application_sectors aps ON aps.app_id=p.target_app_id AND aps.sector_id=p.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=p.sector_id AND sp.active=1 JOIN connections c ON c.tenant_id=p.tenant_id AND c.id=p.target_connection_id AND c.active=1 WHERE p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?".$suffix,[$app,$tenant,$connection])!==null;
+        return $this->db->one("SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?".$suffix,[$app,$tenant,$connection])!==null;
     }
 
     private function activeProjectionTarget(int $app,int $tenant,int $connection,array $payload,bool $lock=true,bool $allowQuarantined=false,bool $requireClosed=false): bool
     {
         $projection=$payload['projection_ref']??null;
         if(!is_string($projection)||!preg_match('/\\A[a-f0-9]{32}\\z/D',$projection))return false;
-        $targetState=$allowQuarantined?'1=1':"t.active=1";
+        $targetState=$allowQuarantined?"(t.active=1 OR EXISTS (SELECT 1 FROM hub_target_recovery_state r WHERE r.target_app_id=t.target_app_id AND r.state='prepared'))":"t.active=1";
         $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND ".$targetState." JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?";
         $args=[$projection,$app,$tenant,$connection];
         if($requireClosed)$sql.=" AND p.state='closed'";
@@ -192,11 +192,10 @@ final class HubEventOutbox
     {
         if(!$confirmed||!preg_match('/\A[a-f0-9]{32}\z/D',$eventId))throw new \InvalidArgumentException('Explicit H06 replay confirmation and event ID required.');
         $this->db->transaction(function()use($eventId){
-            $row=$this->db->one('SELECT app_id,tenant_id,connection_id,stream_name,event_type,payload_json FROM hub_event_outbox WHERE event_id=?',[$eventId]);
+            $row=$this->db->one('SELECT app_id,tenant_id,connection_id,stream_name FROM hub_event_outbox WHERE event_id=?',[$eventId]);
             if(!$row)throw new HttpError(404,'H06 event not found.');
             $app=(int)$row['app_id'];$tenant=(int)$row['tenant_id'];$connection=(int)$row['connection_id'];
-            $eventPayload=json_decode($row['payload_json'],true,64,JSON_THROW_ON_ERROR);
-            if(!$this->eventTargetAuthorized($app,$tenant,$connection,$row['event_type'],$eventPayload,true))throw new HttpError(403,'H06 event binding is not active.');
+            if(!$this->activeBinding($app,$tenant,$connection))throw new HttpError(403,'H06 event binding is not active.');
             $stream=$this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',[$app,$tenant,$connection,$row['stream_name']]);
             $event=$this->db->one('SELECT * FROM hub_event_outbox WHERE event_id=? FOR UPDATE',[$eventId]);
             if(!$stream||!$event||$event['status']!=='review'||(int)$event['sequence']!==(int)$stream['acknowledged_sequence']+1)
