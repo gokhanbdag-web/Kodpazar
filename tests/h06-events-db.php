@@ -137,6 +137,17 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $check(($pulled['event']['event_id']??null)===$eventId&&HubEventEnvelope::verifyPinned($pulled['event'],$pulled['signature'],$pulled['public_key'],HubEventEnvelope::keyId($config)),
         'signed HTTP pull returns the exact immutable event and verifies against the independently pinned Ed25519 key');
     $ackArgs=['event_id'=>$eventId,'sequence'=>1,'payload_digest'=>$pulled['event']['payload_digest'],'lease_token'=>$pulled['lease_token']];
+    // Expiry is decided by MariaDB time, and an expired receipt cannot be committed.
+    $db->execute("UPDATE hub_event_outbox SET lease_until=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND) WHERE event_id=?",[$eventId]);
+    $deny(fn()=>$signedCall('events-ack',$ackArgs),409,'expired delivery lease cannot create an inbox receipt');
+    $check((int)$db->one('SELECT COUNT(*) n FROM hub_event_inbox WHERE app_id=? AND event_id=?',[$app,$eventId])['n']===0,
+        'expired delivery lease leaves inbox and checkpoint untouched');
+    $check($queue->recoverExpired(100)===1,'expired acknowledgment lease enters capped retry recovery');
+    $db->execute("UPDATE hub_event_outbox SET available_at=UTC_TIMESTAMP() WHERE event_id=?",[$eventId]);
+    $retried=$signedCall('events-pull',['limit'=>1]);
+    $check(($retried['event']['event_id']??null)===$eventId&&$retried['lease_token']!==$pulled['lease_token'],
+        'expired event is redelivered with the same identity and a fresh lease token');
+    $ackArgs=['event_id'=>$eventId,'sequence'=>1,'payload_digest'=>$retried['event']['payload_digest'],'lease_token'=>$retried['lease_token']];
     $ack=$signedCall('events-ack',$ackArgs);
     $check($ack['acknowledged']===true&&$ack['duplicate']===false,'signed acknowledgment commits inbox receipt and stream checkpoint');
     $again=$signedCall('events-ack',$ackArgs);

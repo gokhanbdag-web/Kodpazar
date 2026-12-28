@@ -79,9 +79,9 @@ final class HubEventOutbox
     {
         $stream=$this->db->one("SELECT s.* FROM hub_event_streams s WHERE s.app_id=? AND s.paused=0 AND EXISTS (SELECT 1 FROM hub_event_outbox o WHERE o.app_id=s.app_id AND o.tenant_id=s.tenant_id AND o.connection_id=s.connection_id AND o.stream_name=s.stream_name AND o.sequence=s.acknowledged_sequence+1 AND o.available_at<=UTC_TIMESTAMP() AND (o.status='queued' OR (o.status='leased' AND o.lease_until<=UTC_TIMESTAMP()))) ORDER BY (s.last_served_at IS NOT NULL),s.last_served_at,s.tenant_id,s.connection_id LIMIT 1 FOR UPDATE SKIP LOCKED",[$app]);
         if(!$stream)return ['event'=>null];
-        $event=$this->db->one("SELECT * FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? AND sequence=? FOR UPDATE",
+        $event=$this->db->one("SELECT *, (lease_until>UTC_TIMESTAMP()) AS lease_active FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? AND sequence=? FOR UPDATE",
             [$app,$stream['tenant_id'],$stream['connection_id'],$stream['stream_name'],(int)$stream['acknowledged_sequence']+1]);
-        if(!$event||!in_array($event['status'],['queued','leased'],true)||($event['status']==='leased'&&$event['lease_until']>gmdate('Y-m-d H:i:s')))return ['event'=>null];
+        if(!$event||!in_array($event['status'],['queued','leased'],true)||($event['status']==='leased'&&(int)$event['lease_active']===1))return ['event'=>null];
         $eventPayload=json_decode($event['payload_json'],true,64,JSON_THROW_ON_ERROR);
         if(!$this->eventTargetAuthorized($app,(int)$event['tenant_id'],(int)$event['connection_id'],$event['event_type'],$eventPayload,false))
             throw new HttpError(403,'H06 event stream target is no longer authorized.');
@@ -113,7 +113,7 @@ final class HubEventOutbox
         if(!$this->eventTargetAuthorized($app,(int)$identity['tenant_id'],(int)$identity['connection_id'],$identity['event_type'],$identityPayload,true))
             throw new HttpError(403,'H06 event acknowledgment target is no longer authorized.');
         $this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',[$app,$identity['tenant_id'],$identity['connection_id'],$identity['stream_name']]);
-        $event=$this->db->one('SELECT * FROM hub_event_outbox WHERE app_id=? AND event_id=? FOR UPDATE',[$app,$args['event_id']]);
+        $event=$this->db->one('SELECT *, (lease_until>UTC_TIMESTAMP()) AS lease_active FROM hub_event_outbox WHERE app_id=? AND event_id=? FOR UPDATE',[$app,$args['event_id']]);
         if(!$event)throw new HttpError(404,'H06 event not found.');
         if(!hash_equals($event['payload_digest'],$args['payload_digest'])||(int)$event['sequence']!==$args['sequence'])
             throw new HttpError(409,'H06 event receipt does not match the immutable event.');
@@ -122,14 +122,15 @@ final class HubEventOutbox
             if(!hash_equals($prior['payload_digest'],$args['payload_digest'])||(int)$prior['sequence']!==$args['sequence'])throw new HttpError(409,'Conflicting H06 inbox receipt.');
             return ['acknowledged'=>true,'duplicate'=>true];
         }
-        if($event['status']!=='leased'||!is_string($event['lease_token'])||!is_string($event['lease_until'])||$event['lease_until']<=gmdate('Y-m-d H:i:s')||!hash_equals($event['lease_token'],$args['lease_token']))
+        if($event['status']!=='leased'||!is_string($event['lease_token'])||(int)$event['lease_active']!==1||!hash_equals($event['lease_token'],$args['lease_token']))
             throw new HttpError(409,'H06 delivery lease is stale or invalid.');
         $stream=$this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',
             [$app,$event['tenant_id'],$event['connection_id'],$event['stream_name']]);
         if(!$stream||(int)$stream['acknowledged_sequence']+1!==(int)$event['sequence'])throw new HttpError(409,'H06 out-of-order acknowledgment denied.');
         $this->db->execute("INSERT INTO hub_event_inbox(app_id,event_id,payload_digest,sequence,outcome,received_at) VALUES(?,?,?,?,'acknowledged',UTC_TIMESTAMP())",
             [$app,$event['event_id'],$event['payload_digest'],$event['sequence']]);
-        $this->db->execute("UPDATE hub_event_outbox SET status='acked',lease_token=NULL,lease_until=NULL,acked_at=UTC_TIMESTAMP(),last_error=NULL WHERE event_id=?",[$event['event_id']]);
+        $updated=$this->db->execute("UPDATE hub_event_outbox SET status='acked',lease_token=NULL,lease_until=NULL,acked_at=UTC_TIMESTAMP(),last_error=NULL WHERE event_id=? AND status='leased' AND lease_token=? AND lease_until>UTC_TIMESTAMP()",[$event['event_id'],$args['lease_token']]);
+        if($updated->rowCount()!==1)throw new HttpError(409,'H06 delivery lease expired before acknowledgment commit.');
         $this->db->execute('UPDATE hub_event_streams SET acknowledged_sequence=?,updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=?',
             [$event['sequence'],$app,$event['tenant_id'],$event['connection_id'],$event['stream_name']]);
         return ['acknowledged'=>true,'duplicate'=>false];
