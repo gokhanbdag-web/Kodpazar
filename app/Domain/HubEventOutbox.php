@@ -113,7 +113,7 @@ final class HubEventOutbox
             if(!hash_equals($prior['payload_digest'],$args['payload_digest'])||(int)$prior['sequence']!==$args['sequence'])throw new HttpError(409,'Conflicting H06 inbox receipt.');
             return ['acknowledged'=>true,'duplicate'=>true];
         }
-        if($event['status']!=='leased'||!is_string($event['lease_token'])||!hash_equals($event['lease_token'],$args['lease_token']))
+        if($event['status']!=='leased'||!is_string($event['lease_token'])||!is_string($event['lease_until'])||$event['lease_until']<=gmdate('Y-m-d H:i:s')||!hash_equals($event['lease_token'],$args['lease_token']))
             throw new HttpError(409,'H06 delivery lease is stale or invalid.');
         $stream=$this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',
             [$app,$event['tenant_id'],$event['connection_id'],$event['stream_name']]);

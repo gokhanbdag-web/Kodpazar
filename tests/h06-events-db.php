@@ -73,6 +73,12 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $queue->pauseStream($app,$tenant,$connection,true);
     $deny(fn()=>$queue->resumeStream($app,$tenant,$connection,true),409,'review event prevents stream resume');
     $deny(fn()=>$queue->replay($eventId,false),400,'replay requires explicit operator confirmation');
+    $later=$db->one('SELECT event_id FROM hub_event_outbox WHERE event_id=?',[$requestEvent]);
+    $deny(fn()=>$queue->replay($requestEvent,true),409,'later sequence cannot be replayed before its predecessor is acknowledged');
+    $saved=$db->one('SELECT signature FROM hub_event_outbox WHERE event_id=?',[$eventId])['signature'];
+    $db->execute('UPDATE hub_event_outbox SET signature=? WHERE event_id=?',[random_bytes(SODIUM_CRYPTO_SIGN_BYTES),$eventId]);
+    $deny(fn()=>$queue->replay($eventId,true),409,'tampered event signature blocks operator replay');
+    $db->execute('UPDATE hub_event_outbox SET signature=? WHERE event_id=?',[$saved,$eventId]);
     $queue->replay($eventId,true);
     $state=$db->one('SELECT status,attempts,signature,payload_digest FROM hub_event_outbox WHERE event_id=?',[$eventId]);
     $check($state['status']==='queued'&&(int)$state['attempts']===0&&strlen($state['signature'])===SODIUM_CRYPTO_SIGN_BYTES&&hash_equals($state['payload_digest'],hash('sha256',json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR))),'approved replay preserves event identity, digest and signature');
