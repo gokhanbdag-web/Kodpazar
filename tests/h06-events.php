@@ -12,9 +12,9 @@ $event=['version'=>1,'event_id'=>bin2hex(random_bytes(16)),'app_id'=>7,'tenant_i
     'payload'=>['product_ref'=>'SKU-17','revision'=>4,'price_minor'=>'12990']];
 $signed=HubEventEnvelope::create($config,$event);
 $check(HubEventEnvelope::verify($signed['event'],$signed['signature'],$signed['public_key']),'Ed25519 event signature and payload digest verify');
-$check(HubEventEnvelope::verifyPinned($signed['event'],$signed['signature'],$signed['public_key'],$signed['key_id']),'event signature verifies only against an independently pinned key fingerprint');
+$check(HubEventEnvelope::verifyPinned($signed['event'],$signed['signature'],$signed['public_key'],HubEventEnvelope::keyId($config)),'event signature verifies only against an independently pinned key fingerprint');
 $forged=HubEventEnvelope::create($other=['key'=>base64_encode(random_bytes(32))],$event);
-$check(!HubEventEnvelope::verifyPinned($forged['event'],$forged['signature'],$forged['public_key'],$signed['key_id']),'attacker-supplied inline signing key cannot replace the pinned installation key');
+$check(!HubEventEnvelope::verifyPinned($forged['event'],$forged['signature'],$forged['public_key'],HubEventEnvelope::keyId($config)),'attacker-supplied inline signing key cannot replace the pinned installation key');
 $check(hash_equals($signed['key_id'],hash('sha256',base64_decode($signed['public_key'],true))),'signing key fingerprint is pinned to public key');
 $check(HubEventEnvelope::publicKey($config)===base64_decode($signed['public_key'],true),'signing key is deterministic for one installation key');
 $changed=$signed['event'];$changed['payload']['price_minor']='1';

@@ -126,7 +126,7 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
         return $queue->signed($claim,$signature,$action,$args);
     };
     $pulled=$signedCall('events-pull',['limit'=>1]);
-    $check(($pulled['event']['event_id']??null)===$eventId&&HubEventEnvelope::verifyPinned($pulled['event'],$pulled['signature'],$pulled['public_key'],$pulled['key_id']),
+    $check(($pulled['event']['event_id']??null)===$eventId&&HubEventEnvelope::verifyPinned($pulled['event'],$pulled['signature'],$pulled['public_key'],HubEventEnvelope::keyId($config)),
         'signed HTTP pull returns the exact immutable event and verifies against the independently pinned Ed25519 key');
     $ackArgs=['event_id'=>$eventId,'sequence'=>1,'payload_digest'=>$pulled['event']['payload_digest'],'lease_token'=>$pulled['lease_token']];
     $ack=$signedCall('events-ack',$ackArgs);
