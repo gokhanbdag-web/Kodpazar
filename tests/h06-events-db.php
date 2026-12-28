@@ -68,7 +68,7 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $db->execute("UPDATE hub_event_outbox SET status='leased',attempts=1,lease_until=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND) WHERE event_id=?",[$eventId]);
     $recovered=$queue->recoverExpired(10);
     $state=$db->one('SELECT status,attempts,available_at FROM hub_event_outbox WHERE event_id=?',[$eventId]);
-    $check($recovered===1&&$state['status']==='queued'&&(int)$state['attempts']===1,'expired lease returns same event to retry queue with attempts retained');
+    $check($recovered===1&&$state['status']==='queued'&&(int)$state['attempts']===1&&$db->one('SELECT available_at>UTC_TIMESTAMP() delayed FROM hub_event_outbox WHERE event_id=?',[$eventId])['delayed']==1,'expired lease returns same event to bounded delayed retry queue with attempts retained');
     $db->execute("UPDATE hub_event_outbox SET status='review',attempts=10,lease_token=NULL,lease_until=NULL WHERE event_id=?",[$eventId]);
     $queue->pauseStream($app,$tenant,$connection,true);
     $deny(fn()=>$queue->resumeStream($app,$tenant,$connection,true),409,'review event prevents stream resume');

@@ -138,7 +138,7 @@ final class HubEventOutbox
                     $this->db->execute("UPDATE hub_event_outbox SET status='review',lease_token=NULL,lease_until=NULL,last_error='Delivery retry limit reached.' WHERE event_id=?",[$row['event_id']]);
                     continue;
                 }
-                $delay=min(900,30*(2**max(0,$attempts-1)))+random_int(0,10);
+                $delay=min(900,30*(2**max(0,$attempts-1))+random_int(0,10));
                 $this->db->execute("UPDATE hub_event_outbox SET status='queued',lease_token=NULL,lease_until=NULL,available_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND),last_error='Lease expired; immutable event scheduled for retry.' WHERE event_id=?",[$delay,$row['event_id']]);
             }
             return count($rows);
