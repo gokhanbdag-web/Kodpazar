@@ -2564,4 +2564,7 @@ try{
 require __DIR__.'/core-app-schema.php';
 checkCoreApplicationSchema($db);
 require __DIR__.'/h06-events-db.php';h06EventsDatabaseFixture($db,$config);
+// Leave the shared browser-test database without tenant-enabled integration fixtures.
+// Individual HTTP suites install and authorize their own modules explicitly.
+$db->execute('UPDATE tenant_modules SET active=0 WHERE tenant_id=1 AND active<>0');
 echo "MySQL integration suite passed: $mode\n";
