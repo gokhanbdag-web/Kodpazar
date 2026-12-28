@@ -835,3 +835,15 @@ Base d2de497b94f37ba60506dd0cf67118c46288c753; historic PR9 19d61eb35d3e5e9eea6a
 
 
 94623285647da370a188caeb40424cb00e6fd8dd ayrıca retry jitter dahil gecikme üst sınırını 900 saniyeye sabitler ve MariaDB fixture'ında ileri tarihli retry kontrolü ekler. Bu kaynak düzeltmesinin exact-head CI sonucu henüz bekleniyor.
+
+
+## 027 H06 — ham günlük incelemesi ve düzeltme artımı
+
+- Önceki exact-head `16d3493f7ac52415bec2e28689f47e4ec78be15a` için Push run `52279727781` ve PR run `52279738685` tamamlandı; iki tarafta da 18/18 job başarısızdı.
+- Her iki run'ın bütün 36 job ham logları incelendi. Tekrarlanan ilk kök nedenler:
+  1. `tests/h06-events-db.php` audience `h06-fixture` kullanıyordu; `HubServiceIdentity` izinli karakter kümesi tireyi kabul etmiyor.
+  2. Fixture tenant satırını varsayıyordu; SaaS testinde tenant henüz yokken `tenant_modules` FK hatası veriyordu. MariaDB fixture çağrısı daha sonra tenant seed aşamasına taşındı; ayrıca tenant fallback eklendi.
+  3. `tests/free-saas.php` H05 regression, H06 enqueue'da `activeProjectionTarget` reddiyle duruyordu. Yeni HEAD'de yalnızca test çıktısına güvenli boolean tanılama eklenerek hangi authorization koşulunun başarısız olduğu tespit edilecek.
+- Kaynak düzeltme/diagnostic commit: `5bc8579ffda27ea6163d6b8c47405c4e7a724e5d`.
+- Bu commit için exact-head CI henüz başlatılmadı/doğrulanmadı; eski 36 job yeni SHA için kanıt değildir.
+- Kabul, Main merge ve deploy yok. Bağımsız güvenlik incelemesi ve restart/outage/flood testleri açık.
