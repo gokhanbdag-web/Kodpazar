@@ -74,6 +74,8 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $db->transaction(function()use($queue,$app,$floodTenant,$floodConnection,$floodPayload,&$floodEvent){
         $floodEvent=$queue->enqueue($app,$floodTenant,$floodConnection,'order.stock.requested',$floodPayload,'flood-event-1');
     });
+    // Keep the fairness fixture out of the isolated expired-lease retry assertion.
+    $db->execute("UPDATE hub_event_outbox SET available_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 60 SECOND) WHERE event_id=?",[$floodEvent]);
     $ordered=array_map(static fn($row)=>['sequence'=>(int)$row['sequence'],'event_type'=>$row['event_type']],$db->all('SELECT sequence,event_type FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? ORDER BY sequence',[$app,$tenant,$connection]));
     $check($ordered=== [['sequence'=>1,'event_type'=>'order.stock.requested'],['sequence'=>2,'event_type'=>'order.stock.requested'],['sequence'=>3,'event_type'=>'order.stock.requested']],
         'H06 source request events preserve strict per-connection sequence');
@@ -152,6 +154,7 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $check($ack['acknowledged']===true&&$ack['duplicate']===false,'signed acknowledgment commits inbox receipt and stream checkpoint');
     $again=$signedCall('events-ack',$ackArgs);
     $check($again['acknowledged']===true&&$again['duplicate']===true,'signed acknowledgment replay is idempotent');
+    $db->execute("UPDATE hub_event_outbox SET available_at=UTC_TIMESTAMP() WHERE event_id=?",[$floodEvent]);
     $floodPull=$signedCall('events-pull',['limit'=>1]);
     $check(($floodPull['event']['event_id']??null)===$floodEvent&&$floodPull['event']['tenant_id']===$floodTenant,
         'per-stream round robin serves another tenant before draining the first tenant burst');
