@@ -101,7 +101,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $policy->approveTariff($operator,$apps[1],$parent,0,700,2000,true,true);
     $deny(fn()=>$call($read,'projection.write','projection-stage',$args),403,'read grant cannot hold stock');
     $one=$stage($args);
-    $heldEvent=$db->one("SELECT event_type,payload_json FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND dedupe_key=?",[$apps[0],$tenant,$first,'projection-held|'.$one['ref'].'|1']);
+    $heldEvent=$db->one("SELECT event_type,payload_json FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND dedupe_key=?",[$apps[0],$tenant,$first,hash('sha256','projection-held|'.$one['ref'].'|1')]);
     $heldPayload=$heldEvent?json_decode($heldEvent['payload_json'],true,32,JSON_THROW_ON_ERROR):null;
     $check($heldEvent&&$heldEvent['event_type']==='stock.projection.held'&&($heldPayload['projection_ref']??null)===$one['ref'],'H06 held event is durably routed to the active independent target app');
     $again=$stage($args);
@@ -127,7 +127,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $old=json_decode($db->one('SELECT payload_json FROM hub_projection_versions WHERE projection_ref=? AND revision=1',[$one['ref']])['payload_json'],true,32,JSON_THROW_ON_ERROR);
     $check($old['policy']['tariff']['commission_bps']===400&&$old['price_minor']===12345,'historical tariff and price snapshot immutable');
     $closed=$targetCalls[0]('projection-close',$request($oneNew));
-    $closedEvent=$db->one("SELECT event_type,payload_json FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND dedupe_key=?",[$apps[0],$tenant,$first,'projection-closed|'.$one['ref'].'|2']);
+    $closedEvent=$db->one("SELECT event_type,payload_json FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND dedupe_key=?",[$apps[0],$tenant,$first,hash('sha256','projection-closed|'.$one['ref'].'|2')]);
     $closedPayload=$closedEvent?json_decode($closedEvent['payload_json'],true,32,JSON_THROW_ON_ERROR):null;
     $check($closed['closed']===true&&$closed['duplicate']===false&&$targetCalls[0]('projection-close',$request($oneNew))['duplicate']===true&&$closedEvent&&$closedEvent['event_type']==='stock.projection.closed'&&($closedPayload['revision']??null)===2,'exact signed closure safely releases hold once and durably notifies target');
 
@@ -333,9 +333,9 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $orderResponse=$targetNew('projection-fetch',$request($orderProjection));
     $pendingOrder=\KodPazar\Modules\HubOrderSync::targetRequest($targetNew,$orderResponse,$orderBase['order_ref'],0,'reserve',2);
     $sourceRoute=$db->one('SELECT b.app_id,p.tenant_id,o.source_connection_id FROM hub_order_reservations o JOIN hub_stock_projections p ON p.ref=o.projection_ref JOIN hub_tenant_bindings b ON b.id=p.binding_id WHERE o.id=?',[$pendingOrder['order_id']]);
-    $sourceEvent=$db->one('SELECT event_type,payload_json FROM hub_event_outbox WHERE dedupe_key=?',['order-request|'.$pendingOrder['order_id'].'|1']);
+    $sourceEvent=$db->one('SELECT app_id,tenant_id,connection_id,event_type,payload_json FROM hub_event_outbox WHERE dedupe_key=?',[hash('sha256','order-request|'.$pendingOrder['order_id'].'|1')]);
     $sourcePayload=$sourceEvent?json_decode($sourceEvent['payload_json'],true,32,JSON_THROW_ON_ERROR):null;
-    $check($pendingOrder['pending']===true&&$pendingOrder['state']==='requested'&&$sourceEvent&&$sourceEvent['event_type']==='order.stock.requested'&&(int)$sourceRoute['app_id']===(int)$db->one('SELECT app_id FROM hub_event_outbox WHERE dedupe_key=?',['order-request|'.$pendingOrder['order_id'].'|1'])['app_id']&&($sourcePayload['order_id']??null)===$pendingOrder['order_id'],'H05 order target request is not ERP reservation confirmation and emits a durable source request event');
+    $check($pendingOrder['pending']===true&&$pendingOrder['state']==='requested'&&$sourceEvent&&$sourceEvent['event_type']==='order.stock.requested'&&(int)$sourceEvent['app_id']===(int)$sourceRoute['app_id']&&(int)$sourceEvent['tenant_id']===(int)$sourceRoute['tenant_id']&&(int)$sourceEvent['connection_id']===(int)$sourceRoute['source_connection_id']&&($sourcePayload['order_id']??null)===$pendingOrder['order_id'],'H05 order target request is not ERP reservation confirmation and emits a durable source request event');
     $check($targetNew('order-request',$reserve)['duplicate']===true,'H05 exact reservation retry is idempotent');
     $deny(fn()=>$targetNew('order-request',array_replace($reserve,['quantity'=>1])),409,'order quantity immutable');
     $deny(fn()=>$targetCalls[1]('order-status',$orderBase),403,'other target cannot read order');
@@ -350,7 +350,7 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $ack=static fn(array $event,bool $accepted,string $receipt):array=>$call($newProject,'projection.write','source-order-confirm',$ackArgs($event,$accepted,$receipt));
     $deny(fn()=>$call($newProject,'projection.write','source-order-confirm',array_replace($ackArgs($pendingOrder,true,'reserve-a'),['event_digest'=>str_repeat('0',64)])),409,'wrong request digest cannot acknowledge order');
     $check($ack($pendingOrder,true,'reserve-a')['state']==='reserved'&&$ack($pendingOrder,true,'reserve-a')['duplicate']===true,'H05 exact source reservation acknowledgment is immutable');
-    $targetReceiptEvent=$db->one('SELECT app_id,tenant_id,connection_id,event_type,payload_json FROM hub_event_outbox WHERE dedupe_key=?',['order-confirm|'.$pendingOrder['order_id'].'|1']);
+    $targetReceiptEvent=$db->one('SELECT app_id,tenant_id,connection_id,event_type,payload_json FROM hub_event_outbox WHERE dedupe_key=?',[hash('sha256','order-confirm|'.$pendingOrder['order_id'].'|1')]);
     $targetReceiptPayload=$targetReceiptEvent?json_decode($targetReceiptEvent['payload_json'],true,32,JSON_THROW_ON_ERROR):null;
     $check($targetReceiptEvent&&$targetReceiptEvent['event_type']==='order.stock.confirmed'&&(int)$targetReceiptEvent['app_id']===$targetApp&&(int)$targetReceiptEvent['connection_id']===$orderArgs['target_connection_id']&&($targetReceiptPayload['order_id']??null)===$pendingOrder['order_id']&&($targetReceiptPayload['receipt_ref']??null)===hash('sha256','reserve-a'),'H05 source ERP receipt is durably routed to exact target connection');
 
