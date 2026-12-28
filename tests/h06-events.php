@@ -17,6 +17,22 @@ $forged=HubEventEnvelope::create($other=['key'=>base64_encode(random_bytes(32))]
 $check(!HubEventEnvelope::verifyPinned($forged['event'],$forged['signature'],$forged['public_key'],HubEventEnvelope::keyId($config)),'attacker-supplied inline signing key cannot replace the pinned installation key');
 $check(hash_equals($signed['key_id'],hash('sha256',base64_decode($signed['public_key'],true))),'signing key fingerprint is pinned to public key');
 $check(HubEventEnvelope::publicKey($config)===base64_decode($signed['public_key'],true),'signing key is deterministic for one installation key');
+$check(!HubEventEnvelope::verifyPinned($signed['event'],$signed['signature'],$signed['public_key'],'not-a-key-fingerprint'),'malformed pinned key fingerprint is rejected');
+$badSignature=base64_encode(random_bytes(SODIUM_CRYPTO_SIGN_BYTES));
+$check(!HubEventEnvelope::verify($signed['event'],$badSignature,$signed['public_key']),'invalid Ed25519 signature is rejected');
+
+// Build a correctly signed over-limit envelope to prove the verifier enforces
+// the same 64 KiB payload boundary as create(), rather than relying on signature failure.
+$master=base64_decode($config['key'],true);
+$seed=sodium_crypto_generichash('kodpazar/hub/h06/event-signing/v1',$master,SODIUM_CRYPTO_SIGN_SEEDBYTES);
+$pair=sodium_crypto_sign_seed_keypair($seed);
+$oversized=$event;
+$oversized['payload']=['large'=>str_repeat('x',65537)];
+$oversizedPayload=json_encode($oversized['payload'],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+$oversized['payload_digest']=hash('sha256',$oversizedPayload);
+$oversizedBytes=json_encode(['kodpazar.hub.event.v1',$oversized],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+$oversizedSignature=base64_encode(sodium_crypto_sign_detached($oversizedBytes,sodium_crypto_sign_secretkey($pair)));
+$check(!HubEventEnvelope::verify($oversized,$oversizedSignature,base64_encode(sodium_crypto_sign_publickey($pair))),'correctly signed payload above 64 KiB is rejected by verifier');
 $changed=$signed['event'];$changed['payload']['price_minor']='1';
 $check(!HubEventEnvelope::verify($changed,$signed['signature'],$signed['public_key']),'payload tampering is rejected');
 $changed=$signed['event'];$changed['sequence']=2;
