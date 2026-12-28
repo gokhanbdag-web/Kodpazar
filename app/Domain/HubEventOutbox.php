@@ -153,10 +153,11 @@ final class HubEventOutbox
         });
     }
 
-    private function activeBinding(int $app,int $tenant,int $connection): bool
+    private function activeBinding(int $app,int $tenant,int $connection,bool $lock=true): bool
     {
-        if($this->db->one("SELECT a.id FROM hub_applications a JOIN hub_tenant_bindings b ON b.app_id=a.id AND b.tenant_id=? AND b.status='active' JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=a.id AND aps.sector_id=bs.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=bs.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.sector_id=bs.sector_id AND h.connection_id=? AND h.active=1 JOIN connections c ON c.tenant_id=h.tenant_id AND c.id=h.connection_id AND c.active=1 WHERE a.id=? AND a.status='active' FOR UPDATE",[$tenant,$connection,$app])!==null)return true;
-        return $this->db->one("SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' JOIN hub_tenant_bindings b ON b.id=p.binding_id AND b.tenant_id=p.tenant_id AND b.status='active' JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.sector_id=p.sector_id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=b.app_id AND aps.sector_id=p.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=p.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=p.binding_id AND h.tenant_id=p.tenant_id AND h.sector_id=p.sector_id AND h.connection_id=p.target_connection_id AND h.active=1 JOIN connections c ON c.tenant_id=p.tenant_id AND c.id=p.target_connection_id AND c.active=1 WHERE p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=? FOR UPDATE",[$app,$tenant,$connection])!==null;
+        $suffix=$lock?' FOR UPDATE':'';
+        if($this->db->one("SELECT a.id FROM hub_applications a JOIN hub_tenant_bindings b ON b.app_id=a.id AND b.tenant_id=? AND b.status='active' JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=a.id AND aps.sector_id=bs.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=bs.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.sector_id=bs.sector_id AND h.connection_id=? AND h.active=1 JOIN connections c ON c.tenant_id=h.tenant_id AND c.id=h.connection_id AND c.active=1 WHERE a.id=? AND a.status='active'".$suffix,[$tenant,$connection,$app])!==null)return true;
+        return $this->db->one("SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' JOIN hub_tenant_bindings b ON b.id=p.binding_id AND b.tenant_id=p.tenant_id AND b.status='active' JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.sector_id=p.sector_id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=b.app_id AND aps.sector_id=p.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=p.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=p.binding_id AND h.tenant_id=p.tenant_id AND h.sector_id=p.sector_id AND h.connection_id=p.target_connection_id AND h.active=1 JOIN connections c ON c.tenant_id=p.tenant_id AND c.id=p.target_connection_id AND c.active=1 WHERE p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?".$suffix,[$app,$tenant,$connection])!==null;
     }
 
     private function activeProjectionTarget(int $app,int $tenant,int $connection,array $payload,bool $lock=true): bool
@@ -175,7 +176,7 @@ final class HubEventOutbox
 
     private function eventTargetAuthorized(int $app,int $tenant,int $connection,string $type,array $payload,bool $lock): bool
     {
-        if($type==='order.stock.requested')return $this->activeBinding($app,$tenant,$connection);
+        if($type==='order.stock.requested')return $this->activeBinding($app,$tenant,$connection,$lock);
         return in_array($type,['stock.projection.held','stock.projection.closed','order.stock.confirmed'],true)
             &&$this->activeProjectionTarget($app,$tenant,$connection,$payload,$lock);
     }

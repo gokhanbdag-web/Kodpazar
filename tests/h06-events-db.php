@@ -6,6 +6,7 @@ use KodPazar\Core\Database;
 use KodPazar\Core\HttpError;
 use KodPazar\Domain\HubEventOutbox;
 use KodPazar\Domain\HubServiceIdentity;
+use KodPazar\Modules\HubEventEnvelope;
 
 function h06EventsDatabaseFixture(Database $db,array $config): void
 {
