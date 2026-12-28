@@ -69,7 +69,8 @@ final class HubEventEnvelope
     {
         if(!self::valid($event,true))return false;
         $payload=json_encode($event['payload'],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
-        if(!hash_equals($event['payload_digest'],hash('sha256',$payload)))return false;
+        // Keep verifier limits identical to the producer: never hash or accept an oversized envelope.
+        if(strlen($payload)>65536||!hash_equals($event['payload_digest'],hash('sha256',$payload)))return false;
         $sig=base64_decode($signature,true);$key=base64_decode($publicKey,true);
         return $sig!==false&&strlen($sig)===SODIUM_CRYPTO_SIGN_BYTES&&$key!==false&&strlen($key)===SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES&&
             sodium_crypto_sign_verify_detached($sig,self::bytes($event),$key);
