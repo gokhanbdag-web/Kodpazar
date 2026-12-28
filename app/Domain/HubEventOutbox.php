@@ -166,7 +166,13 @@ final class HubEventOutbox
         $projection=$payload['projection_ref']??null;
         if(!is_string($projection)||!preg_match('/\\A[a-f0-9]{32}\\z/D',$projection))return false;
         $targetState=$allowQuarantined?"(t.active=1 OR EXISTS (SELECT 1 FROM hub_target_recovery_state r WHERE r.target_app_id=t.target_app_id AND r.state IN ('prepared','quarantined')))":"t.active=1";
-        $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND ".$targetState." JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?";
+        $connectionState=$allowQuarantined?'1=1':"c.active=1";
+        $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND ".$targetState."
+            JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active'
+            JOIN hub_application_sectors aps ON aps.app_id=p.target_app_id AND aps.sector_id=p.sector_id AND aps.active=1
+            JOIN hub_sector_profiles sp ON sp.id=p.sector_id AND sp.active=1
+            JOIN connections c ON c.tenant_id=p.tenant_id AND c.id=p.target_connection_id AND ".$connectionState."
+            WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?";
         $args=[$projection,$app,$tenant,$connection];
         if($requireClosed)$sql.=" AND p.state='closed'";
         if(($payload['projection_revision']??null)!==null){
