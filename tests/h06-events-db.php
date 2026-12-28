@@ -87,4 +87,31 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $check($state['status']==='queued'&&(int)$state['attempts']===0&&strlen($state['signature'])===SODIUM_CRYPTO_SIGN_BYTES&&hash_equals($state['payload_digest'],hash('sha256',json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR))),'approved replay preserves event identity, digest and signature');
     $queue->resumeStream($app,$tenant,$connection,true);
     $check((int)$db->one("SELECT paused FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default'",[$app,$tenant,$connection])['paused']===0,'stream resumes only after review reconciliation');
+
+    $servicePair=sodium_crypto_sign_keypair();$servicePublic=sodium_crypto_sign_publickey($servicePair);
+    $serviceSecret=sodium_crypto_sign_secretkey($servicePair);$serviceKeyId=bin2hex(random_bytes(16));
+    $db->execute('INSERT INTO hub_service_keys(app_id,key_id,public_key,expires_at) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 3600 SECOND))',[$app,$serviceKeyId,$servicePublic]);
+    $signedCall=static function(string $action,array $args)use($db,$queue,$appKey,$audience,$serviceKeyId,$serviceSecret):array{
+        $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+        $operation=$action==='events-pull'?'events.pull':'events.ack';
+        $payload=json_encode(['h06.events.v1',$action,$args],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        $claim=['issuer'=>$appKey,'audience'=>$audience,'key_id'=>$serviceKeyId,'nonce'=>bin2hex(random_bytes(32)),
+            'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$operation,'payload_hash'=>hash('sha256',$payload)];
+        $signature=sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$serviceSecret);
+        return $queue->signed($claim,$signature,$action,$args);
+    };
+    $pulled=$signedCall('events-pull',['limit'=>1]);
+    $check(($pulled['event']['event_id']??null)===$eventId&&HubEventEnvelope::verify($pulled['event'],$pulled['signature'],$pulled['public_key']),
+        'signed HTTP pull returns the exact immutable event and verifiable Ed25519 envelope');
+    $ackArgs=['event_id'=>$eventId,'sequence'=>1,'payload_digest'=>$pulled['event']['payload_digest'],'lease_token'=>$pulled['lease_token']];
+    $ack=$signedCall('events-ack',$ackArgs);
+    $check($ack['acknowledged']===true&&$ack['duplicate']===false,'signed acknowledgment commits inbox receipt and stream checkpoint');
+    $again=$signedCall('events-ack',$ackArgs);
+    $check($again['acknowledged']===true&&$again['duplicate']===true,'signed acknowledgment replay is idempotent');
+    $next=$signedCall('events-pull',['limit'=>1]);
+    $check(($next['event']['event_id']??null)===$requestEvent&&(int)$next['event']['sequence']===2,
+        'next event is withheld until prior acknowledgment and then delivered in sequence');
+    $thirdDigest=$db->one('SELECT payload_digest FROM hub_event_outbox WHERE event_id=?',[$thirdEvent])['payload_digest'];
+    $deny(fn()=>$signedCall('events-ack',['event_id'=>$thirdEvent,'sequence'=>3,'payload_digest'=>$thirdDigest,'lease_token'=>bin2hex(random_bytes(16))]),409,
+        'out-of-order or unleased event acknowledgment is rejected');
 }
