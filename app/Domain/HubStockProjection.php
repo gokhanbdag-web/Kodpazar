@@ -22,7 +22,7 @@ final class HubStockProjection
                 if($action==='source-reconcile')return $this->reconcile($row,$args['sku']);
                 if(in_array($action,['source-order-list','source-order-confirm','source-order-event'],true)){
                     if(!isset($metadata['operations']['sync_stock']))throw new HttpError(403,'Kaynak stok işlem yetkisi yok.');
-                    $authority=$this->authority($row,true);$orders=new HubOrderLifecycle($this->db);
+                    $authority=$this->authority($row,true);$orders=new HubOrderLifecycle($this->db,$this->identity);
                     return match($action){'source-order-list'=>$orders->listOrders($authority,$args),'source-order-event'=>$orders->sourceEvent($authority,$args),default=>$orders->confirm($row,$authority,$args)};
                 }
                 return $this->stage($row,$metadata,$clientVersion,$args);
@@ -122,7 +122,7 @@ final class HubStockProjection
                 return ['ref'=>$old['ref'],'revision'=>$oldRevision,'digest'=>$stored['payload_digest'],'duplicate'=>true,'state'=>'held'];
             }
         }
-        if($old)(new HubOrderLifecycle($this->db))->requireSettled($old['ref']);
+        if($old)(new HubOrderLifecycle($this->db,$this->identity))->requireSettled($old['ref']);
         $identity=$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE tenant_id=? AND pool_ref=? AND target_connection_id=? AND product_ref=? AND variant_digest=? FOR UPDATE',[$key[0],$key[1],$key[3],$productRef,$variantDigest]);
         if($identity&&(!$old||$identity['projection_ref']!==$old['ref']))throw new HttpError(409,'Ürün/varyasyon kimliği başka SKU ile eşleşiyor.');
         if($old&&$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE projection_ref=? AND (product_ref<>? OR variant_digest<>?) FOR UPDATE',[$old['ref'],$productRef,$variantDigest]))throw new HttpError(409,'Ürün/varyasyon kimliği örtük değiştirilemez.');
@@ -167,7 +167,7 @@ final class HubStockProjection
                 if(in_array($action,['order-request','order-status','order-event'],true)){
                     $v=$this->version($p['ref'],$args['revision']);
                     if(!hash_equals($v['payload_digest'],$args['digest']))throw new HttpError(409,'Sipariş projeksiyon özeti geçersiz.');
-                    return ['value'=>(new HubOrderLifecycle($this->db))->target($p,$v,$action,$args,fn()=>$this->fetch($p,$v))];
+                    return ['value'=>(new HubOrderLifecycle($this->db,$this->identity))->target($p,$v,$action,$args,fn()=>$this->fetch($p,$v))];
                 }
                 if((int)$p['revision']!==$args['revision'])throw new HttpError(409,'Hedef projeksiyon sürümü eski.');
                 $v=$this->version($p['ref'],(int)$p['revision']);
@@ -175,7 +175,7 @@ final class HubStockProjection
                 // Closure is allowed even after source cutoff or entitlement loss, but only from the bound target identity.
                 if($action==='projection-close'){
                     if($p['state']==='closed')return ['value'=>['closed'=>true,'duplicate'=>true]];
-                    (new HubOrderLifecycle($this->db))->requireSettled($p['ref']);
+                    (new HubOrderLifecycle($this->db,$this->identity))->requireSettled($p['ref']);
                     $this->db->execute("UPDATE hub_stock_projections SET state='closed' WHERE ref=?",[$p['ref']]);
                     $this->db->execute('UPDATE hub_projection_versions SET closed_at=UTC_TIMESTAMP() WHERE projection_ref=? AND revision=?',[$p['ref'],$p['revision']]);
                     $config=Config::read();if(!$config)throw new \RuntimeException('Hub event configuration unavailable.');

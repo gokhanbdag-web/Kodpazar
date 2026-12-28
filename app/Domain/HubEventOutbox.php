@@ -20,14 +20,20 @@ final class HubEventOutbox
         $fields=match($type){
             'stock.projection.held'=>['projection_ref','revision','sku','quantity','payload_digest'],
             'stock.projection.closed'=>['projection_ref','revision','payload_digest'],
+            'order.stock.requested'=>['order_id','order_ref','order_revision','action','event_digest','projection_ref','projection_revision','sku','quantity','terms_digest'],
+            'order.stock.confirmed'=>['order_id','order_ref','order_revision','action','event_digest','receipt_ref','accepted','state','projection_ref','projection_revision'],
             default=>throw new \InvalidArgumentException('Unsupported H06 event type.')
         };
-        if(array_keys($payload)!==$fields||!is_string($payload['projection_ref']??null)||!preg_match('/\A[a-f0-9]{32}\z/D',$payload['projection_ref'])||
-            !is_int($payload['revision']??null)||$payload['revision']<1||!is_string($payload['payload_digest']??null)||
-            !preg_match('/\A[a-f0-9]{64}\z/D',$payload['payload_digest'])||
-            (isset($payload['sku'])&&(!is_string($payload['sku'])||strlen($payload['sku'])>190))||
-            (isset($payload['quantity'])&&(!is_int($payload['quantity'])||$payload['quantity']<1)))
-            throw new \InvalidArgumentException('H06 event payload violates its allowlisted schema.');
+        if(array_keys($payload)!==$fields)throw new \InvalidArgumentException('H06 event payload fields are not canonical.');
+        foreach(['projection_ref','order_id'] as $field)if(isset($payload[$field])&&(!is_string($payload[$field])||!preg_match('/\A[a-f0-9]{32}\z/D',$payload[$field])))throw new \InvalidArgumentException('Invalid H06 reference.');
+        foreach(['payload_digest','event_digest','terms_digest','receipt_ref'] as $field)if(isset($payload[$field])&&(!is_string($payload[$field])||!preg_match('/\A[a-f0-9]{64}\z/D',$payload[$field])))throw new \InvalidArgumentException('Invalid H06 digest.');
+        foreach(['revision','projection_revision','order_revision'] as $field)if(isset($payload[$field])&&(!is_int($payload[$field])||$payload[$field]<1))throw new \InvalidArgumentException('Invalid H06 revision.');
+        if(isset($payload['order_ref'])&&(!is_string($payload['order_ref'])||!preg_match('/\A[a-f0-9]{64}\z/D',$payload['order_ref'])))throw new \InvalidArgumentException('Invalid H06 external order reference.');
+        if(isset($payload['sku'])&&(!is_string($payload['sku'])||!preg_match('/\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,189}\z/D',$payload['sku'])))throw new \InvalidArgumentException('Invalid H06 SKU.');
+        if(isset($payload['quantity'])&&(!is_int($payload['quantity'])||$payload['quantity']<1))throw new \InvalidArgumentException('Invalid H06 quantity.');
+        if(isset($payload['action'])&&!in_array($payload['action'],['reserve','consume','cancel','return'],true))throw new \InvalidArgumentException('Invalid H06 order action.');
+        if(isset($payload['accepted'])&&!is_bool($payload['accepted']))throw new \InvalidArgumentException('Invalid H06 order receipt.');
+        if(isset($payload['state'])&&!in_array($payload['state'],['reserved','consumed','cancelled','returned','rejected'],true))throw new \InvalidArgumentException('Invalid H06 order state.');
         $binding=$this->db->one("SELECT a.id FROM hub_applications a JOIN hub_tenant_bindings b ON b.app_id=a.id AND b.tenant_id=? AND b.status='active' JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.connection_id=? AND h.active=1 WHERE a.id=? AND a.status='active' FOR UPDATE",[$tenant,$connection,$app]);
         if(!$binding)throw new HttpError(403,'H06 event target is not an active authorized binding.');
         $payloadJson=json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);

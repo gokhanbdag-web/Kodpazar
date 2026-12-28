@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace KodPazar\Domain;
 
-use KodPazar\Core\{Audit,Database,HttpError};
+use KodPazar\Core\{Audit,Config,Database,HttpError};
 use KodPazar\Modules\HubOrderSync;
 
 /** H05 stock coordination, not a marketplace order or ERP financial ledger.
@@ -11,7 +11,38 @@ use KodPazar\Modules\HubOrderSync;
  */
 final class HubOrderLifecycle
 {
-    public function __construct(private Database $db){}
+    public function __construct(private Database $db,private ?HubServiceIdentity $identity=null){}
+
+
+    /** Publish the immutable H05 request to the authoritative source connection in the same transaction. */
+    private function enqueueSourceRequest(array $order,array $event,array $projection,array $version): void
+    {
+        if(!$this->identity)throw new \LogicException('H06 service identity is required for order event delivery.');
+        $binding=$this->db->one("SELECT b.app_id FROM hub_tenant_bindings b JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id WHERE b.id=? AND b.tenant_id=? AND b.status='active' AND h.connection_id=? AND h.active=1 FOR UPDATE",
+            [$projection['binding_id'],$projection['tenant_id'],$order['source_connection_id']]);
+        if(!$binding)throw new HttpError(403,'H06 source order binding is not active.');
+        $view=$this->view($order,$event,$projection,$version);
+        $config=Config::read();if(!$config)throw new \RuntimeException('H06 signing configuration unavailable.');
+        (new HubEventOutbox($this->db,$config,$this->identity))->enqueue((int)$binding['app_id'],(int)$projection['tenant_id'],(int)$order['source_connection_id'],
+            'order.stock.requested',['order_id'=>$order['id'],'order_ref'=>$order['target_order_ref'],'order_revision'=>(int)$event['revision'],
+                'action'=>$event['action'],'event_digest'=>$event['request_digest'],'projection_ref'=>$projection['ref'],
+                'projection_revision'=>(int)$order['projection_revision'],'sku'=>$projection['sku'],'quantity'=>(int)$order['quantity'],
+                'terms_digest'=>$view['terms_digest']],
+            'order-request|'.$order['id'].'|'.$event['revision']);
+    }
+
+    /** Deliver the source-confirmed ERP receipt to the target connection; this is not a distributed commit. */
+    private function enqueueTargetReceipt(array $order,array $event,array $projection): void
+    {
+        if(!$this->identity)throw new \LogicException('H06 service identity is required for order event delivery.');
+        $config=Config::read();if(!$config)throw new \RuntimeException('H06 signing configuration unavailable.');
+        (new HubEventOutbox($this->db,$config,$this->identity))->enqueue((int)$order['target_app_id'],(int)$projection['tenant_id'],(int)$projection['target_connection_id'],
+            'order.stock.confirmed',['order_id'=>$order['id'],'order_ref'=>$order['target_order_ref'],'order_revision'=>(int)$event['revision'],
+                'action'=>$event['action'],'event_digest'=>$event['request_digest'],'receipt_ref'=>$event['receipt_ref'],
+                'accepted'=>(int)$event['accepted']===1,'state'=>$event['result_state'],'projection_ref'=>$projection['ref'],
+                'projection_revision'=>(int)$order['projection_revision']],
+            'order-confirm|'.$order['id'].'|'.$event['revision']);
+    }
 
     /** A pending or reserved line never releases a listing allocation. */
     public function requireSettled(string $projection): void
@@ -58,7 +89,7 @@ final class HubOrderLifecycle
             if($revision<=(int)$order['order_revision']){
                 $old=$this->event($order,$revision);
                 if(!hash_equals($old['request_digest'],$digest))throw new HttpError(409,'Sipariş olay sürümü başka talebe bağlı.');
-                return $this->view($order,$old,$p,$v,true);
+                $view=$this->view($order,$old,$p,$v,true);$this->enqueueSourceRequest($order,$old,$p,$v);return $view;
             }
             if((int)$order['order_revision']!==$expected||$order['pending_action']!==null)throw new HttpError(409,'Önceki sipariş olayı teyit edilmedi.');
             $allowed=['reserved'=>['consume','cancel'],'consumed'=>['return']];
@@ -82,7 +113,7 @@ final class HubOrderLifecycle
         $this->db->execute('INSERT INTO hub_order_events(order_id,revision,action,request_digest,prior_state,source_connection_id,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP())',[$order['id'],$revision,$request,$digest,$state,$order['source_connection_id']]);
         Audit::record($this->db,['id'=>null,'tenant_id'=>$p['tenant_id']],'hub.order.request','order='.$order['id'].'; revision='.$revision);
         $order['order_revision']=$revision;
-        return $this->view($order,$this->event($order,$revision),$p,$v);
+        $event=$this->event($order,$revision);$view=$this->view($order,$event,$p,$v);$this->enqueueSourceRequest($order,$event,$p,$v);return $view;
     }
 
     /** All current order lines for the exact stock authority and SKU, ordered by opaque local ID.
@@ -126,7 +157,7 @@ final class HubOrderLifecycle
         if(!hash_equals($e['request_digest'],$args['event_digest']))throw new HttpError(409,'Sipariş olay özeti uyuşmuyor.');
         if($e['confirmed_at']!==null){
             if($e['receipt_ref']!==$args['receipt_ref']||((int)$e['accepted']===1)!==$args['accepted'])throw new HttpError(409,'Sipariş teyidi değiştirilemez.');
-            return $this->view($o,$e,$p,$v,true);
+            $view=$this->view($o,$e,$p,$v,true);$this->enqueueTargetReceipt($o,$e,$p);return $view;
         }
         if((int)$o['order_revision']!==$args['order_revision']||$o['pending_action']!==$e['action']||$o['state']!==$e['prior_state'])throw new HttpError(409,'Sipariş teyidi sırası geçersiz.');
         if($this->db->one('SELECT order_id FROM hub_order_events WHERE source_connection_id=? AND receipt_ref=? FOR UPDATE',[$authority['connection_id'],$args['receipt_ref']]))throw new HttpError(409,'ERP teyidi başka olaya bağlı.');
@@ -143,6 +174,6 @@ final class HubOrderLifecycle
         $this->db->execute('UPDATE hub_order_events SET receipt_ref=?,accepted=?,result_state=?,confirmed_at=UTC_TIMESTAMP() WHERE order_id=? AND revision=?',[$args['receipt_ref'],(int)$args['accepted'],$state,$o['id'],$e['revision']]);
         $this->db->execute('UPDATE hub_order_reservations SET state=?,pending_action=NULL WHERE id=?',[$state,$o['id']]);
         Audit::record($this->db,['id'=>$context['owner_id'],'tenant_id'=>$p['tenant_id']],'hub.order.confirm','order='.$o['id'].'; revision='.$e['revision']);
-        return $this->view($o,$this->event($o,(int)$e['revision']),$p,$v);
+        $event=$this->event($o,(int)$e['revision']);$view=$this->view($o,$event,$p,$v);$this->enqueueTargetReceipt($o,$event,$p);return $view;
     }
 }
