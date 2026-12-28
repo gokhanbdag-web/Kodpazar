@@ -56,7 +56,7 @@ final class HubEventOutbox
         $event=['version'=>1,'event_id'=>$eventId,'app_id'=>$app,'tenant_id'=>$tenant,'connection_id'=>$connection,
             'stream_name'=>'default','sequence'=>$sequence,'event_type'=>$type,'occurred_at'=>gmdate('Y-m-d H:i:s'),'payload'=>$payload];
         $signed=HubEventEnvelope::create($this->config,$event);
-        $this->db->execute("INSERT INTO hub_event_outbox(event_id,app_id,tenant_id,connection_id,stream_name,sequence,dedupe_key,event_type,payload_json,payload_digest,signature,signing_key_id,status,attempts,available_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'queued',0,UTC_TIMESTAMP(),?)",
+        $this->db->execute("INSERT INTO hub_event_outbox(event_id,app_id,tenant_id,connection_id,stream_name,sequence,dedupe_key,event_type,payload_json,payload_digest,signature,signing_key_id,status,attempts,available_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'queued',0,UTC_TIMESTAMP(),?)",
             [$eventId,$app,$tenant,$connection,'default',$sequence,$dedupeKey,$type,$payloadJson,$signed['event']['payload_digest'],base64_decode($signed['signature'],true),$signed['key_id'],$event['occurred_at']]);
         $this->db->execute("UPDATE hub_event_streams SET next_sequence=next_sequence+1,updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default'",[$app,$tenant,$connection]);
         return $eventId;
@@ -164,11 +164,14 @@ final class HubEventOutbox
     {
         $projection=$payload['projection_ref']??null;
         if(!is_string($projection)||!preg_match('/\\A[a-f0-9]{32}\\z/D',$projection))return false;
-        $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' JOIN hub_tenant_bindings b ON b.id=p.binding_id AND b.tenant_id=p.tenant_id AND b.status='active' JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.sector_id=p.sector_id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=b.app_id AND aps.sector_id=p.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=p.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=p.binding_id AND h.tenant_id=p.tenant_id AND h.sector_id=p.sector_id AND h.connection_id=p.target_connection_id AND h.active=1 JOIN connections c ON c.tenant_id=p.tenant_id AND c.id=p.target_connection_id AND c.active=1 WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=? AND p.revision=?";
-        $args=[$projection,$app,$tenant,$connection,(int)($payload['revision']??$payload['projection_revision']??0)];
+        $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' JOIN hub_tenant_bindings b ON b.id=p.binding_id AND b.tenant_id=p.tenant_id AND b.status='active' JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.sector_id=p.sector_id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=b.app_id AND aps.sector_id=p.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=p.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=p.binding_id AND h.tenant_id=p.tenant_id AND h.sector_id=p.sector_id AND h.connection_id=p.target_connection_id AND h.active=1 JOIN connections c ON c.tenant_id=p.tenant_id AND c.id=p.target_connection_id AND c.active=1 WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?";
+        $args=[$projection,$app,$tenant,$connection];
         if(($payload['projection_revision']??null)!==null){
-            $sql.=" AND EXISTS (SELECT 1 FROM hub_order_reservations o WHERE o.id=? AND o.projection_ref=p.ref AND o.target_app_id=p.target_app_id AND o.order_revision=?)";
-            $args[]=$payload['order_id']??'';$args[]=(int)($payload['order_revision']??0);
+            $sql.=" AND EXISTS (SELECT 1 FROM hub_projection_versions v WHERE v.projection_ref=p.ref AND v.revision=?) AND EXISTS (SELECT 1 FROM hub_order_reservations o WHERE o.id=? AND o.projection_ref=p.ref AND o.target_app_id=p.target_app_id AND o.projection_revision=? AND o.order_revision=?)";
+            array_push($args,(int)$payload['projection_revision'],$payload['order_id']??'',(int)$payload['projection_revision'],(int)($payload['order_revision']??0));
+        }else{
+            $sql.=" AND p.revision=? AND EXISTS (SELECT 1 FROM hub_projection_versions v WHERE v.projection_ref=p.ref AND v.revision=p.revision AND v.payload_digest=?)";
+            array_push($args,(int)($payload['revision']??0),$payload['payload_digest']??'');
         }
         if($lock)$sql.=' FOR UPDATE';
         return $this->db->one($sql,$args)!==null;
