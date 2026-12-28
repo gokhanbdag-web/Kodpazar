@@ -56,6 +56,15 @@ final class HubEventEnvelope
             'key_id'=>hash('sha256',sodium_crypto_sign_publickey($pair)),'public_key'=>base64_encode(sodium_crypto_sign_publickey($pair))];
     }
 
+    /** Verify against an independently pinned installation key fingerprint; never trust an inline key alone. */
+    public static function verifyPinned(array $event,string $signature,string $publicKey,string $expectedKeyId): bool
+    {
+        $key=base64_decode($publicKey,true);
+        return $key!==false&&strlen($key)===SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES&&
+            preg_match('/\\A[a-f0-9]{64}\\z/D',$expectedKeyId)===1&&
+            hash_equals($expectedKeyId,hash('sha256',$key))&&self::verify($event,$signature,$publicKey);
+    }
+
     public static function verify(array $event,string $signature,string $publicKey): bool
     {
         if(!self::valid($event,true))return false;
