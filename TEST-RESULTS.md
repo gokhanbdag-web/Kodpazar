@@ -819,3 +819,16 @@ Yalnız Pazardayız çalışma dalına normal commit ve ilgili kalıcı hafıza/
 
 ## 012 H01 controlled delta candidate
 Base d2de497b94f37ba60506dd0cf67118c46288c753; historic PR9 19d61eb35d3e5e9eea6a50d604cc24f65b973cc5 retained unchanged. S01 clean and restored populated migration/restart; S02 registry actor and revisions; S03 concurrent binding, conflict; S04 all three installation models; S05 owner/source revocation; S06 jewelry/food and three source profiles; S07 tenant/app/sector and connection entitlements; S08 existing Core and cumulative finance midnight regression; S09 audit correlation/revocation; S10 mandatory existing matrix. Exact-head results pending; no prior success inherited. H02 authentication and other downstream gates not claimed.
+
+
+## 28 Aralık 2026 — 027 H06 ara uygulama ve CI bulgusu (kabul edilmedi)
+
+- Plan: ortak plan Oturumlar satır 10 / H06; ortak anayasa v1.12 ve plan blobları üç depodaki docs dalında eşit.
+- Branch: `session/027-h06-durable-events`; PR #28; Main base `f99c44152d76cf58024569fc065c6a2eac482f91`.
+- İlk exact source head: `087bc668e0b3a4465f5031c180537eda6fe79e2c`.
+- Push run `52277085269`, PR run `52277093099`: ikisi de failure. Push job `161667927936` ham logunda PHP lint aşaması `app/Domain/HubEventOutbox.php:97` parse hatası verdi: SQL içindeki tek tırnaklı `active` ifadesi PHP string'i sonlandırıyordu. Bu gerçek kaynak hatası çift tırnaklı SQL string ile düzeltildi.
+- Sonraki uygulama: H05 order request/confirmed event payload allowlist ve transactional enqueue; active app/tenant/sector/connection checks; ack lease expiry fencing; operator replay/pause/resume ve worker CLI; MariaDB integration fixture.
+- Ara Push/PR run'ları sonraki commit'lerle concurrency tarafından cancelled oldu; bunlar başarı sayılmaz. Son uygulama commit'i `3502108322764762bb5a4234fb79504da88a2477`; bu commit için nihai Push/PR job ve ham log doğrulaması açık.
+- MariaDB fixture gerçek workflow çalıştırmasında doğrulanmadan test PASS sayılmaz. Signed HTTP pull/ack, retry/restart/outage/restore/flood, bağımsız güvenlik incelemesi ve tüm H06 kabul kriterleri açık.
+- Main merge, production activation ve deploy yok. H06 accepted=false; ekosistem sayacı **26/852/826** olarak kalır.
+

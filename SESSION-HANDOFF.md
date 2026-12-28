@@ -1,3 +1,15 @@
+# 027 · Universal Hub H06 · DEVAM EDİYOR / KABUL EDİLMEDİ
+
+28 Aralık 2026 UTC · **Ekosistem 26 / 852 / 826**. Önceki 001–026 kabulleri korunur. Ortak anayasa v1.12 blob `e341f2f150f0c5b835f4064e2ac7cf15a19ba535` ve ortak plan blob `abdf241c8d3a379f0beaa8c9d280704036a896b1` KodPazar, Kuyumcu ve Pazardayız `docs/ecosystem-master-prompt` dallarında eşit SHA ile yeniden doğrulandı. Ortak plan eşleşmesi Oturumlar satır 10 / H06. Kuyumcu KI05/KI07; doğrulanmış K13 ve H05 bağımlılıkları korunur. Pazardayız P16 sonrası geliştirmeleri §11 gereği bekler.
+
+Aktif dal `session/027-h06-durable-events`, [PR #28](https://github.com/gokhanbdag-web/Kodpazar/pull/28), Main tabanı `f99c44152d76cf58024569fc065c6a2eac482f91`. Son uygulama commit'i `3502108322764762bb5a4234fb79504da88a2477`. H06 ilk uygulama artımı: signed event envelope, per-app/tenant/connection stream, immutable outbox, inbox receipt, H05 stock projection held/closed olayları, H05 sipariş talebi ve ERP teyidinin aynı iş transaction'ında outbox'a eklenmesi; olay allowlist'i ve sektör/connection binding kontrolü; expired lease retry/backoff, lease-expiry fencing, audited operator replay, pause/resume ve CLI worker. Gerçek MariaDB fixture'ı outbox enqueue/idempotency/dedupe conflict, H05 order event schema/sequence, retry, pause/resume, replay signature ve out-of-order replay deny senaryolarını içerir.
+
+İlk kaynak head `087bc668e0b3a4465f5031c180537eda6fe79e2c` için Push run `52277085269` ve PR run `52277093099` başarısızdı. Push job ham günlüğü `161667927936`, `HubEventOutbox.php:97` SQL string quoting parse hatasını kanıtladı. Düzeltme ve devam commit'leri branch üzerinde tutuldu; eski CI kanıtı yeni SHA'ya taşınmadı. Sonraki değişiklikler sırasında ara koşumlar iptal edildi. Son uygulama commit'inin tam Push/PR matrisinin başarı durumu ve ham günlükleri henüz nihai olarak doğrulanmadı.
+
+**Açık:** final exact-head Push+PR; tüm job ham logları; MariaDB fixture gerçek CI çıktısı; signed pull/ack HTTP; lease concurrency/restart; outage/restore/reconciliation; tenant flood/load; bağımsız güvenlik incelemesi; bulgu kapatma. Bu oturum kabul edilmedi. Main merge, canlı dağıtım, üretim DB müdahalesi ve provider activation yapılmadı. Bir sonraki adım son branch HEAD'i doğrulayıp CI ve ham logları tamamlamak, başarısızlıkları düzeltmek, H06'nın kalan entegrasyon ve güvenlik testlerini kapatmaktır.
+
+---
+
 # KodPazar · Oturum devri
 
 [852 oturumluk ortak plan](ECOSYSTEM-COMPLETION-PLAN.md) · [Ortak anayasa](ECOSYSTEM-MASTER-PROMPT.md) · [Kabul ölçütleri](CORE-15-CLOSURE.md)
