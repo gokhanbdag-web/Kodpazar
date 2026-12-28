@@ -37,7 +37,7 @@ final class HubEventOutbox
         if(isset($payload['state'])&&!in_array($payload['state'],['reserved','consumed','cancelled','returned','rejected'],true))throw new \InvalidArgumentException('Invalid H06 order state.');
         $authorized=$type==='order.stock.requested'
             ?$this->activeBinding($app,$tenant,$connection)
-            :$this->activeProjectionTarget($app,$tenant,$connection,$payload);
+            :$this->activeProjectionTarget($app,$tenant,$connection,$payload,true,$type==='stock.projection.closed');
         if(!$authorized){
             if(in_array($type,['stock.projection.held','stock.projection.closed'],true)){
                 $ref=$payload['projection_ref']??'';
@@ -176,11 +176,12 @@ final class HubEventOutbox
         return $this->db->one("SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?".$suffix,[$app,$tenant,$connection])!==null;
     }
 
-    private function activeProjectionTarget(int $app,int $tenant,int $connection,array $payload,bool $lock=true): bool
+    private function activeProjectionTarget(int $app,int $tenant,int $connection,array $payload,bool $lock=true,bool $allowQuarantined=false): bool
     {
         $projection=$payload['projection_ref']??null;
         if(!is_string($projection)||!preg_match('/\\A[a-f0-9]{32}\\z/D',$projection))return false;
-        $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?";
+        $targetState=$allowQuarantined?"(t.active=1 OR EXISTS (SELECT 1 FROM hub_target_recovery_state r WHERE r.target_app_id=t.target_app_id AND r.state='prepared'))":"t.active=1";
+        $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND ".$targetState." JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?";
         $args=[$projection,$app,$tenant,$connection];
         if(($payload['projection_revision']??null)!==null){
             $sql.=" AND EXISTS (SELECT 1 FROM hub_projection_versions v WHERE v.projection_ref=p.ref AND v.revision=?) AND EXISTS (SELECT 1 FROM hub_order_reservations o WHERE o.id=? AND o.projection_ref=p.ref AND o.target_app_id=p.target_app_id AND o.projection_revision=? AND o.order_revision=?)";

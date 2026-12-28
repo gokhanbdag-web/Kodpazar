@@ -305,6 +305,9 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $deny(fn()=>$policy->recoverTarget($operator,$targetApp,$rev(),true),409,'target recovery cannot release unconfirmed hold');
     $deny(fn()=>$targetNew('projection-close',array_replace($request($pending),['digest'=>str_repeat('0',64)])),409,'fresh target key must confirm exact old hold digest');
     $check($targetNew('projection-close',$request($pending))['closed']===true,'fresh independent key can close exact historical hold under quarantine');
+    $quarantineCloseEvent=$db->one('SELECT event_type,payload_json FROM hub_event_outbox WHERE dedupe_key=?',[hash('sha256','projection-closed|'.$pending['ref'].'|'.$pending['revision'])]);
+    $quarantineClosePayload=$quarantineCloseEvent?json_decode($quarantineCloseEvent['payload_json'],true,32,JSON_THROW_ON_ERROR):null;
+    $check($quarantineCloseEvent&&$quarantineCloseEvent['event_type']==='stock.projection.closed'&&($quarantineClosePayload['projection_ref']??null)===$pending['ref'],'H06 durably queues authenticated historical closure while H05 target is quarantined');
     $deny(fn()=>$policy->recoverTarget($operator,$targetApp,$barrier,true),409,'stale recovery revision denied');
     $policy->recoverTarget($operator,$targetApp,$rev(),true);
     $deny(fn()=>$policy->recoverTarget($operator,$targetApp,$rev(),true),409,'completed target recovery cannot replay');
