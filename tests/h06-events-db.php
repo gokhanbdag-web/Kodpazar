@@ -52,7 +52,7 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $db->transaction(function()use($queue,$app,$tenant,$connection,$receipt,&$receiptEvent){
         $receiptEvent=$queue->enqueue($app,$tenant,$connection,'order.stock.confirmed',$receipt,'fixture-order-confirm-1');
     });
-    $ordered=$db->all('SELECT sequence,event_type FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? ORDER BY sequence',[$app,$tenant,$connection]);
+    $ordered=array_map(static fn($row)=>['sequence'=>(int)$row['sequence'],'event_type'=>$row['event_type']],$db->all('SELECT sequence,event_type FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? ORDER BY sequence',[$app,$tenant,$connection]));
     $check($ordered=== [['sequence'=>1,'event_type'=>'stock.projection.held'],['sequence'=>2,'event_type'=>'order.stock.requested'],['sequence'=>3,'event_type'=>'order.stock.confirmed']],
         'H05 order request and confirmed ERP receipt share the durable ordered stream');
     $db->transaction(function()use($queue,$app,$tenant,$connection,$payload,$eventId,&$duplicate){
