@@ -66,7 +66,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $leaseToken=bin2hex(random_bytes(16));
         $db->execute("UPDATE hub_event_outbox SET status='leased',attempts=3,lease_token=?,lease_until=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 SECOND) WHERE event_id=?",[$leaseToken,$eventId]);
         $eventRow=$db->one('SELECT signature,payload_digest FROM hub_event_outbox WHERE event_id=?',[$eventId]);
-        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash','orderId','eventId','eventSignature','eventDigest')+[
+        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash','orderId','eventId')+[
             'eventSignature'=>$eventRow['signature'],'eventDigest'=>$eventRow['payload_digest'],'leaseToken'=>$leaseToken
         ];
     });
@@ -150,10 +150,12 @@ function checkHubBackupArchive(string $archive,string $key,string $root,array $f
         $event=json_decode(trim((string)$zip->getFromName('rows/hub_order_events.jsonl')),true,16,JSON_THROW_ON_ERROR);
         check12(base64_decode($order['id'],true)===$f['orderId']&&base64_decode($order['pending_action'],true)==='reserve'&&base64_decode($event['request_digest'],true)===$f['digest'],'H05 pending order evidence missing from encrypted archive');
         echo "PASS H05 encrypted backup preserves pending order evidence\n";
-        $h06=json_decode(trim((string)$zip->getFromName('rows/hub_event_outbox.jsonl')),true,16,JSON_THROW_ON_ERROR);
-        $stream=json_decode(trim((string)$zip->getFromName('rows/hub_event_streams.jsonl')),true,16,JSON_THROW_ON_ERROR);
-        check12(base64_decode($h06['event_id'],true)===$f['eventId']&&base64_decode($h06['status'],true)==='leased'&&base64_decode($h06['signature'],true)===$f['eventSignature'],'H06 encrypted backup preserves exact leased event and signature');
-        check12((int)base64_decode($stream['paused'],true)===0&&(int)base64_decode($stream['acknowledged_sequence'],true)===0,'H06 backup preserves unacknowledged stream checkpoint');
+        $eventRows=array_map(static fn($line)=>json_decode($line,true,16,JSON_THROW_ON_ERROR),array_filter(explode("\n",trim((string)$zip->getFromName('rows/hub_event_outbox.jsonl')))));
+        $h06=null;foreach($eventRows as $candidate)if(base64_decode($candidate['event_id'],true)===$f['eventId']){$h06=$candidate;break;}
+        $streamRows=array_map(static fn($line)=>json_decode($line,true,16,JSON_THROW_ON_ERROR),array_filter(explode("\n",trim((string)$zip->getFromName('rows/hub_event_streams.jsonl')))));
+        $stream=null;foreach($streamRows as $candidate)if((int)base64_decode($candidate['app_id'],true)===$f['app']&&(int)base64_decode($candidate['connection_id'],true)===$f['connection']){$stream=$candidate;break;}
+        check12($h06&&base64_decode($h06['status'],true)==='leased'&&base64_decode($h06['signature'],true)===$f['eventSignature'],'H06 encrypted backup preserves exact leased event and signature');
+        check12($stream&&(int)base64_decode($stream['paused'],true)===0&&(int)base64_decode($stream['acknowledged_sequence'],true)===0,'H06 backup preserves unacknowledged stream checkpoint');
         echo "PASS H05 encrypted backup preserves held allocation and version digest\n";
     }finally{$zip->close();if(is_file($path))unlink($path);}
 }
