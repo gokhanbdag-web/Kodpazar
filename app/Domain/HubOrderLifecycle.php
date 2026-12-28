@@ -18,7 +18,7 @@ final class HubOrderLifecycle
     private function enqueueSourceRequest(array $order,array $event,array $projection,array $version): void
     {
         if(!$this->identity)throw new \LogicException('H06 service identity is required for order event delivery.');
-        $binding=$this->db->one("SELECT b.app_id FROM hub_tenant_bindings b JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id WHERE b.id=? AND b.tenant_id=? AND b.status='active' AND h.connection_id=? AND h.active=1 FOR UPDATE",
+        $binding=$this->db->one("SELECT b.app_id FROM hub_tenant_bindings b JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=b.app_id AND aps.sector_id=bs.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=bs.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.sector_id=bs.sector_id JOIN connections c ON c.tenant_id=h.tenant_id AND c.id=h.connection_id AND c.active=1 WHERE b.id=? AND b.tenant_id=? AND b.status='active' AND h.connection_id=? AND h.active=1 FOR UPDATE",
             [$projection['binding_id'],$projection['tenant_id'],$order['source_connection_id']]);
         if(!$binding)throw new HttpError(403,'H06 source order binding is not active.');
         $view=$this->view($order,$event,$projection,$version);
