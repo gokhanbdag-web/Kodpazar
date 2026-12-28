@@ -88,14 +88,22 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$payload,'paused-stream')),409,'paused stream blocks new business events');
     $queue->resumeStream($app,$tenant,$connection,true);
     $db->execute("UPDATE hub_event_outbox SET status='leased',attempts=1,lease_until=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND) WHERE event_id=?",[$eventId]);
-    $workerDb=new Database($config);$workerQueue=new HubEventOutbox($workerDb,$config,new HubServiceIdentity($workerDb,$audience));
-    $workerA=new DatabaseLease($db);$workerB=new DatabaseLease($workerDb);
-    $recovered=$workerA->run('worker',fn()=>$queue->recoverExpired(10),'busy');
+    $workerDb=new Database($config);$workerA=new DatabaseLease($db);$workerB=new DatabaseLease($workerDb);
     $blocked=$workerA->run('worker',fn()=>$workerB->run('worker',fn()=>'unexpected concurrent worker','busy'),'busy');
-    $restarted=$workerB->run('worker',fn()=>$workerQueue->recoverExpired(10),'busy');
+    $runWorker=static function():array{
+        $pipes=[];$proc=proc_open([PHP_BINARY,KP_ROOT.'/bin/hub-worker.php'],[1=>['pipe','w'],2=>['pipe','w']],$pipes);
+        if(!is_resource($proc))throw new RuntimeException('H06 worker process could not start.');
+        $stdout=stream_get_contents($pipes[1]);fclose($pipes[1]);$stderr=stream_get_contents($pipes[2]);fclose($pipes[2]);
+        return [proc_close($proc),$stdout,$stderr];
+    };
+    [$workerExit,$workerOutput,$workerError]=$runWorker();
+    $reacquired=$workerB->run('worker',fn()=>'reacquired','busy');
+    [$restartExit,$restartOutput,$restartError]=$runWorker();
     $state=$db->one('SELECT status,attempts,available_at FROM hub_event_outbox WHERE event_id=?',[$eventId]);
-    $check($recovered===1&&$blocked==='busy'&&$restarted===0&&$state['status']==='queued'&&(int)$state['attempts']===1&&$db->one('SELECT available_at>UTC_TIMESTAMP() is_delayed FROM hub_event_outbox WHERE event_id=?',[$eventId])['is_delayed']==1,
-        'worker lease excludes a concurrent process and restart safely resumes without duplicating expired-event recovery');
+    $check($blocked==='busy'&&$workerExit===0&&str_contains($workerOutput,'expired leases recovered 1')&&$workerError===''&&$reacquired==='reacquired'&&
+        $restartExit===0&&str_contains($restartOutput,'expired leases recovered 0')&&$restartError===''&&$state['status']==='queued'&&(int)$state['attempts']===1&&
+        $db->one('SELECT available_at>UTC_TIMESTAMP() is_delayed FROM hub_event_outbox WHERE event_id=?',[$eventId])['is_delayed']==1,
+        'separate CLI worker processes hold/release the maintenance and worker leases, recover once and restart idempotently');
     $db->execute("UPDATE hub_event_outbox SET status='review',attempts=10,lease_token=NULL,lease_until=NULL WHERE event_id=?",[$eventId]);
     $queue->pauseStream($app,$tenant,$connection,true);
     $deny(fn()=>$queue->resumeStream($app,$tenant,$connection,true),409,'review event prevents stream resume');
