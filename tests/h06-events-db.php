@@ -154,4 +154,10 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $thirdDigest=$db->one('SELECT payload_digest FROM hub_event_outbox WHERE event_id=?',[$thirdEvent])['payload_digest'];
     $deny(fn()=>$signedCall('events-ack',['event_id'=>$thirdEvent,'sequence'=>3,'payload_digest'=>$thirdDigest,'lease_token'=>bin2hex(random_bytes(16))]),409,
         'out-of-order or unleased event acknowledgment is rejected');
+
+    // H06 uses real module/connection rows to exercise the outbox, but those
+    // temporary providers must not leak into later browser navigation fixtures.
+    $db->execute('UPDATE tenant_modules SET active=0 WHERE module_id=? AND tenant_id IN (?,?)',[$module,$tenant,$floodTenant]);
+    $db->execute('UPDATE connections SET active=0 WHERE module_id=?',[$module]);
+    $db->execute('UPDATE modules SET active=0 WHERE id=?',[$module]);
 }
