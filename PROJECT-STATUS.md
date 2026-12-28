@@ -22,14 +22,14 @@ Tarih: 28 Aralık 2026
 - Branch: `session/027-h06-durable-events`
 - PR: [#28 — Universal Hub H06](https://github.com/gokhanbdag-web/Kodpazar/pull/28)
 - Main tabanı: `f99c44152d76cf58024569fc065c6a2eac482f91`
-- Son uygulama commit'i: `3502108322764762bb5a4234fb79504da88a2477`
+- Son uygulama commit'i: `94623285647da370a188caeb40424cb00e6fd8dd`
 
 ## Gerçek geliştirme
 - H06 signed envelope ve transactional outbox/inbox altyapısı korunuyor.
 - Acknowledgment SQL PHP string quoting hatası düzeltildi.
 - H05 sipariş talebi ve kaynak ERP teyidi için order.stock.requested / order.stock.confirmed allowlist payload'ları ve aynı iş transaction'ında enqueue eklendi.
 - Uygulama/tenant/connection yanında aktif sektör ve bağlantı bağları kontrol ediliyor.
-- Süresi dolan lease için retry; süresi dolmuş lease token ile ack reddi; 10 denemede review.
+- Süresi dolan lease için jitter dahil en fazla 900 saniyelik retry; süresi dolmuş lease token ile ack reddi; 10 denemede review.
 - Operatör onaylı, imza doğrulamalı replay; stream pause/resume; CLI worker komutları ve audit kayıtları eklendi.
 - Gerçek MariaDB test fixture'ı; transactional enqueue, idempotency, conflicting dedupe, transaction guard, order event sequence, retry, pause/resume ve replay korumaları eklendi.
 

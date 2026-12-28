@@ -828,7 +828,10 @@ Base d2de497b94f37ba60506dd0cf67118c46288c753; historic PR9 19d61eb35d3e5e9eea6a
 - İlk exact source head: `087bc668e0b3a4465f5031c180537eda6fe79e2c`.
 - Push run `52277085269`, PR run `52277093099`: ikisi de failure. Push job `161667927936` ham logunda PHP lint aşaması `app/Domain/HubEventOutbox.php:97` parse hatası verdi: SQL içindeki tek tırnaklı `active` ifadesi PHP string'i sonlandırıyordu. Bu gerçek kaynak hatası çift tırnaklı SQL string ile düzeltildi.
 - Sonraki uygulama: H05 order request/confirmed event payload allowlist ve transactional enqueue; active app/tenant/sector/connection checks; ack lease expiry fencing; operator replay/pause/resume ve worker CLI; MariaDB integration fixture.
-- Ara Push/PR run'ları sonraki commit'lerle concurrency tarafından cancelled oldu; bunlar başarı sayılmaz. Son uygulama commit'i `3502108322764762bb5a4234fb79504da88a2477`; bu commit için nihai Push/PR job ve ham log doğrulaması açık.
+- Ara Push/PR run'ları sonraki commit'lerle concurrency tarafından cancelled oldu; bunlar başarı sayılmaz. Son uygulama commit'i `94623285647da370a188caeb40424cb00e6fd8dd`; bu commit için nihai Push/PR job ve ham log doğrulaması açık.
 - MariaDB fixture gerçek workflow çalıştırmasında doğrulanmadan test PASS sayılmaz. Signed HTTP pull/ack, retry/restart/outage/restore/flood, bağımsız güvenlik incelemesi ve tüm H06 kabul kriterleri açık.
 - Main merge, production activation ve deploy yok. H06 accepted=false; ekosistem sayacı **26/852/826** olarak kalır.
 
+
+
+94623285647da370a188caeb40424cb00e6fd8dd ayrıca retry jitter dahil gecikme üst sınırını 900 saniyeye sabitler ve MariaDB fixture'ında ileri tarihli retry kontrolü ekler. Bu kaynak düzeltmesinin exact-head CI sonucu henüz bekleniyor.
