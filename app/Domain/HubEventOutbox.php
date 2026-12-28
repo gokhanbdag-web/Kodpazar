@@ -1,0 +1,129 @@
+<?php
+declare(strict_types=1);
+namespace KodPazar\Domain;
+
+use KodPazar\Core\Database;
+use KodPazar\Core\HttpError;
+use KodPazar\Domain\HubServiceIdentity;
+use KodPazar\Modules\HubEventEnvelope;
+
+/** H06 durable, app/tenant/connection-isolated pull queue. Enqueue is part of the caller's transaction. */
+final class HubEventOutbox
+{
+    public function __construct(private Database $db,private array $config,private HubServiceIdentity $identity){}
+
+    public function enqueue(int $app,int $tenant,int $connection,string $type,array $payload,string $dedupe): string
+    {
+        if(!$this->db->pdo->inTransaction())throw new \LogicException('H06 outbox enqueue requires the business transaction.');
+        if($app<1||$tenant<1||$connection<1||!preg_match('/\A[a-z][a-z0-9._-]{1,99}\z/D',$type)||$dedupe===''||strlen($dedupe)>190)
+            throw new \InvalidArgumentException('Invalid H06 event identity.');
+        $binding=$this->db->one("SELECT a.id FROM hub_applications a JOIN hub_tenant_bindings b ON b.app_id=a.id AND b.tenant_id=? AND b.status='active' JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.connection_id=? AND h.active=1 WHERE a.id=? AND a.status='active' FOR UPDATE",[$tenant,$connection,$app]);
+        if(!$binding)throw new HttpError(403,'H06 event target is not an active authorized binding.');
+        $payloadJson=json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        if(strlen($payloadJson)>65536)throw new \InvalidArgumentException('H06 event payload too large.');
+        $dedupeKey=hash('sha256',$dedupe);
+        $this->db->execute("INSERT IGNORE INTO hub_event_streams(app_id,tenant_id,connection_id,stream_name,created_at,updated_at) VALUES(?,?,?,'default',UTC_TIMESTAMP(),UTC_TIMESTAMP())",[$app,$tenant,$connection]);
+        $stream=$this->db->one("SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default' FOR UPDATE",[$app,$tenant,$connection]);
+        if(!$stream||(int)$stream['paused']!==0)throw new HttpError(409,'H06 event stream is paused for reconciliation.');
+        $existing=$this->db->one("SELECT event_id,payload_digest,event_type FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default' AND dedupe_key=? FOR UPDATE",[$app,$tenant,$connection,$dedupeKey]);
+        $digest=hash('sha256',$payloadJson);
+        if($existing){
+            if($existing['event_type']!==$type||!hash_equals($existing['payload_digest'],$digest))throw new HttpError(409,'H06 idempotency key reused with different event content.');
+            return $existing['event_id'];
+        }
+        $eventId=bin2hex(random_bytes(16));$sequence=(int)$stream['next_sequence'];
+        if($sequence<1||$sequence>=PHP_INT_MAX)throw new \RuntimeException('H06 event sequence exhausted.');
+        $event=['version'=>1,'event_id'=>$eventId,'app_id'=>$app,'tenant_id'=>$tenant,'connection_id'=>$connection,
+            'stream_name'=>'default','sequence'=>$sequence,'event_type'=>$type,'occurred_at'=>gmdate('Y-m-d H:i:s'),'payload'=>$payload];
+        $signed=HubEventEnvelope::create($this->config,$event);
+        $this->db->execute("INSERT INTO hub_event_outbox(event_id,app_id,tenant_id,connection_id,stream_name,sequence,dedupe_key,event_type,payload_json,payload_digest,signature,signing_key_id,status,attempts,available_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'queued',0,UTC_TIMESTAMP(),UTC_TIMESTAMP())",
+            [$eventId,$app,$tenant,$connection,'default',$sequence,$dedupeKey,$type,$payloadJson,$signed['event']['payload_digest'],base64_decode($signed['signature'],true),$signed['key_id']]);
+        $this->db->execute("UPDATE hub_event_streams SET next_sequence=next_sequence+1,updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default'",[$app,$tenant,$connection]);
+        return $eventId;
+    }
+
+    /** One stream turn per poll gives other tenants/connections a chance before a busy stream drains. */
+    public function signed(array $claim,string $signature,string $action,array $args): array
+    {
+        if(!in_array($action,['events-pull','events-ack'],true))throw new HttpError(403,'H06 event operation denied.');
+        $operation=$action==='events-pull'?'events.pull':'events.ack';
+        $payload=json_encode(['h06.events.v1',$action,$args],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        return $this->db->transaction(function()use($claim,$signature,$operation,$action,$args,$payload){
+            $app=$this->identity->consume($claim,$signature,$operation,$payload);
+            return $action==='events-pull'?$this->pullOne($app):$this->acknowledge($app,$args);
+        });
+    }
+
+    private function pullOne(int $app): array
+    {
+        $stream=$this->db->one("SELECT s.* FROM hub_event_streams s JOIN hub_tenant_bindings b ON b.app_id=s.app_id AND b.tenant_id=s.tenant_id AND b.status='active' JOIN hub_applications a ON a.id=s.app_id AND a.status='active' WHERE s.app_id=? AND s.paused=0 AND EXISTS (SELECT 1 FROM hub_event_outbox o WHERE o.app_id=s.app_id AND o.tenant_id=s.tenant_id AND o.connection_id=s.connection_id AND o.stream_name=s.stream_name AND o.sequence=s.acknowledged_sequence+1 AND o.available_at<=UTC_TIMESTAMP() AND (o.status='queued' OR (o.status='leased' AND o.lease_until<=UTC_TIMESTAMP()))) ORDER BY (s.last_served_at IS NOT NULL),s.last_served_at,s.tenant_id,s.connection_id LIMIT 1 FOR UPDATE SKIP LOCKED",[$app]);
+        if(!$stream)return ['event'=>null];
+        $event=$this->db->one("SELECT * FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? AND sequence=? FOR UPDATE",
+            [$app,$stream['tenant_id'],$stream['connection_id'],$stream['stream_name'],(int)$stream['acknowledged_sequence']+1]);
+        if(!$event||!in_array($event['status'],['queued','leased'],true)||($event['status']==='leased'&&$event['lease_until']>gmdate('Y-m-d H:i:s')))return ['event'=>null];
+        if((int)$event['attempts']>=10){
+            $this->db->execute("UPDATE hub_event_outbox SET status='review',lease_token=NULL,lease_until=NULL,last_error='Delivery retry limit reached.' WHERE event_id=?",[$event['event_id']]);
+            return ['event'=>null];
+        }
+        $lease=bin2hex(random_bytes(16));
+        $this->db->execute("UPDATE hub_event_outbox SET status='leased',attempts=attempts+1,lease_token=?,lease_until=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 60 SECOND),last_error=NULL WHERE event_id=?",[$lease,$event['event_id']]);
+        $this->db->execute("UPDATE hub_event_streams SET last_served_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=?",
+            [$app,$stream['tenant_id'],$stream['connection_id'],$stream['stream_name']]);
+        $payload=json_decode($event['payload_json'],true,64,JSON_THROW_ON_ERROR);
+        $envelope=['version'=>1,'event_id'=>$event['event_id'],'app_id'=>$app,'tenant_id'=>(int)$event['tenant_id'],
+            'connection_id'=>(int)$event['connection_id'],'stream_name'=>$event['stream_name'],'sequence'=>(int)$event['sequence'],
+            'event_type'=>$event['event_type'],'occurred_at'=>$event['created_at'],'payload'=>$payload,'payload_digest'=>$event['payload_digest']];
+        $publicKey=base64_encode(HubEventEnvelope::publicKey($this->config));
+        $eventSignature=base64_encode($event['signature']);
+        if(!hash_equals($event['signing_key_id'],HubEventEnvelope::keyId($this->config))||
+            !HubEventEnvelope::verify($envelope,$eventSignature,$publicKey))throw new \RuntimeException('Stored H06 event signature or digest mismatch.');
+        return ['event'=>$envelope,'signature'=>$eventSignature,'key_id'=>$event['signing_key_id'],
+            'public_key'=>$publicKey,'lease_token'=>$lease,'attempt'=>(int)$event['attempts']+1];
+    }
+
+    private function acknowledge(int $app,array $args): array
+    {
+        $identity=$this->db->one('SELECT tenant_id,connection_id,stream_name FROM hub_event_outbox WHERE app_id=? AND event_id=?',[$app,$args['event_id']]);
+        if(!$identity)throw new HttpError(404,'H06 event not found.');
+        $this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',[$app,$identity['tenant_id'],$identity['connection_id'],$identity['stream_name']]);
+        $event=$this->db->one('SELECT * FROM hub_event_outbox WHERE app_id=? AND event_id=? FOR UPDATE',[$app,$args['event_id']]);
+        if(!$event)throw new HttpError(404,'H06 event not found.');
+        if(!hash_equals($event['payload_digest'],$args['payload_digest'])||(int)$event['sequence']!==$args['sequence'])
+            throw new HttpError(409,'H06 event receipt does not match the immutable event.');
+        $prior=$this->db->one('SELECT payload_digest,sequence FROM hub_event_inbox WHERE app_id=? AND event_id=? FOR UPDATE',[$app,$args['event_id']]);
+        if($prior){
+            if(!hash_equals($prior['payload_digest'],$args['payload_digest'])||(int)$prior['sequence']!==$args['sequence'])throw new HttpError(409,'Conflicting H06 inbox receipt.');
+            return ['acknowledged'=>true,'duplicate'=>true];
+        }
+        if($event['status']!=='leased'||!is_string($event['lease_token'])||!hash_equals($event['lease_token'],$args['lease_token']))
+            throw new HttpError(409,'H06 delivery lease is stale or invalid.');
+        $stream=$this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',
+            [$app,$event['tenant_id'],$event['connection_id'],$event['stream_name']]);
+        if(!$stream||(int)$stream['acknowledged_sequence']+1!==(int)$event['sequence'])throw new HttpError(409,'H06 out-of-order acknowledgment denied.');
+        $this->db->execute("INSERT INTO hub_event_inbox(app_id,event_id,payload_digest,sequence,outcome,received_at) VALUES(?,?,?,?,'acknowledged',UTC_TIMESTAMP())",
+            [$app,$event['event_id'],$event['payload_digest'],$event['sequence']]);
+        $this->db->execute("UPDATE hub_event_outbox SET status='acked',lease_token=NULL,lease_until=NULL,acked_at=UTC_TIMESTAMP(),last_error=NULL WHERE event_id=?",[$event['event_id']]);
+        $this->db->execute('UPDATE hub_event_streams SET acknowledged_sequence=?,updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=?',
+            [$event['sequence'],$app,$event['tenant_id'],$event['connection_id'],$event['stream_name']]);
+        return ['acknowledged'=>true,'duplicate'=>false];
+    }
+
+    /** Expired leases are replayed only with the same immutable event ID and signature. */
+    public function recoverExpired(int $limit=100): int
+    {
+        if($limit<1||$limit>1000)throw new \InvalidArgumentException('Invalid H06 recovery limit.');
+        return $this->db->transaction(function()use($limit){
+            $rows=$this->db->all("SELECT event_id,attempts FROM hub_event_outbox WHERE status='leased' AND lease_until<=UTC_TIMESTAMP() ORDER BY lease_until,event_id LIMIT $limit FOR UPDATE");
+            foreach($rows as $row){
+                $attempts=(int)$row['attempts'];
+                if($attempts>=10){
+                    $this->db->execute("UPDATE hub_event_outbox SET status='review',lease_token=NULL,lease_until=NULL,last_error='Delivery retry limit reached.' WHERE event_id=?",[$row['event_id']]);
+                    continue;
+                }
+                $delay=min(900,30*(2**max(0,$attempts-1)))+random_int(0,10);
+                $this->db->execute("UPDATE hub_event_outbox SET status='queued',lease_token=NULL,lease_until=NULL,available_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL ? SECOND),last_error='Lease expired; immutable event scheduled for retry.' WHERE event_id=?",[$delay,$row['event_id']]);
+            }
+            return count($rows);
+        });
+    }
+}
