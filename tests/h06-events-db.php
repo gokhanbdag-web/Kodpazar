@@ -1,0 +1,64 @@
+<?php
+declare(strict_types=1);
+
+/** Real MariaDB coverage for the H06 durable outbox and operator recovery lifecycle. */
+use KodPazar\Core\Database;
+use KodPazar\Core\HttpError;
+use KodPazar\Domain\HubEventOutbox;
+use KodPazar\Domain\HubServiceIdentity;
+
+function h06EventsDatabaseFixture(Database $db,array $config): void
+{
+    $check=static function(bool $ok,string $name):void{if(!$ok)throw new RuntimeException('H06 MariaDB: '.$name);fwrite(STDOUT,'PASS H06 MariaDB '.$name.PHP_EOL);};
+    $deny=static function(callable $call,int $status,string $name)use($check):void{
+        try{$call();}catch(HttpError $e){$check($e->status===$status,$name);return;}
+        $check(false,$name.' (unexpected success)');
+    };
+    $tenant=(int)$db->one('SELECT id FROM tenants ORDER BY id LIMIT 1')['id'];
+    $module='h06-fixture-'.bin2hex(random_bytes(4));
+    $db->execute('INSERT INTO modules(id,name,type,version,manifest,installed,active) VALUES(?,?,?,?,?,1,1)',
+        [$module,'H06 fixture','provider','1.0.0',json_encode(['fixture'=>true],JSON_THROW_ON_ERROR)]);
+    $db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,1)',[$tenant,$module]);
+    $db->execute('INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,?,?,?,1)',[$tenant,$module,'H06 fixture','{}']);
+    $connection=(int)$db->pdo->lastInsertId();
+    $appKey='h06-fixture-'.bin2hex(random_bytes(8));
+    $db->execute("INSERT INTO hub_applications(app_key,name,contract_version,source_kind,status) VALUES(?,?,'1.0','sector_erp','active')",[$appKey,'H06 fixture']);
+    $app=(int)$db->pdo->lastInsertId();
+    $db->execute("INSERT INTO hub_sector_profiles(namespace,schema_version,active) VALUES(?,'1.0',1)",['h06.fixture.'.bin2hex(random_bytes(4))]);
+    $sector=(int)$db->pdo->lastInsertId();
+    $db->execute('INSERT INTO hub_application_sectors(app_id,sector_id,active) VALUES(?,?,1)',[$app,$sector]);
+    $db->execute("INSERT INTO hub_tenant_bindings(app_id,external_tenant_id,tenant_id,status) VALUES(?,?,?,'active')",[$app,'fixture-'.$app,$tenant]);
+    $binding=(int)$db->pdo->lastInsertId();
+    $db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1)',[$app,$binding,$sector]);
+    $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$connection,$sector]);
+    $audience=(string)($config['hub_audience']??'https://hub.example.invalid');
+    $queue=new HubEventOutbox($db,$config,new HubServiceIdentity($db,$audience));
+    $payload=['projection_ref'=>bin2hex(random_bytes(16)),'revision'=>1,'sku'=>'H06-FIXTURE-1','quantity'=>2,'payload_digest'=>hash('sha256','projection-v1')];
+    $db->transaction(function()use($queue,$app,$tenant,$connection,$payload,&$eventId){
+        $eventId=$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'fixture-hold-1');
+    });
+    $check(is_string($eventId)&&preg_match('/\A[a-f0-9]{32}\z/D',$eventId)===1,'transactional enqueue persists opaque event ID');
+    $db->transaction(function()use($queue,$app,$tenant,$connection,$payload,$eventId,&$duplicate){
+        $duplicate=$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'fixture-hold-1');
+    });
+    $check($duplicate===$eventId&&(int)$db->one('SELECT COUNT(*) n FROM hub_event_outbox WHERE event_id=?',[$eventId])['n']===1,'same dedupe key and payload returns one immutable event');
+    $changed=$payload;$changed['quantity']=3;
+    $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$changed,'fixture-hold-1')),409,'dedupe key cannot be reused with changed payload');
+    $deny(fn()=>$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'outside-transaction'),500,'enqueue outside business transaction rejected');
+    $queue->pauseStream($app,$tenant,$connection,true);
+    $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'paused-stream')),409,'paused stream blocks new business events');
+    $queue->resumeStream($app,$tenant,$connection,true);
+    $db->execute("UPDATE hub_event_outbox SET status='leased',attempts=1,lease_until=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND) WHERE event_id=?",[$eventId]);
+    $recovered=$queue->recoverExpired(10);
+    $state=$db->one('SELECT status,attempts,available_at FROM hub_event_outbox WHERE event_id=?',[$eventId]);
+    $check($recovered===1&&$state['status']==='queued'&&(int)$state['attempts']===1,'expired lease returns same event to retry queue with attempts retained');
+    $db->execute("UPDATE hub_event_outbox SET status='review',attempts=10,lease_token=NULL,lease_until=NULL WHERE event_id=?",[$eventId]);
+    $queue->pauseStream($app,$tenant,$connection,true);
+    $deny(fn()=>$queue->resumeStream($app,$tenant,$connection,true),409,'review event prevents stream resume');
+    $deny(fn()=>$queue->replay($eventId,false),400,'replay requires explicit operator confirmation');
+    $queue->replay($eventId,true);
+    $state=$db->one('SELECT status,attempts,signature,payload_digest FROM hub_event_outbox WHERE event_id=?',[$eventId]);
+    $check($state['status']==='queued'&&(int)$state['attempts']===0&&strlen($state['signature'])===SODIUM_CRYPTO_SIGN_BYTES&&hash_equals($state['payload_digest'],hash('sha256',json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR))),'approved replay preserves event identity, digest and signature');
+    $queue->resumeStream($app,$tenant,$connection,true);
+    $check((int)$db->one("SELECT paused FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default'",[$app,$tenant,$connection])['paused']===0,'stream resumes only after review reconciliation');
+}
