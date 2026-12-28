@@ -35,9 +35,10 @@ final class HubEventOutbox
         if(isset($payload['action'])&&!in_array($payload['action'],['reserve','consume','cancel','return'],true))throw new \InvalidArgumentException('Invalid H06 order action.');
         if(isset($payload['accepted'])&&!is_bool($payload['accepted']))throw new \InvalidArgumentException('Invalid H06 order receipt.');
         if(isset($payload['state'])&&!in_array($payload['state'],['reserved','consumed','cancelled','returned','rejected'],true))throw new \InvalidArgumentException('Invalid H06 order state.');
+        $allowQuarantined=in_array($type,['stock.projection.closed','order.stock.confirmed'],true);
         $authorized=$type==='order.stock.requested'
             ?$this->activeBinding($app,$tenant,$connection)
-            :$this->activeProjectionTarget($app,$tenant,$connection,$payload,true,$type==='stock.projection.closed');
+            :$this->activeProjectionTarget($app,$tenant,$connection,$payload,true,$allowQuarantined,$type==='stock.projection.closed');
         if(!$authorized)throw new HttpError(403,'H06 event target is not an active authorized H05 binding.');
         $payloadJson=json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         if(strlen($payloadJson)>65536)throw new \InvalidArgumentException('H06 event payload too large.');
@@ -160,13 +161,14 @@ final class HubEventOutbox
         return $this->db->one("SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?".$suffix,[$app,$tenant,$connection])!==null;
     }
 
-    private function activeProjectionTarget(int $app,int $tenant,int $connection,array $payload,bool $lock=true,bool $allowQuarantined=false): bool
+    private function activeProjectionTarget(int $app,int $tenant,int $connection,array $payload,bool $lock=true,bool $allowQuarantined=false,bool $requireClosed=false): bool
     {
         $projection=$payload['projection_ref']??null;
         if(!is_string($projection)||!preg_match('/\\A[a-f0-9]{32}\\z/D',$projection))return false;
-        $targetState=$allowQuarantined?"(t.active=1 OR EXISTS (SELECT 1 FROM hub_target_recovery_state r WHERE r.target_app_id=t.target_app_id AND r.state IN ('prepared','quarantined')))":"t.active=1";
+        $targetState=$allowQuarantined?'1=1':"t.active=1";
         $sql="SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND ".$targetState." JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.ref=? AND p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?";
         $args=[$projection,$app,$tenant,$connection];
+        if($requireClosed)$sql.=" AND p.state='closed'";
         if(($payload['projection_revision']??null)!==null){
             $sql.=" AND EXISTS (SELECT 1 FROM hub_projection_versions v WHERE v.projection_ref=p.ref AND v.revision=?) AND EXISTS (SELECT 1 FROM hub_order_reservations o WHERE o.id=? AND o.projection_ref=p.ref AND o.target_app_id=p.target_app_id AND o.projection_revision=? AND o.order_revision=?)";
             array_push($args,(int)$payload['projection_revision'],$payload['order_id']??'',(int)$payload['projection_revision'],(int)($payload['order_revision']??0));
