@@ -38,6 +38,23 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
         $eventId=$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'fixture-hold-1');
     });
     $check(is_string($eventId)&&preg_match('/\A[a-f0-9]{32}\z/D',$eventId)===1,'transactional enqueue persists opaque event ID');
+
+    $orderId=bin2hex(random_bytes(16));$orderRef=hash('sha256','external-order-fixture');
+    $eventDigest=hash('sha256','h05-order-request-fixture');$termsDigest=hash('sha256','h05-terms-fixture');
+    $request=['order_id'=>$orderId,'order_ref'=>$orderRef,'order_revision'=>1,'action'=>'reserve','event_digest'=>$eventDigest,
+        'projection_ref'=>$payload['projection_ref'],'projection_revision'=>1,'sku'=>'H06-FIXTURE-1','quantity'=>1,'terms_digest'=>$termsDigest];
+    $db->transaction(function()use($queue,$app,$tenant,$connection,$request,&$requestEvent){
+        $requestEvent=$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$request,'fixture-order-request-1');
+    });
+    $receipt=['order_id'=>$orderId,'order_ref'=>$orderRef,'order_revision'=>1,'action'=>'reserve','event_digest'=>$eventDigest,
+        'receipt_ref'=>hash('sha256','erp-receipt-fixture'),'accepted'=>true,'state'=>'reserved',
+        'projection_ref'=>$payload['projection_ref'],'projection_revision'=>1];
+    $db->transaction(function()use($queue,$app,$tenant,$connection,$receipt,&$receiptEvent){
+        $receiptEvent=$queue->enqueue($app,$tenant,$connection,'order.stock.confirmed',$receipt,'fixture-order-confirm-1');
+    });
+    $ordered=$db->all('SELECT sequence,event_type FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? ORDER BY sequence',[$app,$tenant,$connection]);
+    $check($ordered=== [['sequence'=>1,'event_type'=>'stock.projection.held'],['sequence'=>2,'event_type'=>'order.stock.requested'],['sequence'=>3,'event_type'=>'order.stock.confirmed']],
+        'H05 order request and confirmed ERP receipt share the durable ordered stream');
     $db->transaction(function()use($queue,$app,$tenant,$connection,$payload,$eventId,&$duplicate){
         $duplicate=$queue->enqueue($app,$tenant,$connection,'stock.projection.held',$payload,'fixture-hold-1');
     });
