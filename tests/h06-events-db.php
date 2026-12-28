@@ -73,8 +73,9 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $queue->pauseStream($app,$tenant,$connection,true);
     $deny(fn()=>$queue->resumeStream($app,$tenant,$connection,true),409,'review event prevents stream resume');
     $deny(fn()=>$queue->replay($eventId,false),400,'replay requires explicit operator confirmation');
-    $later=$db->one('SELECT event_id FROM hub_event_outbox WHERE event_id=?',[$requestEvent]);
+    $db->execute("UPDATE hub_event_outbox SET status='review' WHERE event_id=?",[$requestEvent]);
     $deny(fn()=>$queue->replay($requestEvent,true),409,'later sequence cannot be replayed before its predecessor is acknowledged');
+    $db->execute("UPDATE hub_event_outbox SET status='queued' WHERE event_id=?",[$requestEvent]);
     $saved=$db->one('SELECT signature FROM hub_event_outbox WHERE event_id=?',[$eventId])['signature'];
     $db->execute('UPDATE hub_event_outbox SET signature=? WHERE event_id=?',[random_bytes(SODIUM_CRYPTO_SIGN_BYTES),$eventId]);
     $deny(fn()=>$queue->replay($eventId,true),409,'tampered event signature blocks operator replay');
