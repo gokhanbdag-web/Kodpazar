@@ -31,7 +31,7 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $binding=(int)$db->pdo->lastInsertId();
     $db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1)',[$app,$binding,$sector]);
     $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$connection,$sector]);
-    $audience=(string)($config['hub_audience']??'https://hub.example.invalid');
+    $audience='h06-fixture';
     $queue=new HubEventOutbox($db,$config,new HubServiceIdentity($db,$audience));
     $payload=['projection_ref'=>bin2hex(random_bytes(16)),'revision'=>1,'sku'=>'H06-FIXTURE-1','quantity'=>2,'payload_digest'=>hash('sha256','projection-v1')];
     $db->transaction(function()use($queue,$app,$tenant,$connection,$payload,&$eventId){
