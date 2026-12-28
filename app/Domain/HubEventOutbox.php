@@ -94,7 +94,7 @@ final class HubEventOutbox
 
     private function acknowledge(int $app,array $args): array
     {
-        $identity=$this->db->one('SELECT o.tenant_id,o.connection_id,o.stream_name FROM hub_event_outbox o JOIN hub_applications a ON a.id=o.app_id AND a.status='active' JOIN hub_tenant_bindings b ON b.app_id=o.app_id AND b.tenant_id=o.tenant_id AND b.status='active' JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=o.tenant_id AND h.connection_id=o.connection_id AND h.active=1 JOIN connections c ON c.tenant_id=o.tenant_id AND c.id=o.connection_id AND c.active=1 WHERE o.app_id=? AND o.event_id=?',[$app,$args['event_id']]);
+        $identity=$this->db->one("SELECT o.tenant_id,o.connection_id,o.stream_name FROM hub_event_outbox o JOIN hub_applications a ON a.id=o.app_id AND a.status='active' JOIN hub_tenant_bindings b ON b.app_id=o.app_id AND b.tenant_id=o.tenant_id AND b.status='active' JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=o.tenant_id AND h.connection_id=o.connection_id AND h.active=1 JOIN connections c ON c.tenant_id=o.tenant_id AND c.id=o.connection_id AND c.active=1 WHERE o.app_id=? AND o.event_id=?",[$app,$args['event_id']]);
         if(!$identity)throw new HttpError(404,'H06 event not found.');
         $this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',[$app,$identity['tenant_id'],$identity['connection_id'],$identity['stream_name']]);
         $event=$this->db->one('SELECT * FROM hub_event_outbox WHERE app_id=? AND event_id=? FOR UPDATE',[$app,$args['event_id']]);
