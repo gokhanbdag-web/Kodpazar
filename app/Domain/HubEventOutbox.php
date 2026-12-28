@@ -17,6 +17,17 @@ final class HubEventOutbox
         if(!$this->db->pdo->inTransaction())throw new \LogicException('H06 outbox enqueue requires the business transaction.');
         if($app<1||$tenant<1||$connection<1||!preg_match('/\A[a-z][a-z0-9._-]{1,99}\z/D',$type)||$dedupe===''||strlen($dedupe)>190)
             throw new \InvalidArgumentException('Invalid H06 event identity.');
+        $fields=match($type){
+            'stock.projection.held'=>['projection_ref','revision','sku','quantity','payload_digest'],
+            'stock.projection.closed'=>['projection_ref','revision','payload_digest'],
+            default=>throw new \InvalidArgumentException('Unsupported H06 event type.')
+        };
+        if(array_keys($payload)!==$fields||!is_string($payload['projection_ref']??null)||!preg_match('/\A[a-f0-9]{32}\z/D',$payload['projection_ref'])||
+            !is_int($payload['revision']??null)||$payload['revision']<1||!is_string($payload['payload_digest']??null)||
+            !preg_match('/\A[a-f0-9]{64}\z/D',$payload['payload_digest'])||
+            (isset($payload['sku'])&&(!is_string($payload['sku'])||strlen($payload['sku'])>190))||
+            (isset($payload['quantity'])&&(!is_int($payload['quantity'])||$payload['quantity']<1)))
+            throw new \InvalidArgumentException('H06 event payload violates its allowlisted schema.');
         $binding=$this->db->one("SELECT a.id FROM hub_applications a JOIN hub_tenant_bindings b ON b.app_id=a.id AND b.tenant_id=? AND b.status='active' JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.connection_id=? AND h.active=1 WHERE a.id=? AND a.status='active' FOR UPDATE",[$tenant,$connection,$app]);
         if(!$binding)throw new HttpError(403,'H06 event target is not an active authorized binding.');
         $payloadJson=json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
@@ -36,8 +47,8 @@ final class HubEventOutbox
         $event=['version'=>1,'event_id'=>$eventId,'app_id'=>$app,'tenant_id'=>$tenant,'connection_id'=>$connection,
             'stream_name'=>'default','sequence'=>$sequence,'event_type'=>$type,'occurred_at'=>gmdate('Y-m-d H:i:s'),'payload'=>$payload];
         $signed=HubEventEnvelope::create($this->config,$event);
-        $this->db->execute("INSERT INTO hub_event_outbox(event_id,app_id,tenant_id,connection_id,stream_name,sequence,dedupe_key,event_type,payload_json,payload_digest,signature,signing_key_id,status,attempts,available_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'queued',0,UTC_TIMESTAMP(),UTC_TIMESTAMP())",
-            [$eventId,$app,$tenant,$connection,'default',$sequence,$dedupeKey,$type,$payloadJson,$signed['event']['payload_digest'],base64_decode($signed['signature'],true),$signed['key_id']]);
+        $this->db->execute("INSERT INTO hub_event_outbox(event_id,app_id,tenant_id,connection_id,stream_name,sequence,dedupe_key,event_type,payload_json,payload_digest,signature,signing_key_id,status,attempts,available_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'queued',0,UTC_TIMESTAMP(),?)",
+            [$eventId,$app,$tenant,$connection,'default',$sequence,$dedupeKey,$type,$payloadJson,$signed['event']['payload_digest'],base64_decode($signed['signature'],true),$signed['key_id'],$event['occurred_at']]);
         $this->db->execute("UPDATE hub_event_streams SET next_sequence=next_sequence+1,updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default'",[$app,$tenant,$connection]);
         return $eventId;
     }
@@ -56,7 +67,7 @@ final class HubEventOutbox
 
     private function pullOne(int $app): array
     {
-        $stream=$this->db->one("SELECT s.* FROM hub_event_streams s JOIN hub_tenant_bindings b ON b.app_id=s.app_id AND b.tenant_id=s.tenant_id AND b.status='active' JOIN hub_applications a ON a.id=s.app_id AND a.status='active' WHERE s.app_id=? AND s.paused=0 AND EXISTS (SELECT 1 FROM hub_event_outbox o WHERE o.app_id=s.app_id AND o.tenant_id=s.tenant_id AND o.connection_id=s.connection_id AND o.stream_name=s.stream_name AND o.sequence=s.acknowledged_sequence+1 AND o.available_at<=UTC_TIMESTAMP() AND (o.status='queued' OR (o.status='leased' AND o.lease_until<=UTC_TIMESTAMP()))) ORDER BY (s.last_served_at IS NOT NULL),s.last_served_at,s.tenant_id,s.connection_id LIMIT 1 FOR UPDATE SKIP LOCKED",[$app]);
+        $stream=$this->db->one("SELECT s.* FROM hub_event_streams s JOIN hub_tenant_bindings b ON b.app_id=s.app_id AND b.tenant_id=s.tenant_id AND b.status='active' JOIN hub_applications a ON a.id=s.app_id AND a.status='active' JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=s.tenant_id AND h.connection_id=s.connection_id AND h.active=1 JOIN connections c ON c.tenant_id=s.tenant_id AND c.id=s.connection_id AND c.active=1 WHERE s.app_id=? AND s.paused=0 AND EXISTS (SELECT 1 FROM hub_event_outbox o WHERE o.app_id=s.app_id AND o.tenant_id=s.tenant_id AND o.connection_id=s.connection_id AND o.stream_name=s.stream_name AND o.sequence=s.acknowledged_sequence+1 AND o.available_at<=UTC_TIMESTAMP() AND (o.status='queued' OR (o.status='leased' AND o.lease_until<=UTC_TIMESTAMP()))) ORDER BY (s.last_served_at IS NOT NULL),s.last_served_at,s.tenant_id,s.connection_id LIMIT 1 FOR UPDATE SKIP LOCKED",[$app]);
         if(!$stream)return ['event'=>null];
         $event=$this->db->one("SELECT * FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? AND sequence=? FOR UPDATE",
             [$app,$stream['tenant_id'],$stream['connection_id'],$stream['stream_name'],(int)$stream['acknowledged_sequence']+1]);
@@ -83,7 +94,7 @@ final class HubEventOutbox
 
     private function acknowledge(int $app,array $args): array
     {
-        $identity=$this->db->one('SELECT tenant_id,connection_id,stream_name FROM hub_event_outbox WHERE app_id=? AND event_id=?',[$app,$args['event_id']]);
+        $identity=$this->db->one('SELECT o.tenant_id,o.connection_id,o.stream_name FROM hub_event_outbox o JOIN hub_applications a ON a.id=o.app_id AND a.status='active' JOIN hub_tenant_bindings b ON b.app_id=o.app_id AND b.tenant_id=o.tenant_id AND b.status='active' JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=o.tenant_id AND h.connection_id=o.connection_id AND h.active=1 JOIN connections c ON c.tenant_id=o.tenant_id AND c.id=o.connection_id AND c.active=1 WHERE o.app_id=? AND o.event_id=?',[$app,$args['event_id']]);
         if(!$identity)throw new HttpError(404,'H06 event not found.');
         $this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',[$app,$identity['tenant_id'],$identity['connection_id'],$identity['stream_name']]);
         $event=$this->db->one('SELECT * FROM hub_event_outbox WHERE app_id=? AND event_id=? FOR UPDATE',[$app,$args['event_id']]);

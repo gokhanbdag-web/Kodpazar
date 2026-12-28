@@ -9,6 +9,7 @@ use KodPazar\Domain\HubServiceIdentity;
 try{$maintenance=Maintenance::enter();}catch(\KodPazar\Core\HttpError $e){exit("Maintenance enabled\n");}
 $config=Config::read();if(!$config)exit("Not installed\n");
 $db=new Database($config);
+if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())exit("Run migrations first\n");
 $audience=$config['hub_audience']??null;
 if(!is_string($audience)||$audience==='')exit("Hub audience unavailable\n");
 $count=(new \KodPazar\Core\DatabaseLease($db))->run('worker',function()use($db,$config,$audience){
