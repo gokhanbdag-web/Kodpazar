@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace KodPazar\Domain;
 
+use KodPazar\Core\Audit;
 use KodPazar\Core\Database;
 use KodPazar\Core\HttpError;
 use KodPazar\Domain\HubServiceIdentity;
@@ -143,4 +144,64 @@ final class HubEventOutbox
             return count($rows);
         });
     }
+
+    private function activeBinding(int $app,int $tenant,int $connection): bool
+    {
+        return $this->db->one("SELECT a.id FROM hub_applications a JOIN hub_tenant_bindings b ON b.app_id=a.id AND b.tenant_id=? AND b.status='active' JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.connection_id=? AND h.active=1 JOIN connections c ON c.tenant_id=h.tenant_id AND c.id=h.connection_id AND c.active=1 WHERE a.id=? AND a.status='active' FOR UPDATE",[$tenant,$connection,$app])!==null;
+    }
+
+    /** Replay is an explicit operator action and only permits the next immutable event. */
+    public function replay(string $eventId,bool $confirmed): void
+    {
+        if(!$confirmed||!preg_match('/\A[a-f0-9]{32}\z/D',$eventId))throw new \InvalidArgumentException('Explicit H06 replay confirmation and event ID required.');
+        $this->db->transaction(function()use($eventId){
+            $row=$this->db->one('SELECT app_id,tenant_id,connection_id,stream_name FROM hub_event_outbox WHERE event_id=?',[$eventId]);
+            if(!$row)throw new HttpError(404,'H06 event not found.');
+            $app=(int)$row['app_id'];$tenant=(int)$row['tenant_id'];$connection=(int)$row['connection_id'];
+            if(!$this->activeBinding($app,$tenant,$connection))throw new HttpError(403,'H06 event binding is not active.');
+            $stream=$this->db->one('SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? FOR UPDATE',[$app,$tenant,$connection,$row['stream_name']]);
+            $event=$this->db->one('SELECT * FROM hub_event_outbox WHERE event_id=? FOR UPDATE',[$eventId]);
+            if(!$stream||!$event||$event['status']!=='review'||(int)$event['sequence']!==(int)$stream['acknowledged_sequence']+1)
+                throw new HttpError(409,'H06 event is not the next reviewed event.');
+            $payload=json_decode($event['payload_json'],true,64,JSON_THROW_ON_ERROR);
+            $envelope=['version'=>1,'event_id'=>$event['event_id'],'app_id'=>$app,'tenant_id'=>$tenant,'connection_id'=>$connection,
+                'stream_name'=>$event['stream_name'],'sequence'=>(int)$event['sequence'],'event_type'=>$event['event_type'],
+                'occurred_at'=>$event['created_at'],'payload'=>$payload,'payload_digest'=>$event['payload_digest']];
+            $publicKey=base64_encode(HubEventEnvelope::publicKey($this->config));
+            if(!hash_equals($event['signing_key_id'],HubEventEnvelope::keyId($this->config))||
+                !HubEventEnvelope::verify($envelope,base64_encode($event['signature']),$publicKey))
+                throw new HttpError(409,'H06 event signature cannot be revalidated; replay denied.');
+            $previous=(int)$event['attempts'];
+            $this->db->execute("UPDATE hub_event_outbox SET status='queued',attempts=0,available_at=UTC_TIMESTAMP(),lease_token=NULL,lease_until=NULL,last_error=? WHERE event_id=?",
+                ['Operator-approved replay; previous attempts='.$previous,$eventId]);
+            Audit::record($this->db,['id'=>null,'tenant_id'=>$tenant],'hub.event.replay','event='.$eventId.'; previous_attempts='.$previous);
+        });
+    }
+
+    public function pauseStream(int $app,int $tenant,int $connection,bool $confirmed): void
+    {
+        if(!$confirmed||$app<1||$tenant<1||$connection<1)throw new \InvalidArgumentException('Explicit H06 pause confirmation and valid scope required.');
+        $this->db->transaction(function()use($app,$tenant,$connection){
+            if(!$this->activeBinding($app,$tenant,$connection))throw new HttpError(403,'H06 event binding is not active.');
+            $stream=$this->db->one("SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default' FOR UPDATE",[$app,$tenant,$connection]);
+            if(!$stream)throw new HttpError(404,'H06 event stream not found.');
+            $this->db->execute("UPDATE hub_event_streams SET paused=1,updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default'",[$app,$tenant,$connection]);
+            Audit::record($this->db,['id'=>null,'tenant_id'=>$tenant],'hub.event.pause','app='.$app.'; connection='.$connection);
+        });
+    }
+
+    public function resumeStream(int $app,int $tenant,int $connection,bool $confirmed): void
+    {
+        if(!$confirmed||$app<1||$tenant<1||$connection<1)throw new \InvalidArgumentException('Explicit H06 resume confirmation and valid scope required.');
+        $this->db->transaction(function()use($app,$tenant,$connection){
+            if(!$this->activeBinding($app,$tenant,$connection))throw new HttpError(403,'H06 event binding is not active.');
+            $stream=$this->db->one("SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default' FOR UPDATE",[$app,$tenant,$connection]);
+            if(!$stream)throw new HttpError(404,'H06 event stream not found.');
+            $review=$this->db->one("SELECT event_id FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default' AND status='review' LIMIT 1 FOR UPDATE",[$app,$tenant,$connection]);
+            if($review)throw new HttpError(409,'H06 review events must be reconciled before stream resume.');
+            $this->db->execute("UPDATE hub_event_streams SET paused=0,updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default'",[$app,$tenant,$connection]);
+            Audit::record($this->db,['id'=>null,'tenant_id'=>$tenant],'hub.event.resume','app='.$app.'; connection='.$connection);
+        });
+    }
+
 }
