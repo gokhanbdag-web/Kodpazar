@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 /** Real MariaDB coverage for the H06 durable outbox and operator recovery lifecycle. */
 use KodPazar\Core\Database;
+use KodPazar\Core\DatabaseLease;
 use KodPazar\Core\HttpError;
 use KodPazar\Domain\HubEventOutbox;
 use KodPazar\Domain\HubServiceIdentity;
@@ -57,6 +58,22 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $db->transaction(function()use($queue,$app,$tenant,$connection,$thirdRequest,&$thirdEvent){
         $thirdEvent=$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$thirdRequest,'fixture-order-request-2');
     });
+    // A second tenant has one event while the first tenant has a burst of three.
+    $db->execute("INSERT INTO tenants(name) VALUES('H06 fairness fixture')");
+    $floodTenant=(int)$db->pdo->lastInsertId();
+    $db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,1)',[$floodTenant,$module]);
+    $db->execute('INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,?,?,?,1)',[$floodTenant,$module,'H06 fairness','{}']);
+    $floodConnection=(int)$db->pdo->lastInsertId();
+    $db->execute("INSERT INTO hub_tenant_bindings(app_id,external_tenant_id,tenant_id,status) VALUES(?,?,?,'active')",[$app,'fairness-'.$floodTenant,$floodTenant]);
+    $floodBinding=(int)$db->pdo->lastInsertId();
+    $db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1)',[$app,$floodBinding,$sector]);
+    $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$floodBinding,$floodTenant,$floodConnection,$sector]);
+    $floodPayload=['order_id'=>bin2hex(random_bytes(16)),'order_ref'=>hash('sha256','flood-order-ref'),'order_revision'=>1,'action'=>'reserve',
+        'event_digest'=>hash('sha256','flood-event'),'projection_ref'=>bin2hex(random_bytes(16)),'projection_revision'=>1,
+        'sku'=>'H06-FLOOD-1','quantity'=>1,'terms_digest'=>hash('sha256','flood-terms')];
+    $db->transaction(function()use($queue,$app,$floodTenant,$floodConnection,$floodPayload,&$floodEvent){
+        $floodEvent=$queue->enqueue($app,$floodTenant,$floodConnection,'order.stock.requested',$floodPayload,'flood-event-1');
+    });
     $ordered=array_map(static fn($row)=>['sequence'=>(int)$row['sequence'],'event_type'=>$row['event_type']],$db->all('SELECT sequence,event_type FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? ORDER BY sequence',[$app,$tenant,$connection]));
     $check($ordered=== [['sequence'=>1,'event_type'=>'order.stock.requested'],['sequence'=>2,'event_type'=>'order.stock.requested'],['sequence'=>3,'event_type'=>'order.stock.requested']],
         'H06 source request events preserve strict per-connection sequence');
@@ -71,9 +88,14 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenant,$connection,'order.stock.requested',$payload,'paused-stream')),409,'paused stream blocks new business events');
     $queue->resumeStream($app,$tenant,$connection,true);
     $db->execute("UPDATE hub_event_outbox SET status='leased',attempts=1,lease_until=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND) WHERE event_id=?",[$eventId]);
-    $recovered=$queue->recoverExpired(10);
+    $workerDb=new Database($config);$workerQueue=new HubEventOutbox($workerDb,$config,new HubServiceIdentity($workerDb,$audience));
+    $workerA=new DatabaseLease($db);$workerB=new DatabaseLease($workerDb);
+    $recovered=$workerA->run('worker',fn()=>$queue->recoverExpired(10),'busy');
+    $blocked=$workerA->run('worker',fn()=>$workerB->run('worker',fn()=>'unexpected concurrent worker','busy'),'busy');
+    $restarted=$workerB->run('worker',fn()=>$workerQueue->recoverExpired(10),'busy');
     $state=$db->one('SELECT status,attempts,available_at FROM hub_event_outbox WHERE event_id=?',[$eventId]);
-    $check($recovered===1&&$state['status']==='queued'&&(int)$state['attempts']===1&&$db->one('SELECT available_at>UTC_TIMESTAMP() delayed FROM hub_event_outbox WHERE event_id=?',[$eventId])['delayed']==1,'expired lease returns same event to bounded delayed retry queue with attempts retained');
+    $check($recovered===1&&$blocked==='busy'&&$restarted===0&&$state['status']==='queued'&&(int)$state['attempts']===1&&$db->one('SELECT available_at>UTC_TIMESTAMP() delayed FROM hub_event_outbox WHERE event_id=?',[$eventId])['delayed']==1,
+        'worker lease excludes a concurrent process and restart safely resumes without duplicating expired-event recovery');
     $db->execute("UPDATE hub_event_outbox SET status='review',attempts=10,lease_token=NULL,lease_until=NULL WHERE event_id=?",[$eventId]);
     $queue->pauseStream($app,$tenant,$connection,true);
     $deny(fn()=>$queue->resumeStream($app,$tenant,$connection,true),409,'review event prevents stream resume');
@@ -111,9 +133,16 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $check($ack['acknowledged']===true&&$ack['duplicate']===false,'signed acknowledgment commits inbox receipt and stream checkpoint');
     $again=$signedCall('events-ack',$ackArgs);
     $check($again['acknowledged']===true&&$again['duplicate']===true,'signed acknowledgment replay is idempotent');
+    $floodPull=$signedCall('events-pull',['limit'=>1]);
+    $check(($floodPull['event']['event_id']??null)===$floodEvent&&$floodPull['event']['tenant_id']===$floodTenant,
+        'per-stream round robin serves another tenant before draining the first tenant burst');
+    $floodAck=['event_id'=>$floodEvent,'sequence'=>1,'payload_digest'=>$floodPull['event']['payload_digest'],'lease_token'=>$floodPull['lease_token']];
+    $check($signedCall('events-ack',$floodAck)['acknowledged']===true,'fairly scheduled second-tenant event can be acknowledged independently');
     $next=$signedCall('events-pull',['limit'=>1]);
     $check(($next['event']['event_id']??null)===$requestEvent&&(int)$next['event']['sequence']===2,
-        'next event is withheld until prior acknowledgment and then delivered in sequence');
+        'first tenant resumes at its exact next sequence after fair turn');
+    $nextAck=['event_id'=>$requestEvent,'sequence'=>2,'payload_digest'=>$next['event']['payload_digest'],'lease_token'=>$next['lease_token']];
+    $check($signedCall('events-ack',$nextAck)['acknowledged']===true,'second event advances only its own stream checkpoint');
     $thirdDigest=$db->one('SELECT payload_digest FROM hub_event_outbox WHERE event_id=?',[$thirdEvent])['payload_digest'];
     $deny(fn()=>$signedCall('events-ack',['event_id'=>$thirdEvent,'sequence'=>3,'payload_digest'=>$thirdDigest,'lease_token'=>bin2hex(random_bytes(16))]),409,
         'out-of-order or unleased event acknowledgment is rejected');
