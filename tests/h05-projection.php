@@ -61,6 +61,28 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $deny(fn()=>$bulk->approve($operator,$apps[0],[$parent],[],'',$new['digest'],true),409,'old bulk preview cannot overwrite a newer scope');
     $back=$bulk->preview($operator,$apps[0],[],[],'h05-retail@1');
     $check($back['remove']===[$newChild]&&$bulk->approve($operator,$apps[0],[],[],'h05-retail@1',$back['digest'],true)['remove']===[$newChild]&&(int)$db->one('SELECT active FROM hub_projection_categories WHERE target_app_id=? AND category_id=?',[$apps[0],$newChild])['active']===0,'bulk profile reuse revokes only selected target and retains historical scope row');
+    $scope=($operator['tenant_id']??null)===null?0:(int)$operator['tenant_id'];
+    $exported=$bulk->exportProfile($operator,'h05-retail',2);
+    $check($exported['format']==='kodpazar.category-profile.v1'&&$exported['profile']['revision']===2&&$exported['category_ids']===[$category,$newChild]&&$exported['history'][0]['event_type']==='created','active immutable profile version exports exact IDs and digest history');
+    $deny(fn()=>$bulk->exportProfile(array_replace($operator,['role'=>'staff']),'h05-retail',2),403,'profile export denies unauthorized staff');
+    $deny(fn()=>$bulk->cancelProfile($operator,'h05-retail',2,false),422,'profile cancellation requires explicit confirmation');
+    $deny(fn()=>$bulk->cancelProfile($operator,'h05-retail',1,true),409,'stale profile cancellation cannot revoke a changed version set');
+    $profileRowsBefore=$db->all("SELECT revision,category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-retail' ORDER BY revision",[$scope]);
+    $check($bulk->cancelProfile($operator,'h05-retail',2,true)===2,'profile cancellation appends revocation for every active version');
+    $profileRowsAfter=$db->all("SELECT revision,category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-retail' ORDER BY revision",[$scope]);
+    $check($profileRowsAfter===$profileRowsBefore&&(int)$db->one("SELECT COUNT(*) n FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key='h05-retail' AND event_type='cancelled'",[$scope])['n']===2,'profile cancellation preserves immutable versions and appends history only');
+    $deny(fn()=>$bulk->preview($operator,$apps[0],[],[],'h05-retail@1'),409,'cancelled old profile version cannot be reused');
+    $deny(fn()=>$bulk->preview($operator,$apps[0],[],[],'h05-retail@2'),409,'cancelled latest profile version cannot be reused');
+    $deny(fn()=>$bulk->exportProfile($operator,'h05-retail',2),409,'cancelled profile version cannot be exported');
+    $deny(fn()=>$bulk->cancelProfile($operator,'h05-retail',2,true),409,'profile cancellation replay is rejected');
+    $freshProfile=$bulk->preview($operator,$apps[0],[$parent],[]);
+    $check($bulk->saveProfile($operator,$apps[0],[$parent],[],'',$freshProfile['digest'],'h05-retail','H05 recreated profile',2,true)===3,'new explicit profile version can follow irreversible cancellation');
+    $recreated=$bulk->preview($operator,$apps[0],[],[],'h05-retail@3');
+    $check($recreated['selected_ids']===[$category,$newChild]&&$bulk->exportProfile($operator,'h05-retail',3)['profile']['revision']===3,'new profile version has independent active state and export');
+    $tampered=$db->one("SELECT category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-retail' AND revision=3",[$scope]);
+    $db->execute("UPDATE hub_catalog_selection_profiles SET category_ids_json='[]' WHERE owner_scope=? AND profile_key='h05-retail' AND revision=3",[$scope]);
+    $deny(fn()=>$bulk->exportProfile($operator,'h05-retail',3),409,'profile export rejects content changed outside append-only history');
+    $db->execute("UPDATE hub_catalog_selection_profiles SET category_ids_json=? WHERE owner_scope=? AND profile_key='h05-retail' AND revision=3",[$tampered['category_ids_json'],$scope]);
     // A separate large branch exercises bounded selection and preview paging, without granting scope.
     $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-fixture','h05-page-root','H05 pagination root',1,0,?)",[$release]);$pageRoot=$db->id();
     $pageRows=[];$pageArgs=[];

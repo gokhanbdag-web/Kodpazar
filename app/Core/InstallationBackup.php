@@ -69,6 +69,40 @@ final class InstallationBackup
         }
     }
 
+    private static function prepareCatalogProfileHistory(Database $db): void
+    {
+        if(!$db->one("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='hub_catalog_selection_profiles'"))return;
+        $db->pdo->exec("CREATE TABLE IF NOT EXISTS hub_catalog_selection_profile_events (
+            owner_scope BIGINT UNSIGNED NOT NULL,
+            profile_key VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            revision INT UNSIGNED NOT NULL,
+            event_no INT UNSIGNED NOT NULL,
+            event_type ENUM('created','cancelled','restore_quarantine') NOT NULL,
+            content_sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            created_at DATETIME NOT NULL,
+            PRIMARY KEY(owner_scope,profile_key,revision,event_no),
+            CONSTRAINT fk_hub_catalog_profile_event_version FOREIGN KEY(owner_scope,profile_key,revision)
+                REFERENCES hub_catalog_selection_profiles(owner_scope,profile_key,revision)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        $db->execute("INSERT IGNORE INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at)
+            SELECT p.owner_scope,p.profile_key,p.revision,1,'created',SHA2(p.category_ids_json,256),p.created_at
+            FROM hub_catalog_selection_profiles p");
+    }
+
+    private static function quarantineCatalogProfileHistory(Database $db): void
+    {
+        if(!$db->one("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='hub_catalog_selection_profile_events'"))return;
+        $rows=$db->all("SELECT p.owner_scope,p.profile_key,p.revision,p.category_ids_json,
+                COALESCE((SELECT MAX(e.event_no) FROM hub_catalog_selection_profile_events e WHERE e.owner_scope=p.owner_scope AND e.profile_key=p.profile_key AND e.revision=p.revision),0) last_event_no
+            FROM hub_catalog_selection_profiles p");
+        foreach($rows as $row){
+            $sequence=(int)$row['last_event_no']+1;
+            if($sequence>2147483647)throw new \RuntimeException('Profile history sequence exhausted during restore.');
+            $db->execute('INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP())',
+                [$row['owner_scope'],$row['profile_key'],$row['revision'],$sequence,'restore_quarantine',hash('sha256',$row['category_ids_json'])]);
+        }
+    }
+
     /** Restore only into a fresh database and a fresh private storage directory. */
     public function restore(string $archive,array $target,string $key): void
     {
@@ -103,8 +137,10 @@ final class InstallationBackup
             if($meta['format']===3){
                 if(!$pending||$pending!==($meta['pending']??null))throw new \RuntimeException('Restore with the matching schema update source.');
             }elseif($pending)throw new \RuntimeException('Restore with the matching Core version before migration.');
-            // A restored snapshot must not resurrect previously issued browser sessions or recovery links.
+            self::prepareCatalogProfileHistory($db);
+            // A restored snapshot must not resurrect previously issued browser sessions, recovery links or cancelled category profiles.
             $db->transaction(function()use($db){
+                self::quarantineCatalogProfileHistory($db);
                 foreach(['user_sessions','personnel_sessions','admin_sessions'] as $table)$db->execute("UPDATE $table SET revoked_at=NOW() WHERE revoked_at IS NULL");
                 foreach(['password_resets','personnel_password_resets'] as $table)$db->execute("DELETE FROM $table");
                 $db->execute('UPDATE staff_invitations SET expires_at=NOW()');

@@ -33,6 +33,24 @@ final class HubCatalogAdminController
         $preview=null;$draft=[];
         if($post){
             $p=$_POST;$action=self::text($p['action']??'',32);
+            if($action==='cancel-profile'||$action==='export-profile'){
+                $key=self::text($p['profile_key']??'',64);
+                HubManagementInput::confirm($p['confirmed']??null);
+                if($action==='cancel-profile'){
+                    $expected=ApiInput::integer($p['expected_revision']??null,'expected_revision',1,2147483647);
+                    $count=$bulk->cancelProfile($user,$key,$expected,true);
+                    $_SESSION['flash']='Profilin '.$count.' sürümü iptal edildi; geçmiş kayıtlar korundu.';
+                    View::redirect('hub-admin',['catalog'=>'1']);
+                }
+                $revision=ApiInput::integer($p['profile_revision']??null,'profile_revision',1,2147483647);
+                $document=$bulk->exportProfile($user,$key,$revision);
+                header('Content-Type: application/json; charset=utf-8');
+                header('Content-Disposition: attachment; filename="kodpazar-category-profile-'.$key.'-v'.$revision.'.json"');
+                header('Cache-Control: no-store, private');
+                header('X-Content-Type-Options: nosniff');
+                echo json_encode($document,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR);
+                exit;
+            }
             $app=ApiInput::integer($p['app_id']??null,'app_id');
             $roots=self::ids($p,'root_ids','roots_text');$exclude=self::ids($p,'exclude_ids','exclude_text');$singles=self::ids($p,'single_ids','singles_text');$profile=self::text($p['profile']??'',80);
             $all=($p['include_all']??'0');
