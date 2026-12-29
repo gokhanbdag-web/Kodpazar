@@ -43,7 +43,7 @@ final class HubCatalogBulk
     {
         if(!in_array($type,['created','cancelled','restore_quarantine'],true))throw new \LogicException('Invalid profile history event.');
         $last=$this->db->one('SELECT event_no FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key=? AND revision=? ORDER BY event_no DESC LIMIT 1 FOR UPDATE',[$scope,$key,$revision]);
-        $sequence=(int)$last['event_no']+1;
+        $sequence=(int)($last['event_no']??0)+1;
         if($sequence>2147483647)throw new HttpError(409,'Profil geçmişi sınırı aşıldı.');
         $this->db->execute('INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP())',[$scope,$key,$revision,$sequence,$type,hash('sha256',$json)]);
     }
