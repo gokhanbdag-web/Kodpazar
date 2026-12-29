@@ -247,8 +247,8 @@ final class HubCatalogBulk
             $rows=$this->db->all('SELECT revision,category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? ORDER BY revision FOR UPDATE',[$scope,$key]);
             $cancelled=0;
             foreach($rows as $row){
-                $revision=(int)$row['revision'];$state=$this->profileStatus($scope,$key,$revision,$row['category_ids_json']);
-                if($state['event_type']==='created'){$this->appendProfileEvent($scope,$key,$revision,'cancelled',$row['category_ids_json']);$cancelled++;}
+                $revision=(int)$row['revision'];$state=HubCatalogProfileHistory::status($this->db,$scope,$key,$revision,$row['category_ids_json']);
+                if($state['event_type']==='created'){HubCatalogProfileHistory::append($this->db,$scope,$key,$revision,'cancelled',$row['category_ids_json']);$cancelled++;}
                 elseif(!in_array($state['event_type'],['cancelled','restore_quarantine'],true))throw new HttpError(409,'Profil geçmişi durumu geçersiz.');
             }
             if($cancelled===0)throw new HttpError(409,'Profilin kullanılabilir sürümü kalmadı.');
@@ -266,7 +266,7 @@ final class HubCatalogBulk
             $actor=$this->operator($actor);$scope=self::ownerScope($actor);
             $profile=$this->db->one('SELECT name,category_ids_json,created_at FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? AND revision=? FOR SHARE',[$scope,$key,$revision]);
             if(!$profile)throw new HttpError(404,'Profil sürümü bulunamadı.');
-            $state=$this->profileStatus($scope,$key,$revision,$profile['category_ids_json']);
+            $state=HubCatalogProfileHistory::status($this->db,$scope,$key,$revision,$profile['category_ids_json']);
             if($state['event_type']!=='created')throw new HttpError(409,'İptal edilmiş veya kurtarma sonrası karantinadaki profil dışa aktarılamaz.');
             $ids=json_decode($profile['category_ids_json'],true,32,JSON_THROW_ON_ERROR);
             if(!is_array($ids)||array_values($ids)!==$ids||self::ids($ids,HubCatalogSnapshot::MAX_SELECTIONS)!==$ids)throw new HttpError(409,'Profil içeriği geçersiz.');
