@@ -94,10 +94,16 @@ final class HubCatalogBulk
             $filter=$actor['tenant_id']===null?'':' AND NOT EXISTS (SELECT 1 FROM hub_tenant_bindings b WHERE b.app_id=a.id AND b.tenant_id<>?)';
             $params=$actor['tenant_id']===null?[]:[$actor['tenant_id']];
             $targets=$this->db->all("SELECT a.id,a.name FROM hub_projection_targets t JOIN hub_applications a ON a.id=t.target_app_id JOIN modules m ON m.id=t.module_id WHERE t.active=1 AND a.status='active' AND a.source_kind='web_panel' AND m.active=1 AND m.installed=1 AND m.type='marketplace'".$filter." ORDER BY a.name,a.id LIMIT 200",$params);
-            $history=$this->db->all("SELECT p.profile_key,p.revision,p.name,
-                COALESCE((SELECT IF(e.content_sha256=SHA2(p.category_ids_json,256),e.event_type,'corrupt') FROM hub_catalog_selection_profile_events e WHERE e.owner_scope=p.owner_scope AND e.profile_key=p.profile_key AND e.revision=p.revision ORDER BY e.event_no DESC LIMIT 1),'missing') state,
+            $scope=self::ownerScope($actor);
+            $history=$this->db->all("SELECT p.profile_key,p.revision,p.name,p.category_ids_json,
                 (SELECT MAX(n.revision) FROM hub_catalog_selection_profiles n WHERE n.owner_scope=p.owner_scope AND n.profile_key=p.profile_key) latest_revision
-                FROM hub_catalog_selection_profiles p WHERE p.owner_scope=? ORDER BY p.name,p.profile_key,p.revision DESC LIMIT 200",[self::ownerScope($actor)]);
+                FROM hub_catalog_selection_profiles p WHERE p.owner_scope=? ORDER BY p.name,p.profile_key,p.revision DESC LIMIT 200",[$scope]);
+            foreach($history as &$item){
+                try{$item['state']=HubCatalogProfileHistory::status($this->db,$scope,$item['profile_key'],(int)$item['revision'],$item['category_ids_json'])['event_type'];}
+                catch(HttpError){$item['state']='corrupt';}
+                unset($item['category_ids_json']);
+            }
+            unset($item);
             $latest=array_values(array_filter($history,static fn($p)=>(int)$p['revision']===(int)$p['latest_revision']));
             $profiles=array_values(array_filter($latest,static fn($p)=>$p['state']==='created'));
             return ['targets'=>$targets,'profiles'=>$profiles,'profile_history'=>$history,'starter_profiles'=>$this->starterProfiles()]+$this->categoryOptions($query,$page,$parent);
