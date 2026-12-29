@@ -74,6 +74,17 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $db->transaction(function()use($queue,$app,$floodTenant,$floodConnection,$floodPayload,&$floodEvent){
         $floodEvent=$queue->enqueue($app,$floodTenant,$floodConnection,'order.stock.requested',$floodPayload,'flood-event-1');
     });
+    // The first tenant also owns a second eligible connection/stream. Tenant-level
+    // fairness must give the one-stream tenant a turn before either stream drains.
+    $db->execute('INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,?,?,?,1)',[$tenant,$module,'H06 second stream','{}']);
+    $secondConnection=(int)$db->pdo->lastInsertId();
+    $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$binding,$tenant,$secondConnection,$sector]);
+    $secondPayload=['order_id'=>bin2hex(random_bytes(16)),'order_ref'=>hash('sha256','second-stream-order'),'order_revision'=>1,'action'=>'reserve',
+        'event_digest'=>hash('sha256','second-stream-event'),'projection_ref'=>bin2hex(random_bytes(16)),'projection_revision'=>1,
+        'sku'=>'H06-SECOND-1','quantity'=>1,'terms_digest'=>hash('sha256','second-stream-terms')];
+    $db->transaction(function()use($queue,$app,$tenant,$secondConnection,$secondPayload,&$secondEvent){
+        $secondEvent=$queue->enqueue($app,$tenant,$secondConnection,'order.stock.requested',$secondPayload,'second-stream-event-1');
+    });
     // Keep the fairness fixture out of the isolated expired-lease retry assertion.
     $db->execute("UPDATE hub_event_outbox SET available_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 60 SECOND) WHERE event_id=?",[$floodEvent]);
     $ordered=array_map(static fn($row)=>['sequence'=>(int)$row['sequence'],'event_type'=>$row['event_type']],$db->all('SELECT sequence,event_type FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? ORDER BY sequence',[$app,$tenant,$connection]));
@@ -160,6 +171,9 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
         'per-stream round robin serves another tenant before draining the first tenant burst');
     $floodAck=['event_id'=>$floodEvent,'sequence'=>1,'payload_digest'=>$floodPull['event']['payload_digest'],'lease_token'=>$floodPull['lease_token']];
     $check($signedCall('events-ack',$floodAck)['acknowledged']===true,'fairly scheduled second-tenant event can be acknowledged independently');
+    // Hold the second connection's event while proving the original stream resumes
+    // at sequence two; it was eligible during the preceding tenant-fairness turn.
+    $db->execute("UPDATE hub_event_outbox SET available_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 60 SECOND) WHERE event_id=?",[$secondEvent]);
     $next=$signedCall('events-pull',['limit'=>1]);
     $check(($next['event']['event_id']??null)===$requestEvent&&(int)$next['event']['sequence']===2,
         'first tenant resumes at its exact next sequence after fair turn');
@@ -168,6 +182,11 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
     $thirdDigest=$db->one('SELECT payload_digest FROM hub_event_outbox WHERE event_id=?',[$thirdEvent])['payload_digest'];
     $deny(fn()=>$signedCall('events-ack',['event_id'=>$thirdEvent,'sequence'=>3,'payload_digest'=>$thirdDigest,'lease_token'=>bin2hex(random_bytes(16))]),409,
         'out-of-order or unleased event acknowledgment is rejected');
+    $db->execute("UPDATE hub_event_outbox SET available_at=UTC_TIMESTAMP() WHERE event_id=?",[$secondEvent]);
+    $secondPull=$signedCall('events-pull',['limit'=>1]);
+    $check(($secondPull['event']['event_id']??null)===$secondEvent&&$secondPull['event']['tenant_id']===$tenant&&
+        $secondPull['event']['connection_id']===$secondConnection,
+        'tenant with multiple connections resumes its second stream after other tenant receives its fair turn');
 
     // H06 uses real module/connection rows to exercise the outbox, but those
     // temporary providers must not leak into later browser navigation fixtures.

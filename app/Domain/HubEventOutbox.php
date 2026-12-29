@@ -43,6 +43,7 @@ final class HubEventOutbox
         $payloadJson=json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         if(strlen($payloadJson)>65536)throw new \InvalidArgumentException('H06 event payload too large.');
         $dedupeKey=hash('sha256',$dedupe);
+        $this->db->execute('INSERT IGNORE INTO hub_event_tenant_fairness(app_id,tenant_id,last_served_at) VALUES(?,?,UTC_TIMESTAMP(6))',[$app,$tenant]);
         $this->db->execute("INSERT IGNORE INTO hub_event_streams(app_id,tenant_id,connection_id,stream_name,created_at,updated_at) VALUES(?,?,?,'default',UTC_TIMESTAMP(),UTC_TIMESTAMP())",[$app,$tenant,$connection]);
         $stream=$this->db->one("SELECT * FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name='default' FOR UPDATE",[$app,$tenant,$connection]);
         if(!$stream||(int)$stream['paused']!==0)throw new HttpError(409,'H06 event stream is paused for reconciliation.');
@@ -77,7 +78,18 @@ final class HubEventOutbox
 
     private function pullOne(int $app): array
     {
-        $stream=$this->db->one("SELECT s.* FROM hub_event_streams s WHERE s.app_id=? AND s.paused=0 AND EXISTS (SELECT 1 FROM hub_event_outbox o WHERE o.app_id=s.app_id AND o.tenant_id=s.tenant_id AND o.connection_id=s.connection_id AND o.stream_name=s.stream_name AND o.sequence=s.acknowledged_sequence+1 AND o.available_at<=UTC_TIMESTAMP() AND (o.status='queued' OR (o.status='leased' AND o.lease_until<=UTC_TIMESTAMP()))) ORDER BY (s.last_served_at IS NOT NULL),s.last_served_at,s.tenant_id,s.connection_id LIMIT 1 FOR UPDATE SKIP LOCKED",[$app]);
+        $fairness=$this->db->one("SELECT f.tenant_id FROM hub_event_tenant_fairness f WHERE f.app_id=? AND EXISTS (
+            SELECT 1 FROM hub_event_streams s JOIN hub_event_outbox o ON o.app_id=s.app_id AND o.tenant_id=s.tenant_id
+                AND o.connection_id=s.connection_id AND o.stream_name=s.stream_name AND o.sequence=s.acknowledged_sequence+1
+            WHERE s.app_id=f.app_id AND s.tenant_id=f.tenant_id AND s.paused=0 AND o.available_at<=UTC_TIMESTAMP()
+                AND (o.status='queued' OR (o.status='leased' AND o.lease_until<=UTC_TIMESTAMP()))
+        ) ORDER BY f.last_served_at,f.tenant_id LIMIT 1 FOR UPDATE SKIP LOCKED",[$app]);
+        if(!$fairness)return ['event'=>null];
+        $stream=$this->db->one("SELECT s.* FROM hub_event_streams s WHERE s.app_id=? AND s.tenant_id=? AND s.paused=0 AND EXISTS (
+            SELECT 1 FROM hub_event_outbox o WHERE o.app_id=s.app_id AND o.tenant_id=s.tenant_id AND o.connection_id=s.connection_id
+                AND o.stream_name=s.stream_name AND o.sequence=s.acknowledged_sequence+1 AND o.available_at<=UTC_TIMESTAMP()
+                AND (o.status='queued' OR (o.status='leased' AND o.lease_until<=UTC_TIMESTAMP()))
+        ) ORDER BY (s.last_served_at IS NOT NULL),s.last_served_at,s.connection_id,s.stream_name LIMIT 1 FOR UPDATE",[$app,$fairness['tenant_id']]);
         if(!$stream)return ['event'=>null];
         $event=$this->db->one("SELECT *, (lease_until>UTC_TIMESTAMP()) AS lease_active FROM hub_event_outbox WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=? AND sequence=? FOR UPDATE",
             [$app,$stream['tenant_id'],$stream['connection_id'],$stream['stream_name'],(int)$stream['acknowledged_sequence']+1]);
@@ -93,6 +105,7 @@ final class HubEventOutbox
         $this->db->execute("UPDATE hub_event_outbox SET status='leased',attempts=attempts+1,lease_token=?,lease_until=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 60 SECOND),last_error=NULL WHERE event_id=?",[$lease,$event['event_id']]);
         $this->db->execute("UPDATE hub_event_streams SET last_served_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=?",
             [$app,$stream['tenant_id'],$stream['connection_id'],$stream['stream_name']]);
+        $this->db->execute('UPDATE hub_event_tenant_fairness SET last_served_at=UTC_TIMESTAMP(6) WHERE app_id=? AND tenant_id=?',[$app,$stream['tenant_id']]);
         $payload=json_decode($event['payload_json'],true,64,JSON_THROW_ON_ERROR);
         $envelope=['version'=>1,'event_id'=>$event['event_id'],'app_id'=>$app,'tenant_id'=>(int)$event['tenant_id'],
             'connection_id'=>(int)$event['connection_id'],'stream_name'=>$event['stream_name'],'sequence'=>(int)$event['sequence'],
@@ -159,7 +172,13 @@ final class HubEventOutbox
     {
         $suffix=$lock?' FOR UPDATE':'';
         if($this->db->one("SELECT a.id FROM hub_applications a JOIN hub_tenant_bindings b ON b.app_id=a.id AND b.tenant_id=? AND b.status='active' JOIN hub_binding_sectors bs ON bs.binding_id=b.id AND bs.active=1 JOIN hub_application_sectors aps ON aps.app_id=a.id AND aps.sector_id=bs.sector_id AND aps.active=1 JOIN hub_sector_profiles sp ON sp.id=bs.sector_id AND sp.active=1 JOIN hub_connection_bindings h ON h.binding_id=b.id AND h.tenant_id=b.tenant_id AND h.sector_id=bs.sector_id AND h.connection_id=? AND h.active=1 JOIN connections c ON c.tenant_id=h.tenant_id AND c.id=h.connection_id AND c.active=1 WHERE a.id=? AND a.status='active'".$suffix,[$tenant,$connection,$app])!==null)return true;
-        return $this->db->one("SELECT p.ref FROM hub_stock_projections p JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1 JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active' WHERE p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?".$suffix,[$app,$tenant,$connection])!==null;
+        return $this->db->one("SELECT p.ref FROM hub_stock_projections p
+            JOIN hub_projection_targets t ON t.target_app_id=p.target_app_id AND t.active=1
+            JOIN hub_applications a ON a.id=p.target_app_id AND a.status='active'
+            JOIN hub_application_sectors aps ON aps.app_id=p.target_app_id AND aps.sector_id=p.sector_id AND aps.active=1
+            JOIN hub_sector_profiles sp ON sp.id=p.sector_id AND sp.active=1
+            JOIN connections c ON c.tenant_id=p.tenant_id AND c.id=p.target_connection_id AND c.active=1
+            WHERE p.target_app_id=? AND p.tenant_id=? AND p.target_connection_id=?".$suffix,[$app,$tenant,$connection])!==null;
     }
 
     private function activeProjectionTarget(int $app,int $tenant,int $connection,array $payload,bool $lock=true,bool $allowQuarantined=false,bool $requireClosed=false): bool

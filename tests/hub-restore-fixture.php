@@ -51,6 +51,29 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $projection=bin2hex(random_bytes(16));$payload=json_encode(['ref'=>$projection,'quantity'=>3,'tariff'=>400],JSON_THROW_ON_ERROR);$payloadHash=hash('sha256',$payload);
         $db->execute("INSERT INTO hub_stock_projections(ref,tenant_id,pool_ref,sku,binding_id,sector_id,target_connection_id,target_app_id,revision,quantity,state) VALUES(?,?,'backup-pool','backup-sku',?,?,?,?,1,3,'held')",[$projection,$tenant,$binding,$sector,$targetConnection,$targetApp]);
         $db->execute('INSERT INTO hub_projection_versions(projection_ref,revision,source_version,source_grant,app_revision,binding_revision,target_app_revision,source_policy_digest,target_policy_digest,request_digest,payload_digest,payload_json,created_at) VALUES(?,1,1,?,1,1,1,?,?,?,?,?,UTC_TIMESTAMP())',[$projection,$grant,$digest,$digest,$digest,$payloadHash,$payload]);
+        // H06 activeBinding's projection-target fallback must enforce the same
+        // connection, sector and profile activity gates as projection delivery.
+        $targetEventQueue=new \KodPazar\Domain\HubEventOutbox($db,\KodPazar\Core\Config::read()??[],
+            new \KodPazar\Domain\HubServiceIdentity($db,'h06.restore'));
+        $targetRequest=['order_id'=>bin2hex(random_bytes(16)),'order_ref'=>$digest,'order_revision'=>1,'action'=>'reserve',
+            'event_digest'=>$digest,'projection_ref'=>$projection,'projection_revision'=>1,'sku'=>'backup-sku',
+            'quantity'=>1,'terms_digest'=>$digest];
+        $targetEventQueue->enqueue($targetApp,$tenant,$targetConnection,'order.stock.requested',$targetRequest,'restore-fixture-target-request');
+        $db->execute('UPDATE connections SET active=0 WHERE id=?',[$targetConnection]);
+        try{$targetEventQueue->enqueue($targetApp,$tenant,$targetConnection,'order.stock.requested',$targetRequest,'restore-fixture-inactive-connection');
+            throw new RuntimeException('H06 target fallback accepted an inactive connection.');
+        }catch(\KodPazar\Core\HttpError $e){if($e->status!==403)throw $e;}
+        $db->execute('UPDATE connections SET active=1 WHERE id=?',[$targetConnection]);
+        $db->execute('UPDATE hub_application_sectors SET active=0 WHERE app_id=? AND sector_id=?',[$targetApp,$sector]);
+        try{$targetEventQueue->enqueue($targetApp,$tenant,$targetConnection,'order.stock.requested',$targetRequest,'restore-fixture-inactive-sector');
+            throw new RuntimeException('H06 target fallback accepted an inactive application sector.');
+        }catch(\KodPazar\Core\HttpError $e){if($e->status!==403)throw $e;}
+        $db->execute('UPDATE hub_application_sectors SET active=1 WHERE app_id=? AND sector_id=?',[$targetApp,$sector]);
+        $db->execute('UPDATE hub_sector_profiles SET active=0 WHERE id=?',[$sector]);
+        try{$targetEventQueue->enqueue($targetApp,$tenant,$targetConnection,'order.stock.requested',$targetRequest,'restore-fixture-inactive-profile');
+            throw new RuntimeException('H06 target fallback accepted an inactive sector profile.');
+        }catch(\KodPazar\Core\HttpError $e){if($e->status!==403)throw $e;}
+        $db->execute('UPDATE hub_sector_profiles SET active=1 WHERE id=?',[$sector]);
         $db->execute("INSERT INTO hub_projection_variant_keys(tenant_id,pool_ref,target_connection_id,product_ref,variant_digest,projection_ref) VALUES(?,'backup-pool',?,'backup-product',?,?)",[$tenant,$targetConnection,$digest,$projection]);
         $orderId=bin2hex(random_bytes(16));
         $db->execute("INSERT INTO hub_order_reservations(id,target_app_id,target_order_ref,projection_ref,projection_revision,source_connection_id,quantity,order_revision,state,pending_action) VALUES(?,?,?,?,1,?,1,1,'requested','reserve')",[$orderId,$targetApp,$digest,$projection,$connection]);
@@ -80,6 +103,11 @@ function clearHubBackupFixture(Database $db,array $f): void
             ['DELETE FROM hub_event_inbox WHERE app_id=?',$f['app']],
             ['DELETE FROM hub_event_outbox WHERE app_id=?',$f['app']],
             ['DELETE FROM hub_event_streams WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_event_tenant_fairness WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_event_outbox WHERE app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_event_inbox WHERE app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_event_streams WHERE app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_event_tenant_fairness WHERE app_id=?',$f['targetApp']],
             ['DELETE FROM hub_order_events WHERE order_id=?',$f['orderId']],
             ['DELETE FROM hub_order_reservations WHERE id=?',$f['orderId']],
             ['DELETE FROM hub_projection_variant_keys WHERE projection_ref=?',$f['projection']],
