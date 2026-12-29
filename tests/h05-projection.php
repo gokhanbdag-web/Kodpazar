@@ -83,6 +83,13 @@ function checkH05Projection(Database $db,array $operator,HubServiceIdentity $ide
     $db->execute("UPDATE hub_catalog_selection_profiles SET category_ids_json='[]' WHERE owner_scope=? AND profile_key='h05-retail' AND revision=3",[$scope]);
     $deny(fn()=>$bulk->exportProfile($operator,'h05-retail',3),409,'profile export rejects content changed outside append-only history');
     $db->execute("UPDATE hub_catalog_selection_profiles SET category_ids_json=? WHERE owner_scope=? AND profile_key='h05-retail' AND revision=3",[$tampered['category_ids_json'],$scope]);
+    $historyDigest=hash('sha256',$tampered['category_ids_json']);
+    $db->execute("INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(?,?,3,5,'cancelled',?,UTC_TIMESTAMP())",[$scope,'h05-retail',$historyDigest]);
+    $deny(fn()=>$bulk->exportProfile($operator,'h05-retail',3),409,'profile export rejects gaps in append-only event sequence');
+    $db->execute("DELETE FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key='h05-retail' AND revision=3 AND event_no=5",[$scope]);
+    $db->execute("INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(?,?,3,2,'restore_quarantine',?,UTC_TIMESTAMP()),(?,?,3,3,'cancelled',?,UTC_TIMESTAMP())",[$scope,'h05-retail',$historyDigest,$scope,'h05-retail',$historyDigest]);
+    $deny(fn()=>$bulk->exportProfile($operator,'h05-retail',3),409,'profile export rejects illegal transitions after restore quarantine');
+    $db->execute("DELETE FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key='h05-retail' AND revision=3 AND event_no IN (2,3)",[$scope]);
     // A separate large branch exercises bounded selection and preview paging, without granting scope.
     $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-fixture','h05-page-root','H05 pagination root',1,0,?)",[$release]);$pageRoot=$db->id();
     $pageRows=[];$pageArgs=[];
