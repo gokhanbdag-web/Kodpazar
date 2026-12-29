@@ -32,37 +32,6 @@ final class HubCatalogBulk
         if(!preg_match('/\A[a-z0-9][a-z0-9._-]{0,63}\z/D',$key))throw new HttpError(422,'Profil anahtarı geçersiz.');
     }
 
-    private function profileStatus(int $scope,string $key,int $revision,string $json): array
-    {
-        $events=$this->db->all('SELECT event_no,event_type,content_sha256 FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key=? AND revision=? ORDER BY event_no FOR SHARE',[$scope,$key,$revision]);
-        if(!$events)throw new HttpError(409,'Profil geçmişi doğrulanamadı.');
-        $digest=hash('sha256',$json);$expected=1;$state=null;
-        foreach($events as $event){
-            if((int)$event['event_no']!==$expected++||!hash_equals($event['content_sha256'],$digest))throw new HttpError(409,'Profil geçmişi doğrulanamadı.');
-            $next=$event['event_type'];
-            if($state===null){
-                if($next!=='created')throw new HttpError(409,'Profil geçmişi geçişi geçersiz.');
-            }elseif($state==='created'){
-                if(!in_array($next,['cancelled','restore_quarantine'],true))throw new HttpError(409,'Profil geçmişi geçişi geçersiz.');
-            }elseif($state==='cancelled'){
-                if($next!=='restore_quarantine')throw new HttpError(409,'Profil geçmişi geçişi geçersiz.');
-            }elseif($state==='restore_quarantine'){
-                if($next!=='restore_quarantine')throw new HttpError(409,'Profil geçmişi geçişi geçersiz.');
-            }else throw new HttpError(409,'Profil geçmişi geçişi geçersiz.');
-            $state=$next;
-        }
-        return ['event_type'=>$state,'content_sha256'=>$digest];
-    }
-
-    private function appendProfileEvent(int $scope,string $key,int $revision,string $type,string $json): void
-    {
-        if(!in_array($type,['created','cancelled','restore_quarantine'],true))throw new \LogicException('Invalid profile history event.');
-        $last=$this->db->one('SELECT event_no FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key=? AND revision=? ORDER BY event_no DESC LIMIT 1 FOR UPDATE',[$scope,$key,$revision]);
-        $sequence=(int)($last['event_no']??0)+1;
-        if($sequence>2147483647)throw new HttpError(409,'Profil geçmişi sınırı aşıldı.');
-        $this->db->execute('INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP())',[$scope,$key,$revision,$sequence,$type,hash('sha256',$json)]);
-    }
-
     private function target(array $actor,int $app): array
     {
         $target=$this->db->one("SELECT a.id,a.name,a.revision FROM hub_projection_targets t JOIN hub_applications a ON a.id=t.target_app_id JOIN modules m ON m.id=t.module_id WHERE t.target_app_id=? AND t.active=1 AND a.status='active' AND a.source_kind='web_panel' AND m.active=1 AND m.installed=1 AND m.type='marketplace' FOR UPDATE",[$app]);
@@ -171,7 +140,7 @@ final class HubCatalogBulk
             if(!preg_match('/\A([a-z0-9][a-z0-9._-]{0,63})@([1-9][0-9]{0,9})\z/D',$profile,$m))throw new HttpError(422,'Profil sürümü geçersiz.');
             $saved=$this->db->one('SELECT category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? AND revision=? FOR SHARE',[self::ownerScope($actor),$m[1],(int)$m[2]]);
             if(!$saved)throw new HttpError(403,'Profil kapsamı yetkili değil.');
-            $state=$this->profileStatus(self::ownerScope($actor),$m[1],(int)$m[2],$saved['category_ids_json']);
+            $state=HubCatalogProfileHistory::status($this->db,self::ownerScope($actor),$m[1],(int)$m[2],$saved['category_ids_json']);
             if($state['event_type']!=='created')throw new HttpError(409,'Profil iptal edilmiş veya kurtarma sonrasında karantinaya alınmış.');
             $savedIds=json_decode($saved['category_ids_json'],true,32,JSON_THROW_ON_ERROR);
             if(!is_array($savedIds)||array_values($savedIds)!==$savedIds)throw new HttpError(409,'Profil içeriği geçersiz.');
@@ -260,7 +229,7 @@ final class HubCatalogBulk
             $json=json_encode($preview['selected_ids'],JSON_THROW_ON_ERROR);
             try{$this->db->execute('INSERT INTO hub_catalog_selection_profiles(owner_scope,profile_key,revision,name,category_ids_json) VALUES(?,?,?,?,?)',[$scope,$key,$expected+1,$name,$json]);}
             catch(\PDOException $e){if((int)($e->errorInfo[1]??0)===1062)throw new HttpError(409,'Profil sürümü değişti.');throw $e;}
-            $this->appendProfileEvent($scope,$key,$expected+1,'created',$json);
+            HubCatalogProfileHistory::append($this->db,$scope,$key,$expected+1,'created',$json);
             Audit::record($this->db,$actor,'hub.catalog.profile','key='.$key.'; revision='.($expected+1).'; count='.count($preview['selected_ids']));
             return $expected+1;
         });
