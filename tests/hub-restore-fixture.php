@@ -41,6 +41,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $db->execute("INSERT INTO hub_stock_recovery_floors(tenant_id,pool_ref,sku,minimum_version) VALUES(?,'backup-pool','backup-sku',1)",[$tenant]);
         $db->execute("INSERT INTO hub_applications(app_key,name,contract_version,source_kind,status) VALUES('h05-backup-target','H05 backup target','1','web_panel','active')");$targetApp=$db->id();
         $db->execute("INSERT INTO hub_projection_targets(target_app_id,module_id) VALUES(?,'h02-backup-fixture')",[$targetApp]);
+        $db->execute('INSERT INTO hub_application_sectors(app_id,sector_id,active) VALUES(?,?,1)',[$targetApp,$sector]);
         $db->execute('INSERT INTO hub_catalog_receipts(target_app_id,snapshot_token,key_id,target_app_revision,selected_count,node_count,attribute_count,value_count,acknowledged_at) VALUES(?,?,?,1,1,1,0,0,UTC_TIMESTAMP())',[$targetApp,$digest,$kid]);
         $db->execute('INSERT INTO hub_projection_categories(target_app_id,category_id) VALUES(?,?)',[$targetApp,$category]);
         $db->execute('INSERT INTO hub_projection_tariffs(target_app_id,category_id,revision,valid_from,commission_bps,vat_bps,inherit_children) VALUES(?,?,1,UTC_TIMESTAMP(),400,2000,0)',[$targetApp,$category]);
@@ -119,6 +120,7 @@ function clearHubBackupFixture(Database $db,array $f): void
             ['DELETE FROM hub_projection_categories WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_catalog_receipts WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_projection_targets WHERE target_app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_application_sectors WHERE app_id=?',$f['targetApp']],
             ['DELETE FROM hub_applications WHERE id=?',$f['targetApp']],
             ['DELETE FROM hub_stock_recovery_floors WHERE tenant_id=?',$f['tenant']],
             ['DELETE FROM hub_stock_recovery_reviews WHERE tenant_id=?',$f['tenant']],
