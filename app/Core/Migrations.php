@@ -66,6 +66,8 @@ final class Migrations
         $definitions['3.96.0-core']=KP_ROOT.'/db/migrations/3.96.0-core.sql';
         $definitions['3.97.0-core']=KP_ROOT.'/db/migrations/3.97.0-core.sql';
         $definitions['3.98.0-core']=KP_ROOT.'/db/migrations/3.98.0-core.sql';
+        $definitions['3.99.0-core']=KP_ROOT.'/db/migrations/3.99.0-core.sql';
+        $definitions['3.100.0-core']=KP_ROOT.'/db/migrations/3.100.0-core.sql';
         return $definitions;
     }
 

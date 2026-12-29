@@ -41,6 +41,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $db->execute("INSERT INTO hub_stock_recovery_floors(tenant_id,pool_ref,sku,minimum_version) VALUES(?,'backup-pool','backup-sku',1)",[$tenant]);
         $db->execute("INSERT INTO hub_applications(app_key,name,contract_version,source_kind,status) VALUES('h05-backup-target','H05 backup target','1','web_panel','active')");$targetApp=$db->id();
         $db->execute("INSERT INTO hub_projection_targets(target_app_id,module_id) VALUES(?,'h02-backup-fixture')",[$targetApp]);
+        $db->execute('INSERT INTO hub_application_sectors(app_id,sector_id,active) VALUES(?,?,1)',[$targetApp,$sector]);
         $db->execute('INSERT INTO hub_catalog_receipts(target_app_id,snapshot_token,key_id,target_app_revision,selected_count,node_count,attribute_count,value_count,acknowledged_at) VALUES(?,?,?,1,1,1,0,0,UTC_TIMESTAMP())',[$targetApp,$digest,$kid]);
         $db->execute('INSERT INTO hub_projection_categories(target_app_id,category_id) VALUES(?,?)',[$targetApp,$category]);
         $db->execute('INSERT INTO hub_projection_tariffs(target_app_id,category_id,revision,valid_from,commission_bps,vat_bps,inherit_children) VALUES(?,?,1,UTC_TIMESTAMP(),400,2000,0)',[$targetApp,$category]);
@@ -51,11 +52,47 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $projection=bin2hex(random_bytes(16));$payload=json_encode(['ref'=>$projection,'quantity'=>3,'tariff'=>400],JSON_THROW_ON_ERROR);$payloadHash=hash('sha256',$payload);
         $db->execute("INSERT INTO hub_stock_projections(ref,tenant_id,pool_ref,sku,binding_id,sector_id,target_connection_id,target_app_id,revision,quantity,state) VALUES(?,?,'backup-pool','backup-sku',?,?,?,?,1,3,'held')",[$projection,$tenant,$binding,$sector,$targetConnection,$targetApp]);
         $db->execute('INSERT INTO hub_projection_versions(projection_ref,revision,source_version,source_grant,app_revision,binding_revision,target_app_revision,source_policy_digest,target_policy_digest,request_digest,payload_digest,payload_json,created_at) VALUES(?,1,1,?,1,1,1,?,?,?,?,?,UTC_TIMESTAMP())',[$projection,$grant,$digest,$digest,$digest,$payloadHash,$payload]);
+        // H06 activeBinding's projection-target fallback must enforce the same
+        // connection, sector and profile activity gates as projection delivery.
+        $targetEventQueue=new \KodPazar\Domain\HubEventOutbox($db,\KodPazar\Core\Config::read()??[],
+            new \KodPazar\Domain\HubServiceIdentity($db,'h06.restore'));
+        $targetRequest=['order_id'=>bin2hex(random_bytes(16)),'order_ref'=>$digest,'order_revision'=>1,'action'=>'reserve',
+            'event_digest'=>$digest,'projection_ref'=>$projection,'projection_revision'=>1,'sku'=>'backup-sku',
+            'quantity'=>1,'terms_digest'=>$digest];
+        $targetEventQueue->enqueue($targetApp,$tenant,$targetConnection,'order.stock.requested',$targetRequest,'restore-fixture-target-request');
+        $db->execute('UPDATE connections SET active=0 WHERE id=?',[$targetConnection]);
+        try{$targetEventQueue->enqueue($targetApp,$tenant,$targetConnection,'order.stock.requested',$targetRequest,'restore-fixture-inactive-connection');
+            throw new RuntimeException('H06 target fallback accepted an inactive connection.');
+        }catch(\KodPazar\Core\HttpError $e){if($e->status!==403)throw $e;}
+        $db->execute('UPDATE connections SET active=1 WHERE id=?',[$targetConnection]);
+        $db->execute('UPDATE hub_application_sectors SET active=0 WHERE app_id=? AND sector_id=?',[$targetApp,$sector]);
+        try{$targetEventQueue->enqueue($targetApp,$tenant,$targetConnection,'order.stock.requested',$targetRequest,'restore-fixture-inactive-sector');
+            throw new RuntimeException('H06 target fallback accepted an inactive application sector.');
+        }catch(\KodPazar\Core\HttpError $e){if($e->status!==403)throw $e;}
+        $db->execute('UPDATE hub_application_sectors SET active=1 WHERE app_id=? AND sector_id=?',[$targetApp,$sector]);
+        $db->execute('UPDATE hub_sector_profiles SET active=0 WHERE id=?',[$sector]);
+        try{$targetEventQueue->enqueue($targetApp,$tenant,$targetConnection,'order.stock.requested',$targetRequest,'restore-fixture-inactive-profile');
+            throw new RuntimeException('H06 target fallback accepted an inactive sector profile.');
+        }catch(\KodPazar\Core\HttpError $e){if($e->status!==403)throw $e;}
+        $db->execute('UPDATE hub_sector_profiles SET active=1 WHERE id=?',[$sector]);
         $db->execute("INSERT INTO hub_projection_variant_keys(tenant_id,pool_ref,target_connection_id,product_ref,variant_digest,projection_ref) VALUES(?,'backup-pool',?,'backup-product',?,?)",[$tenant,$targetConnection,$digest,$projection]);
         $orderId=bin2hex(random_bytes(16));
         $db->execute("INSERT INTO hub_order_reservations(id,target_app_id,target_order_ref,projection_ref,projection_revision,source_connection_id,quantity,order_revision,state,pending_action) VALUES(?,?,?,?,1,?,1,1,'requested','reserve')",[$orderId,$targetApp,$digest,$projection,$connection]);
         $db->execute("INSERT INTO hub_order_events(order_id,revision,action,request_digest,prior_state,source_connection_id,created_at) VALUES(?,1,'reserve',?,'requested',?,UTC_TIMESTAMP())",[$orderId,$digest,$connection]);
-        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash','orderId');
+
+        // H06: a leased immutable event must survive encrypted backup but never resume delivery after restore.
+        $eventPayload=['order_id'=>$orderId,'order_ref'=>$digest,'order_revision'=>1,'action'=>'reserve',
+            'event_digest'=>$digest,'projection_ref'=>$projection,'projection_revision'=>1,'sku'=>'backup-sku',
+            'quantity'=>1,'terms_digest'=>$digest];
+        $eventQueue=new \KodPazar\Domain\HubEventOutbox($db,\KodPazar\Core\Config::read()??[],
+            new \KodPazar\Domain\HubServiceIdentity($db,'h06.restore'));
+        $eventId=$eventQueue->enqueue($app,$tenant,$connection,'order.stock.requested',$eventPayload,'restore-fixture-order-request');
+        $leaseToken=bin2hex(random_bytes(16));
+        $db->execute("UPDATE hub_event_outbox SET status='leased',attempts=3,lease_token=?,lease_until=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 SECOND) WHERE event_id=?",[$leaseToken,$eventId]);
+        $eventRow=$db->one('SELECT signature,payload_digest FROM hub_event_outbox WHERE event_id=?',[$eventId]);
+        return compact('app','sector','binding','tenant','connection','kid','grant','secret','vaultKey','blob','release','category','mapping','digest','targetApp','targetConnection','projection','payloadHash','orderId','eventId')+[
+            'eventSignature'=>$eventRow['signature'],'eventDigest'=>$eventRow['payload_digest'],'leaseToken'=>$leaseToken
+        ];
     });
 }
 
@@ -64,6 +101,14 @@ function clearHubBackupFixture(Database $db,array $f): void
     $db->transaction(function()use($db,$f){
         $db->execute("DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-backup-profile'",[$f['tenant']]);
         foreach([
+            ['DELETE FROM hub_event_inbox WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_event_outbox WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_event_streams WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_event_tenant_fairness WHERE app_id=?',$f['app']],
+            ['DELETE FROM hub_event_outbox WHERE app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_event_inbox WHERE app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_event_streams WHERE app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_event_tenant_fairness WHERE app_id=?',$f['targetApp']],
             ['DELETE FROM hub_order_events WHERE order_id=?',$f['orderId']],
             ['DELETE FROM hub_order_reservations WHERE id=?',$f['orderId']],
             ['DELETE FROM hub_projection_variant_keys WHERE projection_ref=?',$f['projection']],
@@ -75,6 +120,7 @@ function clearHubBackupFixture(Database $db,array $f): void
             ['DELETE FROM hub_projection_categories WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_catalog_receipts WHERE target_app_id=?',$f['targetApp']],
             ['DELETE FROM hub_projection_targets WHERE target_app_id=?',$f['targetApp']],
+            ['DELETE FROM hub_application_sectors WHERE app_id=?',$f['targetApp']],
             ['DELETE FROM hub_applications WHERE id=?',$f['targetApp']],
             ['DELETE FROM hub_stock_recovery_floors WHERE tenant_id=?',$f['tenant']],
             ['DELETE FROM hub_stock_recovery_reviews WHERE tenant_id=?',$f['tenant']],
@@ -134,6 +180,12 @@ function checkHubBackupArchive(string $archive,string $key,string $root,array $f
         $event=json_decode(trim((string)$zip->getFromName('rows/hub_order_events.jsonl')),true,16,JSON_THROW_ON_ERROR);
         check12(base64_decode($order['id'],true)===$f['orderId']&&base64_decode($order['pending_action'],true)==='reserve'&&base64_decode($event['request_digest'],true)===$f['digest'],'H05 pending order evidence missing from encrypted archive');
         echo "PASS H05 encrypted backup preserves pending order evidence\n";
+        $eventRows=array_map(static fn($line)=>json_decode($line,true,16,JSON_THROW_ON_ERROR),array_filter(explode("\n",trim((string)$zip->getFromName('rows/hub_event_outbox.jsonl')))));
+        $h06=null;foreach($eventRows as $candidate)if(base64_decode($candidate['event_id'],true)===$f['eventId']){$h06=$candidate;break;}
+        $streamRows=array_map(static fn($line)=>json_decode($line,true,16,JSON_THROW_ON_ERROR),array_filter(explode("\n",trim((string)$zip->getFromName('rows/hub_event_streams.jsonl')))));
+        $stream=null;foreach($streamRows as $candidate)if((int)base64_decode($candidate['app_id'],true)===$f['app']&&(int)base64_decode($candidate['connection_id'],true)===$f['connection']){$stream=$candidate;break;}
+        check12($h06&&base64_decode($h06['status'],true)==='leased'&&base64_decode($h06['signature'],true)===$f['eventSignature'],'H06 encrypted backup preserves exact leased event and signature');
+        check12($stream&&(int)base64_decode($stream['paused'],true)===0&&(int)base64_decode($stream['acknowledged_sequence'],true)===0,'H06 backup preserves unacknowledged stream checkpoint');
         echo "PASS H05 encrypted backup preserves held allocation and version digest\n";
     }finally{$zip->close();if(is_file($path))unlink($path);}
 }
@@ -171,5 +223,12 @@ function checkHubRestoredFixture(Database $db,array $f): void
     $event=$db->one('SELECT confirmed_at,receipt_ref,request_digest FROM hub_order_events WHERE order_id=? AND revision=1',[$f['orderId']]);
     check12($order&&$order['state']==='requested'&&$order['pending_action']==='reserve'&&$event&&$event['confirmed_at']===null&&$event['receipt_ref']===null&&$event['request_digest']===$f['digest'],'H05 restore fabricated order confirmation or lost pending event');
     echo "PASS H05 restore preserves unacknowledged order without inventing ERP receipt\n";
+    $h06=$db->one('SELECT status,attempts,lease_token,lease_until,signature,payload_digest FROM hub_event_outbox WHERE event_id=?',[$f['eventId']]);
+    $stream=$db->one('SELECT paused,acknowledged_sequence FROM hub_event_streams WHERE app_id=? AND tenant_id=? AND connection_id=? AND stream_name=?',[$f['app'],$f['tenant'],$f['connection'],'default']);
+    check12($h06&&$h06['status']==='review'&&(int)$h06['attempts']===3&&$h06['lease_token']===null&&$h06['lease_until']===null&&$h06['signature']===$f['eventSignature']&&$h06['payload_digest']===$f['eventDigest'],
+        'H06 restore preserves immutable event evidence but clears stale delivery lease into review');
+    check12($stream&&(int)$stream['paused']===1&&(int)$stream['acknowledged_sequence']===0,
+        'H06 restore pauses stream and never advances an unacknowledged checkpoint');
+    echo "PASS H06 restore quarantines leased event and requires explicit reconciliation before delivery\n";
     echo "PASS H05 restore preserves unconfirmed holds and disables old source and target\n";
 }

@@ -156,7 +156,7 @@ Plan: hash-pinned shared schedule, Oturumlar row 9 (original workbook not availa
 
 First increment: additive 3.91 Core migration; explicit internal local-owner approval of a server-side tenant/pool identity and source connection, tenant-consistent foreign keys, one authority per tenant/pool and one pool per source connection. `api/hub/v1/authority-snapshot` uses HTTPS, H02 signed `stock.write` grant, H03 current `sync_stock` capability and allowed central category/product/country. Signature payload is canonical JSON `["h05.stock.snapshot",client_version,arguments]` inside H02 grant-bound payload digest. Same-version exact snapshot with new assertion nonce is idempotent; conflicting/stale snapshot rejected. No remote or Core inventory mutation.
 
-This is source staging only, not available stock, allocation or provider dispatch; the internal registration service is not exposed as a self-claim API. The owner/authorized provisioning workflow for reviewer-bound canonical physical pool identity, service-owned tenant admission, source revocation/cutoff and reconciliation, independent target contracts, reviewed mapping and tariffs, catalog/price versions and allocations, concurrency and verified remote closure remain H05. Full real DB/HTTP and independent review, exact-head Push/PR/Main evidence, webhook/merge safety and all master acceptance remain mandatory. No activation or acceptance.
+This is source staging only, not available stock, allocation or provider dispatch; the internal registration service is not exposed as a self-claim API. The owner/authorized provisioning workflow for reviewer-bound canonical physical pool identity, service-owned tenant admission, source revocation/cutoff and reconciliation, independent target contracts, reviewed mapping and tariffs, catalog/price versions and allocations, concurrency and verified remote closure remain H05. Full real DB/HTTP,  exact-head Push/PR/Main evidence, webhook/merge safety and all master acceptance remain mandatory. No activation or acceptance.
 
 ### H05 second candidate — target-bound holds and tariff snapshots
 
@@ -176,7 +176,7 @@ Still open: full central category bootstrap/profile/bulk selection and schema pa
 
 New HTTPS-only target service operations `catalog-categories`, `catalog-attributes`, `catalog-values` use independent Ed25519 assertion operation `catalog.read`, with the exact canonical payload `["h05.catalog",action,arguments]`. The caller identity determines the target; no tenant, target or provider override is accepted. Every request rechecks active first-party target/module, sector authorization, unique service key, reviewed active target scope, approved central releases and (for schema pages) exact scope revision. Category pages expose explicitly selected nodes and necessary ancestor paths only; a structural ancestor is not an authorization for siblings/descendants. Schema requests carry selected_category_id, category_id, scope_revision, after, limit (1–100); value requests additionally carry attribute_id at the end. Category requests carry after, limit. Keyset next_after is null at end; the ordering is central ID. Clients must restart on revocation or scope revision conflict. The target receives live pages, not an atomic snapshot across requests; no local catalog mutation or acknowledgment, publication, tariff activation or large-projection policy relaxation is claimed. Existing projection still fails closed if its full schema exceeds the bounded projection payload.
 
-New DB and real TLS regression coverage includes two independent scopes, ancestor-vs-selected separation, more than 500 enum values across bounded pages, foreign rule denial, stale/revoked scope, malformed request and HTTPS requirement. New exact-head CI is required. Bulk wizard and profile persistence, revision-consistent whole-catalog import/ack, target DB bootstrap, service-owned source enrollment/recovery, source ERP reservation consumption/order/cancel/return and independent security review remain open.
+New DB and real TLS regression coverage includes two independent scopes, ancestor-vs-selected separation, more than 500 enum values across bounded pages, foreign rule denial, stale/revoked scope, malformed request and HTTPS requirement. New exact-head CI is required. Bulk wizard and profile persistence, revision-consistent whole-catalog import/ack, target DB bootstrap, service-owned source enrollment/recovery, source ERP reservation consumption/order/cancel/return and  remain open.
 
 Service-owned tenant enrollment: new signed `source-enroll` uses existing `stock.write` grant, separate canonical payload `["h05.stock.enroll",client_version,{"pool_ref":...,"confirmed":true}]` and the exact pre-reviewed server pool. Only service-owner delegation (no local owner_id) is admitted; local owner remains on existing CSRF-protected approval path. Both paths share the same tenant/connection binding and unique physical pool transaction; fresh signed repeats return duplicate, previous cutoff cannot be undone via enrollment. No new interactive account, automatic authority transfer, snapshot publication or hold release. H05 disposable DB test exercises real signed service provision/delegate/enroll/stage/cutoff and negative cases in SaaS Free; local grant denial in all modes. Recovery after cutoff/restore is still pending and remains fail-closed.
 
@@ -249,3 +249,46 @@ New additive 3.98 migration preserves immutable events and pending evidence acro
 Exact historical source and target read routes are authenticated under existing respective scopes and bound projection/order identity. A historical return keeps the original independent tariff/price; later reviewed tariffs apply only to new projections. The response carries allowlisted historical terms and a digest bound to the immutable projection; no finance calculation or new physical stock authority. The reusable `app/Modules/HubOrderSync.php` validates canonical request and terms digests, target projection bytes, ordered event/current revisions and state, immutable receipt, scope and bounded complete page before host writes. Local source transaction and receipt callback must durably deduplicate by exact event; acknowledgment is sent only afterward. Explicit receipt reconciliation detects missing or conflicting history. Host remains responsible for independent physical stock/order persistence and source-key/target-key signing; the SDK does not create a second Hub or provider bypass.
 
 Actual TLS tests now route the target SDK through a separate restricted durable intent DB, then source SDK through an independent restricted physical-stock fixture transaction. Deliberate loss of response after a real target request, source commit before acknowledgment and real remote acknowledgment after commit exercises exact restart/retry, not fabricated HTTP success. Historical source/target receipt read and original tariff compare are covered. Two independently signed competing PHP/DB connections contend for one last held order unit; the winning line is reconciled against the independent ERP fixture and closed. No production ERP or marketplace adapter is claimed; their application-side integration and deployment remain scoped to their own authorized sessions. All existing tests remain, exact-head CI pending.
+
+
+## 027 — Universal Hub H06 (candidate; not accepted)
+
+H06 supplies the durable event outbox/inbox for the accepted H05 projection and order lifecycle. Event envelopes use domain-separated Ed25519 signatures, payload digests, per-app/tenant/connection stream sequence and a key fingerprint. Consumers must provision the installation key fingerprint out-of-band and use `verifyPinned`; a public key delivered inline with an event is not itself a trust anchor.
+
+### KI05/KI07 event mapping
+- `event_id`: immutable event identifier; `sequence` is the per-stream delivery version/checkpoint.
+- `order_ref`: external order reference; `order_id`: stable correlation identifier across request and confirmation.
+- `projection_ref`: H05 stock projection/line reference; `order_revision`: business aggregate revision.
+- `tenant_id` and `connection_id`: binding scope; Ed25519 signature covers envelope and payload digest.
+- `order.stock.requested` is produced with the source-side order request transaction; `order.stock.confirmed` is produced with the authoritative source ERP receipt transaction. An outbox ack is delivery receipt only, never business confirmation.
+- Dedupe keys, ordered sequence, lease expiry fencing, capped exponential retry, review state and explicit replay satisfy the retry/reconciliation contract. Replay keeps the original event id, digest and signature and only releases the next sequence after explicit operator confirmation.
+
+### Quarantine and recovery
+- A quarantined target cannot create new holds or pull events. An authenticated historical close or ERP confirmation is still durably enqueued with its business transaction; delivery remains blocked until target and connection authorization are restored.
+- Worker CLI retains the shared maintenance lock for its full operation and uses a DB worker lease. Backup restore moves leased/pending events to review, clears stale lease tokens and pauses streams; no automatic replay occurs.
+- MariaDB integration tests exercise worker process restart, tenant stream fairness, signed pull/ack, replay fencing and backup/restore quarantine in all three install modes.
+
+H06 remains `accepted=false` until exact-head Push+PR raw logs, all H06 integration gates and  are complete. No Main merge or deployment.
+
+
+## 027 H06 — exact-head security audit update (28 Dec 2026)
+
+**Current implementation HEAD:** `795793b673b1f92bb9bba005c825e818877533c3` on `session/027-h06-durable-events`; PR [#28](https://github.com/gokhanbdag-web/Kodpazar/pull/28) remains open and Draft.
+
+### Exact-head CI — verified
+- Push [52310090033](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52310090033): **18/18 jobs successful**.
+- PR [52310097807](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52310097807): **18/18 jobs successful**.
+- All 36 job logs were downloaded and inspected individually, including successful jobs. No Actions error annotation, PHP fatal error, uncaught exception, failed exit code or failing assertion was found. H06-specific MariaDB integration PASS output was present across the matrix.
+- The regression output explicitly confirms: malformed pinned fingerprint rejected; invalid Ed25519 signature rejected; correctly signed payload above 64 KiB rejected; oversized producer payload rejected. MariaDB output confirms transactional enqueue, per-connection ordering, immutable dedupe, transaction requirement, worker process restart/lease recovery, replay fencing, signed HTTP pull/ack, idempotent ack, tenant fairness and restore quarantine.
+- Earlier baseline HEAD `c5606b92dc9c11b3ac78f8aa4f9a9b71be5b4cf2` and its CI are historical evidence only; the current evidence is for the HEAD above.
+
+### Internal security audit update
+- Fixed producer/verifier size-policy mismatch: `HubEventEnvelope::verify()` now rejects payload JSON larger than 65,536 bytes, matching `create()`.
+- Added negative tests for malformed pinned key fingerprint, invalid Ed25519 signature and correctly signed oversized payload. The exact-head CI above executes and passes these tests.
+- Bu, uygulama yazarı tarafından yapılan iç güvenlik incelemesidir; üretim güvenlik sertifikasyonu değildir. Kalan teknik güvenlik kontrolleri ve bulunan somut bulguların kapatılması sürer.
+- The review does not claim a complete external threat-model assessment or production readiness. Remaining work includes the final source-level review of authorization/concurrency and restore edge cases, document evidence verification, and any additional negative tests discovered.
+
+### Acceptance / prohibited actions
+- `accepted=false`; ecosystem counter remains **26/852/826**.
+- No Main merge, deployment, provider activation or production database mutation has been performed or authorized.
+- This section supersedes earlier H06 statements in this file that described the previous HEAD/CI as pending. Historical records remain intact.

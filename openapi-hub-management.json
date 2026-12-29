@@ -47,7 +47,9 @@
                 "api/hub/v1/source-order-list",
                 "api/hub/v1/source-order-confirm",
                 "api/hub/v1/order-event",
-                "api/hub/v1/source-order-event"
+                "api/hub/v1/source-order-event",
+                "api/hub/v1/events-pull",
+                "api/hub/v1/events-ack"
               ]
             }
           }
@@ -144,6 +146,12 @@
                   },
                   {
                     "$ref": "#/components/schemas/Request_source_order_event"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_events_pull"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Request_events_ack"
                   }
                 ]
               }
@@ -152,7 +160,7 @@
         },
         "responses": {
           "200": {
-            "description": "Management result. order-request, order-status, order-event, source-order-event and source-order-confirm return OrderEvent; source-order-list returns OrderPage. These schemas describe the additional historical receipt and immutable projection commercial terms. Other actions retain their existing result shapes.",
+            "description": "Management result. order-request, order-status, order-event, source-order-event and source-order-confirm return OrderEvent; source-order-list returns OrderPage. These schemas describe the additional historical receipt and immutable projection commercial terms. Other actions retain their existing result shapes. events-pull returns one fair-stream H06 signed event or null; events-ack stores an immutable idempotent inbox receipt.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2151,6 +2159,85 @@
         "required": [
           "orders",
           "next_after"
+        ],
+        "additionalProperties": false
+      },
+      "Request_events_pull": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "const": 1
+              }
+            },
+            "required": [
+              "limit"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
+        ],
+        "additionalProperties": false
+      },
+      "Request_events_ack": {
+        "type": "object",
+        "properties": {
+          "assertion": {
+            "$ref": "#/components/schemas/Assertion"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 88,
+            "maxLength": 88
+          },
+          "arguments": {
+            "type": "object",
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "sequence": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "payload_digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "lease_token": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              }
+            },
+            "required": [
+              "event_id",
+              "sequence",
+              "payload_digest",
+              "lease_token"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assertion",
+          "signature",
+          "arguments"
         ],
         "additionalProperties": false
       }

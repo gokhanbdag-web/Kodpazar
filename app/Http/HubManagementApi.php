@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Http;
 
 use KodPazar\Core\{Database,HttpError};
-use KodPazar\Domain\{HubCapabilities,HubCatalogExport,HubDelegation,HubManagement,HubServiceIdentity,HubStockAuthority,HubStockProjection};
+use KodPazar\Domain\{HubCapabilities,HubCatalogExport,HubDelegation,HubEventOutbox,HubManagement,HubServiceIdentity,HubStockAuthority,HubStockProjection};
 
 final class HubManagementApi
 {
@@ -19,6 +19,23 @@ final class HubManagementApi
         if(!is_array($input['assertion']??null))throw new HttpError(403,'Servis doğrulaması gerekli.');
         $claim=$input['assertion'];
         $signature=HubManagementInput::signature($input['signature']??null);
+        if(in_array($action,['events-pull','events-ack'],true)){
+            HubManagementInput::keys($input,['assertion','signature','arguments']);
+            if(!is_array($input['arguments']))throw new HttpError(422,'H06 olay alanları gerekli.');
+            if($action==='events-pull'){
+                HubManagementInput::keys($input['arguments'],['limit']);
+                $args=['limit'=>ApiInput::integer($input['arguments']['limit'],'limit',1,1)];
+            }else{
+                HubManagementInput::keys($input['arguments'],['event_id','sequence','payload_digest','lease_token']);
+                $eventId=HubManagementInput::string($input['arguments']['event_id'],32);
+                $digest=HubManagementInput::string($input['arguments']['payload_digest'],64);
+                $lease=HubManagementInput::string($input['arguments']['lease_token'],32);
+                if(!preg_match('/\A[a-f0-9]{32}\z/D',$eventId)||!preg_match('/\A[a-f0-9]{64}\z/D',$digest)||!preg_match('/\A[a-f0-9]{32}\z/D',$lease))
+                    throw new HttpError(422,'H06 olay teyit kimliği geçersiz.');
+                $args=['event_id'=>$eventId,'sequence'=>ApiInput::integer($input['arguments']['sequence'],'sequence',1),'payload_digest'=>$digest,'lease_token'=>$lease];
+            }
+            return (new HubEventOutbox($this->db,$this->config,$identity))->signed($claim,$signature,$action,$args);
+        }
         if(in_array($action,['catalog-categories','catalog-attributes','catalog-values','catalog-snapshot','catalog-ack','catalog-receipt'],true)){
             HubManagementInput::keys($input,['assertion','signature','arguments']);
             if(!is_array($input['arguments']))throw new HttpError(422,'Katalog işlem alanları gerekli.');

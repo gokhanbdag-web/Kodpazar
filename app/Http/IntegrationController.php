@@ -5,7 +5,14 @@ use KodPazar\Core\{Database,Auth,Audit,Mode,HttpError};use KodPazar\Modules\Regi
 final class IntegrationController extends TenantContext
 {
     public function dispatch(string $id,bool $post): void {
-        $m=$this->registry->require($this->tenant,$id);$manifest=json_decode($m['manifest'],true);
+        $m=$this->registry->require($this->tenant,$id);$manifest=json_decode($m['manifest'],true,512,JSON_THROW_ON_ERROR);
+        if(!is_array($manifest))throw new HttpError(409,'Modül bildirimi geçersiz.');
+        // Older installed modules may predate optional manifest sections. Missing
+        // sections grant no capabilities and expose no configurable fields/actions.
+        foreach(['fields','capabilities','actions','reports','pages'] as $section){
+            if(!isset($manifest[$section]))$manifest[$section]=[];
+            elseif(!is_array($manifest[$section]))throw new HttpError(409,'Modül bildirimi geçersiz: '.$section);
+        }
         if((new DocumentExchangeController($this->db,$this->config,$this->user,$this->menu,$this->registry))->handle($id,$post))return;
         if(!$post&&isset($_GET['action_file_job'])){
             if($this->user['role']!=='owner')throw new HttpError(403,'Firma yönetici yetkisi gerekli.');

@@ -47,15 +47,29 @@ try{
     // Restored disposable database only: simulate a pre-01 populated schema and interrupted additive migration.
     $counts=[];
     foreach(['tenants','account_identities','products','inventory','orders','connections'] as $table)$counts[$table]=(int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n'];
-    foreach(['hub_order_events','hub_order_reservations','hub_target_tariff_floors','hub_target_recovery_state','hub_stock_recovery_reviews','hub_stock_recovery_floors','hub_catalog_receipts','hub_catalog_selection_profiles','hub_projection_variant_keys','hub_projection_versions','hub_stock_projections','hub_projection_tariffs','hub_projection_categories','hub_projection_targets','hub_stock_cutoffs','hub_stock_snapshots','hub_stock_authorities','hub_source_pool_reviews','hub_category_targets','hub_vault_credentials','hub_delegations','hub_assertion_replay','hub_service_keys','hub_application_origins','hub_service_tenants','hub_auto_provisioning','hub_connection_bindings','hub_provisioning_requests','hub_binding_sectors','hub_tenant_bindings','hub_application_sectors','hub_sector_profiles','hub_applications'] as $table){
-        check12((int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n']===0,'Unexpected app fixture in restore');
-        $copy->pdo->exec('DROP TABLE '.$table);
-    }
-    $copy->execute("DELETE FROM schema_versions WHERE version IN ('3.87.0-core','3.88.0-core','3.89.0-core','3.90.0-core','3.91.0-core','3.92.0-core','3.93.0-core','3.94.0-core','3.95.0-core','3.96.0-core','3.97.0-core','3.98.0-core')");
+    // The installation backup intentionally preserves pre-existing H02-H05 data and
+    // restore adds safety cutoffs for every existing stock authority. Assert only that
+    // this test's own fixture was removed; a global empty-table assertion rejects valid
+    // historical tenant data and restore-generated safety state.
+    foreach([
+        ['SELECT id FROM hub_applications WHERE id=?',[$hubFixture['app']]],
+        ['SELECT id FROM hub_applications WHERE id=?',[$hubFixture['targetApp']]],
+        ['SELECT event_id FROM hub_event_outbox WHERE event_id=?',[$hubFixture['eventId']]],
+        ['SELECT app_id FROM hub_event_streams WHERE app_id=?',[$hubFixture['app']]],
+        ['SELECT id FROM hub_order_reservations WHERE id=?',[$hubFixture['orderId']]],
+        ['SELECT ref FROM hub_stock_projections WHERE ref=?',[$hubFixture['projection']]],
+        ['SELECT id FROM connections WHERE id=?',[$hubFixture['connection']]],
+        ['SELECT id FROM connections WHERE id=?',[$hubFixture['targetConnection']]],
+        ['SELECT id FROM hub_tenant_bindings WHERE id=?',[$hubFixture['binding']]],
+        ['SELECT id FROM hub_sector_profiles WHERE id=?',[$hubFixture['sector']]],
+        ['SELECT id FROM hub_delegations WHERE id=?',[$hubFixture['grant']]]
+    ] as [$query,$params])check12($copy->one($query,$params)===null,'Session 12 fixture cleanup left a fixture-owned row');
+    foreach(['hub_event_tenant_fairness','hub_event_outbox','hub_event_inbox','hub_event_streams','hub_order_events','hub_order_reservations','hub_target_tariff_floors','hub_target_recovery_state','hub_stock_recovery_reviews','hub_stock_recovery_floors','hub_catalog_receipts','hub_catalog_selection_profiles','hub_projection_variant_keys','hub_projection_versions','hub_stock_projections','hub_projection_tariffs','hub_projection_categories','hub_projection_targets','hub_stock_cutoffs','hub_stock_snapshots','hub_stock_authorities','hub_source_pool_reviews','hub_category_targets','hub_vault_credentials','hub_delegations','hub_assertion_replay','hub_service_keys','hub_application_origins','hub_service_tenants','hub_auto_provisioning','hub_connection_bindings','hub_provisioning_requests','hub_binding_sectors','hub_tenant_bindings','hub_application_sectors','hub_sector_profiles','hub_applications'] as $table)$copy->pdo->exec('DROP TABLE '.$table);
+    $copy->execute("DELETE FROM schema_versions WHERE version IN ('3.87.0-core','3.88.0-core','3.89.0-core','3.90.0-core','3.91.0-core','3.92.0-core','3.93.0-core','3.94.0-core','3.95.0-core','3.96.0-core','3.97.0-core','3.98.0-core','3.99.0-core')");
     $first=explode(';',file_get_contents(KP_ROOT.'/db/migrations/3.87.0-core.sql'))[0];
     $copy->pdo->exec($first);
     $migrations=new \KodPazar\Core\Migrations($copy,$config['mode']);
-    check12($migrations->apply()===['3.87.0-core','3.88.0-core','3.89.0-core','3.90.0-core','3.91.0-core','3.92.0-core','3.93.0-core','3.94.0-core','3.95.0-core','3.96.0-core','3.97.0-core','3.98.0-core']&&$migrations->apply()===[],'Core app migration restart failed');
+    check12($migrations->apply()===['3.87.0-core','3.88.0-core','3.89.0-core','3.90.0-core','3.91.0-core','3.92.0-core','3.93.0-core','3.94.0-core','3.95.0-core','3.96.0-core','3.97.0-core','3.98.0-core','3.99.0-core']&&$migrations->apply()===[],'Core app migration restart failed');
     foreach($counts as $table=>$expected)check12((int)$copy->one('SELECT COUNT(*) n FROM '.$table)['n']===$expected,'Core app migration changed '.$table);
     (new BackupDatabase($copy))->verifyReferences();
     echo "PASS Core app populated migration restart and existing data preservation\n";

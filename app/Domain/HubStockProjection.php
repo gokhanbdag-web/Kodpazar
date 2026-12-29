@@ -22,7 +22,7 @@ final class HubStockProjection
                 if($action==='source-reconcile')return $this->reconcile($row,$args['sku']);
                 if(in_array($action,['source-order-list','source-order-confirm','source-order-event'],true)){
                     if(!isset($metadata['operations']['sync_stock']))throw new HttpError(403,'Kaynak stok işlem yetkisi yok.');
-                    $authority=$this->authority($row,true);$orders=new HubOrderLifecycle($this->db);
+                    $authority=$this->authority($row,true);$orders=new HubOrderLifecycle($this->db,$this->identity);
                     return match($action){'source-order-list'=>$orders->listOrders($authority,$args),'source-order-event'=>$orders->sourceEvent($authority,$args),default=>$orders->confirm($row,$authority,$args)};
                 }
                 return $this->stage($row,$metadata,$clientVersion,$args);
@@ -122,7 +122,7 @@ final class HubStockProjection
                 return ['ref'=>$old['ref'],'revision'=>$oldRevision,'digest'=>$stored['payload_digest'],'duplicate'=>true,'state'=>'held'];
             }
         }
-        if($old)(new HubOrderLifecycle($this->db))->requireSettled($old['ref']);
+        if($old)(new HubOrderLifecycle($this->db,$this->identity))->requireSettled($old['ref']);
         $identity=$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE tenant_id=? AND pool_ref=? AND target_connection_id=? AND product_ref=? AND variant_digest=? FOR UPDATE',[$key[0],$key[1],$key[3],$productRef,$variantDigest]);
         if($identity&&(!$old||$identity['projection_ref']!==$old['ref']))throw new HttpError(409,'Ürün/varyasyon kimliği başka SKU ile eşleşiyor.');
         if($old&&$this->db->one('SELECT projection_ref FROM hub_projection_variant_keys WHERE projection_ref=? AND (product_ref<>? OR variant_digest<>?) FOR UPDATE',[$old['ref'],$productRef,$variantDigest]))throw new HttpError(409,'Ürün/varyasyon kimliği örtük değiştirilemez.');
@@ -137,6 +137,10 @@ final class HubStockProjection
         else $this->db->execute("INSERT INTO hub_stock_projections(ref,tenant_id,pool_ref,sku,binding_id,sector_id,target_connection_id,target_app_id,revision,quantity,state) VALUES(?,?,?,?,?,?,?,?,?,?,'held')",[$ref,$key[0],$key[1],$key[2],$context['binding_id'],$context['sector_id'],$key[3],$policy['target_app_id'],$revision,$args['quantity']]);
         if(!$identity)$this->db->execute('INSERT INTO hub_projection_variant_keys(tenant_id,pool_ref,target_connection_id,product_ref,variant_digest,projection_ref) VALUES(?,?,?,?,?,?)',[$key[0],$key[1],$key[3],$productRef,$variantDigest,$ref]);
         $this->db->execute('INSERT INTO hub_projection_versions(projection_ref,revision,source_version,source_grant,app_revision,binding_revision,target_app_revision,source_policy_digest,target_policy_digest,request_digest,payload_digest,payload_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())',[$ref,$revision,$args['source_version'],$context['id'],$context['app_revision'],$context['binding_revision'],$policy['target_app_revision'],self::digest($metadata),self::digest($targetMeta),$request,$digest,$json]);
+        $config=Config::read();if(!$config)throw new \RuntimeException('Hub event configuration unavailable.');
+        (new HubEventOutbox($this->db,$config,$this->identity))->enqueue((int)$policy['target_app_id'],(int)$context['tenant_id'],(int)$args['target_connection_id'],
+            'stock.projection.held',['projection_ref'=>$ref,'revision'=>$revision,'sku'=>$s['sku'],'quantity'=>$args['quantity'],'payload_digest'=>$digest],
+            'projection-held|'.$ref.'|'.$revision);
         Audit::record($this->db,['id'=>$context['owner_id'],'tenant_id'=>$context['tenant_id']],'hub.projection.hold','connection='.$key[3].'; revision='.$revision);
         return ['ref'=>$ref,'revision'=>$revision,'digest'=>$digest,'duplicate'=>false,'state'=>'held'];
     }
@@ -163,7 +167,7 @@ final class HubStockProjection
                 if(in_array($action,['order-request','order-status','order-event'],true)){
                     $v=$this->version($p['ref'],$args['revision']);
                     if(!hash_equals($v['payload_digest'],$args['digest']))throw new HttpError(409,'Sipariş projeksiyon özeti geçersiz.');
-                    return ['value'=>(new HubOrderLifecycle($this->db))->target($p,$v,$action,$args,fn()=>$this->fetch($p,$v))];
+                    return ['value'=>(new HubOrderLifecycle($this->db,$this->identity))->target($p,$v,$action,$args,fn()=>$this->fetch($p,$v))];
                 }
                 if((int)$p['revision']!==$args['revision'])throw new HttpError(409,'Hedef projeksiyon sürümü eski.');
                 $v=$this->version($p['ref'],(int)$p['revision']);
@@ -171,9 +175,13 @@ final class HubStockProjection
                 // Closure is allowed even after source cutoff or entitlement loss, but only from the bound target identity.
                 if($action==='projection-close'){
                     if($p['state']==='closed')return ['value'=>['closed'=>true,'duplicate'=>true]];
-                    (new HubOrderLifecycle($this->db))->requireSettled($p['ref']);
+                    (new HubOrderLifecycle($this->db,$this->identity))->requireSettled($p['ref']);
                     $this->db->execute("UPDATE hub_stock_projections SET state='closed' WHERE ref=?",[$p['ref']]);
                     $this->db->execute('UPDATE hub_projection_versions SET closed_at=UTC_TIMESTAMP() WHERE projection_ref=? AND revision=?',[$p['ref'],$p['revision']]);
+                    $config=Config::read();if(!$config)throw new \RuntimeException('Hub event configuration unavailable.');
+                    (new HubEventOutbox($this->db,$config,$this->identity))->enqueue((int)$app,(int)$p['tenant_id'],(int)$p['target_connection_id'],
+                        'stock.projection.closed',['projection_ref'=>$p['ref'],'revision'=>(int)$p['revision'],'payload_digest'=>$v['payload_digest']],
+                        'projection-closed|'.$p['ref'].'|'.$p['revision']);
                     Audit::record($this->db,['id'=>null,'tenant_id'=>$p['tenant_id']],'hub.projection.closed','target='.$app.'; revision='.$p['revision']);
                     return ['value'=>['closed'=>true,'duplicate'=>false]];
                 }
