@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use KodPazar\\Core\\Database;
+use KodPazar\Core\Database;
 
 /** Reproduces the legacy latin1 connections.name collation in the Hub admin label query. */
 function hubAdminCollationFixture(Database $db): void
