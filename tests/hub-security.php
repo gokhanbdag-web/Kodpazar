@@ -94,6 +94,17 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $deny(fn()=>$vault->status($bad,$badSig,$read,'other-subject'),403,'different delegated subject denied');
         [$ok,$okSig]=$sign('connection.read',$statusPayload);
         $check($vault->status($ok,$okSig,$read,$subject)===['configured'=>true,'kind'=>'api_key','revision'=>1],'status returns metadata only');
+        $previousKeys=getenv('KODPAZAR_HUB_VAULT_KEYS');$previousVersion=getenv('KODPAZAR_HUB_VAULT_VERSION');
+        putenv('KODPAZAR_HUB_VAULT_KEYS='.json_encode(['v1'=>base64_encode($key)],JSON_THROW_ON_ERROR));
+        putenv('KODPAZAR_HUB_VAULT_VERSION=v1');
+        try{
+            $environmentVault=HubCredentialVault::fromEnvironment($db,$delegation);
+            [$environmentClaim,$environmentSig]=$sign('connection.read',$statusPayload);
+            $check($environmentVault->status($environmentClaim,$environmentSig,$read,$subject)===['configured'=>true,'kind'=>'api_key','revision'=>1],'environment keyring loads from server environment');
+        }finally{
+            $previousKeys===false?putenv('KODPAZAR_HUB_VAULT_KEYS'):putenv('KODPAZAR_HUB_VAULT_KEYS='.$previousKeys);
+            $previousVersion===false?putenv('KODPAZAR_HUB_VAULT_VERSION'):putenv('KODPAZAR_HUB_VAULT_VERSION='.$previousVersion);
+        }
         $next=new HubCredentialVault($db,$delegation,['v1'=>$key,'v2'=>$key2],'v2');
         $next->reencrypt($connection,1);
         $rotated=$db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=?',[$connection]);
