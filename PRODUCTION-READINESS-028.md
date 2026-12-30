@@ -1,3 +1,29 @@
+## 028 — current source and seven-day delivery alignment (30 Aralık 2026)
+
+**User-directed delivery target:** by 6 January 2027, prepare KodPazar and Kuyumcular Çarşısı as the two delivery targets. Pazardayız is explicitly outside this one-week target. This is a delivery objective, not a claim that external approvals or live production deployment have been completed. The fixed ecosystem/session IDs and their acceptance criteria are not renumbered or silently removed.
+
+### Current exact source baseline
+- Current Main: `369ea528c5e60400081207948297a3ac119ccb75`.
+- PR #35 source: `859a1044ff686275096a3d7f17ceffb91aba8e76`; merge SHA above.
+- Main CI run [52761349498](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52761349498): 18/18 jobs successful. All 18 raw logs were inspected; every checkout matched the merge SHA. No PHP fatal, failed assertion, Actions error annotation or non-zero exit was found. Environment warnings did not fail the jobs.
+- PR #35 hardens stored OAuth refresh validation and preserves credential revision on malformed/incomplete token bundles. It does not prove a live provider integration.
+
+### Cross-project baseline (read-only)
+- Kuyumcu Main: `923bdb6043e8e58dd8dd2281451718d283d8538e`; K13 catalog technical acceptance is recorded.
+- Kuyumcu's fixed 60-session plan still records K06 technical design acceptance as open and K07 as not started. Its current repository has PHP HTTP/identity/catalog synchronization foundations and isolated Windows architecture probes; the probe is not a distributable signed ERP/POS client.
+- K51 full Hub integration and K59/K60 pilot/final acceptance remain distinct. The one-week objective must not treat synthetic CI probes as real Windows or provider evidence.
+
+### Delivery policy for this target
+1. Reuse accepted source and exact-head evidence; do not rebuild completed H01–H08 work without a demonstrated regression.
+2. Keep KodPazar's Core/Hub authority and tenant/sector/connection boundaries. Kuyumcu remains an independent ERP/POS and marketplace; it integrates only through its dedicated KodPazar adapter. No direct Kuyumcu↔Pazardayız dependency.
+3. Complete all internally executable source, integration, migration, security and test work within the authorized project package; do not split a single package into extra sessions.
+4. Keep real-provider authorization, external security assessment, independent off-site DR, public-trust Windows signing and real-business pilot as explicit evidence gates. Green CI or a synthetic probe cannot satisfy them.
+5. No production deployment, provider activation, production credential use or production database mutation is implied by this delivery target.
+
+**Current status remains:** H08 automated technical acceptance is complete; 028 production readiness is BLOCKED / accepted=false until its applicable external and operational gates have actual evidence. This alignment record does not change the 852-session plan or grant deployment authority.
+
+---
+
 # 028 — Universal Hub production-readiness gates
 ## 028 continuation — verified merge and CI correction (30 Aralık 2026)
 

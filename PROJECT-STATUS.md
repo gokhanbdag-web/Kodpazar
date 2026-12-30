@@ -1,3 +1,28 @@
+# KodPazar — current project status (30 December 2026)
+
+## User-directed one-week delivery target
+By **6 January 2027**, focus the delivery effort on KodPazar and Kuyumcular Çarşısı only. Pazardayız is outside this target. This does not renumber the fixed plan, remove requirements, or convert external evidence gates into completed work.
+
+## Verified Main baseline
+- Main HEAD: `369ea528c5e60400081207948297a3ac119ccb75`.
+- PR #35 source `859a1044ff686275096a3d7f17ceffb91aba8e76` is merged.
+- Main CI [52761349498](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52761349498): 18/18 success; 18/18 raw logs inspected; exact merge checkout SHA matched in each log; no PHP fatal, failed assertion, Actions error annotation or non-zero exit.
+- H08 UH01–UH16 / UX01–UX08 automated technical acceptance remains complete.
+
+## Current acceptance state
+- H08 automated technical acceptance: ACCEPTED.
+- 028 production readiness: BLOCKED / accepted=false.
+- No deployment, provider activation, live credential use or production database mutation has been performed.
+- External gates remain independent: security assessment, immutable off-site DR with measured RPO/RTO, real signed Kuyumcu Windows pilot, authorized provider sandbox/adapter, production-like cutover and operational readiness.
+
+## Cross-project dependency snapshot (read-only)
+Kuyumcu Main `923bdb6043e8e58dd8dd2281451718d283d8538e`; K13 catalog acceptance is recorded. K06 design acceptance remains open in the 60-session plan; K07 is not started. K51 and K59/K60 remain separate. The WindowsProbe project is an isolated CI fixture, not a shippable Windows ERP/POS client.
+
+## Next work
+Continue the existing 028 package from the verified Main baseline. First close repository-internal evidence/document drift and source-level gaps that can be completed without external authorization; preserve the external gates as BLOCKED. Do not reopen accepted H08 work absent a demonstrated regression.
+
+---
+
 # 027 H08 — Universal Hub final acceptance (30 Aralık 2026)
 ## 028 continuation — verified merge and CI correction (30 Aralık 2026)
 
