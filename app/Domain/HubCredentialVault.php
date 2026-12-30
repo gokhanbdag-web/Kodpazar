@@ -130,25 +130,35 @@ final class HubCredentialVault
             $row=$this->db->one("SELECT * FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=? AND active=1 AND credential_kind='oauth' FOR UPDATE",[$scope['connection_id'],$scope['binding_id'],$scope['tenant_id'],$scope['sector_id']]);
             if(!$row||(int)$row['revision']!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
             $plain=$this->open($row);
+            $old=[];$bundle=[];$result=null;$encoded=null;
             try{
                 $old=json_decode($plain,true,8,JSON_THROW_ON_ERROR);
                 try{$result=$exchange($old['refresh_token']);}
-                catch(\Throwable $e){throw new HttpError(502,'OAuth yenilemesi başarısız.');}
+                catch(\\Throwable $e){throw new HttpError(502,'OAuth yenilemesi başarısız.');}
                 if(!is_array($result)||count($result)!==2)throw new HttpError(502,'OAuth yenilemesi başarısız.');
-                $bundle=[];
                 foreach(['access_token','refresh_token'] as $field){
                     $value=$result[$field]??null;
-                    if(!is_string($value)||$value===''||strlen($value)>16384||preg_match('/[\x00-\x1f\x7f]/',$value)||!preg_match('//u',$value))throw new HttpError(502,'OAuth yenilemesi başarısız.');
+                    if(!is_string($value)||$value===''||strlen($value)>16384||preg_match('/[\\x00-\\x1f\\x7f]/',$value)||!preg_match('//u',$value))throw new HttpError(502,'OAuth yenilemesi başarısız.');
                     $bundle[$field]=$value;
                 }
                 $revision=$expectedRevision+1;
                 $encoded=json_encode($bundle,JSON_THROW_ON_ERROR);
-                try{$blob=$this->seal($encoded,$row,'oauth',$revision);}
-                finally{sodium_memzero($encoded);}
+                $blob=$this->seal($encoded,$row,'oauth',$revision);
                 $this->db->execute('UPDATE hub_vault_credentials SET ciphertext=?,key_version=?,revision=? WHERE connection_id=? AND revision=?',[$blob,$this->currentVersion,$revision,$row['connection_id'],$expectedRevision]);
                 $this->audit($row,'hub.vault.refresh',$revision);
                 return ['configured'=>true,'kind'=>'oauth','revision'=>$revision];
-            }finally{sodium_memzero($plain);}
+            }finally{
+                sodium_memzero($plain);
+                foreach($old as &$value)if(is_string($value))sodium_memzero($value);
+                unset($value);
+                foreach($bundle as &$value)if(is_string($value))sodium_memzero($value);
+                unset($value);
+                if(is_array($result)){
+                    foreach($result as &$value)if(is_string($value))sodium_memzero($value);
+                    unset($value);
+                }
+                if(is_string($encoded))sodium_memzero($encoded);
+            }
         });
     }
 
