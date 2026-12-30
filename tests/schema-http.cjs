@@ -72,9 +72,20 @@ async function held(phase,fn){
     const malformed=await request(base,route,{method:'POST',headers:{Cookie:session.cookie,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:session.csrf,'operator_token[]':token})});
     assert.equal(malformed.status,403);
     assert.deepEqual(state(),before);
+    // A trusted version with pending migrations is upgraded by the first ordinary PHP request.
     fixture('pending');
-    assert.equal((await request(base,'login')).status,503);
-    assert.equal((await request(base,'api/v1/products')).status,503);
+    assert.equal((await request(base,'login')).status,200);
+    const automaticAfter=state();
+    assert.deepEqual(automaticAfter.pending,[]);
+    assert.equal(automaticAfter.marker,false);
+    assert.equal(automaticAfter.audit,before.audit+1);
+    assert.equal(automaticAfter.accounts,before.accounts);
+    assert.equal(automaticAfter.archives,before.archives+1);
+    assert.equal((await request(base,'login')).status,200);
+    assert.deepEqual(state(),automaticAfter);
+    // Recreate one pending migration to independently exercise the explicit operator recovery route.
+    fixture('pending');
+    const beforeManual=state();
     const pending=state();
     const parallelSession=await form();
     assert.notEqual(parallelSession.cookie,session.cookie);
@@ -95,7 +106,7 @@ async function held(phase,fn){
     assert.deepEqual(state(),pending);
     fixture('backup-failure');
     assert.equal((await post(session)).status,500);
-    const failed=state();assert.equal(failed.marker,true);assert.deepEqual(failed.pending,pending.pending);assert.equal(failed.audit,before.audit);assert.equal(failed.archives,before.archives);
+    const failed=state();assert.equal(failed.marker,true);assert.deepEqual(failed.pending,pending.pending);assert.equal(failed.audit,beforeManual.audit);assert.equal(failed.archives,beforeManual.archives);
     assert.equal((await request(base,'login')).status,503);
     assert.equal((await request(base,'api/v1/products')).status,503);
     assert.equal((await post(session)).status,503);
@@ -103,7 +114,7 @@ async function held(phase,fn){
     const result=await post(session);
     assert.equal(result.status,200);assertPrivateCache(result);const body=await result.text();
     assert.match(body,/1 migration uygulandı/);assert.ok(!body.includes(token));
-    const after=state();assert.deepEqual(after.pending,[]);assert.equal(after.marker,false);assert.equal(after.audit,before.audit+1);assert.equal(after.accounts,before.accounts);assert.equal(after.archives,before.archives+1);
+    const after=state();assert.deepEqual(after.pending,[]);assert.equal(after.marker,false);assert.equal(after.audit,beforeManual.audit+1);assert.equal(after.accounts,beforeManual.accounts);assert.equal(after.archives,beforeManual.archives+1);
     assert.equal((await post(session)).status,200);assert.deepEqual(state(),after);
     assert.equal((await request(base,'login')).status,200);
     console.log('PASS schema HTTP operator isolation, CSRF, insecure/disabled transport, pending web/API gate, parallel lock rejection, bounded database wait, backup failure and idempotent success');
