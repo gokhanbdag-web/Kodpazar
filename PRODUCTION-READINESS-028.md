@@ -34,6 +34,7 @@
 The 028 branch hardens the existing Hub credential vault:
 - The write path clears serialized credential JSON and temporary normalized/input copies in a `finally` block, including authorization, revision-conflict and persistence failure paths.
 - OAuth refresh clears decrypted source token JSON, decoded token fields, adapter result fields, normalized replacement fields and serialized replacement JSON on both success and failure.
+- Authentication clears decrypted JSON, the selected adapter token copy and decoded token fields even when the adapter throws; provider exception text remains sanitized.
 - Regression tests cover a fresh signed write with a stale expected revision and reject OAuth refresh responses containing unexpected fields; neither failure may advance the committed credential revision.
 - Existing encryption, AAD binding, key separation, write-only metadata responses, audit redaction, signature/delegation checks and restore quarantine remain required.
 
