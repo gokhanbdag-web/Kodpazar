@@ -42,10 +42,8 @@ final class HubCredentialVault
             return new self($db,$delegation,$keys,$version);
         }finally{
             sodium_memzero($raw);
-            foreach($encoded as &$value)if(is_string($value))sodium_memzero($value);
-            unset($value);
-            foreach($keys as &$key)if(is_string($key))sodium_memzero($key);
-            unset($key);
+            self::wipeStrings($encoded);
+            self::wipeStrings($keys);
         }
     }
 
@@ -98,10 +96,8 @@ final class HubCredentialVault
             });
         }finally{
             if(is_string($plain))sodium_memzero($plain);
-            foreach($ordered as &$value)if(is_string($value))sodium_memzero($value);
-            unset($value);
-            foreach($secret as &$value)if(is_string($value))sodium_memzero($value);
-            unset($value);
+            self::wipeStrings($ordered);
+            self::wipeStrings($secret);
         }
     }
 
@@ -128,8 +124,7 @@ final class HubCredentialVault
             }finally{
                 sodium_memzero($plain);
                 if(is_string($value))sodium_memzero($value);
-                foreach($bundle as &$entry)if(is_string($entry))sodium_memzero($entry);
-                unset($entry);
+                self::wipeStrings($bundle);
             }
         });
     }
@@ -164,14 +159,9 @@ final class HubCredentialVault
                 return ['configured'=>true,'kind'=>'oauth','revision'=>$revision];
             }finally{
                 sodium_memzero($plain);
-                foreach($old as &$value)if(is_string($value))sodium_memzero($value);
-                unset($value);
-                foreach($bundle as &$value)if(is_string($value))sodium_memzero($value);
-                unset($value);
-                if(is_array($result)){
-                    foreach($result as &$value)if(is_string($value))sodium_memzero($value);
-                    unset($value);
-                }
+                self::wipeStrings($old);
+                self::wipeStrings($bundle);
+                if(is_array($result))self::wipeStrings($result);
                 if(is_string($encoded))sodium_memzero($encoded);
             }
         });
@@ -210,6 +200,16 @@ final class HubCredentialVault
                 $this->audit($row,'hub.vault.reencrypt',$revision);
             }finally{sodium_memzero($plain);}
         });
+    }
+
+    /** Recursively clear every temporary string in a decoded or rejected credential structure. */
+    private static function wipeStrings(array &$values): void
+    {
+        foreach($values as &$value){
+            if(is_string($value))sodium_memzero($value);
+            elseif(is_array($value))self::wipeStrings($value);
+        }
+        unset($value);
     }
 
     private function audit(array $row,string $action,int $revision): void
