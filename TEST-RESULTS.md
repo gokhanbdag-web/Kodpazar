@@ -1,3 +1,36 @@
+# 027 H08 — Universal Hub final acceptance (30 Aralık 2026)
+
+**Durum: DEVAM EDİYOR — H08 teknik kabul verilmedi (`accepted=false`).** Deploy, provider activation ve production DB müdahalesi yok.
+
+## Doğrulanmış H06/H07 geçmişi
+
+- **H06 PR #28** [merged](https://github.com/gokhanbdag-web/Kodpazar/pull/28); source HEAD `a9863ac209f450a67336a280501b0916026d6352`, Main merge SHA `174da7a5a590ef04d0ede162d0eb40381127223a`.
+- H06 exact-head Push run [52465281969](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52465281969) ve PR run [52465287765](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52465287765): ikisi de 18/18 başarılı. Push job'larının 18 ham logu exact checkout SHA ile okundu; 12/18 logda `app/Views/site_marketing_manage.php:15` için tekrarlanan `Undefined array key "provider"` PHP Warning bulundu. Yeşil job sonucu bu uyarıları yok saymaz.
+- **H07 PR #29** [merged](https://github.com/gokhanbdag-web/Kodpazar/pull/29); source HEAD `17c51998306eee6fa940c40a7800301137af21b8`, Main merge SHA `1930cf1df41f5c72b7833cf057da0be5eb19d64d`.
+- H07 exact-head Push [52700179764](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52700179764) + PR [52700185123](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52700185123): 18/18 + 18/18. Önceki oturumda 36 ham log ayrı ayrı incelendi; PHP warning/fatal/parse hatası veya assertion hatası yok.
+- H07'nin `site_marketing_manage.php` değişikliği, bulunmayan `Marketing::TYPES[$module['type']]` anahtarı için güvenli fallback kullandı. H06 loglarında görülen provider label uyarısının kaynak satırı böylece giderildi.
+- H07 Main run [52705626985](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52705626985): **18/18 başarılı**. Bu oturumda 18 ham log ayrı ayrı indirildi; toplam 25,931,638 karakter. 18/18 expected/actual checkout SHA `1930cf1df41f5c72b7833cf057da0be5eb19d64d` ile eşleşti; boş log, Actions error annotation, PHP warning/notice/deprecated/fatal/parse, uncaught exception, assertion veya non-zero exit bulunmadı.
+
+## H08 bağlayıcı kapsam
+
+Ortak Hub planının sabit 8 oturum tablosundaki **08/08: nihai UH01–UH16 / UX01–UX08 kabulü**. Yeni sağlayıcı aktivasyonu veya üretim pilotu değildir. Kabul için:
+1. PHP 8.0–8.5 × personal/saas/saas-free matrisinde exact-head Push 18/18 + PR 18/18 (36/36).
+2. İki sentetik uygulama arasında gerçek HTTPS/sözleşme testi; app/tenant/sector/connection/target kimlik sınırları ve ayrı hedef DB'leri.
+3. Tek stok otoritesi, son birim yarışı, remote close acknowledgement, idempotent order reserve/consume/cancel/return, timeout/replay/out-of-order ve restore recovery.
+4. Signed identity/delegation/vault, event outbox/inbox, fairness/bulkhead, replay/lease fencing, profile version/revocation/restore quarantine ve secret redaction negatif testleri.
+5. HTTP/API, browser/visual, yük ve eski Core regresyonları. PHP 8.5 üç modelin ekran provenance kontrolleri dahil.
+6. Gerçek provider erişimi, Windows pilotu, production migration/cutover ve bağımsız dış güvenlik/DR incelemesi kanıtlanmadıkça ayrı açık kapılar olarak kalır.
+
+## H08 çalışma durumu
+
+- Branch: `session/027-h08-final-acceptance`
+- Base: `1930cf1df41f5c72b7833cf057da0be5eb19d64d`
+- H08 kaynak/test gap audit ve gerçek geliştirme sürüyor.
+- H08 PR açılınca link ve exact HEAD buraya eklenecek.
+- Main merge yalnız H08 exact-head tüm kabul kapıları ve CI başarılı olunca otomatik yapılır. Deploy yapılmaz.
+
+---
+
 # KodPazar — CI ve kabul kanıtları
 
 ## 13.12.2026 — Master v1.8 / C15-A resmi kabul, C15-B başlangıç
