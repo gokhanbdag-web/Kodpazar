@@ -25,7 +25,9 @@ Ortak Hub planının sabit 8 oturum tablosundaki **08/08: nihai UH01–UH16 / UX
 
 - Branch: `session/027-h08-final-acceptance`
 - Base: `1930cf1df41f5c72b7833cf057da0be5eb19d64d`
-- H08 kaynak/test gap audit ve gerçek geliştirme sürüyor.
+- H08 kaynak/test gap audit sonucunda gerçek MariaDB fixture'ına ikinci sentetik app, ayrı tenant/sector/connection/service key ve signed event stream eklendi; çapraz app enqueue/pull/ack erişimleri negatif testlerle kapatıldı.
+- Gerçek browser kabulüne H07 profil geçmişi panelinin etkin/iptal durumları, onaylı JSON export, tüm sürüm anahtarı için iptal ve iptal edilen profilin seçim listesinden kalkması eklendi; ekran yakalama/taşma kontrolleri 360/768/1440 px üzerinden yürütülür.
+- Dokunulan kaynak/test dosyaları: `app/Views/hub_catalog_admin.php`, `tests/h04-browser.cjs`, `tests/h06-events-db.php`. Yeni exact-head CI henüz çalıştırılmadı; kabul veya başarı iddiası yok.
 - H08 PR açılınca link ve exact HEAD buraya eklenecek.
 - Main merge yalnız H08 exact-head tüm kabul kapıları ve CI başarılı olunca otomatik yapılır. Deploy yapılmaz.
 
