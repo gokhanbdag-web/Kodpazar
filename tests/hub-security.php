@@ -49,6 +49,10 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $secret=['api_key'=>'fixture-secret-'.bin2hex(random_bytes(24))];
         $body=json_encode(['api_key',hash('sha256',json_encode($secret,JSON_THROW_ON_ERROR)),0],JSON_THROW_ON_ERROR);
         [$claim,$sig]=$sign('credential.write',$payload($write,$subject,$body));
+        $deny(fn()=>$vault->put($claim,$sig,$write,$subject,'unknown',$secret,0),422,'unknown credential kind rejected');
+        $deny(fn()=>$vault->put($claim,$sig,$write,$subject,'api_key',$secret,-1),422,'negative credential revision rejected');
+        $deny(fn()=>$vault->put($claim,$sig,$write,$subject,'api_key',['api_key'=>['nested-secret']],0),422,'non-string credential value rejected');
+        $check(!$db->one('SELECT connection_id FROM hub_vault_credentials WHERE connection_id=?',[$connection]),'invalid credential inputs do not create vault row');
         $result=$vault->put($claim,$sig,$write,$subject,'api_key',$secret,0);
         $check($result===['configured'=>true,'kind'=>'api_key','revision'=>1],'write-only API key metadata');
         $deny(fn()=>$vault->put($claim,$sig,$write,$subject,'api_key',$secret,0),409,'successful signed request replay denied');
