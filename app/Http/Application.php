@@ -13,6 +13,7 @@ final class Application {
         $menu=[];
         try {
             if(!$panel&&($_GET['r']??null)==='schema-update'){SchemaUpdateController::handle();return;}
+            (new \KodPazar\Core\AutomaticSchemaUpdate())->run();
             $maintenance=\KodPazar\Core\Maintenance::enter();
             $config=Config::read();$route=$_GET['r']??'dashboard';$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
             if(!is_string($route)||strlen($route)>200||preg_match('/[\x00-\x1f\x7f]/',$route))throw new HttpError(422,'Geçersiz rota.');

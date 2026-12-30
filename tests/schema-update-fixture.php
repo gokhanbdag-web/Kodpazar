@@ -25,8 +25,9 @@ function schemaUpdateFixture(\KodPazar\Core\Database $db,array $config): void
     // Unsupported backup content must prevent DDL and leave the durable recovery gate.
     $db->pdo->exec('CREATE VIEW kp_schema_backup_failure AS SELECT 1 AS n');
     try{
-        try{$updater->run($key);$rejected=false;}catch(Throwable $e){$rejected=true;}
-        check($rejected&&is_file($marker)&&array_keys($migrations->pending())===$expected,'failed snapshot leaves pending schema untouched and maintenance active');
+        $automatic=new \KodPazar\Core\AutomaticSchemaUpdate();
+        try{$automatic->run();$rejected=false;}catch(Throwable $e){$rejected=true;}
+        check($rejected&&is_file($marker)&&array_keys($migrations->pending())===$expected,'automatic backup failure leaves pending schema untouched and maintenance active');
         try{Maintenance::set(false);$rejected=false;}catch(Throwable $e){$rejected=true;}
         check($rejected,'failed backup cannot reopen maintenance');
     }finally{
@@ -70,6 +71,24 @@ function schemaUpdateFixture(\KodPazar\Core\Database $db,array $config): void
         $db->pdo->exec('DROP DATABASE '.$restoreDb);
         unlink($archive);
     }
+    // Recreate a pending release and prove first-request auto migration creates its own private key.
+    $db->pdo->exec('DROP TABLE global_catalog_mapping_history');
+    $db->execute("DELETE FROM schema_versions WHERE version IN ('3.82.0-core','3.83.0-core')");
+    $keyPath=\KodPazar\Core\BackupKeyStore::path();
+    $autoKey=\KodPazar\Core\BackupKeyStore::getOrCreate();
+    check(strlen($autoKey)===64&&!is_link($keyPath)&&(fileperms($keyPath)&0777)===0600,'automatic backup key is generated and stored with private permissions');
+    $documentRoot=realpath($_SERVER['DOCUMENT_ROOT']??'')?:realpath(KP_ROOT);
+    check($root!==$documentRoot&&!str_starts_with($root,rtrim((string)$documentRoot,'/').'/'),'automatic backup key storage is outside the web root');
+    $automatic=new \KodPazar\Core\AutomaticSchemaUpdate();
+    $automatic->run();
+    $automaticArchives=glob($root.'/backups/schema-*.kpb')?:[];
+    check(!$migrations->pending()&&$db->one("SHOW TABLES LIKE 'global_catalog_mapping_history'")!==null&&count($automaticArchives)>=1,'first trusted application request applies pending schema and creates encrypted snapshot');
+    $autoAudit=(int)$db->one("SELECT COUNT(*) n FROM audit_log WHERE action='system.schema_update'")['n'];
+    $autoArchiveCount=count($automaticArchives);
+    $automatic->run();
+    check((int)$db->one("SELECT COUNT(*) n FROM audit_log WHERE action='system.schema_update'")['n']===$autoAudit&&count(glob($root.'/backups/schema-*.kpb')?:[])===$autoArchiveCount,'automatic schema update is idempotent after successful release');
+    $stamp=json_decode((string)file_get_contents($root.'/schema-auto-checked.json'),true,32,JSON_THROW_ON_ERROR);
+    check(($stamp['mode']??null)===$config['mode']&&($stamp['version']??null)===\KodPazar\Core\CoreVersion::current(),'automatic schema check is version and install-mode scoped');
     file_put_contents($marker,'fixture incomplete');
     try{
         try{Maintenance::enter();$rejected=false;}catch(Throwable $e){$rejected=true;}
