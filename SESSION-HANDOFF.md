@@ -1,3 +1,24 @@
+# KodPazar — current handoff (30 December 2026)
+
+## 028 — seven-day delivery target alignment
+
+**User decision:** by 6 January 2027, the delivery target is KodPazar + Kuyumcular Çarşısı only; Pazardayız is excluded from this one-week target. Fixed session IDs and their acceptance criteria remain intact. One package includes implementation, fixes, tests, review and handoff; no artificial sub-sessions.
+
+### Exact verified baseline
+- Main HEAD / PR #35 merge: `369ea528c5e60400081207948297a3ac119ccb75`.
+- PR #35 source: `859a1044ff686275096a3d7f17ceffb91aba8e76`.
+- Main CI run [52761349498](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52761349498): 18/18 success; all 18 raw logs inspected and exact merge SHA confirmed.
+- H08 automated technical acceptance remains complete.
+- 028 production readiness remains BLOCKED / accepted=false; no deploy/provider activation/production DB change.
+
+### Cross-project dependency (read-only)
+Kuyumcu Main `923bdb6043e8e58dd8dd2281451718d283d8538e`; K13 accepted, K06 design acceptance open, K07 not started, K51 and K59/K60 remain separate. WindowsProbe is not a distributable ERP/POS release.
+
+### Single next action
+Continue 028 on KodPazar: resolve current source/document inconsistencies, complete all internally executable security and operations work without reopening accepted H08 scope, and retain external security/DR/provider/Windows pilot/cutover evidence as explicit blocked gates. Do not activate production or alter production data.
+
+---
+
 # 027 H08 — Universal Hub final acceptance (30 Aralık 2026)
 ## 028 continuation — verified merge and CI correction (30 Aralık 2026)
 
