@@ -106,6 +106,7 @@ final class HubCredentialVault
             $row=$this->db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=? AND active=1 FOR UPDATE',[$scope['connection_id'],$scope['binding_id'],$scope['tenant_id'],$scope['sector_id']]);
             if(!$row)throw new HttpError(409,'Kimlik bilgisi yapılandırılmamış.');
             $plain=$this->open($row);
+            $bundle=[];$value=null;
             try{
                 $bundle=json_decode($plain,true,8,JSON_THROW_ON_ERROR);
                 $kind=$row['credential_kind'];
@@ -116,7 +117,12 @@ final class HubCredentialVault
                 if(!is_bool($ok))throw new HttpError(502,'Kimlik doğrulaması başarısız.');
                 $this->audit($row,'hub.vault.authenticate',(int)$row['revision']);
                 return ['authenticated'=>$ok];
-            }finally{sodium_memzero($plain);}
+            }finally{
+                sodium_memzero($plain);
+                if(is_string($value))sodium_memzero($value);
+                foreach($bundle as &$entry)if(is_string($entry))sodium_memzero($entry);
+                unset($entry);
+            }
         });
     }
 
