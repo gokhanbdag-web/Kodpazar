@@ -65,6 +65,8 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $deny(fn()=>$vault->authenticate($bad,$badSig,$read,$subject,fn($k,$v)=>throw new RuntimeException('must not run')),403,'metadata grant cannot authenticate');
         [$bad,$badSig]=$sign('connection.authenticate',$authPayload);
         $deny(fn()=>$vault->authenticate($bad,$badSig,$authenticate,$subject,fn($k,$v)=>$v),502,'adapter cannot return raw credential');
+        [$bad,$badSig]=$sign('connection.authenticate',$authPayload);
+        $deny(fn()=>$vault->authenticate($bad,$badSig,$authenticate,$subject,fn($k,$v)=>throw new RuntimeException($v)),502,'adapter exception containing credential is sanitized');
         ob_start();var_dump($vault);$dump=(string)ob_get_clean();
         $check(!str_contains($dump,$secret['api_key'])&&!str_contains($dump,base64_encode($key))&&str_contains($dump,'redacted'),'vault debug output redacted');
         try{serialize($vault);$check(false,'vault serialization refused');}catch(LogicException $e){$check($e->getMessage()==='Vault serialization forbidden.','vault serialization refused');}
