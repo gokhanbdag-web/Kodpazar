@@ -125,6 +125,22 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $called=0;
         $deny(fn()=>$next->refresh($ok,$okSig,$refresh,$subject,3,function($token)use($oauth){throw new RuntimeException($oauth['refresh_token']);}),502,'provider failure sanitized');
         $check((int)$db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=?',[$connection])['revision']===3,'failed refresh preserves vault revision');
+        // An authenticated but malformed stored OAuth bundle must never reach the provider callback.
+        $oauthRow=$db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=?',[$connection]);
+        $badStoredPlain=json_encode(['access_token'=>'fixture-access-only'],JSON_THROW_ON_ERROR);
+        $badStoredNonce=random_bytes(SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+        $badStoredAad="kodpazar/h02/vault/v1\n".json_encode([(int)$oauthRow['binding_id'],(int)$oauthRow['tenant_id'],(int)$oauthRow['sector_id'],(int)$oauthRow['connection_id'],'oauth','v2',3],JSON_THROW_ON_ERROR);
+        $badStoredCipher=$badStoredNonce.sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($badStoredPlain,$badStoredAad,$badStoredNonce,$key2);
+        $db->execute('UPDATE hub_vault_credentials SET ciphertext=? WHERE connection_id=?',[$badStoredCipher,$connection]);
+        [$badStoredClaim,$badStoredSig]=$sign('credential.refresh',$payload($refresh,$subject,$refreshBody));
+        $malformedStoredCalls=0;
+        $deny(fn()=>$next->refresh($badStoredClaim,$badStoredSig,$refresh,$subject,3,function($token)use(&$malformedStoredCalls){
+            $malformedStoredCalls++;
+            return ['access_token'=>'should-not-run','refresh_token'=>'should-not-run'];
+        }),502,'malformed stored OAuth bundle rejected before provider call');
+        $check($malformedStoredCalls===0,'malformed stored OAuth bundle never reaches provider adapter');
+        $check((int)$db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=?',[$connection])['revision']===3,'malformed stored OAuth bundle preserves credential revision');
+        $db->execute('UPDATE hub_vault_credentials SET ciphertext=? WHERE connection_id=?',[$oauthRow['ciphertext'],$connection]);
         [$malformed,$malformedSig]=$sign('credential.refresh',$payload($refresh,$subject,$refreshBody));
         $deny(fn()=>$next->refresh($malformed,$malformedSig,$refresh,$subject,3,fn($token)=>['access_token'=>'bad-shape-access','refresh_token'=>'bad-shape-refresh','unexpected'=>'extra']),502,'refresh rejects unexpected token fields');
         $check((int)$db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=?',[$connection])['revision']===3,'malformed refresh response preserves vault revision');

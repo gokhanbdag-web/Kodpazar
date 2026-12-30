@@ -1,4 +1,11 @@
 # 028 — Universal Hub production-readiness gates
+## 028 continuation — verified merge and CI correction (30 Aralık 2026)
+
+- PR #33 is merged, not open: source `8f9d21ffe0ec8e8928fbb1ad2eddcd387dec31b4`; Main merge `a2950091c2d2404d3c3228d89698529614c9ab44`; successful Main run `52739290136` is 18/18. All 18 Main logs were re-read and exact checkout SHA matched; no Actions/PHP diagnostic, failed assertion or non-zero exit was found. Duplicate run `52741567162` was cancelled and is not counted.
+- PR #34 is merged: source `1ad49a659e873e3ef0ecff8230d21e36bad57a70`; Main merge/current Main `7bc315abf215d14cd2fff8f55a7745d548a4ad38`. Push `52747458531` 18/18 + PR `52747463650` 18/18 + Main `52750810152` 18/18. All 18 Main logs were re-read; each checked out the exact merge SHA and contained no Actions error, PHP fatal/parse/warning/notice/deprecated diagnostic, failed assertion or non-zero exit.
+- The older statement that PR #33 was not merged is superseded. PR #34 provides automatic trusted-release schema migration; it does not configure or verify the external hosting webhook.
+- No open KodPazar PR was found at this check. 028 remains BLOCKED / accepted=false: independent security review, off-site DR with measured RPO/RTO, real signed Windows pilot, authorized real-provider sandbox/adapter, production-like cutover rehearsal and hosting webhook configuration evidence remain outstanding.
+- No deployment, provider activation or production database mutation was performed.
 
 **Status: BLOCKED / NOT PRODUCTION READY.** This document is an evidence register, not a release authorization. No deployment, provider activation, production database mutation, or live credential use is permitted by this session.
 
