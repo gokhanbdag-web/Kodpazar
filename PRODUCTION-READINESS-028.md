@@ -10,6 +10,14 @@
 - Current KodPazar repository contains PHP Core, Hub contracts and synthetic integration fixtures. It does not contain a Windows `.sln`/`.csproj` pilot client or an installed production provider adapter. `Adapter` is an interface; signed fixture packages are not live provider integrations.
 - Existing `tests/hub-restore-fixture.php` proves CI backup/restore quarantine behavior for encrypted test data. It is not independent off-site DR evidence and does not establish measured production RPO/RTO.
 
+## Cross-project Windows pilot evidence checked (read-only)
+
+- Kuyumcu Main at the 028 inspection: `923bdb6043e8e58dd8dd2281451718d283d8538e`.
+- Kuyumcu `SESSION-HANDOFF.md` records K13 as technically accepted, but explicitly leaves K51 full Hub integration and K59/K60 pilot/production acceptance separate.
+- The only Windows project file found in that repository tree is `prototypes/session06/windows/WindowsProbe.csproj`; the probe and MSI script explicitly identify themselves as isolated synthetic CI fixtures, not a shippable ERP client or public-trust signed release.
+- `RELEASE-CHECKLIST.md` still requires a real signed Windows EXE, offline/device tests, independent pentest, independent disaster recovery, and a real jeweller pilot before 60/60 live acceptance.
+- Therefore the existing 455/471-style WPF/SQLite/MSI CI probe evidence is architecture regression evidence only. It does not qualify as a pilot candidate. No Kuyumcu files were modified in this KodPazar session.
+
 ## Gate register
 
 | Gate | Current state | Required evidence before pass |
