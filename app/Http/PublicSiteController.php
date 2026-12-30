@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace KodPazar\Http;
 
 use KodPazar\Core\{Auth,Config,Database,HttpError};
-use KodPazar\Domain\{PublicSite,PublicSiteEditor,PublicPlans,PublicPlanProfile,PublicSiteMarketing};
+use KodPazar\Domain\{PublicSite,PublicSiteEditor,PublicPlans,PublicPlanProfile,PublicSiteMarketing,PublicSiteMedia,PublicSiteInput};
 
 final class PublicSiteController
 {
@@ -17,12 +17,15 @@ final class PublicSiteController
     {
         if($post)throw new HttpError(405,'İşlem desteklenmiyor.');
         $site=new PublicSite($db,$config);
-        $slug=$route==='site-home'?'home':($_GET['slug']??'');
+        $slug=$_GET['slug']??'';
         if(!is_string($slug))throw new HttpError(404,'Sayfa bulunamadı.');
-        $data=$db->transaction(function()use($site,$slug){
-            $page=$site->page($slug);
-            return ['title'=>$page['title'],'page'=>$page,'home'=>$slug==='home','seoTitle'=>$page['seo_title'],'seoDescription'=>$page['seo_description'],'site'=>$site->publicData($slug==='home'),'siteWide'=>true];
+        $data=$db->transaction(function()use($site,$slug,$route){
+            $homeId=(int)$site->navigation()['homepage_id'];
+            $page=$route==='site-home'?$site->pageById($homeId):$site->page($slug);
+            $home=(int)$page['id']===$homeId;
+            return ['title'=>$page['title'],'page'=>$page,'home'=>$home,'seoTitle'=>$page['seo_title'],'seoDescription'=>$page['seo_description'],'site'=>$site->publicData($home||!empty($page['layout'])),'siteWide'=>true];
         });
+        if(!empty($data['page']['redirect'])){header('Location: '.View::url($data['home']?'site-home':'site-page',$data['home']?[]:['slug'=>$data['page']['slug']]),true,301);return;}
         View::render('site_page',$data+['signedInVisitor'=>$signedIn]);
     }
 
@@ -37,13 +40,25 @@ final class PublicSiteController
             }else (new PublicSiteEditor($db,$site,$user))->save($_POST,$_FILES);
             $_SESSION['flash']='Site değişikliği kaydedildi.';View::redirect('site-manage');
         }
-        if(isset($_GET['preview'])){
+        if(isset($_GET['media'])){(new PublicSiteMedia($db,$site))->send(PublicSiteInput::integer($_GET,'media',1),true);return;}
+        if(isset($_GET['preview'])||isset($_GET['preview_id'])){
+            if(isset($_GET['preview_id']))$page=$site->pageById(PublicSiteInput::integer($_GET,'preview_id',1),true);
+            else{
             if(!is_string($_GET['preview']))throw new HttpError(404,'Sayfa bulunamadı.');
             $page=$site->page($_GET['preview'],true);
-            View::render('site_preview',['title'=>'Sayfa önizleme','page'=>$page,'site'=>$site->publicData($page['slug']==='home'),'home'=>$page['slug']==='home'],$menu,$user);return;
+            }
+            $size=$_GET['size']??'desktop';if(!in_array($size,['desktop','tablet','mobile'],true))throw new HttpError(422,'Geçersiz önizleme boyutu.');
+            $home=(int)$page['id']===(int)$site->navigation()['homepage_id'];
+            $data=['title'=>'Sayfa önizleme','page'=>$page,'site'=>$site->publicData(true),'home'=>$home,'preview'=>true,'previewSize'=>$size,'siteWide'=>true,'signedInVisitor'=>true];
+            if(($_GET['frame']??'')==='1'){
+                header('X-Frame-Options: SAMEORIGIN');
+                header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'self'; form-action 'self'");
+                View::render('site_page',$data);return;
+            }
+            View::render('site_preview',$data,$menu,$user);return;
         }
         $marketing=new PublicSiteMarketing($db,$site);
-        View::render('site_manage',['title'=>'Web sitesi yönetimi','siteSettings'=>$site->settings(),'marketingSections'=>$marketing->sections(false),'marketingBrands'=>$marketing->brands(false),'marketingModules'=>$marketing->modules(),'pages'=>$site->pages(),'links'=>$site->links(),'targets'=>$site->targets(),'planProfiles'=>$site->audience()==='paid'?(new PublicPlanProfile($db))->rows():[]],$menu,$user);
+        View::render('site_manage',['title'=>'Web sitesi yönetimi','siteSettings'=>$site->settings(),'siteNavigation'=>$site->navigation(),'siteMenus'=>$site->menus(),'siteHistory'=>$site->history(),'siteMedia'=>(new PublicSiteMedia($db,$site))->rows(),'marketingSections'=>$marketing->sections(false),'marketingBrands'=>$marketing->brands(false),'marketingModules'=>$marketing->modules(),'pages'=>$site->pages(),'links'=>$site->links(),'targets'=>$site->targets(),'planProfiles'=>$site->audience()==='paid'?(new PublicPlanProfile($db))->rows():[]],$menu,$user);
     }
 
     public static function plans(Database $db,bool $signedIn=false): void

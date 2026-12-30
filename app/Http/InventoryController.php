@@ -15,9 +15,9 @@ final class InventoryController extends TenantContext
             if($route==='inventory'){
                 $this->render('inventory_scoped',['title'=>'Yetkili depo stokları','operations'=>$scope['operations'],'warehouses'=>$filter($this->rows('warehouses'),'id'),'variants'=>$this->variants(),
                     'rows'=>$filter($db->all('SELECT i.*,v.sku,w.name warehouse FROM inventory i JOIN variants v ON v.tenant_id=i.tenant_id AND v.id=i.variant_id JOIN warehouses w ON w.tenant_id=i.tenant_id AND w.id=i.warehouse_id WHERE i.tenant_id=?',[$t])),
-                    'manualReservations'=>$filter((new \KodPazar\Domain\ManualReservations($db))->rows($t)),
+                    'manualReservations'=>(new \KodPazar\Domain\ManualReservations($db))->rows($t,$ids),
                     'damaged'=>$filter((new \KodPazar\Domain\DamagedInventory($db))->rows($t)),
-                    'movements'=>$filter((new \KodPazar\Domain\StockTransfer($db))->movements($t,$_GET))]);return;
+                    'movements'=>(new \KodPazar\Domain\StockTransfer($db))->movements($t,$_GET,$ids)]);return;
             }
             throw new HttpError(403,'Kaynak kapsamı dışında.');
         }
@@ -31,6 +31,27 @@ final class InventoryController extends TenantContext
     public function mutate(string $route): array
     {
         $p=$_POST;$t=$this->tenant;$db=$this->db;$action=(string)($p['action']??'');
+        if($route==='inventory'){
+            // Validate before casting: a malformed warehouse ID or quantity must not become a valid mutation.
+            if(!is_string($p['action']??''))throw new HttpError(422,'Geçersiz stok işlemi.');
+            $action=$action===''?'adjust':$action;
+            $fields=[
+                'adjust'=>['variant_id','warehouse_id'],'transfer'=>['variant_id','warehouse_id','to_id'],
+                'reserve'=>['variant_id','warehouse_id'],'release'=>['variant_id','warehouse_id'],
+                'reserve-timed'=>['variant_id','warehouse_id'],'release-timed'=>['id'],
+                'damaged'=>['variant_id','warehouse_id'],'stock-import'=>[],
+                'count'=>['variant_id','warehouse_id'],'policy'=>['variant_id','warehouse_id'],
+                'allocate-store'=>['variant_id','warehouse_id','connection_id'],'transfer-store'=>['variant_id','warehouse_id','to_id','connection_id'],
+            ];
+            if(!isset($fields[$action]))throw new HttpError(isset($this->user['resource_scope'])?403:405,'Stok işlemi desteklenmiyor.');
+            $p['action']=$action;
+            foreach($fields[$action] as $field)$p[$field]=ApiInput::integer($p[$field]??null,$field);
+            if(in_array($action,['transfer','reserve','release','reserve-timed','damaged','transfer-store','count','allocate-store'],true))
+                $p['quantity']=ApiInput::integer($p['quantity']??null,'quantity',in_array($action,['count','allocate-store'],true)?0:1,2147483647);
+            if($action==='reserve-timed')$p['minutes']=ApiInput::integer($p['minutes']??null,'minutes',5,10080);
+            if($action==='adjust')$p['delta']=ApiInput::signedInteger($p['delta']??null,'delta',-2147483647,2147483647);
+            if($action==='policy')foreach(['minimum_stock','safety_stock'] as $field)$p[$field]=ApiInput::integer($p[$field]??null,$field,0,2147483647);
+        }
         if(isset($this->user['resource_scope'])){if($route!=='inventory')throw new HttpError(403,'Depo yönetimi yetkisi yok.');(new \KodPazar\Core\StaffResourceScope($db,$this->registry))->enforceInventory($this->user,$p);if($action==='adjust')$action='';}
         if(in_array($route,['warehouses'],true)&&$action==='delete'){(new \KodPazar\Domain\CatalogRemoval($db))->named($t,$route,(int)$p['id']);return [];}
         if($route==='warehouses'&&$action==='rename'){(new \KodPazar\Domain\WarehouseOperations($db))->save($t,(int)$p['id'],$p,(int)$this->user['id']);return [];}

@@ -6,7 +6,7 @@ namespace KodPazar\Core;
 final class CoreRelease
 {
     private const DIRS=['app','assets','bin','db'];
-    private const FILES=['index.php','.htaccess','panel/index.php','VERSION','API.md','BILLING.md','FEATURES.md','README.md','SAAS-FINANCE.md','SDK.md','TEST-RESULTS.md','openapi.json','openapi-billing-webhook.json','openapi-provider-webhook.json','OPERATIONS.md'];
+    private const FILES=['index.php','.htaccess','panel/index.php','VERSION','API.md','BILLING.md','FEATURES.md','README.md','SAAS-FINANCE.md','SDK.md','TEST-RESULTS.md','openapi.json','openapi-billing-webhook.json','openapi-provider-webhook.json','openapi-hub-management.json','UNIVERSAL-INTEGRATION-HUB.md','OPERATIONS.md'];
     private const MAX_ARCHIVE=67108864;
     private const MAX_EXPANDED=134217728;
 
@@ -38,7 +38,7 @@ final class CoreRelease
                 $files[$relative]=hash_file('sha256',$entry->getPathname());
             }
         }
-        foreach(['VERSION','index.php','app/bootstrap.php','bin/core-update.php','db/core.sql','db/saas.sql'] as $required)
+        foreach(['VERSION','index.php','.htaccess','panel/index.php','app/bootstrap.php','bin/core-update.php','db/core.sql','db/saas.sql'] as $required)
             if(!isset($files[$required]))throw new \RuntimeException('Incomplete Core release.');
         ksort($files,SORT_STRING);
         return $files;

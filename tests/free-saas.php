@@ -22,6 +22,7 @@ check(Mode::saas($config)&&!Mode::packages($config),'fresh free SaaS installatio
 check((new \KodPazar\Core\Migrations($db,'saas'))->pending()===[],'all migrations applied');
 $installedMigrations=new \KodPazar\Core\Migrations($db,'saas');
 check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+require __DIR__.'/schema-update-fixture.php';schemaUpdateFixture($db,$config);
 check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
 (new \KodPazar\Core\ProviderObservationGuards($db))->verifyBackup();
 check((int)$db->one('SELECT 1 n')['n']===1,'connection usable after provider trigger and index migrations');
@@ -262,7 +263,19 @@ $importFile=$storage.'/scoped-import.xlsx';
 \KodPazar\Domain\Xlsx::write($importFile,[['sku','warehouse_id','quantity'],['FREE-1',(int)$auditWarehouse['id'],8],['FREE-1',2147483647,9]]);
 try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===403;}
 check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'forbidden Excel row rolls back entire import');
+foreach(['0','0'.(string)$auditWarehouse['id'],(string)$auditWarehouse['id'].'.0',(string)PHP_INT_MAX.'0'] as $invalidWarehouse){
+    \KodPazar\Domain\Xlsx::write($importFile,[['sku','warehouse_id','quantity'],['FREE-1',(int)$auditWarehouse['id'],8],['FREE-1',$invalidWarehouse,9]]);
+    try{(new \KodPazar\Domain\StockTransfer($db))->import($tenant,$importFile,$combinedStaff,[(int)$auditWarehouse['id']]);$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+    check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'malformed XLSX warehouse rejects entire scoped import');
+}
 unlink($importFile);
+$previousPost=$_POST;
+$inventoryController=new \KodPazar\Http\InventoryController($db,$config,$combinedUser,[],$registry);
+try{
+    $_POST=['action'=>'adjust','variant_id'=>(string)$auditVariant['id'],'warehouse_id'=>(string)$auditWarehouse['id'],'delta'=>'2.7'];
+    try{$inventoryController->mutate('inventory');$denied=false;}catch(HttpError $e){$denied=$e->status===422;}
+    check($denied&&$beforeImport===$db->one('SELECT quantity FROM inventory WHERE tenant_id=? AND variant_id=? AND warehouse_id=?',[$tenant,$auditVariant['id'],$auditWarehouse['id']]),'free SaaS malformed quantity cannot change stock');
+}finally{$_POST=$previousPost;}
 // Exercise the no-cost mutation without changing inherited or explicit costs.
 $catalog->update($tenant,$product,['name'=>'Free fixture','description'=>'','price'=>'20'],(int)$user['id'],true);
 check((float)$db->one('SELECT cost FROM products WHERE tenant_id=? AND id=?',[$tenant,$product])['cost']===10.0,'cost-preserving product update');
@@ -284,12 +297,17 @@ $dispatchConnection=$db->one('SELECT * FROM connections WHERE id=?',[$connection
 $dispatchPayload=json_decode($queuedJob['payload'],true);
 $otherDispatchDb=new Database($config);$otherDispatchDb->pdo->exec('SET SESSION innodb_lock_wait_timeout=1');
 $otherRegistry=new Registry($otherDispatchDb,$config);
-$db->execute("UPDATE jobs SET status='running',claimed_at=NOW() WHERE id=?",[$jobId]);
+// Mirror Worker::runLocked: the dispatch snapshot precedes the atomic claim increment.
+$db->execute("UPDATE jobs SET status='running',attempts=attempts+1,claimed_at=NOW() WHERE id=? AND status='queued' AND attempts=?",[$jobId,$queuedJob['attempts']]);
 $called=0;
 check(\KodPazar\Modules\AuthorizedDispatch::sameManifest($manifest,json_decode($db->one("SELECT manifest FROM modules WHERE id='free-fixture'")['manifest'],true)),'JSON object key order is not a manifest change');
 $changedManifest=$manifest;$changedManifest['version']='99.0.0';
 try{(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$changedManifest,$dispatchPayload,function()use(&$called){$called++;return [];});$denied=false;}catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
 check($denied&&$called===0,'changed manifest rejected before adapter');
+$staleDispatchJob=$queuedJob;
+$staleDispatchJob['attempts']=(int)$queuedJob['attempts']-1;
+try{(new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($staleDispatchJob,$dispatchConnection,$manifest,$dispatchPayload,function()use(&$called){$called++;return [];});$denied=false;}catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
+check($denied&&$called===0,'stale claim rejected in free SaaS before adapter');
 (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($queuedJob,$dispatchConnection,$manifest,$dispatchPayload,function()use($otherDispatchDb,$otherRegistry,$user,$combinedStaff,&$called){
     $called++;
     try{(new \KodPazar\Core\StaffModulePages($otherDispatchDb,$otherRegistry))->save($user,$combinedStaff,'free-fixture','read');$blocked=false;}

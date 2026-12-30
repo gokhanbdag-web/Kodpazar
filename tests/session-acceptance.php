@@ -288,6 +288,16 @@ if($phase==='catalog-lock-fixture-on'||$phase==='catalog-lock-fixture-off'){
     $db->execute('DELETE FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[$tenant,$state['product']]);
     echo json_encode(['ok'=>true]);exit;
 }
+if($phase==='catalog-rule-fixture-inactive'){
+    // Isolated browser fixture: only deactivate the specific unused local test rule.
+    checkSession($mode==='personal','Unexpected rule fixture mode');
+    $rows=$db->all("SELECT r.category_id,r.attribute_id FROM global_catalog_category_attributes r JOIN global_catalog_categories c ON c.id=r.category_id JOIN global_catalog_attributes a ON a.id=r.attribute_id WHERE c.source='kodpazar' AND c.name='Local browser category' AND a.source='kodpazar' AND a.name='Local browser attribute' AND r.active=1 AND r.required=1 AND r.variation=1");
+    checkSession(count($rows)===1,'Active local rule fixture missing');
+    $row=$rows[0];
+    checkSession(!$db->one('SELECT product_id FROM global_catalog_product_categories WHERE category_id=? LIMIT 1',[$row['category_id']]),'Rule fixture category in use');
+    $db->execute('UPDATE global_catalog_category_attributes SET active=0 WHERE category_id=? AND attribute_id=?',[$row['category_id'],$row['attribute_id']]);
+    echo json_encode(['ok'=>true]);exit;
+}
 if($phase==='maintenance-on'||$phase==='maintenance-off'){
     \KodPazar\Core\Maintenance::set($phase==='maintenance-on');
     echo json_encode(['ok'=>true]);exit;

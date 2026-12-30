@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "KodPazar Core REST API",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Token-authenticated Core resources and tenant outbound callback. Query routing is required. Separate provider ingress and billing OpenAPI documents describe their different authentication contracts. No live provider support is claimed."
   },
   "servers": [
@@ -1208,7 +1208,10 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/Id"
             },
-            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs."
+            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs.",
+            "propertyNames": {
+              "pattern": "^[1-9][0-9]*$"
+            }
           }
         },
         "required": [
@@ -1218,9 +1221,25 @@
         ],
         "additionalProperties": false,
         "not": {
-          "required": [
-            "attributes",
-            "attribute_values"
+          "anyOf": [
+            {
+              "required": [
+                "attributes",
+                "attribute_values"
+              ]
+            },
+            {
+              "required": [
+                "attributes",
+                "global_variant_values"
+              ]
+            },
+            {
+              "required": [
+                "attribute_values",
+                "global_variant_values"
+              ]
+            }
           ]
         }
       },
@@ -1280,7 +1299,10 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/Id"
             },
-            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs."
+            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs.",
+            "propertyNames": {
+              "pattern": "^[1-9][0-9]*$"
+            }
           }
         },
         "required": [
@@ -1288,9 +1310,25 @@
         ],
         "additionalProperties": false,
         "not": {
-          "required": [
-            "attributes",
-            "attribute_values"
+          "anyOf": [
+            {
+              "required": [
+                "attributes",
+                "attribute_values"
+              ]
+            },
+            {
+              "required": [
+                "attributes",
+                "global_variant_values"
+              ]
+            },
+            {
+              "required": [
+                "attribute_values",
+                "global_variant_values"
+              ]
+            }
           ]
         }
       },
@@ -1798,6 +1836,13 @@
           },
           "parent_id": {
             "$ref": "#/components/schemas/NullableId"
+          },
+          "selectable": {
+            "$ref": "#/components/schemas/CatalogFlag"
+          },
+          "source_key": {
+            "type": "string",
+            "description": "Central catalog source key when locked."
           }
         },
         "required": [
@@ -1879,6 +1924,32 @@
             "items": {
               "$ref": "#/components/schemas/AttributeValueRow"
             }
+          },
+          "data_type": {
+            "type": "string"
+          },
+          "category_rules": {
+            "type": "array",
+            "description": "With central catalog locking, variation and required flags are specific to each category.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "category_id": {
+                  "$ref": "#/components/schemas/Id"
+                },
+                "required": {
+                  "$ref": "#/components/schemas/CatalogFlag"
+                },
+                "variation": {
+                  "$ref": "#/components/schemas/CatalogFlag"
+                }
+              },
+              "required": [
+                "category_id",
+                "required",
+                "variation"
+              ]
+            }
           }
         },
         "required": [
@@ -1923,7 +1994,10 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/Id"
             },
-            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs."
+            "description": "Global taxonomy attribute ID to value ID map; not tenant legacy IDs.",
+            "propertyNames": {
+              "pattern": "^[1-9][0-9]*$"
+            }
           }
         },
         "required": [
@@ -2206,6 +2280,15 @@
           }
         },
         "additionalProperties": false
+      },
+      "CatalogFlag": {
+        "description": "Database flag encoded as a numeric value or digit string.",
+        "enum": [
+          0,
+          1,
+          "0",
+          "1"
+        ]
       }
     }
   },

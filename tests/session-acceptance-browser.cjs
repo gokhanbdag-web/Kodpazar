@@ -13,9 +13,10 @@ const m=setup.modules;
 (async()=>{
     const browser=await chromium.launch({headless:true});
     try{
+        const errors=[];
         const ctx=await browser.newContext({viewport:{width:1440,height:900}});
-        const page=await ctx.newPage(),errors=[];
-        page.on('pageerror',e=>errors.push(e.message));
+        ctx.on('weberror',event=>errors.push(event.error().message));
+        const page=await ctx.newPage();
         const open=async(route,extra='',expected=200)=>{
             const response=await page.goto(url(route,extra));
             assert.equal(response.status(),expected,route+extra);
@@ -42,10 +43,24 @@ const m=setup.modules;
             assert.ok(await page.locator('[data-catalog-request-row]').filter({hasText:'Browser catalog request'}).isVisible());
             await post('global-catalog-requests',{action:'review',id:'1',status:'reviewed',note:'Unauthorized'},'',405);
             await post('global-catalog',{action:'category-create',name:'Forbidden category',parent_id:'0'},'',403);
+            await post('global-catalog',{action:'attribute-create',name:'Forbidden attribute',data_type:'enum'},'',403);
+            await post('global-catalog',{action:'value-create',attribute_id:'1',name:'Forbidden value'},'',403);
+            await post('global-catalog',{action:'attribute-attach',category_id:'1',attribute_id:'1'},'',403);
             await open('global-catalog','',403);
         }
+        const api=phase('api-setup');
         const lockedFixture=phase('catalog-lock-fixture-on');
         try{
+            const headers={Authorization:'Bearer '+api.full};
+            for (const resource of ['categories','brands','attributes']){
+                const endpoint=url('api/v1/'+resource);
+                const before=await ctx.request.get(endpoint,{headers});
+                assert.equal(before.status(),200);
+                const denied=await ctx.request.post(endpoint,{headers,data:{name:'Blocked legacy write'}});
+                assert.equal(denied.status(),403,'Locked catalog denies legacy API write: '+resource);
+                assert.deepEqual(await (await ctx.request.get(endpoint,{headers})).json(),await before.json());
+            }
+            console.log('PASS locked catalog REST reads and denied legacy writes: '+mode);
             if(mode==='personal'){
                 await open('global-catalog');
                 assert.ok(await page.locator('[data-central-category-create]').isVisible());
@@ -55,7 +70,55 @@ const m=setup.modules;
                 await open('global-catalog','&category_id='+category);
                 assert.ok(await page.locator('[data-central-attribute-attach]').isVisible());
                 await post('global-catalog',{action:'category-create',name:'Local browser category',parent_id:'0'},'',409);
-                await auditScreens(page,'central-admin-'+mode,[{url:url('global-catalog','&category_id='+category)}]);
+                assert.ok(await page.locator('[data-central-attribute-create]').isVisible());
+                assert.ok(await page.locator('[data-central-value-create]').isVisible());
+                await post('global-catalog',{action:'attribute-create',name:'Local browser attribute',data_type:'enum'});
+                await open('global-catalog','&q='+encodeURIComponent('Local browser attribute'));
+                const definition=await page.locator('.badge').filter({hasText:'Local browser attribute #'}).innerText();
+                const attribute=definition.match(/#([0-9]+)/)?.[1];
+                assert.ok(attribute,'Created local attribute ID');
+                await post('global-catalog',{action:'attribute-create',name:'Local browser attribute',data_type:'enum'},'',409);
+                await post('global-catalog',{action:'value-create',attribute_id:attribute,name:'Local browser value'});
+                await post('global-catalog',{action:'value-create',attribute_id:attribute,name:'Local browser value'},'',409);
+                await open('global-catalog','&category_id='+category);
+                await post('global-catalog',{action:'attribute-attach',category_id:category,attribute_id:attribute});
+                await post('global-catalog',{action:'attribute-attach',category_id:category,attribute_id:attribute});
+                await open('global-catalog','&category_id='+category);
+                const attached=page.locator('tr').filter({hasText:'Local browser attribute'});
+                assert.equal(await attached.count(),1,'Idempotent attachment');
+                assert.equal(await attached.locator('td').nth(2).innerText(),'1','Local value visible in category rule');
+                await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,required:'1',variation:'1'});
+                await open('global-catalog','&category_id='+category);
+                assert.ok(await attached.locator('[data-central-rule-save] [name=required]').isChecked(),'Active rule required flag saved');
+                assert.ok(await attached.locator('[data-central-rule-save] [name=variation]').isChecked(),'Active rule variation flag saved');
+                for(const bad of [{required:'invalid',variation:'1'},{'variation[]':'1',required:'1'},{'required[]':'1',variation:'1'}]){
+                    await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,...bad},'',422);
+                    await open('global-catalog','&category_id='+category);
+                    assert.ok(await attached.locator('[name=required]').isChecked(),'Malformed rule preserves required');
+                    assert.ok(await attached.locator('[name=variation]').isChecked(),'Malformed rule preserves variation');
+                }
+                await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,required:'0'});
+                await open('global-catalog','&category_id='+category);
+                assert.equal(await attached.locator('[name=required]').isChecked(),false,'Explicit zero allowed');
+                assert.equal(await attached.locator('[name=variation]').isChecked(),false,'Absent checkbox allowed');
+                await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute,required:'1',variation:'1'});
+                await open('global-catalog','&q='+encodeURIComponent('#'+category));
+                assert.equal(await page.locator('a').filter({hasText:'Local browser category #'+category}).count(),1,'Exact central category ID search');
+                await open('global-catalog','&q='+encodeURIComponent('#0'),422);
+                await open('global-catalog','&category_id='+category);
+                assert.ok(await attached.locator('[name=required]').isChecked());
+                assert.ok(await attached.locator('[name=variation]').isChecked());
+                console.log('PASS central personal strict rule flags and category ID lookup');
+                await auditScreens(page,'central-admin-'+mode,[{url:url('global-catalog','&category_id='+category),focus:'[data-central-rule-save]'}]);
+                phase('catalog-rule-fixture-inactive');
+                await open('global-catalog','&category_id='+category);
+                assert.equal(await attached.locator('[data-central-rule-save]').count(),0,'Inactive rule has no edit controls');
+                assert.ok(await attached.locator('[data-central-rule-inactive]').isVisible(),'Inactive rule status remains visible');
+                assert.match(await attached.innerText(),/Zorunlu \/ Varyasyon/,'Inactive rule retains historical flags');
+                await post('global-catalog',{action:'rule-save',category_id:category,attribute_id:attribute},'',404);
+                await open('global-catalog','&category_id='+category);
+                assert.match(await attached.innerText(),/Zorunlu \/ Varyasyon/,'Rejected write preserves historical flags');
+                await auditScreens(page,'central-admin-inactive-'+mode,[{url:url('global-catalog','&category_id='+category),focus:'[data-central-rule-inactive]'}]);
             }
             for(const route of ['categories','brands','attributes']){
                 await open(route);
@@ -378,7 +441,6 @@ const m=setup.modules;
         console.log('PASS multi-line and full SKU revision with direct SQL immutability checks: '+mode);
 
 
-        const api=phase('api-setup');
         const auth={Authorization:'Bearer '+api.full},readAuth={Authorization:'Bearer '+api.read};
         const request=(resource,method='GET',data=undefined,headers=auth)=>ctx.request.fetch(url('api/v1/'+resource),{method,headers,...(data===undefined?{}:{data})});
         assert.equal((await request('products','GET',undefined,{})).status(),401);
@@ -504,6 +566,7 @@ const m=setup.modules;
         assert.equal((await accountResponse.json()).account.email,setup.email);
         assert.equal(phase('privacy-verify').ok,true);
         const staffContext=await browser.newContext();
+        staffContext.on('weberror',event=>errors.push(event.error().message));
         try{
             const staffPage=await staffContext.newPage();
             await staffPage.goto(url('personnel-login'));
@@ -537,6 +600,7 @@ const m=setup.modules;
             assert.equal((await hook()).status(),503);
         }finally{phase('maintenance-off');}
         await open('dashboard');
+        assert.deepEqual(errors,[],'session acceptance browser errors at completion');
         console.log('PASS session 12 privacy export, guarded erasure and maintenance HTTP acceptance: '+mode);
 
     }finally{await browser.close();}

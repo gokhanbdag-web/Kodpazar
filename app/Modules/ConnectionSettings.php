@@ -11,7 +11,7 @@ final class ConnectionSettings
     public function rows(int $tenant,string $module): array
     {
         $this->registry->require($tenant,$module);
-        return $this->db->all('SELECT id,name,active FROM connections WHERE tenant_id=? AND module_id=? ORDER BY id',[$tenant,$module]);
+        return $this->db->all('SELECT id,name,active FROM connections WHERE tenant_id=? AND module_id=? AND NOT EXISTS (SELECT 1 FROM hub_connection_bindings h WHERE h.connection_id=connections.id) ORDER BY id',[$tenant,$module]);
     }
 
     public function update(int $tenant,string $module,int $id,string $name,array $fields,?int $actor=null): void
@@ -24,7 +24,7 @@ final class ConnectionSettings
             $this->registry->lockEntitlements($tenant,$module);
             if(!AuthorizedDispatch::sameManifest(json_decode($this->registry->require($tenant,$module)['manifest'],true,512,JSON_THROW_ON_ERROR),$manifest))throw new HttpError(409,'Modül değişti; işlemi yeniden başlatın.');
             $row=$this->db->one('SELECT name,credentials FROM connections WHERE tenant_id=? AND module_id=? AND id=? FOR UPDATE',[$tenant,$module,$id]);
-            if(!$row)throw new HttpError(404,'Bağlantı bulunamadı.');
+            if(!$row||$this->db->one('SELECT connection_id FROM hub_connection_bindings WHERE connection_id=? FOR SHARE',[$id]))throw new HttpError(404,'Bağlantı bulunamadı.');
             $old=json_decode(Security::decrypt($row['credentials'],$this->config['key']),true,512,JSON_THROW_ON_ERROR);
             $values=[];
             foreach($manifest['fields'] as $key=>$field){
@@ -46,7 +46,7 @@ final class ConnectionSettings
             $this->db->one('SELECT id FROM tenants WHERE id=? FOR UPDATE',[$tenant]);
             $this->registry->lockEntitlements($tenant,$module);
             $row=$this->db->one('SELECT active FROM connections WHERE tenant_id=? AND module_id=? AND id=? FOR UPDATE',[$tenant,$module,$id]);
-            if(!$row)throw new HttpError(404,'Bağlantı bulunamadı.');
+            if(!$row||$this->db->one('SELECT connection_id FROM hub_connection_bindings WHERE connection_id=? FOR SHARE',[$id]))throw new HttpError(404,'Bağlantı bulunamadı.');
             if((bool)$row['active']===$enabled)return;
             if($enabled&&Mode::packages($this->config)){
                 $limit=$this->db->one("SELECT p.connection_limit FROM plans p JOIN subscriptions s ON s.plan_id=p.id WHERE s.tenant_id=? AND p.active=1 AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$tenant]);

@@ -1,6 +1,6 @@
 <?php
 if(!defined('KP_ROOT')){http_response_code(404);exit;}
-use KodPazar\Http\View as V;
+use KodPazar\Http\View as V; use KodPazar\Domain\FinancialReports as F;
 $chartSets=[
     ['title'=>'Günlük ödenmiş sipariş','key'=>'orders','unit'=>'adet','precision'=>0],
     ['title'=>'Günlük iade tutarı','key'=>'refund','unit'=>'TL','precision'=>2],
@@ -8,11 +8,11 @@ $chartSets=[
 ?>
 <div class="row g-3 mb-4" data-report-charts>
 <?php foreach($chartSets as $chart):
-    $key=$chart['key'];$sum=array_sum(array_column($dailyDetails,$key));
+    $key=$chart['key'];$sum=F::sumAmounts(array_column($dailyDetails,$key));
     $max=max(1,...array_map(static fn($r)=>(float)$r[$key],$dailyDetails));?>
     <div class="col-lg-6"><section class="panel h-100">
         <h2><?=V::e($chart['title'])?></h2>
-        <p class="text-secondary small">Dönem toplamı: <strong><?=number_format($sum,$chart['precision'],',','.')?> <?=V::e($chart['unit'])?></strong></p>
+        <p class="text-secondary small">Dönem toplamı: <strong><?=F::formatNumber($sum,$chart['precision'],',','.')?> <?=V::e($chart['unit'])?></strong></p>
         <?php if($sum<=0):?><div class="empty-state">Bu dönemde kayıt yok.</div>
         <?php else:
             $step=740/max(1,count($dailyDetails));$bar=max(0.8,min(24,$step*0.8));?>

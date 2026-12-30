@@ -14,6 +14,10 @@ final class Database {
     public function one(string $sql, array $params=[]): ?array { return $this->execute($sql,$params)->fetch() ?: null; }
     public function all(string $sql,array $params=[]): array { return $this->execute($sql,$params)->fetchAll(); }
     public function id(): int { return (int)$this->pdo->lastInsertId(); }
+    /** Bound waits on database locks during an exclusive schema upgrade, not total backup duration. */
+    public function boundSchemaLockWait(): void {
+        $this->pdo->exec('SET SESSION lock_wait_timeout=10, SESSION innodb_lock_wait_timeout=10');
+    }
     private int $savepointCounter=0;
     public function transaction(callable $action) {
         if($this->pdo->inTransaction()){

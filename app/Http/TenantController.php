@@ -22,6 +22,11 @@ final class TenantController extends TenantContext
         if(in_array($route,['billing','support','announcements'],true)){SaasController::handle($db,$this->config,$this->user,$this->menu,$route,$post);return;}
         \KodPazar\Core\Permissions::enforce($this->user,$route,$post&&!($route==='dashboard'&&in_array($_POST['action']??'',['dashboard-layout','dashboard-reset'],true))&&$route!=='notifications');
         if($post&&Mode::packages($this->config)&&!$db->one("SELECT s.tenant_id FROM subscriptions s JOIN plans p ON p.id=s.plan_id AND p.active=1 WHERE s.tenant_id=? AND s.status IN ('active','trial') AND (s.ends_at IS NULL OR s.ends_at>NOW())",[$t]))throw new HttpError(403,'Aktif abonelik gerekli.');
+        if($route==='hub-admin'){
+            if(Mode::saas($this->config))throw new HttpError(403,'Hub uygulama yönetimi platforma aittir.');
+            HubAdminController::handle($db,$this->config,$this->user,$this->menu,$post);return;
+        }
+        if($route==='hub-management'){HubManagementController::handle($db,$this->config,$this->user,$this->menu,$post);return;}
         if($route==='global-catalog-requests'){
             if(!Mode::saas($this->config))throw new HttpError(404,'Sayfa bulunamadı.');
             GlobalCatalogRequestController::handle($db,$this->user,$this->menu,$post,false);return;

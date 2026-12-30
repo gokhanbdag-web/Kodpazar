@@ -57,10 +57,14 @@ final class Registry {
     public function connections(int $tenant,?string $type=null): array {
         $modules=$this->available($tenant); $out=[];
         $eligible=[];
-        foreach($modules as $m)if($type===null||$type===$m['type'])$eligible[$m['id']]=['module_name'=>$m['name'],'capabilities'=>json_decode($m['manifest'],true,512,JSON_THROW_ON_ERROR)['capabilities']];
+        foreach($modules as $m)if($type===null||$type===$m['type']){
+            $manifest=json_decode($m['manifest'],true,512,JSON_THROW_ON_ERROR);
+            if(!is_array($manifest['capabilities']??null))continue;
+            $eligible[$m['id']]=['module_name'=>$m['name'],'capabilities'=>$manifest['capabilities']];
+        }
         if(!$eligible)return [];
         $marks=implode(',',array_fill(0,count($eligible),'?'));
-        $rows=$this->db->all("SELECT id,module_id,name,active FROM connections WHERE tenant_id=? AND active=1 AND module_id IN ($marks) ORDER BY module_id,id",[$tenant,...array_keys($eligible)]);
+        $rows=$this->db->all("SELECT id,module_id,name,active FROM connections WHERE tenant_id=? AND active=1 AND module_id IN ($marks) AND NOT EXISTS (SELECT 1 FROM hub_connection_bindings h WHERE h.connection_id=connections.id) ORDER BY module_id,id",[$tenant,...array_keys($eligible)]);
         $grouped=[];foreach($rows as $c)$grouped[$c['module_id']][]=$c;
         foreach($eligible as $module=>$metadata)foreach($grouped[$module]??[] as $c)$out[]=$c+$metadata;
         return $out;

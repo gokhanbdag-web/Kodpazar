@@ -32,6 +32,12 @@ final class ApiController
         $token=null;$traffic=null;$resource='';
         try{
             if((new Migrations($this->db,$this->config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli.');
+            if(str_starts_with($route,'api/hub/v1/')){
+                if($method!=='POST')throw new HttpError(405,'POST gerekli.');
+                if(empty($_SERVER['HTTPS'])||$_SERVER['HTTPS']==='off')throw new HttpError(403,'HTTPS gerekli.');
+                $this->response((new HubManagementApi($this->db,$this->config))->dispatch(substr($route,11),ApiInput::object($this->body())));
+                return;
+            }
             if($route==='provider-media'){
                 if($method!=='GET')throw new HttpError(405,'GET gerekli.');
                 if(!is_string($_GET['token']??null))throw new HttpError(404,'Görsel bulunamadı.');

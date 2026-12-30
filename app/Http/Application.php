@@ -12,6 +12,7 @@ final class Application {
         $user=null;
         $menu=[];
         try {
+            if(!$panel&&($_GET['r']??null)==='schema-update'){SchemaUpdateController::handle();return;}
             $maintenance=\KodPazar\Core\Maintenance::enter();
             $config=Config::read();$route=$_GET['r']??'dashboard';$method=$_SERVER['REQUEST_METHOD']??'GET';$post=$method==='POST';
             if(!is_string($route)||strlen($route)>200||preg_match('/[\x00-\x1f\x7f]/',$route))throw new HttpError(422,'Geçersiz rota.');
@@ -31,14 +32,15 @@ final class Application {
             Security::start();
             if($post)Security::verifyCsrf();
             if(!$config){if($post){$secret=Config::directory().'/setup.key';if(!is_file($secret)||!is_string($_POST['setup_key']??null)||!hash_equals(trim((string)file_get_contents($secret)),$_POST['setup_key']))throw new HttpError(403,'Kurulum anahtarı geçersiz.');(new Installer())->install($_POST);unlink($secret);$installed=Config::read();if($installed&&Mode::saas($installed)){header('Location: '.AdminLoginPath::url($installed),true,303);exit;}View::redirect('login');}View::render('setup',['title'=>'Kurulum']);return;}
-            $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Yönetici migrate komutunu çalıştırmalıdır.');$auth=new Auth($db);$user=$auth->user();
+            $db=new Database($config);if((new \KodPazar\Core\Migrations($db,$config['mode']))->pending())throw new HttpError(503,'Veritabanı güncellemesi gerekli. Sunucu yöneticisi güvenli güncelleme işlemini başlatmalıdır.');$auth=new Auth($db);$user=$auth->user();
             if($route==='platform-health'&&(!Mode::saas($config)||!$user||$user['role']!=='platform_admin'))throw new HttpError(404,'Sayfa bulunamadı.');
             if($route==='saas-finance'){if(!Mode::packages($config))throw new HttpError(404,'Sayfa bulunamadı.');if(!$user||$user['role']!=='platform_admin')throw new HttpError(403,'Platform yönetici yetkisi gerekli.');}
             if($route==='personnel-activate'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');StaffActivationController::handle($db,$post);return;}
             if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}
             if($route==='site-media'){
                 if(!Mode::saas($config)||$post||!is_string($_GET['kind']??null)||!is_string($_GET['id']??null))throw new HttpError(404,'Görsel bulunamadı.');
-                (new \KodPazar\Domain\PublicSiteMarketing($db,new \KodPazar\Domain\PublicSite($db,$config)))->send($_GET['kind'],$_GET['id']);return;
+                $previewMedia=$user!==null&&$user['role']==='platform_admin'&&(new \KodPazar\Core\Mfa($db,$config['key']))->enabled((int)$user['id']);
+                (new \KodPazar\Domain\PublicSiteMarketing($db,new \KodPazar\Domain\PublicSite($db,$config)))->send($_GET['kind'],$_GET['id'],$previewMedia);return;
             }
             if(in_array($route,['site-home','site-page','site-manage'],true)&&!Mode::saas($config))throw new HttpError(404,'Sayfa bulunamadı.');
             if($route==='site-manage'&&(!$user||$user['role']!=='platform_admin'))throw new HttpError(404,'Sayfa bulunamadı.');
@@ -146,6 +148,7 @@ final class Application {
             if($user['role']==='platform_admin') {
                 if(!$saas)throw new HttpError(403,'Platform kapalı.');
                 $menu=Navigation::build($user,true,[],$packages);
+                if($route==='hub-admin'){HubAdminController::handle($db,$config,$user,$menu,$post);return;}
                 $controller=new PlatformController($db,$config,$user,$menu);$controller->dispatch($route==='dashboard'?'platform':$route,$post);return;
             }
             if($route==='dashboard'&&!$post&&!\KodPazar\Core\Permissions::allows($user,'dashboard')) View::redirect('profile');

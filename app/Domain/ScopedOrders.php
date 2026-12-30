@@ -87,7 +87,7 @@ final class ScopedOrders
     public function exportReport(int $tenant,?array $scope,ReportPeriod $period,string $format): void
     {
         $rows=[['Tarih','Ödenmiş sipariş','Brüt satış (TL)']];
-        foreach($this->daily($tenant,$scope,$period) as $r)$rows[]=[$r['day'],(int)$r['orders'],(float)$r['total']];
+        foreach($this->daily($tenant,$scope,$period) as $r)$rows[]=[$r['day'],(int)$r['orders'],FinancialReports::exportNumber($r['total'])];
         if($format==='xlsx'){Xlsx::download('kodpazar-yetkili-satis',$rows);return;}
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="kodpazar-yetkili-satis.csv"');

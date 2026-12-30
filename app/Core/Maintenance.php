@@ -37,7 +37,7 @@ final class Maintenance
                 if(file_put_contents($flag,gmdate('c'),LOCK_EX)===false)throw new \RuntimeException('Maintenance flag could not be written.');
                 chmod($flag,0600);
             }else{
-                if(is_file(Config::directory().'/restore-incomplete.flag')||is_file(Config::directory().'/core-update-incomplete.flag'))throw new \RuntimeException('Incomplete restore or Core update; keep maintenance enabled.');
+                if(is_file(Config::directory().'/restore-incomplete.flag')||is_file(Config::directory().'/core-update-incomplete.flag')||is_file(Config::directory().'/schema-update-incomplete.flag'))throw new \RuntimeException('Incomplete restore or Core update; keep maintenance enabled.');
                 if(is_file($flag)&&!unlink($flag))throw new \RuntimeException('Maintenance flag could not be removed.');
             }
         }finally{fclose($file);}
@@ -47,12 +47,22 @@ final class Maintenance
     {
         if(PHP_SAPI!=='cli')throw new \LogicException('CLI only.');
         $file=self::lock(LOCK_EX);
-        if(!self::enabled()){fclose($file);throw new \RuntimeException('Enable maintenance first.');}
+        if(!self::enabled()||is_file(Config::directory().'/schema-update-incomplete.flag')){fclose($file);throw new \RuntimeException('Enable maintenance first and resolve any incomplete schema update.');}
+        return $file;
+    }
+
+    /** Internal schema updater only: never bypass an unfinished restore or release. */
+    public static function schemaUpdateLock()
+    {
+        $file=self::lock(LOCK_EX|LOCK_NB);
+        foreach(['restore-incomplete.flag','core-update-incomplete.flag','schema-update-incomplete.flag'] as $marker){
+            if(is_file(Config::directory().'/'.$marker)){fclose($file);throw new HttpError(503,'Önce yarım kalan güncellemeyi veya geri yüklemeyi çözün.');}
+        }
         return $file;
     }
 
     public static function enabled(): bool
     {
-        return is_file(Config::directory().'/maintenance.flag');
+        return is_file(Config::directory().'/maintenance.flag')||is_file(Config::directory().'/schema-update-incomplete.flag');
     }
 }

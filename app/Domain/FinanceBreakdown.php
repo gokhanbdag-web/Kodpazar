@@ -15,11 +15,16 @@ final class FinanceBreakdown
         $rows=[];
         foreach($accounts as $account){
             $source='connection:'.$account['id'];
-            $sales=$this->db->one("SELECT COUNT(*) orders,COALESCE(SUM(o.total),0) gross,COALESCE(SUM(o.total-l.vat-l.cost-d.commission-d.shipping_cost-d.other_cost),0) contribution FROM orders o JOIN order_details d ON d.tenant_id=o.tenant_id AND d.order_id=o.id
+            $totals=$this->db->one("SELECT sales.orders,sales.gross,ret_totals.refund,
+            (sales.contribution+ret_totals.adjustment) contribution FROM (
+            SELECT COUNT(*) orders,COALESCE(SUM(o.total),0) gross,COALESCE(SUM(o.total-l.vat-l.cost-d.commission-d.shipping_cost-d.other_cost),0) contribution FROM orders o JOIN order_details d ON d.tenant_id=o.tenant_id AND d.order_id=o.id
             JOIN (SELECT i.tenant_id,i.order_id,SUM(x.vat_total) vat,SUM(x.unit_cost*i.quantity) cost,COUNT(*) n FROM order_items i JOIN order_line_details x ON x.tenant_id=i.tenant_id AND x.order_id=i.order_id AND x.item_id=i.id WHERE i.tenant_id=? GROUP BY i.tenant_id,i.order_id) l ON l.tenant_id=o.tenant_id AND l.order_id=o.id
-            WHERE o.tenant_id=? AND o.source=? AND o.status='paid' AND d.paid_at>=? AND d.paid_at<? AND l.n=(SELECT COUNT(*) FROM order_items z WHERE z.tenant_id=o.tenant_id AND z.order_id=o.id)",[$tenant,$tenant,$source,$start,$end]);
-            $returns=$this->db->one('SELECT COALESCE(SUM(r.refund_amount),0) refund,COALESCE(SUM(r.vat_adjustment+r.recovered_cost-r.refund_amount),0) adjustment FROM order_returns r JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id WHERE r.tenant_id=? AND o.source=? AND r.created_at>=? AND r.created_at<?',[$tenant,$source,$start,$end]);
-            $rows[]=['name'=>$account['module_name'].' / '.$account['name'],'orders'=>$sales['orders'],'gross'=>$sales['gross'],'refund'=>$returns['refund'],'contribution'=>round((float)$sales['contribution']+(float)$returns['adjustment'],2)];
+            WHERE o.tenant_id=? AND o.source=? AND o.status='paid' AND d.paid_at>=? AND d.paid_at<? AND l.n=(SELECT COUNT(*) FROM order_items z WHERE z.tenant_id=o.tenant_id AND z.order_id=o.id)
+            ) sales CROSS JOIN (
+            SELECT COALESCE(SUM(r.refund_amount),0) refund,COALESCE(SUM(r.vat_adjustment+r.recovered_cost-r.refund_amount),0) adjustment FROM order_returns r JOIN orders o ON o.tenant_id=r.tenant_id AND o.id=r.order_id WHERE r.tenant_id=? AND o.source=? AND r.created_at>=? AND r.created_at<?
+            ) ret_totals",[$tenant,$tenant,$source,$start,$end,$tenant,$source,$start,$end]);
+            // One statement gives a consistent snapshot and retains signed DECIMAL cents.
+            $rows[]=['name'=>$account['module_name'].' / '.$account['name']]+$totals;
         }
         return $rows;
     }

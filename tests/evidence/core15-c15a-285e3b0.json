@@ -1,0 +1,813 @@
+{
+  "date": "2026-12-13",
+  "master": "1.8",
+  "master_blob": "5e64c6f47b4c22ee9421e1a937b37620a8221287",
+  "plan_blob": "a006f53dd510c330bc1173154c3f90a0e9b6cf5e",
+  "docs_heads": {
+    "Kodpazar": "af69cc34d569f3535fcf125a2a44ffaf99f8114b",
+    "Pazardayiz": "7499c19a59b7b994002b17aba44e10867b08f991",
+    "Kuyumcu": "bc2e00198fb937781a53e211e1a6b9b9db070000"
+  },
+  "source": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+  "main": "963e5b689e3d328d207f9b6665f3665754c4179c",
+  "hub": "19d61eb35d3e5e9eea6a50d604cc24f65b973cc5",
+  "accepted": "C15-A",
+  "not_accepted": [
+    "C15-B",
+    "C15-C",
+    "Core15",
+    "I03",
+    "H01"
+  ],
+  "jobs": [
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215292978,
+      "name": "tests (8.5, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215292978",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293119,
+      "name": "tests (8.2, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293119",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293120,
+      "name": "tests (8.0, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293120",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293126,
+      "name": "tests (8.3, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293126",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293127,
+      "name": "tests (8.1, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293127",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293129,
+      "name": "tests (8.0, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293129",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293137,
+      "name": "tests (8.0, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293137",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293143,
+      "name": "tests (8.1, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293143",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293150,
+      "name": "tests (8.5, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293150",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293154,
+      "name": "tests (8.4, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293154",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293169,
+      "name": "tests (8.4, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293169",
+      "conditional_skips": [
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293182,
+      "name": "tests (8.5, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293182",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293205,
+      "name": "tests (8.3, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293205",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293236,
+      "name": "tests (8.2, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293236",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293237,
+      "name": "tests (8.1, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293237",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293260,
+      "name": "tests (8.2, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293260",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293275,
+      "name": "tests (8.3, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293275",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49156530228,
+      "id": 151215293321,
+      "name": "tests (8.4, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228/job/151215293321",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215307812,
+      "name": "tests (8.0, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215307812",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215307994,
+      "name": "tests (8.0, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215307994",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308008,
+      "name": "tests (8.2, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308008",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308020,
+      "name": "tests (8.0, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308020",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308043,
+      "name": "tests (8.3, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308043",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308048,
+      "name": "tests (8.1, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308048",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308055,
+      "name": "tests (8.2, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308055",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308064,
+      "name": "tests (8.2, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308064",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308081,
+      "name": "tests (8.4, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308081",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308100,
+      "name": "tests (8.3, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308100",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308109,
+      "name": "tests (8.4, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308109",
+      "conditional_skips": [
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308156,
+      "name": "tests (8.5, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308156",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308176,
+      "name": "tests (8.5, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308176",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308257,
+      "name": "tests (8.1, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308257",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308276,
+      "name": "tests (8.1, saas)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308276",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308326,
+      "name": "tests (8.3, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308326",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308356,
+      "name": "tests (8.4, saas-free)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308356",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)",
+        "Verify session 15 screen evidence provenance and completeness",
+        "Session 15 screen evidence (PHP 8.5 fixtures only)"
+      ]
+    },
+    {
+      "event": "pull_request",
+      "run": 49156535260,
+      "id": 151215308586,
+      "name": "tests (8.5, personal)",
+      "conclusion": "success",
+      "expected_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "actual_head": "285e3b03080a62ed9fedf0b97969f4eb5c2b391b",
+      "chromium": "134.0.6998.35",
+      "url": "https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260/job/151215308586",
+      "conditional_skips": [
+        "Real pinned Turkish taxonomy import (isolated database)"
+      ]
+    }
+  ],
+  "current_inventory": {
+    "core_blobs": 630,
+    "hub_blobs": 634,
+    "different_paths": [
+      {
+        "path": ".github/workflows/ci.yml",
+        "core": "40584396dac47374a5b24606406b22bde59b3be0",
+        "hub": "c2156ceb7728c0c7bb73c89b63b0fae69e01702c"
+      },
+      {
+        "path": "API.md",
+        "core": "983dd1cb350071518b949d43c0a93da5406c0909",
+        "hub": "8e2af029866457964972191d7a835c04c5d0c2fe"
+      },
+      {
+        "path": "CORE-15-CLOSURE.md",
+        "core": "b275e58d1bf8482e9fda608f38c924def19d0dd7",
+        "hub": null
+      },
+      {
+        "path": "FEATURES.md",
+        "core": "6faff4a7f707575e1757bc2e0c94c4b5aeed79fe",
+        "hub": "4bb3d298588d7fbca6f47d16310d2a986c0b26c7"
+      },
+      {
+        "path": "GLOBAL-CATALOG.md",
+        "core": "20b1b020b8012cddf3c7699960171d5280752e80",
+        "hub": "1c598673f3f8e02c32b9e654398b688d0eff19f2"
+      },
+      {
+        "path": "README.md",
+        "core": "14b6d60d6f6d3f561c802ea98f4fb425abf85b60",
+        "hub": "708e796d1b6bec93216efcbefa4f324b45093bc8"
+      },
+      {
+        "path": "SDK.md",
+        "core": "7a01a7053ebfc78457b1a8e9f79cbe70990b5d13",
+        "hub": "8b678abe2190c8d665f2682dff57f74d243884d7"
+      },
+      {
+        "path": "TEST-RESULTS.md",
+        "core": "6c1568e7b23a5290e157c655f9b953d8bb4df2fa",
+        "hub": "c10f2f51bd841b6fd9b91e23682f977d76893ace"
+      },
+      {
+        "path": "UNIVERSAL-INTEGRATION-HUB.md",
+        "core": null,
+        "hub": "b446d98fa5fa7ad7bf76303510edd6553ebaebb4"
+      },
+      {
+        "path": "app/Core/Migrations.php",
+        "core": "ca4bf13f1a149044e59a426bb413cee46ff4da92",
+        "hub": "f28980cf7e969973762ccef2da48f08a345ede9d"
+      },
+      {
+        "path": "app/Domain/CoreApplicationBindings.php",
+        "core": null,
+        "hub": "70db3782d4079b119f84967fdf70d7bdd7aa5427"
+      },
+      {
+        "path": "app/Domain/CoreApplicationConnections.php",
+        "core": null,
+        "hub": "b1e7180cec67cbed46b789795aaabd62af46a262"
+      },
+      {
+        "path": "app/Domain/CoreApplicationPolicy.php",
+        "core": null,
+        "hub": "693e14101aafd95b563ecbb8c1b7322b261da6e7"
+      },
+      {
+        "path": "app/Domain/CoreApplicationProvisioning.php",
+        "core": null,
+        "hub": "821864f3599878021abbcdb377708a0a2f48e820"
+      },
+      {
+        "path": "app/Domain/CoreApplicationRegistry.php",
+        "core": null,
+        "hub": "bbd496976a191ef710b2de1ab2e9c9079c3e99ea"
+      },
+      {
+        "path": "app/Domain/GlobalCatalogDefinitions.php",
+        "core": "a5e1d8be6ce07f9d3efd4aec64b4b74d4ee7c74a",
+        "hub": "f4fb4c9461404c23c67a64de581f78d76204feef"
+      },
+      {
+        "path": "app/Domain/GlobalCatalogRules.php",
+        "core": "2e4aae672995f7732070f8774da6b42cf4054e26",
+        "hub": "b7c58f460064b5fb59719a1e8a3bae06abfbf65a"
+      },
+      {
+        "path": "app/Domain/Xlsx.php",
+        "core": "615b47b8b6ff1fad3ada3437b49b0299eba7fa36",
+        "hub": "183d8781b71db2b81282278057ce937d724e64b0"
+      },
+      {
+        "path": "app/Http/GlobalCatalogController.php",
+        "core": "9a0c326fa9fd0322c152f5c665f0f7d27f348237",
+        "hub": "13559d32b6277e118f23a79666e784d90061deea"
+      },
+      {
+        "path": "app/Views/global_catalog.php",
+        "core": "e5161e8e996f41ece573bd6fa95074bea7343003",
+        "hub": "f6e5bc3a18ce31f67d2085f31df21a2585703540"
+      },
+      {
+        "path": "assets/app.css",
+        "core": "21b035fbfb23cfa85f6c4b10bf1c6ca5d9aecc63",
+        "hub": "0cf2fcfd37229e5f22652ba6b70ff8e22c59cf66"
+      },
+      {
+        "path": "db/migrations/3.84.0-core.sql",
+        "core": null,
+        "hub": "e68fe8eab87b0b0aad0ea5758b7c691483ed5a02"
+      },
+      {
+        "path": "db/migrations/3.85.0-core.sql",
+        "core": null,
+        "hub": "73ed3a7ae74f6c73e75b01326413b5c559bf0298"
+      },
+      {
+        "path": "tests/ci-install-chromium.sh",
+        "core": "e4a9ca4f3c9e779b5b631d024feefcc83535f57e",
+        "hub": null
+      },
+      {
+        "path": "tests/core-app-schema.php",
+        "core": null,
+        "hub": "a47567f6ff6c05af0d939a4ea4e47c2e84d7dcb9"
+      },
+      {
+        "path": "tests/evidence/core15-4f1a2819.json",
+        "core": "542cbed60b6fec8ee98609091747b5a6d496ad31",
+        "hub": null
+      },
+      {
+        "path": "tests/fixtures/session13-child.php",
+        "core": "d2072b90a2a39782682e36d241abcf58067bf3a7",
+        "hub": "cd294938ad02429d6aa862dd26c08c6fbddf6285"
+      },
+      {
+        "path": "tests/free-saas.php",
+        "core": "a5f586b47ceb958cf2e45a1a559578897904b15f",
+        "hub": "aebe0b397f9e02d8ea362531a1e0c21be8379629"
+      },
+      {
+        "path": "tests/mysql.php",
+        "core": "4ab4e78106a7518e2f5d36d2be60269a54842bd0",
+        "hub": "241f49146c63d4f7fc59cd3274d8b342cd57554c"
+      },
+      {
+        "path": "tests/screen-audit.cjs",
+        "core": "a5dd8234325cdb0aa715a4055446492d0134d2f4",
+        "hub": "4f3e0fec5b8e7d24f32d4dc28da3ec684eccde32"
+      },
+      {
+        "path": "tests/screen-evidence.cjs",
+        "core": "e204aef2b277e02c61c087fac0e3a6701b76674d",
+        "hub": null
+      },
+      {
+        "path": "tests/session-acceptance-browser.cjs",
+        "core": "df1fa4dcdb6667f6222c50780caeb5180d79824f",
+        "hub": "489fe5c4ddfd7b942c47c80be0f9bcb1f03894df"
+      },
+      {
+        "path": "tests/session-acceptance.php",
+        "core": "5b625f82037c25d26cba960f8418c07020d5d51d",
+        "hub": "09be9f7338802ca7ffa47eed317dddda7f41993d"
+      },
+      {
+        "path": "tests/session12.php",
+        "core": "b92b528511a0cf28980f3d94e1353e66e11f1426",
+        "hub": "b38e33761076f3ac6ebf52cca177a114e3e0d430"
+      },
+      {
+        "path": "tests/session13.php",
+        "core": "62e463ed1b0540f7804ded12ac658e8c3c0477d5",
+        "hub": "eb547a9ab48e73f53e0210b09c46fcbade0dae13"
+      },
+      {
+        "path": "tests/session14-browser.cjs",
+        "core": "bd3d26e6d1540830fddfa094ce541559818df5a2",
+        "hub": "9689ce0b582ad0942cb2b157b7bba20817cba9fa"
+      },
+      {
+        "path": "tests/session8-state.php",
+        "core": "9b2d2c5ef70d51a6e6910972ccbec6011a2714d3",
+        "hub": "dcb3a08dec63b450392a64644a1632236f444640"
+      },
+      {
+        "path": "tests/xlsx-structure.php",
+        "core": "946ff9f3bf1fc50df446d5af743d18f989252264",
+        "hub": null
+      }
+    ],
+    "shared_migration_files": 104,
+    "hub_extra_migrations": [
+      "3.84.0-core.sql",
+      "3.85.0-core.sql"
+    ],
+    "three_openapi_equal": true,
+    "semantic_i03_open": true
+  },
+  "cross_project": {
+    "pazardayiz": {
+      "head": "efb9e00caf9adea1e5373409cb617b597fa87fc0",
+      "jobs": [
+        151216835299,
+        151216835421,
+        151216821762,
+        151216821953
+      ],
+      "exact_checkout": 4,
+      "acceptance": "P07 open"
+    },
+    "kuyumcu": {
+      "head": "28ed973a499f45577e4fc3b8038b1194d896108c",
+      "jobs": [
+        151220996201,
+        151220983379,
+        151220983405,
+        151220983724
+      ],
+      "exact_checkout": 4,
+      "acceptance": "K06 open, reconciliation pending"
+    }
+  }
+}

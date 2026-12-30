@@ -19,7 +19,7 @@ final class ReportExport
             $line=[];
             foreach($keys as $key){
                 $value=$row[$key]??'';
-                $line[]=in_array($key,$numbers,true)?(float)$value:(string)$value;
+                $line[]=in_array($key,$numbers,true)?FinancialReports::exportNumber($value):(string)$value;
             }
             $rows[]=$line;
         }
@@ -36,10 +36,10 @@ final class ReportExport
         $comparison=$data['comparison'];
         $rows[]=[];$rows[]=['Dönem karşılaştırması','Seçilen dönem','Önceki dönem'];
         foreach(['gross'=>'Ciro','orders'=>'Ödenmiş sipariş'] as $key=>$label){
-            $rows[]=[$label,(float)$comparison['current'][$key],(float)$comparison['previous'][$key]];
+            $rows[]=[$label,FinancialReports::exportNumber($comparison['current'][$key]),FinancialReports::exportNumber($comparison['previous'][$key])];
         }
         $rows[]=[];$rows[]=['Finansal özet','Değer'];
-        foreach(self::FINANCE as $key=>$label)$rows[]=[$label,(float)$data['finance'][$key]];
+        foreach(self::FINANCE as $key=>$label)$rows[]=[$label,FinancialReports::exportNumber($data['finance'][$key])];
         foreach($data['breakdowns'] as $label=>$records){
             self::section($rows,$label.' performansı',[$label,'Adet','Ciro','Satır katkısı','Dağıtılmamış eski satır'],
                 $records,['label','quantity','gross','line_contribution','unallocated'],['quantity','gross','line_contribution','unallocated']);
@@ -59,7 +59,7 @@ final class ReportExport
         if($shipping!==null){
             $rows[]=[];$rows[]=['Sipariş bazında kayıtlı kargo maliyeti'];
             $rows[]=['Ödenmiş sipariş','Pozitif maliyetli sipariş','Kayıtlı maliyet (TL)','Sipariş desisi'];
-            $rows[]=array_map(static fn($key)=>(float)$shipping['cost'][$key],['orders','cost_orders','cost','desi']);
+            $rows[]=array_map(static fn($key)=>FinancialReports::exportNumber($shipping['cost'][$key]),['orders','cost_orders','cost','desi']);
             if($shipping['accounts'])self::section($rows,'Etkin kargo bağlantılarının gönderi durumu',['Bağlantı','Paket','Tam','Parçalı','Teslim','İptal / ret / geri dönüş','Sonuçlanmamış','Teslim oranı (%)'],$shipping['accounts'],['name','packages','full_packages','partial_packages','delivered','unsuccessful','unresolved','delivered_percent'],['packages','full_packages','partial_packages','delivered','unsuccessful','unresolved','delivered_percent']);
             $rows[]=['Maliyet ödeme tarihine, normal gönderiler oluşturma tarihine göre seçilir; durumlar güncel kayıttır. İade kargoları ayrı raporlanır. Sağlayıcı tarifeleri dahil değildir.'];
             if(!empty($shipping['charges'])){

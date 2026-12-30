@@ -1,0 +1,3 @@
+<?php if(!defined('KP_ROOT')){http_response_code(404);exit;} use KodPazar\Http\View as V;?>
+<?php if($block['title']!==''):?><h2><?=V::e($block['title'])?></h2><?php endif;?>
+<div class="row g-3" data-component-plans><?php foreach($site['marketing']['plans']??[] as $plan):?><div class="col-12"><article class="site-home-plan"><h3 class="fs-5"><?=V::e($plan['name'])?></h3><p><?=V::e($plan['description'])?></p><?php if((float)$plan['monthly_price']>0):?><p class="fw-semibold"><?=V::e($plan['monthly_price'])?> TL / ay</p><?php endif;?><?php if((float)$plan['annual_price']>0):?><p><?=V::e($plan['annual_price'])?> TL / yıl</p><?php endif;?><a class="btn btn-outline-primary" href="<?=V::e(V::url('plans-public'))?>">Paket ayrıntıları</a></article></div><?php endforeach;?></div>

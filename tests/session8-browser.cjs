@@ -111,6 +111,14 @@ const sign=(secret,body)=>crypto.createHmac('sha256',Buffer.from(secret,'hex')).
   const end=snap().sub.ends_at;
   await post('billing',{action:'request',plan_id:String(p.higher),months:'1'});
   s=snap();let quote=s.payments.at(-1);assert.equal(quote.kind,'upgrade');assert.equal(quote.amount,'40.00');
+  const unknown={payment_id:Number(quote.id),plan_id:p.higher,months:1,amount:'40.00',currency:'TRY',status:'unknown',reference:'session8-unknown',event_id:'session8-unknown'};
+  await event(unknown,422);
+  assert.deepEqual(snap(),s,'Unknown status cannot change subscription or post a payment');
+  const missing={...unknown,payment_id:2147483647,status:'paid',event_id:'session8-missing',reference:'session8-missing'};
+  await event(missing,409);
+  await event(missing,409);
+  assert.deepEqual(snap(),{...s,reviews:s.reviews+1},'Missing payment ID is reconciled once and cannot change a valid quote');
+  console.log('PASS signed unknown payment status and missing payment replay');
   await event({payment_id:Number(quote.id),plan_id:p.higher,months:1,amount:'40.00',currency:'TRY',status:'paid',reference:'session8-upgrade',event_id:'session8-upgrade'});
   s=snap();assert.equal(Number(s.sub.plan_id),p.higher);assert.equal(s.sub.ends_at,end);assert.equal(s.periods[0].paid_price,'140.00');
   finance=phase('finance');assert.equal(Number(finance.amount),140);assert.equal(Number(finance.mrr),160);

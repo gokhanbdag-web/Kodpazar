@@ -73,7 +73,12 @@ final class GlobalCatalogDefinitions
         $this->db->transaction(function()use($category,$attribute){
             $this->release();
             if(!$this->db->one('SELECT id FROM global_catalog_categories WHERE id=? AND active=1 AND selectable=1 FOR UPDATE',[$category])||!$this->db->one('SELECT id FROM global_catalog_attributes WHERE id=? AND active=1 FOR UPDATE',[$attribute]))throw new HttpError(422,'Etkin son kategori ve nitelik gerekli.');
-            if(!$this->db->one('SELECT category_id FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$category,$attribute]))$this->db->execute('INSERT INTO global_catalog_category_attributes(category_id,attribute_id,required,variation,active) VALUES(?,?,0,0,1)',[$category,$attribute]);
+            $existing=$this->db->one('SELECT active FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=? FOR UPDATE',[$category,$attribute]);
+            if($existing){
+                if(!(bool)$existing['active'])throw new HttpError(409,'Pasif kategori niteliği otomatik olarak yeniden etkinleştirilemez.');
+                return;
+            }
+            $this->db->execute('INSERT INTO global_catalog_category_attributes(category_id,attribute_id,required,variation,active) VALUES(?,?,0,0,1)',[$category,$attribute]);
         });
     }
 }

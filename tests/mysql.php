@@ -9,13 +9,15 @@ function auditPair(array $change,?string $before,?string $after): bool
 {
     return count($change)===2&&array_key_exists('before',$change)&&array_key_exists('after',$change)&&$change['before']===$before&&$change['after']===$after;
 }
-function check(bool $v,string $m):void{if(!$v)throw new RuntimeException($m);echo "PASS $m\n";}
+// Keep CLI progress out of the response stream used by the real download handlers.
+function check(bool $v,string $m):void{if(!$v)throw new RuntimeException($m);fwrite(STDOUT,"PASS $m\n");}
 $mode=$argv[1]??'personal';$storage=getenv('KODPAZAR_STORAGE')?:sys_get_temp_dir().'/kodpazar-test-'.bin2hex(random_bytes(8));putenv('KODPAZAR_STORAGE='.$storage);
 $base=['mode'=>$mode,'host'=>getenv('MYSQL_HOST')?:'127.0.0.1','port'=>getenv('MYSQL_PORT')?:3306,'database'=>getenv('MYSQL_DATABASE')?:'kodpazar_test','username'=>getenv('MYSQL_USER')?:'root','db_password'=>getenv('MYSQL_PASSWORD')?:'root','email'=>'owner@example.invalid','admin_password'=>'TestPassword123!','company'=>'Test company'];
 (new Installer())->install($base);$config=Config::read();$db=new Database($config);$tables=array_map(fn($r)=>array_values($r)[0],$db->all('SHOW TABLES'));check(in_array('plans',$tables,true)===($mode==='saas'),'mode-specific tables');
 
 $installedMigrations=new \KodPazar\Core\Migrations($db,$mode);
 check($installedMigrations->pending()===[]&&$installedMigrations->apply()===[],'PHP-backed migrations close installation cleanly and are restartable');
+require __DIR__.'/schema-update-fixture.php';schemaUpdateFixture($db,$config);
 check($db->one("SELECT COUNT(*) n FROM schema_versions WHERE version IN ('3.69.0-core','3.72.0-core','3.73.0-core')")['n']==3,'all provider migration versions recorded');
 foreach(['global_catalog_releases','global_catalog_categories','global_catalog_attributes','global_catalog_values','global_catalog_category_attributes','global_catalog_provider_categories','global_catalog_provider_attributes','global_catalog_provider_values'] as $globalTable)check(in_array($globalTable,$tables,true),'shared catalog migration: '.$globalTable);
 check((int)$db->one("SELECT COUNT(*) n FROM schema_versions WHERE version='3.76.0-core'")['n']===1,'global catalog migration recorded');
@@ -42,6 +44,22 @@ $foreignCategories['version']=$foreignAttributes['version']='2026-09';
 try{$taxImport->install($foreignCategories,$foreignAttributes,hash('sha256','foreign-release'));$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}
 check($denied&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_releases')['n']===1&&(int)$db->one('SELECT COUNT(*) n FROM global_catalog_categories')['n']===2,'initial taxonomy rejects another source version without mutation');
 check(!in_array('global_catalog_label_history',$tables,true),'fresh installation has no external taxonomy upgrade history table');
+$cleanCutover=new \KodPazar\Domain\GlobalCatalogCutover($db);
+try{$cleanCutover->activate();$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
+check($denied&&!(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked(),'catalog activation requires maintenance');
+\KodPazar\Core\Maintenance::set(true);
+$catalogLock=\KodPazar\Core\Maintenance::exclusive();
+$db->pdo->beginTransaction();
+try{
+    $activation=$cleanCutover->activate();
+    check($activation['activated']&&$activation['products_checked']===0&&(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked(),'clean disposable catalog activates under exclusive maintenance');
+    check($cleanCutover->activate()['already_locked'],'catalog activation replay is idempotent');
+}finally{
+    $db->pdo->rollBack();
+    fclose($catalogLock);
+    \KodPazar\Core\Maintenance::set(false);
+}
+check(!(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked(),'disposable activation fixture rolls back policy');
 
 $db->pdo->beginTransaction();
 try{
@@ -52,6 +70,30 @@ try{
     check((int)$db->one('SELECT selectable FROM global_catalog_categories WHERE id=?',[$root])['selectable']===0&&$db->one('SELECT source FROM global_catalog_categories WHERE id=?',[$leaf])['source']==='kodpazar','local central categories preserve own identity and leaf hierarchy');
     check((int)$db->one('SELECT COUNT(*) n FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr])['n']===1&&(int)$db->one('SELECT attribute_id FROM global_catalog_values WHERE id=?',[$value])['attribute_id']===$attr,'local attribute and value creation plus idempotent category attachment');
     try{$defs->category('Yerel test alt',$root);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'duplicate local category rejected');
+    try{$defs->attribute('Yerel test nitelik','enum');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'duplicate local attribute rejected');
+    try{$defs->value($attr,'Yerel test değer');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'duplicate local value rejected');
+    try{$defs->attach($root,$attr);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'local attribute attachment rejects non-leaf category');
+    $db->execute('UPDATE global_catalog_category_attributes SET active=0 WHERE category_id=? AND attribute_id=?',[$leaf,$attr]);
+    try{$defs->attach($leaf,$attr);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}
+    check($denied&&(int)$db->one('SELECT active FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr])['active']===0,'inactive local category attachment denied without reactivation');
+    $rules=new \KodPazar\Domain\GlobalCatalogRules($db);
+    try{$rules->save($leaf,$attr,true,true);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    $inactiveRule=$db->one('SELECT active,required,variation FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr]);
+    check($denied&&(int)$inactiveRule['active']===0&&(int)$inactiveRule['required']===0&&(int)$inactiveRule['variation']===0,'inactive local category rule cannot be edited');
+    $db->execute('UPDATE global_catalog_category_attributes SET active=1 WHERE category_id=? AND attribute_id=?',[$leaf,$attr]);
+    $rules->save($leaf,$attr,true,true);
+    $db->execute('UPDATE global_catalog_categories SET active=0 WHERE id=?',[$leaf]);
+    try{$rules->save($leaf,$attr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    check($denied,'inactive category rule edit rejected');
+    $db->execute('UPDATE global_catalog_categories SET active=1 WHERE id=?',[$leaf]);
+    $db->execute('UPDATE global_catalog_attributes SET active=0 WHERE id=?',[$attr]);
+    try{$rules->save($leaf,$attr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    check($denied,'inactive attribute rule edit rejected');
+    $db->execute('UPDATE global_catalog_attributes SET active=1 WHERE id=?',[$attr]);
+    $defs->category('Yerel test torun',$leaf);
+    try{$rules->save($leaf,$attr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}
+    $historical=$db->one('SELECT required,variation FROM global_catalog_category_attributes WHERE category_id=? AND attribute_id=?',[$leaf,$attr]);
+    check($denied&&(int)$historical['required']===1&&(int)$historical['variation']===1,'non-leaf historical rule rejects writes without losing flags');
     $textAttr=$defs->attribute('Yerel test metin','text');
     try{$defs->value($textAttr,'Invalid');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}check($denied,'text attribute rejects enum value');
 }finally{$db->pdo->rollBack();}
@@ -123,6 +165,35 @@ try{$globalProduct->assign(1,$product,$globalRoot);$denied=false;}catch(\KodPaza
 try{$globalProduct->assign(2,$product,$globalLeaf);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central classification tenant isolation');
 $globalProduct->assign(1,$product,$globalLeaf);
 $globalProduct->saveValue(1,$product,$globalAttr,(string)$globalValue);
+// C15-B/B01: exercise a real database page boundary with an unresolved final row.
+// Fixture rows deliberately bypass subscription quotas, not the catalog reconciliation checks.
+$db->pdo->beginTransaction();
+try{
+    $cutoverProbe=new \KodPazar\Domain\GlobalCatalogCutover($db);
+    $before=$cutoverProbe->readiness();
+    $policyBefore=(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked();
+    $pageIds=[];
+    for($i=1;$i<=101;$i++){
+        $sku='C15-B01-PAGE-'.$i;
+        $db->execute('INSERT INTO products(tenant_id,sku,name,description,cost,price) VALUES(?,?,?,?,?,?)',[1,$sku,'C15 B01 page fixture','','1.00','2.00']);
+        $id=$db->id();$pageIds[]=$id;
+        $db->execute('INSERT INTO variants(tenant_id,product_id,sku,attributes,price) VALUES(?,?,?,?,?)',[1,$id,$sku,'{}','2.00']);
+        if($i<=100){
+            $globalProduct->assign(1,$id,$globalLeaf);
+            $globalProduct->saveValue(1,$id,$globalAttr,(string)$globalValue);
+        }
+    }
+    $probe=new \KodPazar\Domain\GlobalCatalogLegacyValues($db);
+    $first=$probe->batch(1,$product,false);
+    $second=$probe->batch(1,(int)$first['next_after'],false);
+    check(array_column($first['products'],'product_id')===array_slice($pageIds,0,100)&&$first['next_after']===$pageIds[99],'C15 B01 first legacy page exact IDs and cursor');
+    check(array_column($second['products'],'product_id')===[$pageIds[100]]&&$second['next_after']===null,'C15 B01 final legacy page exact ID without duplication');
+    check(count(array_filter($first['products'],static fn($row)=>$row['ready']))===100&&!$second['products'][0]['ready'],'C15 B01 unresolved last product is not treated as ready');
+    $after=$cutoverProbe->readiness();
+    check($after['products_checked']===$before['products_checked']+101&&$after['products_blocked']===$before['products_blocked']+1&&!$after['ready'],'C15 B01 cutover scans all pages and counts late blocker');
+    check(!$db->one('SELECT product_id FROM global_catalog_product_categories WHERE tenant_id=? AND product_id=?',[1,$pageIds[100]])&&(new \KodPazar\Domain\GlobalCatalogPolicy($db))->locked()===$policyBefore,'C15 B01 readiness preview does not classify or activate');
+}finally{$db->pdo->rollBack();}
+check(!$db->one("SELECT id FROM products WHERE tenant_id=1 AND sku='C15-B01-PAGE-101'"),'C15 B01 isolated pagination fixture rolls back');
 $centralRead=$globalProduct->read(1,$product,'Tişört');
 check($centralRead['current']['path']==='Giyim / Tişört'&&(int)$centralRead['attributes'][0]['value_id']===$globalValue&&count($centralRead['choices'])===1,'central leaf and value selected with hierarchy');
 $matcher=new \KodPazar\Domain\GlobalCatalogMatcher($db);
@@ -165,6 +236,18 @@ $globalVariantId=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1 AND pr
 $globalVariants=new \KodPazar\Domain\GlobalVariantCatalog($db);
 $globalVariants->save(1,$product,$globalVariantId,[$globalAttr=>$globalValue]);
 check($globalVariants->selections(1,$product)[$globalVariantId][$globalAttr]===$globalValue,'central variant enum selection saved');
+$transferProbe=new \KodPazar\Domain\CatalogTransfer($db,$config);
+$centralRows=$transferProbe->centralRows(1);
+check(count($centralRows)===2&&(int)json_decode($centralRows[1][4],true,32,JSON_THROW_ON_ERROR)[$globalAttr]===$globalValue,'central variant export uses shared IDs');
+$db->pdo->beginTransaction();
+try{
+    $globalVariants->save(1,$product,$globalVariantId,[]);
+    $legacyTransferAttribute=$legacyAttrs->create(1,'Legacy transfer axis',true);
+    $legacyTransferValue=$legacyAttrs->value(1,$legacyTransferAttribute,'Legacy transfer value');
+    $legacyAttrs->replace(1,$globalVariantId,[$legacyTransferAttribute=>$legacyTransferValue],true);
+    try{$transferProbe->centralRows(1);$denied=false;}catch(\InvalidArgumentException $e){$denied=true;}
+    check($denied&&$legacyAttrs->selected(1,$globalVariantId,true)!==[],'central export rejects unresolved legacy IDs without deleting them');
+}finally{$db->pdo->rollBack();}
 try{$globalVariants->save(2,$product,$globalVariantId,[$globalAttr=>$globalValue]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===404;}check($denied,'central variant tenant isolation');
 try{$globalRules->save($globalLeaf,$globalAttr,false,false);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===409;}check($denied,'central rule change preserves existing variant values');
 $globalVariants->save(1,$product,$globalVariantId,[]);
@@ -188,6 +271,62 @@ $db->transaction(function()use($db,$cat,$globalLeaf){
 
 $v=(int)$db->one('SELECT id FROM variants WHERE tenant_id=1')['id'];$db->execute("INSERT INTO warehouses(tenant_id,name) VALUES(1,'A'),(1,'B'),(2,'Other')");$inv=new Inventory($db);$inv->adjust(1,$v,1,10,'test');$inv->transfer(1,$v,1,2,3);$orders=new Orders($db);$a=$orders->record(1,'manual','O1',$v,1,2,'20');$b=$orders->record(1,'manual','O1',$v,1,2,'20');check($a===$b&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND warehouse_id=1')['quantity']===5,'duplicate order does not double decrement');
 try{$inv->adjust(1,$v,3,1,'wrong');$denied=false;}catch(Throwable $e){$denied=true;}check($denied,'cross-tenant warehouse rejected by FK');
+// B02: round-trip the actual download bytes, not a workbook built by the test.
+$roundTripFile=tempnam($storage,'transfer-');
+if($roundTripFile===false)throw new RuntimeException('Cannot create transfer fixture');
+$captureTransfer=static function(callable $download)use($roundTripFile):void{
+    ob_start();
+    try{$download();$bytes=ob_get_contents();}finally{ob_end_clean();}
+    if(!$bytes||file_put_contents($roundTripFile,$bytes)!==strlen($bytes))throw new RuntimeException('Incomplete transfer download');
+    clearstatcache(true,$roundTripFile);
+};
+$db->pdo->beginTransaction();
+try{
+    $db->execute("UPDATE products SET name=?,description=?,cost=12.05,price=23.90 WHERE id=?",['Ürün; "İpek"','<p>Ölçü &amp; renk</p>',$product]);
+    $db->execute("UPDATE variants SET barcode='001230',price=23.90 WHERE id=?",[$globalVariantId]);
+    $productSnapshot=static fn()=>$db->one('SELECT p.sku,p.name,p.description,p.cost,p.price,v.barcode FROM products p JOIN variants v ON v.tenant_id=p.tenant_id AND v.product_id=p.id AND v.sku=p.sku WHERE p.tenant_id=1 AND p.id=?',[$product]);
+    $expectedProduct=$productSnapshot();
+    $globalRules->save($globalLeaf,$globalAttr,false,true);
+    $globalVariants->save(1,$product,$globalVariantId,[$globalAttr=>$globalValue]);
+    $db->execute('UPDATE global_catalog_policy SET legacy_locked=1 WHERE id=1');
+    foreach(['csv','xlsx'] as $format){
+        $captureTransfer(static fn()=>$transferProbe->export(1,$format));
+        $db->execute("UPDATE products SET name='Changed',description='',cost=0,price=1 WHERE id=?",[$product]);
+        $db->execute('UPDATE variants SET barcode=NULL WHERE id=?',[$globalVariantId]);
+        $result=$transferProbe->import(1,$roundTripFile,$format,true);
+        check($result===['created'=>0,'updated'=>1,'errors'=>[]]&&$productSnapshot()===$expectedProduct,
+            "B02 $format product round-trip restores quoted Turkish text, decimal prices and leading zeros (1/1)");
+        foreach(['plain'=>false,'central'=>true] as $kind=>$central){
+            $captureTransfer(static fn()=>$transferProbe->export(1,$format,true,$central));
+            if($central)$globalVariants->save(1,$product,$globalVariantId,[]);
+            $db->execute('UPDATE variants SET price=1,barcode=NULL WHERE id=?',[$globalVariantId]);
+            $result=$transferProbe->import(1,$roundTripFile,$format,true,true,false,$central);
+            $variantState=$db->one('SELECT price,barcode FROM variants WHERE tenant_id=1 AND id=?',[$globalVariantId]);
+            check($result===['created'=>0,'updated'=>1,'errors'=>[]]&&$variantState===['price'=>'23.90','barcode'=>'001230']
+                &&$globalVariants->selections(1,$product)===[$globalVariantId=>[$globalAttr=>$globalValue]],
+                "B02 $format $kind variant round-trip preserves exact selection and restores price (1/1)");
+        }
+    }
+    file_put_contents($roundTripFile,"sku;name;barcode;cost;price;description\nX1;Wrong decimal;000;1.00;2.001;Bad\n");
+    $result=$transferProbe->import(1,$roundTripFile,'csv',true);
+    check($result['updated']===0&&count($result['errors'])===1&&$result['errors'][0]['line']===2&&$productSnapshot()===$expectedProduct,
+        'B02 CSV rejects excess decimal precision and preserves the product (0/1)');
+    $stockProbe=new \KodPazar\Domain\StockTransfer($db);
+    $captureTransfer(static fn()=>$stockProbe->export(1,[1]));
+    check(\KodPazar\Domain\Xlsx::read($roundTripFile)===[['sku','warehouse_id','quantity'],['X1','1','5']],
+        'B02 stock download contains only the permitted warehouse (1/1)');
+    $inv->adjust(1,$v,1,1,'fixture');
+    check($stockProbe->import(1,$roundTripFile,null,[1])===1
+        &&array_map('intval',array_column($db->all('SELECT quantity FROM inventory WHERE tenant_id=1 AND variant_id=? ORDER BY warehouse_id',[$v]),'quantity'))===[5,3],
+        'B02 XLSX count round-trip restores scoped stock and preserves excluded stock (1/1)');
+    \KodPazar\Domain\Xlsx::write($roundTripFile,[['sku','warehouse_id','quantity'],['X1',1,7],['X1',1,9]]);
+    try{$stockProbe->import(1,$roundTripFile,null,[1]);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v])['quantity']===5,
+        'B02 XLSX duplicate count leaves both conflicting rows unapplied (0/2)');
+}finally{
+    $db->pdo->rollBack();
+    unlink($roundTripFile);
+}
 $pair=sodium_crypto_sign_keypair();file_put_contents($storage.'/module-public.key',base64_encode(sodium_crypto_sign_publickey($pair)));$archive=$storage.'/fixture.zip';$z=new ZipArchive();$z->open($archive,ZipArchive::CREATE);$z->addFromString('manifest.json',json_encode(['id'=>'fixture-module','name'=>'Fixture only','type'=>'marketplace','version'=>'1.0.0','core_min'=>'1.0.0','php_min'=>'8.0','entrypoint'=>'adapter.php','capabilities'=>['publish_product','sync_stock','sync_price','test_connection','lookup_remote'],'actions'=>[['operation'=>'lookup_remote','label'=>'Sorgula','fields'=>['query'=>['label'=>'Kimlik','type'=>'text']]]],'reports'=>[['key'=>'published_count','label'=>'Yayınlanan','aggregate'=>'sum','format'=>'number']],'fields'=>['token'=>['label'=>'Token']]]));$z->addFromString('adapter.php','<?php return new class implements \\KodPazar\\Modules\\Adapter { public function execute(string $operation,array $credentials,array $payload,string $idempotencyKey):array {if(($payload["product"]["sku"]??"")==="CENTRAL-IMPORT-FIXTURE"&&in_array($operation,["publish_product","sync_stock","sync_price"],true)){if(array_key_exists("category_id",$payload["product"])||array_key_exists("brand_id",$payload["product"])||array_key_exists("cost",$payload["product"])||array_key_exists("product_attributes",$payload))throw new RuntimeException("Historical catalog leaked");foreach($payload["variants"] as $variant)if(array_key_exists("attributes",$variant)||array_key_exists("attribute_values",$variant))throw new RuntimeException("Historical variant leaked");foreach($payload["mappings"] as $mapping)if(!in_array($mapping["kind"],["warehouse","carrier"],true))throw new RuntimeException("Historical mapping leaked");if($operation==="publish_product"){if(($payload["central_catalog"]["category_external_id"]??"")!=="fixture-central-category"||($payload["central_catalog"]["brand_external_id"]??"")!=="fixture-brand"||($payload["central_catalog"]["product_attributes"][0]["value_external_id"]??"")!=="fixture-black")throw new RuntimeException("Reviewed publication contract missing");return ["status"=>"published","external_id"=>"central-publish-fixture","metrics"=>["published_count"=>1]];}if(isset($payload["central_catalog"])||isset($payload["provider_category"])||($payload["external_id"]??"")!=="central-sync-fixture")throw new RuntimeException("Synchronization scope changed");return ["status"=>"completed","data"=>["Result"=>"Central payload isolated"]];} return $operation==="publish_product"?["status"=>"published","external_id"=>"fixture-id","metrics"=>["published_count"=>1]]:["status"=>"completed","data"=>["Result"=>"OK"]];}};');$z->close();$signature=base64_encode(sodium_crypto_sign_detached(file_get_contents($archive),sodium_crypto_sign_secretkey($pair)));$manager=new PackageManager($db);$registry=new Registry($db,$config);
 check($registry->available(1)===[],'no uninstalled module');$manager->install($archive,$signature);check($registry->available(1)===[],'installed but inactive not visible');$manager->change('fixture-module','activate');if($mode==='saas')$db->execute("INSERT INTO plan_modules(plan_id,module_id) VALUES(1,'fixture-module')");$registry->toggle(1,'fixture-module',true);check(count($registry->available(1))===1&&$registry->available(2)===[],'activation is tenant-scoped');$registry->addConnection(1,'fixture-module','A',['token'=>'private']);$registry->addConnection(1,'fixture-module','B',['token'=>'private']);$targets=array_column($registry->connections(1),'id');check((new Publishing($db,$registry))->queue(1,$product,$targets)===2,'multi-store publication queued');$worker=new Worker($db,$config);check($worker->runOne()&&$worker->runOne(),'adapter fixture processed');check((int)$db->one("SELECT COUNT(*) n FROM listings WHERE status='published'")['n']===2,'independent listing results');
 $sharedPublish=new \KodPazar\Domain\GlobalCatalogPublication($db);
@@ -306,6 +445,16 @@ try{
     $running=$db->one('SELECT * FROM jobs WHERE id=?',[$priceJob]);
     $account=$db->one('SELECT * FROM connections WHERE tenant_id=1 AND id=?',[$connection]);
     $called=false;
+    // The worker snapshot is from before the increment at claim time.
+    try{
+        (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($running,$account,$manifest,['product_id'=>$imported,'external_id'=>'central-sync-fixture','mappings'=>[]],function()use(&$called){$called=true;return [];});
+        $denied=false;
+    }catch(\KodPazar\Modules\DispatchDenied $e){$denied=true;}
+    check($denied&&!$called,'stale worker attempt cannot dispatch a current running job');
+    $running['attempts']=(int)$running['attempts']-1;
+    (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($running,$account,$manifest,['product_id'=>$imported,'external_id'=>'central-sync-fixture','mappings'=>[]],function()use(&$called){$called=true;return [];});
+    check($called,'current worker attempt may dispatch the correct remote identity');
+    $called=false;
     try{
         (new \KodPazar\Modules\AuthorizedDispatch($db,$registry))->run($running,$account,$manifest,['product_id'=>$imported,'external_id'=>'stale-external-id','mappings'=>[]],function()use(&$called){$called=true;return [];});
         $denied=false;
@@ -420,6 +569,27 @@ $resourceScope->save($resourceOwner,$staff,'warehouse',[1],['adjust','transfer']
 $scopedStaff=$resourceScope->apply(['id'=>$staff,'tenant_id'=>1,'role'=>'staff','permissions'=>['inventory.read','inventory.write','orders.read','reports.read']]);
 check(\KodPazar\Core\Permissions::allows($scopedStaff,'inventory',true)&&!\KodPazar\Core\Permissions::allows($scopedStaff,'orders')&&!\KodPazar\Core\Permissions::allows($scopedStaff,'warehouses',true),'resource scope restricts routes and warehouse administration');
 $resourceScope->enforceInventory($scopedStaff,['warehouse_id'=>1,'action'=>'adjust']);
+$inventoryController=new \KodPazar\Http\InventoryController($db,$config,$scopedStaff,[],$registry);
+$previousPost=$_POST;
+$stockBeforeInput=$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]);
+try{
+    foreach([['warehouse_id'=>'1x','delta'=>'1'],['warehouse_id'=>'1','delta'=>'1.5'],['warehouse_id'=>'1','delta'=>'2147483648'],['warehouse_id'=>'1','delta'=>['1']]] as $badInput){
+        $_POST=$badInput+['action'=>'adjust','variant_id'=>(string)$v];
+        try{$inventoryController->mutate('inventory');$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+        check($denied&&$stockBeforeInput===$db->one('SELECT quantity,reserved FROM inventory WHERE tenant_id=1 AND variant_id=? AND warehouse_id=1',[$v]),'invalid stock input rejected without mutation');
+    }
+}finally{$_POST=$previousPost;}
+$db->pdo->beginTransaction();
+try{
+    // Other warehouses must not consume the entire authorized 100-row page.
+    $db->execute("INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(1,?,1,1,'scoped-probe')",[$v]);
+    $probe=$db->id();
+    for($i=0;$i<101;$i++)$db->execute("INSERT INTO stock_movements(tenant_id,variant_id,warehouse_id,delta,reason) VALUES(1,?,2,1,'scope-hidden')",[$v]);
+    $scopedMovements=new \KodPazar\Domain\StockTransfer($db);
+    $visible=$scopedMovements->movements(1,[],[1]);
+    check(in_array($probe,array_map('intval',array_column($visible,'id')),true)&&array_unique(array_map('intval',array_column($visible,'warehouse_id'))) === [1],'warehouse scope applied before movement pagination');
+    check($scopedMovements->movements(1,['warehouse_id'=>2],[1])===[]&&$scopedMovements->movements(1,[],[])===[],'warehouse movement filter cannot widen scope');
+}finally{$db->pdo->rollBack();}
 foreach([['warehouse_id'=>2,'action'=>'adjust'],['warehouse_id'=>1,'to_id'=>2,'action'=>'transfer'],['warehouse_id'=>1,'action'=>'count'],['action'=>'stock-import']] as $deniedInput){
     try{$resourceScope->enforceInventory($scopedStaff,$deniedInput);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===403;}
     check($denied,'resource scope rejects forbidden warehouse or action');
@@ -517,6 +687,13 @@ $import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$xlsx,'xls
 check($import['updated']===1&&$db->one("SELECT price FROM variants WHERE tenant_id=1 AND sku='X2'")['price']==='13.00','variant XLSX update applied');
 $import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(2,$xlsx,'xlsx',true,true);
 check($import['updated']===0&&count($import['errors'])===1,'variant import tenant isolated');
+file_put_contents($csv,"sku;name;barcode;cost;price;description\nX2;First update;00123;5;12;Description\nX2;Duplicate update;99999;9;99;Description\n");
+$import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$csv,'csv',true);
+check($import['updated']===1&&count($import['errors'])===1&&$import['errors'][0]['line']===3&&$db->one("SELECT name FROM products WHERE tenant_id=1 AND sku='X2'")['name']==='First update','CSV duplicate update preserves first successful product row');
+\KodPazar\Domain\Xlsx::write($xlsx,[['product_sku','sku','barcode','price','attributes'],['X2','X2','00123','13','{}'],['X2','X2','99999','99','{}']]);
+$import=(new \KodPazar\Domain\CatalogTransfer($db,$config))->import(1,$xlsx,'xlsx',true,true);
+$variantAfterImport=$db->one("SELECT barcode,price FROM variants WHERE tenant_id=1 AND sku='X2'");
+check($import['updated']===1&&count($import['errors'])===1&&$import['errors'][0]['line']===3&&$variantAfterImport['barcode']==='00123'&&$variantAfterImport['price']==='13.00','XLSX duplicate update preserves first successful variant row');
 
 
 $inbound=new \KodPazar\Domain\Inbound($db,$config,$registry);
@@ -578,6 +755,14 @@ try{$orders->transition(1,$a,'cancel');$denied=false;}catch(Throwable $e){$denie
 check($denied,'cannot fully cancel partially returned order');
 $totals=(new \KodPazar\Domain\FinancialReports($db))->totals(1,date('Y-m-d H:i:s',strtotime('-1 day')));
 check((float)$totals['refund']===20.0&&(float)$totals['recovered_cost']===10.0&&(float)$totals['contribution']===10.0,'returns adjust contribution');
+check($totals['contribution']==='10.00'&&$totals['refund']==='20.00'&&$totals['recovered_cost']==='10.00','financial contribution retains exact decimal from SQL');
+$db->pdo->beginTransaction();
+try{
+    // Exercise cent-level subtraction on the existing disposable return without affecting later fixtures.
+    $db->execute('UPDATE order_returns SET refund_amount=refund_amount+0.01 WHERE tenant_id=1 AND id=?',[$returnId]);
+    $centTotals=(new \KodPazar\Domain\FinancialReports($db))->totals(1,date('Y-m-d H:i:s',strtotime('-1 day')));
+    check($centTotals['contribution']==='9.99'&&$centTotals['refund']==='20.01','financial contribution preserves the return cent');
+}finally{$db->pdo->rollBack();}
 
 $company=new \KodPazar\Domain\CompanyProfile($db);
 $company->save(1,['name'=>'Updated company','legal_name'=>'Legal company','email'=>'contact@example.invalid','country'=>'tr']);
@@ -849,14 +1034,29 @@ $pageRoot=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'imp
 $pageJob=$db->one('SELECT * FROM jobs WHERE id=?',[$pageRoot]);
 $pageManifest=['auto_pagination'=>['import_documents']];
 $pager=new \KodPazar\Modules\ImportPagination($db);
-$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));
-$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));
+$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','records'=>[],'next_cursor'=>'page-2'],$pageManifest));
+$db->transaction(fn()=>$pager->advance($pageJob,['status'=>'completed','records'=>[],'next_cursor'=>'page-2'],$pageManifest));
 $pages=$db->all("SELECT * FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='page-2'",[$taxAccount]);
 check(count($pages)===1,'continuation deduplicated');
 $pageChild=$pages[0];
 check($db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$pageChild['id']])===$db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$pageRoot]),'continuation inherits exact authorization revision');
-try{$db->transaction(fn()=>$pager->advance($pageChild,['status'=>'completed','next_cursor'=>'page-2'],$pageManifest));$denied=false;}catch(RuntimeException $e){$denied=true;}
+try{$db->transaction(fn()=>$pager->advance($pageChild,['status'=>'completed','records'=>[],'next_cursor'=>'page-2'],$pageManifest));$denied=false;}catch(RuntimeException $e){$denied=true;}
 check($denied,'cursor loop rejected');
+$manualPage=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents');
+$manualJob=$db->one('SELECT * FROM jobs WHERE id=?',[$manualPage]);
+$db->transaction(fn()=>$pager->advance($manualJob,['status'=>'completed','records'=>[],'next_cursor'=>'manual-resume'],[]));
+$manualResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$manualPage])['result_json'],true,32,JSON_THROW_ON_ERROR);
+check($manualResult['Sonraki sayfa']==='manual-resume'&&!$db->one("SELECT id FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='manual-resume'",[$taxAccount]),'manual document pagination retains cursor without auto enqueue');
+$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$manualPage]);
+$limitPage=$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents',0,'','limit-current');
+$limitJob=$db->one('SELECT * FROM jobs WHERE id=?',[$limitPage]);
+$limitPayload=json_decode($limitJob['payload'],true,32,JSON_THROW_ON_ERROR);
+$limitPayload['_core_seen']=array_map(static fn($i)=>hash('sha256','prior-'.$i),range(1,499));
+$limitJob['payload']=json_encode($limitPayload,JSON_THROW_ON_ERROR);
+$db->transaction(fn()=>$pager->advance($limitJob,['status'=>'completed','records'=>[],'next_cursor'=>'limit-resume'],$pageManifest));
+$limitResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$limitPage])['result_json'],true,32,JSON_THROW_ON_ERROR);
+check($limitResult['Sonraki sayfa']==='limit-resume'&&!$db->one("SELECT id FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='limit-resume'",[$taxAccount]),'document page limit retains resumable cursor without auto enqueue');
+$db->execute("UPDATE jobs SET status='done' WHERE id=?",[$limitPage]);
 $db->execute("UPDATE jobs SET status='done' WHERE id IN (?,?)",[$pageRoot,$pageChild['id']]);
 // A completed return document must reconcile the already confirmed refund atomically.
 $db->pdo->beginTransaction();
@@ -886,6 +1086,9 @@ check($db->one('SELECT status FROM jobs WHERE id=?',[$workerRoot])['status']==='
 $workerNext=$db->one("SELECT id,status FROM jobs WHERE tenant_id=1 AND connection_id=? AND operation='import_documents' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.cursor'))='worker-next'",[$taxAccount]);
 check($workerNext&&$workerNext['status']==='done','worker stages authorized continuation');
 check((int)$db->one("SELECT COUNT(*) n FROM incoming_documents WHERE tenant_id=1 AND connection_id=? AND external_id IN ('worker-root','worker-next')",[$taxAccount])['n']===2,'both incoming pages archived through worker');
+$rootPageResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$workerRoot])['result_json'],true,32,JSON_THROW_ON_ERROR);
+$nextPageResult=json_decode($db->one('SELECT result_json FROM job_results WHERE job_id=?',[$workerNext['id']])['result_json'],true,32,JSON_THROW_ON_ERROR);
+check($rootPageResult['Sonraki sayfa']==='worker-next'&&$nextPageResult['Sonraki sayfa']===''&&$rootPageResult['Kayıt sayısı']===1&&$nextPageResult['Kayıt sayısı']===1,'actual worker records confirmed document pagination results');
 check($db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$workerNext['id']])===$db->one('SELECT actor_revision FROM module_job_grants WHERE job_id=?',[$workerRoot]),'worker continuation retains grant');
 try{$documentExchange->queue($documentActor,'tax-fixture',$taxAccount,'import_documents',0,'',"bad\ncursor");$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
 check($denied,'invalid incoming cursor rejected before enqueue');
@@ -1029,6 +1232,52 @@ $receipts->close(1,$settlement);
 check($db->one('SELECT paid_amount FROM settlement_records WHERE id=?',[$settlement])['paid_amount']==='17.50','settlement closes on actual receipt sum');
 $breakdown=new \KodPazar\Domain\FinanceBreakdown($db,$registry);
 check(count($breakdown->stores(1,'2000-01-01','2099-01-01'))===1,'active store report only');
+$db->pdo->beginTransaction();
+$precisionXlsx=$storage.'/financial-precision.xlsx';
+try{
+    // Disposable historical reporting rows: every amount respects the existing DECIMAL(14,2) bound.
+    // No inventory or provider operation is simulated; the entire fixture is rolled back below.
+    for($i=0;$i<101;$i++){
+        $db->execute("INSERT INTO orders(tenant_id,source,external_id,status,total,created_at) VALUES(1,?,?,'paid','999999999999.99','2001-06-01 12:00:00')",['connection:'.$targets[0],'B05-PRECISION-'.$i]);
+        $precisionOrder=$db->id();
+        $db->execute("INSERT INTO order_details(tenant_id,order_id,billing_address,shipping_address,paid_at) VALUES(1,?,'','','2001-06-01 12:00:00')",[$precisionOrder]);
+        $db->execute("INSERT INTO order_items(tenant_id,order_id,variant_id,quantity,unit_price) VALUES(1,?,?,1,'999999999999.99')",[$precisionOrder,$v]);
+        $precisionItem=$db->id();
+        $db->execute('INSERT INTO order_line_details(item_id,tenant_id,order_id,warehouse_id,unit_cost,vat_rate,vat_total) VALUES(?,1,?,1,0,0,0)',[$precisionItem,$precisionOrder]);
+        $db->execute('INSERT INTO order_line_adjustments(item_id,tenant_id,order_id,discount,commission,shipping_cost,other_cost) VALUES(?,1,?,0,0,0,0)',[$precisionItem,$precisionOrder]);
+    }
+    $precisionReport=$breakdown->stores(1,'2001-06-01','2001-06-02');
+    check(count($precisionReport)===1&&(int)$precisionReport[0]['orders']===101&&$precisionReport[0]['gross']==='100999999999998.99'&&$precisionReport[0]['contribution']==='100999999999998.99','B05 store contribution preserves large DECIMAL aggregate exactly');
+    $financialReports=new \KodPazar\Domain\FinancialReports($db);
+    ob_start();$financialReports->exportXlsx(1,'2001-06-01','2001-06-02');$precisionBytes=ob_get_clean();
+    file_put_contents($precisionXlsx,$precisionBytes);
+    $precisionRows=\KodPazar\Domain\Xlsx::read($precisionXlsx);
+    check(in_array(['2001-06-01','100999999999998.99','101'],$precisionRows,true)&&in_array(['contribution','100999999999998.99'],$precisionRows,true),'B05 real summary XLSX preserves large daily and contribution totals');
+    $precisionScope=['mode'=>'combined','ids'=>[1],'store_ids'=>[(int)$targets[0]],'local_orders'=>false];
+    $precisionPeriod=\KodPazar\Domain\ReportPeriod::fromQuery(['from'=>'2001-06-01','to'=>'2001-06-01']);
+    $scopedFinance=new \KodPazar\Domain\ScopedFinancialReport($db);
+    ob_start();$scopedFinance->export(1,$precisionScope,$precisionPeriod,'xlsx');$precisionBytes=ob_get_clean();
+    file_put_contents($precisionXlsx,$precisionBytes);$precisionRows=\KodPazar\Domain\Xlsx::read($precisionXlsx);
+    check(count($precisionRows)===2&&$precisionRows[1][2]==='100999999999998.99'&&$precisionRows[1][9]==='100999999999998.99','B05 real scoped financial XLSX preserves large permitted totals');
+    $scopedOrders=new \KodPazar\Domain\ScopedOrders($db);
+    ob_start();$scopedOrders->exportReport(1,$precisionScope,$precisionPeriod,'csv');$precisionCsv=ob_get_clean();
+    check(str_contains($precisionCsv,'2001-06-01;101;100999999999998.99'),'B05 real scoped sales CSV preserves every cent');
+    $deniedPrecisionScope=$precisionScope;$deniedPrecisionScope['ids']=[2];
+    check($scopedFinance->rows(1,$deniedPrecisionScope,$precisionPeriod)===[]&&$scopedOrders->daily(1,$deniedPrecisionScope,$precisionPeriod)===[],'B05 precision exports retain warehouse scope exclusion');
+    check($scopedFinance->rows(2,$precisionScope,$precisionPeriod)===[]&&$scopedOrders->daily(2,$precisionScope,$precisionPeriod)===[],'B05 precision exports retain tenant exclusion');
+    $db->execute("INSERT INTO order_returns(tenant_id,order_id,item_id,quantity,refund_amount,vat_adjustment,recovered_cost,restocked,reference,created_at) VALUES(1,?,?,1,'0.01',0,0,0,'B05-PRECISION-RETURN','2001-06-01 13:00:00')",[$precisionOrder,$precisionItem]);
+    $precisionReport=$breakdown->stores(1,'2001-06-01','2001-06-02');
+    check($precisionReport[0]['refund']==='0.01'&&$precisionReport[0]['contribution']==='100999999999998.98','B05 one-cent return is subtracted exactly from large store total');
+    $db->execute("UPDATE order_details SET other_cost='999999999999.99' WHERE tenant_id=1 AND paid_at='2001-06-01 12:00:00'");
+    $precisionReport=$breakdown->stores(1,'2001-06-01','2001-06-02');
+    check($precisionReport[0]['contribution']==='-0.01','B05 negative store contribution retains the return cent');
+    check($financialReports->totals(2,'2001-06-01','2001-06-02')['gross']==='0.00','B05 large finance aggregate remains tenant isolated');
+    check($breakdown->stores(1,'2001-06-02','2001-06-03')[0]['gross']==='0.00','B05 store finance preserves exclusive report period');
+}finally{
+    if(ob_get_level()>0)ob_end_clean();
+    if(is_file($precisionXlsx))unlink($precisionXlsx);
+    $db->pdo->rollBack();
+}
 $policy=new \KodPazar\Domain\ChannelPolicies($db,$registry);
 $policyActor=(int)$tariffActor['id'];
 $policy->savePrice(1,$product,(int)$targets[0],true,['fixed'=>'0','commission'=>'10','margin'=>'20'],$policyActor);
@@ -1751,6 +2000,12 @@ check((bool)$db->one("SELECT id FROM domain_events WHERE tenant_id=2 AND event_t
 try{$stockTransfer->import(2,$stockFile,$warehouseActor);$denied=false;}catch(Throwable $e){$denied=true;}
 check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid XLSX rolls back count');
 check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']))===count($importAudits),'invalid XLSX creates no count audit');
+foreach(['0','03','3.0',(string)PHP_INT_MAX.'0'] as $invalidWarehouse){
+    \KodPazar\Domain\Xlsx::write($stockFile,[['sku','warehouse_id','quantity'],[$avSku,3,6],[$avSku,$invalidWarehouse,7]]);
+    try{$stockTransfer->import(2,$stockFile,$warehouseActor);$denied=false;}catch(\KodPazar\Core\HttpError $e){$denied=$e->status===422;}
+    check($denied&&(int)$db->one('SELECT quantity FROM inventory WHERE tenant_id=2 AND variant_id=? AND warehouse_id=3',[$av])['quantity']===2,'invalid warehouse identifier rejects entire XLSX count');
+}
+check(count(\KodPazar\Core\Audit::search($db,2,['action_filter'=>'change.stock_count']))===count($importAudits),'invalid warehouse identifiers create no stock audit');
 unlink($stockFile);
 $mfaEmail='mfa-fixture@example.invalid';$mfaPassword='MfaFixturePassword123!';
 $mfaUser=$accountCredentials->createStaff(2,$mfaEmail,$mfaPassword);

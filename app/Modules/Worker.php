@@ -66,6 +66,7 @@ final class Worker {
         try {
             $tenant=(int)$job['tenant_id'];$c=$this->db->one('SELECT * FROM connections WHERE tenant_id=? AND id=? AND active=1',[$tenant,$job['connection_id']]);if(!$c)throw new \RuntimeException('Connection disabled');
             $m=$this->registry->require($tenant,$c['module_id']);$manifest=json_decode($m['manifest'],true);if(!in_array($job['operation'],$manifest['capabilities'],true))throw new \RuntimeException('Unsupported operation');
+            if($this->db->one('SELECT connection_id FROM hub_connection_bindings WHERE connection_id=?',[$job['connection_id']]))throw new \RuntimeException('Hub connection requires dedicated dispatch.');
             $credentials=json_decode(Security::decrypt($c['credentials'],$this->config['key']),true,512,JSON_THROW_ON_ERROR);
             $payload=json_decode($job['payload'],true,512,JSON_THROW_ON_ERROR);
             unset($payload['_core_root'],$payload['_core_seen']);

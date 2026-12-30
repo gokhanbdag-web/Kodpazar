@@ -30,3 +30,4 @@ $hasAside=$highlights||$heroPreview;
 <?php else:?><header class="site-inner-heading" data-site-page><p class="site-kicker"><?=V::e($site['settings']['brand'])?></p><h1><?=V::e($page['title'])?></h1><p class="lead"><?=V::e($page['summary'])?></p></header><?php endif;?>
 <?php if($home):require __DIR__.'/site_marketing.php';endif;?>
 <article class="site-copy<?=$home?' site-home-copy':''?>" data-site-content><?=$page['body']?></article>
+<?php if(!empty($page['layout']))require __DIR__.'/site_components.php';?>

@@ -1,3 +1,122 @@
+# 027 H08 — Universal Hub final acceptance (30 Aralık 2026)
+
+**Durum: H08 otomatik teknik kabul tamamlandı (`accepted=true`). Üretim hazırlığı ayrı açık kapıdır. Deploy/provider activation/production DB müdahalesi yapılmadı.**
+
+## Doğrulanmış H06/H07 geçmişi
+
+- **H06 PR #28** [merged](https://github.com/gokhanbdag-web/Kodpazar/pull/28); source HEAD `a9863ac209f450a67336a280501b0916026d6352`, Main merge SHA `174da7a5a590ef04d0ede162d0eb40381127223a`.
+- H06 exact-head Push run [52465281969](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52465281969) ve PR run [52465287765](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52465287765): ikisi de 18/18 başarılı. Push job'larının 18 ham logu exact checkout SHA ile okundu; 12/18 logda `app/Views/site_marketing_manage.php:15` için tekrarlanan `Undefined array key "provider"` PHP Warning bulundu. Yeşil job sonucu bu uyarıları yok saymaz.
+- **H07 PR #29** [merged](https://github.com/gokhanbdag-web/Kodpazar/pull/29); source HEAD `17c51998306eee6fa940c40a7800301137af21b8`, Main merge SHA `1930cf1df41f5c72b7833cf057da0be5eb19d64d`.
+- H07 exact-head Push [52700179764](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52700179764) + PR [52700185123](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52700185123): 18/18 + 18/18. Önceki oturumda 36 ham log ayrı ayrı incelendi; PHP warning/fatal/parse hatası veya assertion hatası yok.
+- H07'nin `site_marketing_manage.php` değişikliği, bulunmayan `Marketing::TYPES[$module['type']]` anahtarı için güvenli fallback kullandı. H06 loglarında görülen provider label uyarısının kaynak satırı böylece giderildi.
+- H07 Main run [52705626985](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52705626985): **18/18 başarılı**. Bu oturumda 18 ham log ayrı ayrı indirildi; toplam 25,931,638 karakter. 18/18 expected/actual checkout SHA `1930cf1df41f5c72b7833cf057da0be5eb19d64d` ile eşleşti; boş log, Actions error annotation, PHP warning/notice/deprecated/fatal/parse, uncaught exception, assertion veya non-zero exit bulunmadı.
+
+## H08 bağlayıcı kapsam
+
+Ortak Hub planının sabit 8 oturum tablosundaki **08/08: nihai UH01–UH16 / UX01–UX08 kabulü**. Yeni sağlayıcı aktivasyonu veya üretim pilotu değildir. Kabul için:
+1. PHP 8.0–8.5 × personal/saas/saas-free matrisinde exact-head Push 18/18 + PR 18/18 (36/36).
+2. İki sentetik uygulama arasında gerçek HTTPS/sözleşme testi; app/tenant/sector/connection/target kimlik sınırları ve ayrı hedef DB'leri.
+3. Tek stok otoritesi, son birim yarışı, remote close acknowledgement, idempotent order reserve/consume/cancel/return, timeout/replay/out-of-order ve restore recovery.
+4. Signed identity/delegation/vault, event outbox/inbox, fairness/bulkhead, replay/lease fencing, profile version/revocation/restore quarantine ve secret redaction negatif testleri.
+5. HTTP/API, browser/visual, yük ve eski Core regresyonları. PHP 8.5 üç modelin ekran provenance kontrolleri dahil.
+6. Gerçek provider erişimi, Windows pilotu, production migration/cutover ve bağımsız dış güvenlik/DR incelemesi kanıtlanmadıkça ayrı açık kapılar olarak kalır.
+
+## H08 çalışma durumu — nihai teknik kabul
+
+<badge>H08 ACCEPTED</badge>
+
+- PR #30 [birleştirildi](https://github.com/gokhanbdag-web/Kodpazar/pull/30). Kaynak HEAD: `d278fe8c12cfd93aceb202e3743476abc7d436e3`; Merge SHA / main HEAD: `1e5c65a8b85581ecbdde5b11409204688dc1e5da`.
+- Exact-head Push run [52707764234](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52707764234): **18/18 başarılı**.
+- Exact-head PR run [52707798533](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52707798533): **18/18 başarılı**.
+- Post-merge Main run [52709787268](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52709787268): **18/18 başarılı**.
+- 54 ham logun tamamı ayrı ayrı indirildi ve incelendi (Push 18 + PR 18 + Main 18). Her logda beklenen checkout SHA doğrulandı; boş log, Actions error annotation, PHP Warning/Notice/Deprecated/Fatal/Parse, uncaught exception, assertion hatası veya non-zero exit yok.
+- 18/18 matris kombinasyonunda H08 iki-app negatif izolasyon testleri ve profil geçmişi browser/export/revoke testi PASS.
+- H08 kapsamındaki UH01–UH16 / UX01–UX08 otomatik teknik kabulü **tamamlandı**. `accepted=true` yalnız bu kod/test kabulü içindir.
+
+## Açık üretim kapıları — H08 kabulünün dışında
+
+Gerçek provider hesabı/credentials, provider activation, Windows pilot, production migration/cutover ve bağımsız dış güvenlik/DR incelemesi bu CI kanıtlarıyla tamamlanmış sayılmaz. Bunlar ayrı yetkilendirme ve kanıt gerektirir. **Deploy yapılmadı; production DB değiştirilmedi; provider aktive edilmedi.**
+
+## Sonraki oturum
+
+**028 — KodPazar Universal Hub production-readiness / provider pilot kapıları.** Önce dış güvenlik/DR kanıtı ve Windows pilot planı; provider aktivasyonu veya deploy ancak ayrıca açık talimatla.
+
+
+## 028 — Production-readiness follow-up (30 Aralık 2026)
+
+**Durum: İç vault hardening kaynağı/testleri tamamlandı; 028 production readiness BLOCKED / accepted=false. Deploy, provider activation ve production DB müdahalesi yapılmadı.**
+
+- Main başlangıç HEAD'i `c68db01700700d90c083cc114eb29321685cfadd`; PR #32 merge SHA. PR #32 exact-head Push [52722368082] 18/18 + PR [52722375583] 18/18; post-merge Main [52724603376] 18/18. 54 ham log tek tek incelendi; her checkout SHA eşleşti, Actions/PHP fatal-warning-parse/assertion/non-zero hata taraması temiz.
+- PR #33: `session/028-vault-failure-path-hardening`, [PR #33](https://github.com/gokhanbdag-web/Kodpazar/pull/33), source HEAD `8f9d21ffe0ec8e8928fbb1ad2eddcd387dec31b4`.
+- Exact-head Push [52732163412] 18/18 ve PR [52732172895] 18/18 başarılı. 36 ham logun tamamı ayrı ayrı indirildi; expected/actual checkout SHA eşleşti; PHP Warning/Notice/Deprecated/Fatal/Parse, uncaught exception, assertion, Actions error annotation veya non-zero exit bulunmadı. Yeni vault negatifleri (unknown kind, negative revision, nested/non-string input, no-row mutation) ve server-environment keyring loading 18/18 matrisinde PASS.
+- Kaynak değişiklikleri: env keyring JSON/Base64/decoded temporary buffers temizliği; write input validation'ı `finally` kapsamına alma; nested array stringlerini recursive zeroize; ilgili regresyon testleri. Mevcut encryption/AAD, delegation, rotation, audit redaction ve restore davranışları korunur.
+- Kuyumcu Main `923bdb6043e8e58dd8dd2281451718d283d8538e` salt okunur incelendi. K13 kabul; K51 ve K59/K60 açık. `WindowsProbe.csproj` sentetik CI fixture'ıdır; gerçek pilot EXE değildir.
+- Gerçek sağlayıcı hesabı/adapter, bağımsız güvenlik raporu, off-site DR/RPO/RTO ve gerçek Windows pilotu kanıtı yok; bu kapılar BLOCKED kalır.
+- **PR #33 merge edilmedi.** Ortak anayasa merge öncesi hosting/deployment webhook hedef allowlist, imza/secret, replay/idempotency, yetki ve rollback/gözlemlenebilirlik doğrulaması ister. GitHub bağlantısı webhook ayarlarını okuyamıyor; bu yüzden merge'in otomatik deploy tetiklemeyeceği kanıtlanamadı. Kullanıcının deploy yasağı korunur. PR açık kalır.
+- Sonraki iş: hosting webhook güvenlik kanıtı; bağımsız security/DR imzaları; Kuyumcu Windows pilotunun gerçek signed client hazırlığı; seçilmiş provider için yetkili sandbox hesabı ve gerçek adapter/contract doğrulaması. Bunlar olmadan production-ready/accepted=true denmez.
+
+
+---
+
+---
+
+# KodPazar — CI ve kabul kanıtları
+
+## 13.12.2026 — Master v1.8 / C15-A resmi kabul, C15-B başlangıç
+
+Yetkili PR #8, feature/module-contract-expansion. Başlangıç ve kabul kaynağı [285e3b03080a62ed9fedf0b97969f4eb5c2b391b](https://github.com/gokhanbdag-web/Kodpazar/commit/285e3b03080a62ed9fedf0b97969f4eb5c2b391b); main 963e5b689e3d328d207f9b6665f3665754c4179c, Hub PR9 19d61eb35d3e5e9eea6a50d604cc24f65b973cc5 salt okunur. Üç docs head af69cc34/7499c19a/bc2e0019; Master v1.8 blob 5e64c6f47b4c22ee9421e1a937b37620a8221287, plan a006f53dd510c330bc1173154c3f90a0e9b6cf5e; üç eşit SHA ve canlı ref tekrar kontrol edildi. [36 iş + güncel 38 yol envanteri](tests/evidence/core15-c15a-285e3b0.json).
+
+- A01: üç ortak belge çifti eşit; P07 efb9e00 exact 4/4 (dört actual checkout logu), K06 28ed973 exact 4/4 (dört actual checkout logu); ikisi de tasarım kabulü açık. PR8/9 ve main sabit.
+- A02: eski 151201829651 logunda Microsoft Ubuntu paket kaynağında üç 403; imzalı resmi Ubuntu APT_CONFIG ve gerçek Playwright kurulum/Chromium smoke korunuyor. [Push 49156530228](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156530228) 18/18; [PR 49156535260](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/49156535260) 18/18; 36 ham logda expected=actual=285e3b03080a62ed9fedf0b97969f4eb5c2b391b, Chromium 134.0.6998.35. Mevcut koşullu atlamalar: taxonomy yalnız PHP8.4 personal (2 iş), screen evidence yalnız PHP8.5 (6 iş); gerekli işler success, koşul dışı adımlar başarı sayılmadı. Tüm mevcut test/CI matrisi korunur.
+- A03: CORE-15-CLOSURE.md B01–08/C01–04 sonlu kapsam ve kanıt eşlemesi incelendi; yeni kapsam yok.
+- A04: tarihsel e69573bd 628 / Hub 634 blob 36 fark; kabul kaynağı 285e3b0 630 / 634, 38 fark (ek kapanış belgesi ve Chromium betiği). 104 ortak migration dosyası aynı, Hub-only 3.84/3.85, 3 OpenAPI blob aynı, SDK ayrı sürümler envanterde; full I03 semantik denetim C15-C/H01/ayrı I03 içinde açık.
+
+**C15-A ACCEPTED** (yalnız kapanış hazırlığı; 25 tarihsel + 1/852 yeni kabul = 26 kayıtlı kabul / 877 bütçe; ana Core 14/15, Hub 0/8). C15-B açıldı; B01–08 kapanmadı. İlk B01 artışı tests/mysql.php: izole rollback transaction içinde 101 gerçek ürün/varyasyon satırı, ilk 100 merkezi kategori/değer ile hazır, son ürün sınıflandırılmamış. 6 yeni assertion: ilk ve son sayfa exact ID/cursor, son engel, cutover toplam +101/engelli +1, preview yazmama ve rollback. Fixture quota dışı doğrudan ekleme test verisi içindir; production veya sağlayıcı çağrısı yok. Mevcut mysql personal/saas matrisi (24 Push+PR job) yeni fixture'ı çalıştıracak; free SaaS mevcut 12 job regresyonları değişmez. Bu yeni fixture henüz çalıştırılmadı; yeni head 36/36 beklenir; önceki 36/36 yeni head'e taşınmaz. B01 diğer kapıları (legacy ambiguity, gerçek aktivasyon disposable DB, tüm ingress, gerçek seed vb.) ve B02–08, C01–04/I03 açık. Gerçek üretim verisi, cihaz, provider, hukuk/pilot kanıtı yok. Kuyumcu gönderilmemiş adayının uzlaştırması açık; diğer repo yazımı yok.
+
+Sıradaki yetkili proje yalnız Pazardayız P07 devamı (P08 AC07 kabulünden önce yok). Master v1.8, canlı exact-head, R07-01–10/I01, tüm eski regresyonlar ve 4/4; çalışma sırasında diğer depolara yazma yok. Sonra K06 açık ise devam; ardından Core C15-B mevcut kapılarından devam. Hub PR9, main merge, deploy, force, production activation yasak. Yeni commit'in kendisine ait SHA ve CI durumunu PR8 güncel kanıtına kaydet.
+
+
+> Önceki kayıtlar tarihsel.
+
+## Güncel 003/852 — Core C15-A / Master v1.7 (13.12.2026)
+Three master/plan copies verified exact blobs 586aad1768c448fe0290c40896836930207ba3f1 / a006f53dd510c330bc1173154c3f90a0e9b6cf5e. P07 1e17d7fc8331f053cbbb76b644b9ca1e1bee370f exact four jobs 4/4, both 10 tests OK; AC07 open. K06 20a8aa53d8a4566f7ce5b4741baaccaa253fe377 exact four jobs 4/4, new 10 MariaDB checks including actual allocation negative passed; K06 open. Core baseline e69573bd96889646dea8524b1cdc311834d4a50b 35/36, failure job 151201829651 exact checkout; Microsoft Ubuntu external repo 403 three attempts in Playwright dependencies. Changed only CI browser installation procedure: temporary APT_CONFIG official Ubuntu sources, signed apt, Playwright pinned version and actual install-deps/install chromium + real launch, retries, no global source modifications, all tests retained. New CI not yet proven; no local browser runtime claimed. [Finite closure/I03](CORE-15-CLOSURE.md): A01–04, B01–08, C01–04; 36 path delta, 104/106 migration registry and 3 API contracts/SDK baseline; no Hub changes. Full I03 code-level review remains open; external gates separated without removing them. Core 14/15, C15-A not accepted until its own exact 36/36, B/C not started. Hub 0/8. 25 prior acceptances, 0/852 new; 877 planning budget. Next P07 continuation, not P08 until AC07. No main merge, deploy, force, PR9 or other repo write.
+
+## Next single authorized slice — Pazardayız P07 continuation (planned 004/852 P08 blocked)
+Verify Master v1.7 and plan equality, Core PR8 current exact-head CI/closure checklist, Kuyumcu PR1 20a8aa5 actual 4/4 and P07 own exact-head 4/4. Finish P07 R07-01..10 and I01 domain/ERD/transaction/threat/source-wire review using actual source, preserve AC06 345/199/1080 checks, D01–D24/11 sectors/concept2 and 4/4. Working Hub not P07 design dependency, actual Hub E2E P65–68/K51. No P08 before AC07, do not count 004 package accepted. Only PZ working branch, no merge/deploy/force or other repo writes. Next Kuyumcu K06 if still open; Core returns to C15-A if not accepted, otherwise C15-B. 
+
+> Earlier records below are historical; current exact-head PR8 evidence controls.
+
+
+## Güncel Core 15/15 dilimi — 13.12.2026 / Master v1.6
+
+Yetkili PR #8, feature/module-contract-expansion; Core 14/15 kabul, 15 açık. Başlangıç head 6af392581b7a342765e5f8aa8b9e91c8d6ee8e2d, main 963e5b689e3d328d207f9b6665f3665754c4179c. Önceki Push49116556437 ve PR49116560295 job listeleri 18+18=36/36 yeniden doğrulandı; iki seçili logda actual checkout aynı tam kaynak SHA. Önceki PR kapsamlı 36-log kaydı korunur. Üç master v1.6 aynı blob 744d773df594cc4bf4267a53b4ebaeb5c97d5843; Kuyumcu SESSION-HANDOFF ve PR1 b8c0456c96f5d8d68454f7a4efb62a01d819b2ac bu Core dilimini gösterir. Kuyumcu son anlık kontrolde Push/PR spec ve MariaDB 3/4 success; bunların üç gerçek logunda actual head b8c0456c...; yeni signed tariff 44 farklı kontrol MariaDB işinin Python adımında geçti; ayrı DB snapshot transaction kabulü değildir. Windows çalışıyordu; 06 açık. Pazardayız PR1 head 18da02f3f15af68a47e1960287790610bc4c512e 6/80 prototip kabul, exact-head kayıtlı 4/4 ve güncel dört job success; 07 başlamadı. Hub PR9 19d61eb35d3e5e9eea6a50d604cc24f65b973cc5 0/8, Core'a bağımlı. Toplam 25/163 kabul, 867 tahmini program değişmez.
+
+Kaynak incelemesi: Xlsx::read hücre adresinin yalnız sütun kısmını kullanıyor, satır r ve hücre satırını karşılaştırmıyor; duplicate/reversed row ve sheetData dışı/nested satır/hücre yapısını kabul edebiliyordu. CatalogTransfer ve StockTransfer aynı reader'ı mutasyondan önce kullanır. Bu dilim worksheet/sheetData ve doğrudan row/c ilişkisini, kesin 1..1048576 satır adresini, row/c tutarlılığı ve kesin artan row sırasını doğrular; opsiyonel row r hücreden çıkarılır, boş satır ve aralıklar eski kompakt satır davranışını korur. Mevcut formül, duplicate cell, ZIP/XML boyut ve makro/dış bağlantı retleri kaldırılmadı. 19 bağımsız gerçek ZIP/XML regresyon senaryosu CI'a tüm 36 hücrede zorunlu adım olarak eklendi. Yerel PHP 8.4 mevcut fakat DOM/ZipArchive yok; yerel runtime başarı iddiası yok. Yeni head'in 18 Push + 18 PR exact-source CI sonuçları bu kayıt yazılırken bekleniyor. Yeni commit'in sonuçları PR #8 güncel açıklamasında kaynak SHA ile tamamlanır; geçmiş başarı taşınmaz.
+
+Bu sınırlı aktarım doğrulaması tam CSV/XLSX/worker/transition, görsel veya Core 15 nihai kabulü değildir. Mevcut kapsamlı UI, finans-stok/yetki, gerçek eski veri uzlaştırma/restore, gerçek sağlayıcı/cihaz, hukuk ve pilot açıkları korunur; gerçek kanıt olmayan kabul kapanmaz. Master §14 kaynak katılım yolları ve §12–16 bağımlılıkları korunur, Shopify yalnız sabit ilk kaynak davranışı değişmez. Core kabulünden önce Hub uygulaması yok. Main merge/deploy/force push/PR9 veya diğer depo değişikliği/canlı aktivasyon yok.
+
+Sonraki yetkili proje **Pazardayız 07/80**. Aşağıdaki eski 06/80 devir metinleri tarihsel; son yetkili devir talimatı ve PR #8 yeni head/CI kaydı esas alınır.
+
+## Tek güncel sonraki devam talimatı — Pazardayız 07/80
+
+Üç master kopyasını docs/ecosystem-master-prompt dalından tam oku, sürüm ve içerik eşitliğini kontrol et. KodPazar PR8 son head/36 iş CI, PR9, Kuyumcu PR1 b8c0456c... güncel exact-head teknik CI ve son kalıcı kayıtları salt okunur doğrula. 25/163 kabul, 867 tahmini program ve üçlü sıra korunur. Pazardayız PR1 preparation/master-specification, son kayıt 18da02f3f15af68a47e1960287790610bc4c512e; main 40d86ce296dc4c5813fc99bd7c0c268b901413bd. AC06 yalnız tasarım/prototip kabulü, 4/4 ve 1624 browser kontrolü; 07 önceden başlamadı. Yeni head varsa fark ve kendi CI kanıtı ile doğrula. Mevcut bütün bağlayıcı Markdown ve gerçek prototip/test/workflow kaynaklarını oku. Yalnız 07/80 mimari, veritabanı, modüler yapı ve Hub sözleşmesi tasarım kapsamını ilerlet; bağımsız DB, ERP özel veri/tek stok yazarı, üç katılım yolu, D01–D24, D17 default OFF, D19 canonical/Buy Box, D21 arşiv ve D22–24 yalnız Pazardayız, onaylı konsept2, PHP8.5/MariaDB ve WPF hedefi korunur. Master §12–16 ve HD001–164 bağlayıcı; Core nihai kabul edilmeden Hub uygulaması/adapter veya bypass yok. 06'nın v1.2/v1.4/v1.5 ve 345/199/1080 assertion'ları korunur; gerçek native/sağlayıcı/cihaz/hukuk/pilot kabulleri kendi planlı oturumlarında açık. Yalnız Pazardayız çalışma dalına normal commit, gerçek exact-head 4/4 (ve planın gereken ek kanıtı), kalıcı durum/test/devir kaydı. Main merge/deploy/force push/diğer proje yazımı/canlı aktivasyon/ücretli işlem yok. 07 kabulü kanıtsız ilerletilmez. Dilim sonunda sadece sıradaki Kuyumcular Çarşısı açık 06/60 için tam devam butonu sun.
+
+
+> Aşağıdaki önceki dilimler tarihsel kayıtlardır.
+
+
+## Güncel durum — 13 Aralık 2026 / Core 15/15 AÇIK
+
+**Yetkili dal `feature/module-contract-expansion`, PR #8.** Başlangıç head'i `008b7a00e7b86dc3d5d8e32f707cef1b13cb1307`; bu dilimin doğrulanmış kod head'i **`4f1a2819d349c9b4ed036567a76d0b2b4a35f0bc`**. Push 49115441869 ve PR 49115445514 toplam 36/36 başarılı; 36 işin tam logunda expected/actual checkout aynı tam kaynak SHA. Aşağıdaki 1–14. oturum kabul kayıtları kendi tarihli ve sınırlı kanıtlarıyla korunur. Core 15'in kapsamlı nihai kabulü açık, Hub uygulaması başlamadı. Yeni arşiv/123 görüntülük inceleme ve açık işler bu dosyanın son kanıt bölümünde ve [yapılandırılmış kayıtta](tests/evidence/core15-4f1a2819.json) bulunur. Sonraki hafıza commit'i aynı sonuçları devralmaz; kendi exact-head CI ve varsa görüntü eşitliği/yeniden inceleme kanıtı [PR #8 güncel açıklamasında](https://github.com/gokhanbdag-web/Kodpazar/pull/8) ayrıca tamamlanır.
+
+Başlangıç incelemesinde PR workflow metadata'sındaki `head_sha` ile checkout edilen merge adayı arasındaki ayrım görüldü. Bundan sonra “exact-head” kanıtı her işte beklenen SHA ile gerçek `git HEAD` eşitliğini gerektirir. Eski bir 36/36 sonucu, checkout kanıtı olmadan çalışma dalının aynı SHA'sında test edildiği biçiminde taşınamaz. PHP 8.0–8.5 × üç kurulum modeli için Push 18 ve PR 18 iş korunur; pending, cancelled veya skipped başarı sayılmaz.
+
+Master v1.6 §9/11/16 rotasyonu ve §13–16 sınırları geçerlidir; **163 sabit ana oturum / 867 tahmini toplam program** korunur. §14'ün üç katılım yolu, eski yalnız-kendi-masaüstü kaynak kısıtına üstündür; tek Hub, özel ERP izolasyonu ve tek stok yazarı değişmez. Shopify sabit ilk tohum davranışı korunur; §16 araştırma adayı ile eski API/sürüm takibi kapsam dışı kararının ilişkisi açık tutulur, canlı entegrasyon başlatılmaz. Sonraki yetkili proje **Pazardayız 06/80**; bu dosyanın sonundaki tam devam talimatı yalnız sonraki kullanıcı başlatmasıyla uygulanır. Main merge, deploy, force push, diğer proje/PR #9 değişikliği, canlı aktivasyon ve ücretli işlem yoktur.
+
+Doğrulanmış dilimin kapsamı ve kalan açık kabul kapıları, tarihsel günlüklerden sonraki “Core 15/15 — kaynak ve ekran kanıtı dilimi” bölümündedir. Kapsamlı görsel/fonksiyonel kabul, gerçek veri uzlaştırması/restore, sağlayıcı/cihaz, hukuk ve pilot kabulü burada tamamlanmış sayılmaz.
+
+## Tarihsel uygulama ve doğrulama günlüğü
+
 ## PR #7 — İlk görsel denetim ve rafinasyon
 
 - İlk head `9745ea13f0c808f381814fd669c6d45841ef6952`: Push 18/18 başarılı (48665933246). Ücretli ve ücretsiz SaaS ekran görüntüsü ZIP paketleri 16464647898 ve 16464313891 indirildi; 1440/768/360px ana sayfa ve hero, ücretli paket/CTA ve ücretsiz pazaryeri alanı görsel olarak incelendi. Başlık harf aralığı fazla sıkı, mobil iki CTA gereksiz yere ayrı satırlarda, bazı sağlayıcı logoları küçük. Başlık boyutu/ağırlığı/tracking/word spacing, mobil CTA boyutu ve logo alanı düzeltildi; yeni CSS ve mobil CTA hizası testleri eklendi. Yönetilebilir içerik ve gerçek modül durumu korunur. Nihai commit için 36/36 ve yeni ekran görüntüleriyle görsel kabul henüz açık.

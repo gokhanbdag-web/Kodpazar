@@ -10,6 +10,7 @@ function deny12(callable $action,string $message): void {
     throw new RuntimeException($message);
 }
 check12(getenv('KP_BROWSER_FIXTURE')==='1','CI fixture only');
+require __DIR__.'/hub-restore-fixture.php';
 $config=Config::read();$db=new Database($config);$storage=Config::directory();
 $root=sys_get_temp_dir().'/kp-session12-'.bin2hex(random_bytes(6));
 mkdir($root,0700);
@@ -19,11 +20,15 @@ check12($owner!==null,'Fixture owner required');
 $id=(int)$owner['id'];$stamp=hash('sha256',(new AccountCredentials($db))->hash($id));
 $token=(new SessionStore($db))->issue($id,$stamp,'Session 12 fixture');
 $count=$db->one('SELECT COUNT(*) n FROM orders')['n'];
+$hubFixture=null;
 try{
     deny12(fn()=>(new \KodPazar\Core\InstallationBackup())->create('session12-no-maintenance',$key),'Backup without maintenance');
+    $hubFixture=seedHubBackupFixture($db,$id,$stamp,$token);
     Maintenance::set(true);
     try{$archive=(new \KodPazar\Core\InstallationBackup())->create('session12-original',$key);}
     finally{Maintenance::set(false);}
+    checkHubBackupArchive($archive,$key,$root,$hubFixture);
+    clearHubBackupFixture($db,$hubFixture);
     deny12(fn()=>BackupCipher::open($archive,$root.'/wrong.zip',bin2hex(random_bytes(32))),'Wrong backup key accepted');
     $db->execute('CREATE DATABASE '.$database.' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     $target=array_replace($config,['database'=>$database]);
@@ -63,12 +68,27 @@ try{
     $source=file_get_contents($migration);
     $source=str_replace('        return $definitions;', '        $definitions[\'3.57.0-core\']=KP_ROOT.\'/db/migrations/3.57.0-core.sql\';'."\n".'        return $definitions;',$source,$replaced);
     check12($replaced===1,'Migration fixture not inserted');file_put_contents($migration,$source);
+    // A signed complete release must preserve the root front-controller files.
+    $front=$root.'/candidate/.htaccess';
+    $frontBytes=file_get_contents($front);
+    if($frontBytes===false||!unlink($front))throw new RuntimeException('Cannot stage missing front-controller fixture.');
+    deny12(fn()=>CoreRelease::build($root.'/candidate',$root.'/missing.zip',$from),'Incomplete release without .htaccess accepted');
+    check12(!is_file($root.'/missing.zip'),'Incomplete release left an archive');
+    file_put_contents($front,$frontBytes);
     CoreRelease::build($root.'/candidate',$root.'/release.zip',$from);
     $pair=sodium_crypto_sign_keypair();
     $public=base64_encode(sodium_crypto_sign_publickey($pair));
     $sig=base64_encode(sodium_crypto_sign_detached(file_get_contents($root.'/release.zip'),sodium_crypto_sign_secretkey($pair)));
     file_put_contents(Config::directory().'/core-release-public.key',$public);
     $up=new CoreUpdate($root.'/live');
+    $badArchive=$root.'/tampered-release.zip';
+    $bytes=file_get_contents($root.'/release.zip');
+    $bytes[64]=chr(ord($bytes[64])^1);
+    file_put_contents($badArchive,$bytes);
+    deny12(fn()=>$up->prepare($badArchive,$sig,'tampered-release',$key),'Modified release bytes accepted');
+    deny12(fn()=>CoreRelease::extract($root.'/release.zip',$sig,$public,$root.'/wrong-base','0.0.0'),'Wrong signed source version accepted');
+    check12($up->status()['pending']===null&&!is_dir($root.'/wrong-base'),'Rejected release left update state');
+    echo "PASS C01 signed release rejects missing front controller, tampered bytes and wrong base version\n";
     deny12(fn()=>$up->prepare($root.'/release.zip',base64_encode(random_bytes(64)),'bad-release',$key),'Invalid signature accepted');
     check12($up->status()['pending']===null,'Invalid signature left state');
     $up->prepare($root.'/release.zip',$sig,'pre-rollback',$key);
@@ -92,6 +112,7 @@ try{
     echo "PASS session 12 signed release, rollback, migrated update, encrypted restore, integrity and maintenance\n";
 }finally{
     putenv('KODPAZAR_STORAGE='.$storage);
+    if($hubFixture!==null)clearHubBackupFixture($db,$hubFixture);
     (new SessionStore($db))->revokeToken($id,$token);
     if($archive!==null&&is_file($archive))unlink($archive);
     $db->execute('DROP DATABASE IF EXISTS '.$database);

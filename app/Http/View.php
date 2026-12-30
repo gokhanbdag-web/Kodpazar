@@ -17,7 +17,7 @@ final class View {
     public static function render(string $template,array $data=[],array $menu=[],?array $user=null): void {
         if(!headers_sent())header('Content-Type: text/html; charset=UTF-8');
         self::$fieldIds=[];
-        extract($data,EXTR_SKIP);$flash=$_SESSION['flash']??null;unset($_SESSION['flash']);
+        extract($data,EXTR_SKIP);$flash=$_SESSION['flash']??null;if(isset($_SESSION))unset($_SESSION['flash']);
         ob_start();require KP_ROOT.'/app/Views/'.$template.'.php';$body=ob_get_clean();require KP_ROOT.'/app/Views/layout.php';
     }
     public static function redirect(string $route,array $params=[]): void {header('Location: '.self::url($route,$params),true,303);exit;}
