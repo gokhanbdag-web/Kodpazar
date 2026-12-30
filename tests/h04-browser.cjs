@@ -222,6 +222,31 @@ const secure=(path,payload)=>JSON.parse(execFileSync('curl',['--silent','--show-
   assert.equal(call('catalog-snapshot',{},1).snapshot_token,full1.manifest.snapshot_token);
   console.log('PASS H05 real admin bulk subtree preview, profile save without grant, profile reuse and explicit scoped approval over HTTP');
 
+  // H08: exercise the version-history panel, JSON export and irreversible revocation in a real browser.
+  await p.goto(route('hub-admin','&catalog=1'));
+  const profileRow=p.locator('#catalog-profile-history tbody tr').filter({hasText:profileKey}).first();
+  assert.match(await profileRow.textContent(),/Etkin/);
+  await capture(p,'#catalog-profile-history','h08-profile-history-active');
+  const exportForm=p.locator('form:has(input[name=action][value="export-profile"]):has(input[name=profile_key][value="'+profileKey+'"])').first();
+  await exportForm.locator('[name=confirmed]').check();
+  const [profileDownload]=await Promise.all([p.waitForEvent('download'),exportForm.getByRole('button',{name:'JSON dışa aktar'}).click()]);
+  const exportedPath=await profileDownload.path();
+  assert.ok(exportedPath);
+  const exported=JSON.parse(fs.readFileSync(exportedPath,'utf8'));
+  assert.equal(exported.format,'kodpazar.category-profile.v1');
+  assert.equal(exported.profile.key,profileKey);
+  assert.equal(exported.profile.revision,1);
+  assert.equal(exported.history[0].event_type,'created');
+  const cancelForm=p.locator('form:has(input[name=action][value="cancel-profile"]):has(input[name=profile_key][value="'+profileKey+'"])').first();
+  await cancelForm.locator('[name=confirmed]').check();
+  await Promise.all([p.waitForNavigation(),cancelForm.getByRole('button',{name:'Profili iptal et'}).click()]);
+  const cancelledRow=p.locator('#catalog-profile-history tbody tr').filter({hasText:profileKey}).first();
+  assert.match(await cancelledRow.textContent(),/İptal edildi/);
+  assert.equal(await p.locator('select[name=profile] option[value="'+profileKey+'@1"]').count(),0);
+  await capture(p,'#catalog-profile-history','h08-profile-history-revoked');
+  console.log('PASS H08 browser profile history renders, exports verified JSON and revokes the full version key without reuse');
+
+
   const paged=phase('h05-page-fixture');
   assert.equal((await p.goto(route('hub-admin','&catalog=1&q='+encodeURIComponent('#'+paged.root)))).status(),200);
   wf=p.locator('form').filter({has:p.locator('input[name=action][value=preview]')});
