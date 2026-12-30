@@ -135,7 +135,7 @@ final class HubCredentialVault
             try{
                 $old=json_decode($plain,true,8,JSON_THROW_ON_ERROR);
                 try{$result=$exchange($old['refresh_token']);}
-                catch(\\Throwable $e){throw new HttpError(502,'OAuth yenilemesi başarısız.');}
+                catch(\Throwable $e){throw new HttpError(502,'OAuth yenilemesi başarısız.');}
                 if(!is_array($result)||count($result)!==2)throw new HttpError(502,'OAuth yenilemesi başarısız.');
                 foreach(['access_token','refresh_token'] as $field){
                     $value=$result[$field]??null;
