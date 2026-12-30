@@ -5,7 +5,7 @@ namespace KodPazar\Core;
 /** Upgrade installed, trusted source only. No network fetch or uploaded executable. */
 final class SchemaUpdate
 {
-    public function run(string $backupKey): array
+    public function run(string $backupKey=''): array
     {
         $lock=Maintenance::schemaUpdateLock();
         try{
@@ -16,6 +16,7 @@ final class SchemaUpdate
             $migrations=new Migrations($db,$config['mode']);
             $pending=array_keys($migrations->pending());
             if(!$pending)return ['applied'=>[],'backup'=>null];
+            if($backupKey==='')$backupKey=BackupKeyStore::getOrCreate();
             BackupCipher::key($backupKey);
             $root=Config::directory();
             $name='schema-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(8));
