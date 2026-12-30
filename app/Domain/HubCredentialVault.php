@@ -69,24 +69,32 @@ final class HubCredentialVault
         $fields=$kind==='api_key'?['api_key']:($kind==='oauth'?['access_token','refresh_token']:[]);
         if(!$fields||count($fields)!==count($secret)||$expectedRevision<0)throw new HttpError(422,'Geçersiz kimlik bilgisi.');
         $ordered=[];
-        foreach($fields as $field){
-            $v=$secret[$field]??null;
-            if(!is_string($v)||$v===''||strlen($v)>16384||!preg_match('//u',$v)||preg_match('/[\x00-\x1f\x7f]/',$v))throw new HttpError(422,'Geçersiz kimlik bilgisi.');
-            $ordered[$field]=$v;
+        $plain=null;
+        try{
+            foreach($fields as $field){
+                $v=$secret[$field]??null;
+                if(!is_string($v)||$v===''||strlen($v)>16384||!preg_match('//u',$v)||preg_match('/[\\x00-\\x1f\\x7f]/',$v))throw new HttpError(422,'Geçersiz kimlik bilgisi.');
+                $ordered[$field]=$v;
+            }
+            $plain=json_encode($ordered,JSON_THROW_ON_ERROR);
+            $payload=json_encode([$kind,hash('sha256',$plain),$expectedRevision],JSON_THROW_ON_ERROR);
+            return $this->delegation->run($assertion,$signature,$grant,$subject,'credential.write',$payload,function(array $row)use($kind,&$plain,$expectedRevision,$admission){
+                if($admission!==null)$admission($row,$kind);
+                $prior=$this->db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=? FOR UPDATE',[$row['connection_id']]);
+                if((int)($prior['revision']??0)!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
+                $revision=$expectedRevision+1;
+                $blob=$this->seal($plain,$row,$kind,$revision);
+                $this->db->execute('INSERT INTO hub_vault_credentials(connection_id,binding_id,tenant_id,sector_id,credential_kind,key_version,ciphertext,revision) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE credential_kind=VALUES(credential_kind),key_version=VALUES(key_version),ciphertext=VALUES(ciphertext),active=1,revision=VALUES(revision)',[$row['connection_id'],$row['binding_id'],$row['tenant_id'],$row['sector_id'],$kind,$this->currentVersion,$blob,$revision]);
+                $this->audit($row,'hub.vault.write',$revision);
+                return ['configured'=>true,'kind'=>$kind,'revision'=>$revision];
+            });
+        }finally{
+            if(is_string($plain))sodium_memzero($plain);
+            foreach($ordered as &$value)if(is_string($value))sodium_memzero($value);
+            unset($value);
+            foreach($secret as &$value)if(is_string($value))sodium_memzero($value);
+            unset($value);
         }
-        $plain=json_encode($ordered,JSON_THROW_ON_ERROR);
-        $payload=json_encode([$kind,hash('sha256',$plain),$expectedRevision],JSON_THROW_ON_ERROR);
-        return $this->delegation->run($assertion,$signature,$grant,$subject,'credential.write',$payload,function(array $row)use($kind,$plain,$expectedRevision,$admission){
-            if($admission!==null)$admission($row,$kind);
-            $prior=$this->db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=? FOR UPDATE',[$row['connection_id']]);
-            if((int)($prior['revision']??0)!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
-            $revision=$expectedRevision+1;
-            $blob=$this->seal($plain,$row,$kind,$revision);
-            $this->db->execute('INSERT INTO hub_vault_credentials(connection_id,binding_id,tenant_id,sector_id,credential_kind,key_version,ciphertext,revision) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE credential_kind=VALUES(credential_kind),key_version=VALUES(key_version),ciphertext=VALUES(ciphertext),active=1,revision=VALUES(revision)',[$row['connection_id'],$row['binding_id'],$row['tenant_id'],$row['sector_id'],$kind,$this->currentVersion,$blob,$revision]);
-            $this->audit($row,'hub.vault.write',$revision);
-            return ['configured'=>true,'kind'=>$kind,'revision'=>$revision];
-        });
-    }
 
     /** Only trusted local adapter code receives the authentication value, never the caller.
      * The adapter must return a boolean, not a remote response or credential.
