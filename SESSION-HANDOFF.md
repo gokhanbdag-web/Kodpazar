@@ -1,6 +1,6 @@
 # 027 H08 — Universal Hub final acceptance (30 Aralık 2026)
 
-**Durum: DEVAM EDİYOR — H08 teknik kabul verilmedi (`accepted=false`).** Deploy, provider activation ve production DB müdahalesi yok.
+**Durum: H08 otomatik teknik kabul tamamlandı (`accepted=true`). Üretim hazırlığı ayrı açık kapıdır. Deploy/provider activation/production DB müdahalesi yapılmadı.**
 
 ## Doğrulanmış H06/H07 geçmişi
 
@@ -21,15 +21,27 @@ Ortak Hub planının sabit 8 oturum tablosundaki **08/08: nihai UH01–UH16 / UX
 5. HTTP/API, browser/visual, yük ve eski Core regresyonları. PHP 8.5 üç modelin ekran provenance kontrolleri dahil.
 6. Gerçek provider erişimi, Windows pilotu, production migration/cutover ve bağımsız dış güvenlik/DR incelemesi kanıtlanmadıkça ayrı açık kapılar olarak kalır.
 
-## H08 çalışma durumu
+## H08 çalışma durumu — nihai teknik kabul
 
-- Branch: `session/027-h08-final-acceptance`
-- Base: `1930cf1df41f5c72b7833cf057da0be5eb19d64d`
-- H08 kaynak/test gap audit sonucunda gerçek MariaDB fixture'ına ikinci sentetik app, ayrı tenant/sector/connection/service key ve signed event stream eklendi; çapraz app enqueue/pull/ack erişimleri negatif testlerle kapatıldı.
-- Gerçek browser kabulüne H07 profil geçmişi panelinin etkin/iptal durumları, onaylı JSON export, tüm sürüm anahtarı için iptal ve iptal edilen profilin seçim listesinden kalkması eklendi; ekran yakalama/taşma kontrolleri 360/768/1440 px üzerinden yürütülür.
-- Dokunulan kaynak/test dosyaları: `app/Views/hub_catalog_admin.php`, `tests/h04-browser.cjs`, `tests/h06-events-db.php`. Yeni exact-head CI henüz çalıştırılmadı; kabul veya başarı iddiası yok.
-- H08 PR açılınca link ve exact HEAD buraya eklenecek.
-- Main merge yalnız H08 exact-head tüm kabul kapıları ve CI başarılı olunca otomatik yapılır. Deploy yapılmaz.
+<badge>H08 ACCEPTED</badge>
+
+- PR #30 [birleştirildi](https://github.com/gokhanbdag-web/Kodpazar/pull/30). Kaynak HEAD: `d278fe8c12cfd93aceb202e3743476abc7d436e3`; Merge SHA / main HEAD: `1e5c65a8b85581ecbdde5b11409204688dc1e5da`.
+- Exact-head Push run [52707764234](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52707764234): **18/18 başarılı**.
+- Exact-head PR run [52707798533](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52707798533): **18/18 başarılı**.
+- Post-merge Main run [52709787268](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52709787268): **18/18 başarılı**.
+- 54 ham logun tamamı ayrı ayrı indirildi ve incelendi (Push 18 + PR 18 + Main 18). Her logda beklenen checkout SHA doğrulandı; boş log, Actions error annotation, PHP Warning/Notice/Deprecated/Fatal/Parse, uncaught exception, assertion hatası veya non-zero exit yok.
+- 18/18 matris kombinasyonunda H08 iki-app negatif izolasyon testleri ve profil geçmişi browser/export/revoke testi PASS.
+- H08 kapsamındaki UH01–UH16 / UX01–UX08 otomatik teknik kabulü **tamamlandı**. `accepted=true` yalnız bu kod/test kabulü içindir.
+
+## Açık üretim kapıları — H08 kabulünün dışında
+
+Gerçek provider hesabı/credentials, provider activation, Windows pilot, production migration/cutover ve bağımsız dış güvenlik/DR incelemesi bu CI kanıtlarıyla tamamlanmış sayılmaz. Bunlar ayrı yetkilendirme ve kanıt gerektirir. **Deploy yapılmadı; production DB değiştirilmedi; provider aktive edilmedi.**
+
+## Sonraki oturum
+
+**028 — KodPazar Universal Hub production-readiness / provider pilot kapıları.** Önce dış güvenlik/DR kanıtı ve Windows pilot planı; provider aktivasyonu veya deploy ancak ayrıca açık talimatla.
+
+---
 
 ---
 
