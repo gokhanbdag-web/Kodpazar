@@ -10,6 +10,9 @@ $marker=$root.'/schema-update-incomplete.flag';
 $phase=$argv[1]??'';
 if($phase==='pending'){
     if(is_file($marker)|| (new Migrations($db,$config['mode']))->pending())throw new RuntimeException('Unexpected schema state');
+    // Simulate a new trusted release by invalidating the prior version/mode completion stamp.
+    $stamp=$root.'/schema-auto-checked.json';
+    if(is_file($stamp)&&!unlink($stamp))throw new RuntimeException('Cannot reset automatic schema fixture stamp');
     $db->execute("DELETE FROM schema_versions WHERE version='3.83.0-core'");
 }elseif($phase==='hold'){
     $lock=Maintenance::enter();
