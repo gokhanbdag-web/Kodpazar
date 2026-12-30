@@ -39,7 +39,8 @@ final class Application {
             if($route==='password-reset'){if($user)throw new HttpError(404,'Sayfa bulunamadı.');PasswordResetController::handle($db,$post);return;}
             if($route==='site-media'){
                 if(!Mode::saas($config)||$post||!is_string($_GET['kind']??null)||!is_string($_GET['id']??null))throw new HttpError(404,'Görsel bulunamadı.');
-                (new \KodPazar\Domain\PublicSiteMarketing($db,new \KodPazar\Domain\PublicSite($db,$config)))->send($_GET['kind'],$_GET['id']);return;
+                $previewMedia=$user!==null&&$user['role']==='platform_admin'&&(new \KodPazar\Core\Mfa($db,$config['key']))->enabled((int)$user['id']);
+                (new \KodPazar\Domain\PublicSiteMarketing($db,new \KodPazar\Domain\PublicSite($db,$config)))->send($_GET['kind'],$_GET['id'],$previewMedia);return;
             }
             if(in_array($route,['site-home','site-page','site-manage'],true)&&!Mode::saas($config))throw new HttpError(404,'Sayfa bulunamadı.');
             if($route==='site-manage'&&(!$user||$user['role']!=='platform_admin'))throw new HttpError(404,'Sayfa bulunamadı.');

@@ -44,6 +44,34 @@ $branchOptions=array_values(array_filter($categories,static fn($c)=>(bool)$c['ha
     </form>
     <?php endif;?>
 </section>
+<?php if($profile_history):?>
+<section class="panel mt-3">
+    <h2>Kaydedilmiş profil sürümleri</h2>
+    <p>İptal işlemi o anahtara ait bütün sürümleri kullanıma kapatır; geçmiş kayıtları silmez. Yeni seçim, aynı anahtarla yeni bir sürüm olarak kaydedilebilir.</p>
+    <table class="table">
+        <thead><tr><th>Profil</th><th>Sürüm</th><th>Durum</th><th>İşlem</th></tr></thead>
+        <tbody><?php foreach($profile_history as $item):?>
+            <tr>
+                <td><?=V::e($item['name'].' · '.$item['profile_key'])?></td>
+                <td><?=V::e($item['revision'])?></td>
+                <td><?=V::e(match($item['state']){'created'=>'Etkin','cancelled'=>'İptal edildi','restore_quarantine'=>'Geri yükleme karantinası',default=>'Geçmiş doğrulaması gerekli'})?></td>
+                <td>
+                    <?php if($item['state']==='created'):?>
+                    <form method="post" class="d-inline"><?=V::csrf()?><input type="hidden" name="action" value="export-profile"><input type="hidden" name="profile_key" value="<?=V::e($item['profile_key'])?>"><input type="hidden" name="profile_revision" value="<?=V::e($item['revision'])?>">
+                        <label class="form-check"><input class="form-check-input" type="checkbox" name="confirmed" value="1" required> Dışa aktarmayı onaylıyorum</label><button class="btn btn-outline-primary">JSON dışa aktar</button>
+                    </form>
+                    <?php if((int)$item['revision']===(int)$item['latest_revision']):?>
+                    <form method="post" class="d-inline"><?=V::csrf()?><input type="hidden" name="action" value="cancel-profile"><input type="hidden" name="profile_key" value="<?=V::e($item['profile_key'])?>"><input type="hidden" name="expected_revision" value="<?=V::e($item['latest_revision'])?>">
+                        <label class="form-check"><input class="form-check-input" type="checkbox" name="confirmed" value="1" required> Tüm sürümleri iptal et</label><button class="btn btn-outline-danger">Profili iptal et</button>
+                    </form>
+                    <?php endif;?>
+                    <?php else:?>—<?php endif;?>
+                </td>
+            </tr>
+        <?php endforeach;?></tbody>
+    </table>
+</section>
+<?php endif;?>
 <?php if($preview): $hidden=static function(array $p): void {?>
     <input type="hidden" name="app_id" value="<?=V::e($p['app_id'])?>">
     <input type="hidden" name="roots_text" value="<?=V::e(implode(',',$p['roots']))?>">

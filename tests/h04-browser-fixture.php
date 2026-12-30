@@ -269,7 +269,11 @@ if($phase==='h05-order-source-commit'){
 }
 if($phase==='h05-clean'){
     if(isset($f['h05']['orderSource']))h05TargetDbClean($db,$f['h05']['orderSource']);
-    $db->execute('DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=?',[$mode==='personal'?(int)$f['tenant']:0,$f['tag'].'-profile']);
+    $profileScope=$mode==='personal'?(int)$f['tenant']:0;
+    $profileKey=$f['tag'].'-profile';
+    // Fixture-only cleanup: delete dependent audit events before the version row.
+    $db->execute('DELETE FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key=?',[$profileScope,$profileKey]);
+    $db->execute('DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=?',[$profileScope,$profileKey]);
     foreach($f['h05']['targetDbs']??[] as $target)h05TargetDbClean($db,$target);
     echo '{}';exit;
 }

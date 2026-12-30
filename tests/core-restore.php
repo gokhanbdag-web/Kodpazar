@@ -180,6 +180,13 @@ try{
             'unresolved products block activation even in maintenance');
     }finally{fclose($lock);}
     verifyRestore($before===legacyBusinessRows($db),'mixed catalog reconciliation preserved every legacy row');
+    // H07: backup history is preserved, while restoring any snapshot quarantines every saved profile version.
+    $profileJson='[]';$profileDigest=hash('sha256',$profileJson);
+    foreach([['h07-stale-profile','H07 stale profile'],['h07-cancelled-profile','H07 cancelled profile']] as [$profileKey,$profileName]){
+        $db->execute('INSERT INTO hub_catalog_selection_profiles(owner_scope,profile_key,revision,name,category_ids_json) VALUES(0,?,1,?,?)',[$profileKey,$profileName,$profileJson]);
+        $db->execute("INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(0,?,1,1,'created',?,UTC_TIMESTAMP())",[$profileKey,$profileDigest]);
+    }
+    $db->execute("INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(0,'h07-cancelled-profile',1,2,'cancelled',?,UTC_TIMESTAMP())",[$profileDigest]);
     $snapshot=restoreState($db);
     // Include synthetic private files, not actual provider credentials or media.
     $privateRoot=Config::directory();
@@ -191,6 +198,8 @@ try{
     $backup=new InstallationBackup();
     $key=bin2hex(random_bytes(32));
     $archive=$backup->create('pre-change',$key);
+    // Cancellation happened after this backup. Restoring the stale archive must still fail closed.
+    $db->execute("INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(0,'h07-stale-profile',1,2,'cancelled',?,UTC_TIMESTAMP())",[$profileDigest]);
     $db->execute("UPDATE orders SET total=99.99 WHERE id=311");
     $db->execute("UPDATE inventory SET quantity=20 WHERE variant_id=201");
     verifyRestore($snapshot!==restoreState($db),'post-snapshot changes detectable');
@@ -213,6 +222,11 @@ try{
     $backup->restore($archive,$target,$key);
     $actual=Config::read();
     $copy=new Database($actual);
+    $staleEvents=$copy->all("SELECT event_type FROM hub_catalog_selection_profile_events WHERE owner_scope=0 AND profile_key='h07-stale-profile' AND revision=1 ORDER BY event_no");
+    $cancelledEvents=$copy->all("SELECT event_type FROM hub_catalog_selection_profile_events WHERE owner_scope=0 AND profile_key='h07-cancelled-profile' AND revision=1 ORDER BY event_no");
+    verifyRestore(array_column($staleEvents,'event_type')===['created','restore_quarantine']&&array_column($cancelledEvents,'event_type')===['created','cancelled','restore_quarantine']
+        &&(int)$copy->one("SELECT COUNT(*) n FROM hub_catalog_selection_profiles WHERE owner_scope=0 AND profile_key IN ('h07-stale-profile','h07-cancelled-profile')")['n']===2,
+        'restore preserves immutable profile versions and cancellation history while quarantining stale backups');
     verifyRestore(Maintenance::enabled()&&$actual['database']===$target['database']&&$actual['mode']===$source['mode']
         &&Mode::packages($actual)===Mode::packages($source),'fresh restore retains mode and maintenance');
     (new BackupDatabase($copy))->verifyReferences();

@@ -29,7 +29,9 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
         $digest=hash('sha256','h04-backup');
         $db->execute("INSERT INTO global_catalog_releases(source,source_version,locale,content_sha256,status) VALUES('h04-backup','1','tr',?,'approved')",[$digest]);$release=$db->id();
         $db->execute("INSERT INTO global_catalog_categories(source,source_key,name,active,selectable,release_id) VALUES('h04-backup','fixture','H04 backup category',1,1,?)",[$release]);$category=$db->id();
-        $db->execute("INSERT INTO hub_catalog_selection_profiles(owner_scope,profile_key,revision,name,category_ids_json) VALUES(?,'h05-backup-profile',1,'H05 backup profile',?)",[$tenant,json_encode([$category],JSON_THROW_ON_ERROR)]);
+        $profileJson=json_encode([$category],JSON_THROW_ON_ERROR);
+        $db->execute("INSERT INTO hub_catalog_selection_profiles(owner_scope,profile_key,revision,name,category_ids_json) VALUES(?,'h05-backup-profile',1,'H05 backup profile',?)",[$tenant,$profileJson]);
+        $db->execute("INSERT INTO hub_catalog_selection_profile_events(owner_scope,profile_key,revision,event_no,event_type,content_sha256,created_at) VALUES(?,'h05-backup-profile',1,1,'created',?,UTC_TIMESTAMP())",[$tenant,hash('sha256',$profileJson)]);
         $db->execute("INSERT INTO global_catalog_provider_categories(provider,category_id,external_id,schema_hash,schema_json,status,provenance,verified_at) VALUES('h02-backup-fixture',?,'h04-backup',?,'{}','verified','CI fixture',UTC_TIMESTAMP())",[$category,$digest]);$mapping=$db->id();
         $db->execute('INSERT INTO hub_category_targets(binding_id,tenant_id,connection_id,sector_id,category_id,mapping_id,schema_hash,approval_digest,policy_digest,app_revision,binding_revision,approved_at) VALUES(?,?,?,?,?,?,?,?,?,1,1,UTC_TIMESTAMP())',[$binding,$tenant,$connection,$sector,$category,$mapping,$digest,$digest,$digest]);
         // H05: preserved pending remote hold is a safety obligation, not available stock after restore.
@@ -99,6 +101,7 @@ function seedHubBackupFixture(Database $db,int $owner,string $stamp,string $toke
 function clearHubBackupFixture(Database $db,array $f): void
 {
     $db->transaction(function()use($db,$f){
+        $db->execute("DELETE FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key='h05-backup-profile'",[$f['tenant']]);
         $db->execute("DELETE FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key='h05-backup-profile'",[$f['tenant']]);
         foreach([
             ['DELETE FROM hub_event_inbox WHERE app_id=?',$f['app']],

@@ -229,6 +229,9 @@ function imageFixture() {
     const publicBefore = await guest.request.get(pageUrl(liveSlug));
     assert.match(await publicBefore.text(), /CMS_PUBLIC_BODY/); assert.doesNotMatch(await publicBefore.text(), /CMS safe body|CMS second row body/);
     assert.equal((await guest.request.get(mediaUrl(media.id))).status(), 404, 'Draft-only image is not public');
+    const draftPreviewImage = await admin.request.get(mediaUrl(media.id));
+    assert.equal(draftPreviewImage.status(), 200, 'Authenticated platform administrator can load draft media for protected preview');
+    assert.deepEqual(await draftPreviewImage.body(), raster, 'Protected preview media returns the validated original raster');
     await post({...stale, action: 'page-save', title: 'STALE_BROWSER_WRITE'}, 409);
 
     for (const [size, width] of [['desktop', 1440], ['tablet', 768], ['mobile', 360]]) {

@@ -94,8 +94,19 @@ final class HubCatalogBulk
             $filter=$actor['tenant_id']===null?'':' AND NOT EXISTS (SELECT 1 FROM hub_tenant_bindings b WHERE b.app_id=a.id AND b.tenant_id<>?)';
             $params=$actor['tenant_id']===null?[]:[$actor['tenant_id']];
             $targets=$this->db->all("SELECT a.id,a.name FROM hub_projection_targets t JOIN hub_applications a ON a.id=t.target_app_id JOIN modules m ON m.id=t.module_id WHERE t.active=1 AND a.status='active' AND a.source_kind='web_panel' AND m.active=1 AND m.installed=1 AND m.type='marketplace'".$filter." ORDER BY a.name,a.id LIMIT 200",$params);
-            $profiles=$this->db->all('SELECT p.profile_key,p.revision,p.name FROM hub_catalog_selection_profiles p WHERE p.owner_scope=? AND NOT EXISTS (SELECT 1 FROM hub_catalog_selection_profiles n WHERE n.owner_scope=p.owner_scope AND n.profile_key=p.profile_key AND n.revision>p.revision) ORDER BY p.name,p.profile_key LIMIT 200',[self::ownerScope($actor)]);
-            return ['targets'=>$targets,'profiles'=>$profiles,'starter_profiles'=>$this->starterProfiles()]+$this->categoryOptions($query,$page,$parent);
+            $scope=self::ownerScope($actor);
+            $history=$this->db->all("SELECT p.profile_key,p.revision,p.name,p.category_ids_json,
+                (SELECT MAX(n.revision) FROM hub_catalog_selection_profiles n WHERE n.owner_scope=p.owner_scope AND n.profile_key=p.profile_key) latest_revision
+                FROM hub_catalog_selection_profiles p WHERE p.owner_scope=? ORDER BY p.name,p.profile_key,p.revision DESC LIMIT 200",[$scope]);
+            foreach($history as &$item){
+                try{$item['state']=HubCatalogProfileHistory::status($this->db,$scope,$item['profile_key'],(int)$item['revision'],$item['category_ids_json'])['event_type'];}
+                catch(HttpError){$item['state']='corrupt';}
+                unset($item['category_ids_json']);
+            }
+            unset($item);
+            $latest=array_values(array_filter($history,static fn($p)=>(int)$p['revision']===(int)$p['latest_revision']));
+            $profiles=array_values(array_filter($latest,static fn($p)=>$p['state']==='created'));
+            return ['targets'=>$targets,'profiles'=>$profiles,'profile_history'=>$history,'starter_profiles'=>$this->starterProfiles()]+$this->categoryOptions($query,$page,$parent);
         });
     }
 
@@ -135,8 +146,10 @@ final class HubCatalogBulk
             if(!preg_match('/\A([a-z0-9][a-z0-9._-]{0,63})@([1-9][0-9]{0,9})\z/D',$profile,$m))throw new HttpError(422,'Profil sürümü geçersiz.');
             $saved=$this->db->one('SELECT category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? AND revision=? FOR SHARE',[self::ownerScope($actor),$m[1],(int)$m[2]]);
             if(!$saved)throw new HttpError(403,'Profil kapsamı yetkili değil.');
+            $state=HubCatalogProfileHistory::status($this->db,self::ownerScope($actor),$m[1],(int)$m[2],$saved['category_ids_json']);
+            if($state['event_type']!=='created')throw new HttpError(409,'Profil iptal edilmiş veya kurtarma sonrasında karantinaya alınmış.');
             $savedIds=json_decode($saved['category_ids_json'],true,32,JSON_THROW_ON_ERROR);
-            if(!is_array($savedIds))throw new HttpError(409,'Profil içeriği geçersiz.');
+            if(!is_array($savedIds)||array_values($savedIds)!==$savedIds)throw new HttpError(409,'Profil içeriği geçersiz.');
             foreach(self::ids($savedIds,HubCatalogSnapshot::MAX_SELECTIONS) as $id){
                 if(!isset($tree[$id])||!$tree[$id]['approved']||!$tree[$id]['selectable'])throw new HttpError(409,'Profil kategorisi değişti; yeni profil gerekli.');
                 $selected[$id]=true;
@@ -219,10 +232,54 @@ final class HubCatalogBulk
             $scope=self::ownerScope($actor);
             $latest=$this->db->one('SELECT revision FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? ORDER BY revision DESC LIMIT 1 FOR UPDATE',[$scope,$key]);
             if((int)($latest['revision']??0)!==$expected)throw new HttpError(409,'Profil sürümü değişti.');
-            try{$this->db->execute('INSERT INTO hub_catalog_selection_profiles(owner_scope,profile_key,revision,name,category_ids_json) VALUES(?,?,?,?,?)',[$scope,$key,$expected+1,$name,json_encode($preview['selected_ids'],JSON_THROW_ON_ERROR)]);}
+            $json=json_encode($preview['selected_ids'],JSON_THROW_ON_ERROR);
+            try{$this->db->execute('INSERT INTO hub_catalog_selection_profiles(owner_scope,profile_key,revision,name,category_ids_json) VALUES(?,?,?,?,?)',[$scope,$key,$expected+1,$name,$json]);}
             catch(\PDOException $e){if((int)($e->errorInfo[1]??0)===1062)throw new HttpError(409,'Profil sürümü değişti.');throw $e;}
+            HubCatalogProfileHistory::append($this->db,$scope,$key,$expected+1,'created',$json);
             Audit::record($this->db,$actor,'hub.catalog.profile','key='.$key.'; revision='.($expected+1).'; count='.count($preview['selected_ids']));
             return $expected+1;
         });
     }
+    /** Cancel every currently usable version of one profile key without deleting its immutable records. */
+    public function cancelProfile(array $actor,string $key,int $expectedLatest,bool $confirmed): int
+    {
+        self::profileKey($key);
+        if(!$confirmed||$expectedLatest<1||$expectedLatest>2147483647)throw new HttpError(422,'Profil iptal onayı geçersiz.');
+        return $this->db->transaction(function()use($actor,$key,$expectedLatest){
+            $actor=$this->operator($actor);$scope=self::ownerScope($actor);
+            $latest=$this->db->one('SELECT revision FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? ORDER BY revision DESC LIMIT 1 FOR UPDATE',[$scope,$key]);
+            if(!$latest)throw new HttpError(404,'Profil bulunamadı.');
+            if((int)$latest['revision']!==$expectedLatest)throw new HttpError(409,'Profil sürümü değişti; iptal listesini yenileyin.');
+            $rows=$this->db->all('SELECT revision,category_ids_json FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? ORDER BY revision FOR UPDATE',[$scope,$key]);
+            $cancelled=0;
+            foreach($rows as $row){
+                $revision=(int)$row['revision'];$state=HubCatalogProfileHistory::status($this->db,$scope,$key,$revision,$row['category_ids_json']);
+                if($state['event_type']==='created'){HubCatalogProfileHistory::append($this->db,$scope,$key,$revision,'cancelled',$row['category_ids_json']);$cancelled++;}
+                elseif(!in_array($state['event_type'],['cancelled','restore_quarantine'],true))throw new HttpError(409,'Profil geçmişi durumu geçersiz.');
+            }
+            if($cancelled===0)throw new HttpError(409,'Profilin kullanılabilir sürümü kalmadı.');
+            Audit::record($this->db,$actor,'hub.catalog.profile.cancel','key='.$key.'; latest='.$expectedLatest.'; versions='.$cancelled);
+            return $cancelled;
+        });
+    }
+
+    /** Export one active immutable version with its digest and append-only history proof. */
+    public function exportProfile(array $actor,string $key,int $revision): array
+    {
+        self::profileKey($key);
+        if($revision<1||$revision>2147483647)throw new HttpError(422,'Profil sürümü geçersiz.');
+        return $this->db->transaction(function()use($actor,$key,$revision){
+            $actor=$this->operator($actor);$scope=self::ownerScope($actor);
+            $profile=$this->db->one('SELECT name,category_ids_json,created_at FROM hub_catalog_selection_profiles WHERE owner_scope=? AND profile_key=? AND revision=? FOR SHARE',[$scope,$key,$revision]);
+            if(!$profile)throw new HttpError(404,'Profil sürümü bulunamadı.');
+            $state=HubCatalogProfileHistory::status($this->db,$scope,$key,$revision,$profile['category_ids_json']);
+            if($state['event_type']!=='created')throw new HttpError(409,'İptal edilmiş veya kurtarma sonrası karantinadaki profil dışa aktarılamaz.');
+            $ids=json_decode($profile['category_ids_json'],true,32,JSON_THROW_ON_ERROR);
+            if(!is_array($ids)||array_values($ids)!==$ids||self::ids($ids,HubCatalogSnapshot::MAX_SELECTIONS)!==$ids)throw new HttpError(409,'Profil içeriği geçersiz.');
+            $events=$this->db->all('SELECT event_no,event_type,content_sha256,created_at FROM hub_catalog_selection_profile_events WHERE owner_scope=? AND profile_key=? AND revision=? ORDER BY event_no',[$scope,$key,$revision]);
+            Audit::record($this->db,$actor,'hub.catalog.profile.export','key='.$key.'; revision='.$revision);
+            return ['format'=>'kodpazar.category-profile.v1','profile'=>['key'=>$key,'revision'=>$revision,'name'=>$profile['name'],'created_at'=>$profile['created_at']],'category_ids'=>$ids,'content_sha256'=>hash('sha256',$profile['category_ids_json']),'history'=>$events];
+        });
+    }
+
 }

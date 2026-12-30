@@ -45,9 +45,9 @@ final class PublicSiteMarketing
         return ['sections'=>$sections,'brands'=>$brands,'plans'=>$this->site->audience()==='paid'?(new PublicPlans($this->db))->rows():[]];
     }
 
-    public function send(string $kind,string $id): void
+    public function send(string $kind,string $id,bool $preview=false): void
     {
-        if($kind==='content'&&preg_match('/^[1-9][0-9]{0,18}$/D',$id)){(new PublicSiteMedia($this->db,$this->site))->send((int)$id);return;}
+        if($kind==='content'&&preg_match('/^[1-9][0-9]{0,18}$/D',$id)){(new PublicSiteMedia($this->db,$this->site))->send((int)$id,$preview);return;}
         if($kind==='section'&&preg_match('/^[a-z0-9-]{1,32}$/D',$id)){
             $row=$this->db->one('SELECT image_mime,image_data FROM public_site_sections WHERE audience=? AND section_key=? AND visible=1',[$this->site->audience(),$id]);
         }elseif($kind==='brand'&&preg_match('/^[1-9][0-9]{0,18}$/D',$id)){
