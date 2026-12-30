@@ -75,12 +75,13 @@ function schemaUpdateFixture(\KodPazar\Core\Database $db,array $config): void
     $db->pdo->exec('DROP TABLE global_catalog_mapping_history');
     $db->execute("DELETE FROM schema_versions WHERE version IN ('3.82.0-core','3.83.0-core')");
     $keyPath=\KodPazar\Core\BackupKeyStore::path();
-    $autoKey=\KodPazar\Core\BackupKeyStore::getOrCreate();
-    check(strlen($autoKey)===64&&!is_link($keyPath)&&(fileperms($keyPath)&0777)===0600,'automatic backup key is generated and stored with private permissions');
+    check(!file_exists($keyPath),'automatic migration fixture starts without a pre-provisioned backup key');
     $documentRoot=realpath($_SERVER['DOCUMENT_ROOT']??'')?:realpath(KP_ROOT);
     check($root!==$documentRoot&&!str_starts_with($root,rtrim((string)$documentRoot,'/').'/'),'automatic backup key storage is outside the web root');
     $automatic=new \KodPazar\Core\AutomaticSchemaUpdate();
     $automatic->run();
+    $autoKey=(string)file_get_contents($keyPath);
+    check(strlen($autoKey)===64&&!is_link($keyPath)&&(fileperms($keyPath)&0777)===0600&&(fileperms($root)&0777)===0700,'first automatic migration generates and stores its own private backup key');
     $automaticArchives=glob($root.'/backups/schema-*.kpb')?:[];
     check(!$migrations->pending()&&$db->one("SHOW TABLES LIKE 'global_catalog_mapping_history'")!==null&&count($automaticArchives)>=1,'first trusted application request applies pending schema and creates encrypted snapshot');
     $autoAudit=(int)$db->one("SELECT COUNT(*) n FROM audit_log WHERE action='system.schema_update'")['n'];
