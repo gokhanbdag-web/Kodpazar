@@ -41,6 +41,21 @@ Gerçek provider hesabı/credentials, provider activation, Windows pilot, produc
 
 **028 — KodPazar Universal Hub production-readiness / provider pilot kapıları.** Önce dış güvenlik/DR kanıtı ve Windows pilot planı; provider aktivasyonu veya deploy ancak ayrıca açık talimatla.
 
+
+## 028 — Production-readiness follow-up (30 Aralık 2026)
+
+**Durum: İç vault hardening kaynağı/testleri tamamlandı; 028 production readiness BLOCKED / accepted=false. Deploy, provider activation ve production DB müdahalesi yapılmadı.**
+
+- Main başlangıç HEAD'i `c68db01700700d90c083cc114eb29321685cfadd`; PR #32 merge SHA. PR #32 exact-head Push [52722368082] 18/18 + PR [52722375583] 18/18; post-merge Main [52724603376] 18/18. 54 ham log tek tek incelendi; her checkout SHA eşleşti, Actions/PHP fatal-warning-parse/assertion/non-zero hata taraması temiz.
+- PR #33: `session/028-vault-failure-path-hardening`, [PR #33](https://github.com/gokhanbdag-web/Kodpazar/pull/33), source HEAD `8f9d21ffe0ec8e8928fbb1ad2eddcd387dec31b4`.
+- Exact-head Push [52732163412] 18/18 ve PR [52732172895] 18/18 başarılı. 36 ham logun tamamı ayrı ayrı indirildi; expected/actual checkout SHA eşleşti; PHP Warning/Notice/Deprecated/Fatal/Parse, uncaught exception, assertion, Actions error annotation veya non-zero exit bulunmadı. Yeni vault negatifleri (unknown kind, negative revision, nested/non-string input, no-row mutation) ve server-environment keyring loading 18/18 matrisinde PASS.
+- Kaynak değişiklikleri: env keyring JSON/Base64/decoded temporary buffers temizliği; write input validation'ı `finally` kapsamına alma; nested array stringlerini recursive zeroize; ilgili regresyon testleri. Mevcut encryption/AAD, delegation, rotation, audit redaction ve restore davranışları korunur.
+- Kuyumcu Main `923bdb6043e8e58dd8dd2281451718d283d8538e` salt okunur incelendi. K13 kabul; K51 ve K59/K60 açık. `WindowsProbe.csproj` sentetik CI fixture'ıdır; gerçek pilot EXE değildir.
+- Gerçek sağlayıcı hesabı/adapter, bağımsız güvenlik raporu, off-site DR/RPO/RTO ve gerçek Windows pilotu kanıtı yok; bu kapılar BLOCKED kalır.
+- **PR #33 merge edilmedi.** Ortak anayasa merge öncesi hosting/deployment webhook hedef allowlist, imza/secret, replay/idempotency, yetki ve rollback/gözlemlenebilirlik doğrulaması ister. GitHub bağlantısı webhook ayarlarını okuyamıyor; bu yüzden merge'in otomatik deploy tetiklemeyeceği kanıtlanamadı. Kullanıcının deploy yasağı korunur. PR açık kalır.
+- Sonraki iş: hosting webhook güvenlik kanıtı; bağımsız security/DR imzaları; Kuyumcu Windows pilotunun gerçek signed client hazırlığı; seçilmiş provider için yetkili sandbox hesabı ve gerçek adapter/contract doğrulaması. Bunlar olmadan production-ready/accepted=true denmez.
+
+
 ---
 
 ---

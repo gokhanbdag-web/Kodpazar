@@ -30,15 +30,21 @@ final class HubCredentialVault
         $raw=getenv('KODPAZAR_HUB_VAULT_KEYS');
         $version=getenv('KODPAZAR_HUB_VAULT_VERSION');
         if($raw===false||$version===false)throw new \RuntimeException('Vault keyring unavailable.');
-        try{$encoded=json_decode($raw,true,16,JSON_THROW_ON_ERROR);}catch(\JsonException $e){throw new \RuntimeException('Vault keyring invalid.');}
-        if(!is_array($encoded))throw new \RuntimeException('Vault keyring invalid.');
-        $keys=[];
-        foreach($encoded as $id=>$value){
-            $decoded=is_string($value)?base64_decode($value,true):false;
-            if($decoded===false)throw new \RuntimeException('Vault keyring invalid.');
-            $keys[$id]=$decoded;
+        $encoded=[];$keys=[];
+        try{
+            try{$encoded=json_decode($raw,true,16,JSON_THROW_ON_ERROR);}catch(\JsonException $e){throw new \RuntimeException('Vault keyring invalid.');}
+            if(!is_array($encoded))throw new \RuntimeException('Vault keyring invalid.');
+            foreach($encoded as $id=>$value){
+                $decoded=is_string($value)?base64_decode($value,true):false;
+                if($decoded===false)throw new \RuntimeException('Vault keyring invalid.');
+                $keys[$id]=$decoded;
+            }
+            return new self($db,$delegation,$keys,$version);
+        }finally{
+            sodium_memzero($raw);
+            self::wipeStrings($encoded);
+            self::wipeStrings($keys);
         }
-        return new self($db,$delegation,$keys,$version);
     }
 
     private function aad(array $row,string $kind,string $version,int $revision): string
@@ -66,11 +72,11 @@ final class HubCredentialVault
     /** Write-only API key or OAuth token bundle, never returned in responses. */
     public function put(array $assertion,string $signature,string $grant,string $subject,string $kind,#[\SensitiveParameter] array $secret,int $expectedRevision,?callable $admission=null): array
     {
-        $fields=$kind==='api_key'?['api_key']:($kind==='oauth'?['access_token','refresh_token']:[]);
-        if(!$fields||count($fields)!==count($secret)||$expectedRevision<0)throw new HttpError(422,'Geçersiz kimlik bilgisi.');
         $ordered=[];
         $plain=null;
         try{
+            $fields=$kind==='api_key'?['api_key']:($kind==='oauth'?['access_token','refresh_token']:[]);
+            if(!$fields||count($fields)!==count($secret)||$expectedRevision<0)throw new HttpError(422,'Geçersiz kimlik bilgisi.');
             foreach($fields as $field){
                 $v=$secret[$field]??null;
                 if(!is_string($v)||$v===''||strlen($v)>16384||!preg_match('//u',$v)||preg_match('/[\\x00-\\x1f\\x7f]/',$v))throw new HttpError(422,'Geçersiz kimlik bilgisi.');
@@ -90,10 +96,8 @@ final class HubCredentialVault
             });
         }finally{
             if(is_string($plain))sodium_memzero($plain);
-            foreach($ordered as &$value)if(is_string($value))sodium_memzero($value);
-            unset($value);
-            foreach($secret as &$value)if(is_string($value))sodium_memzero($value);
-            unset($value);
+            self::wipeStrings($ordered);
+            self::wipeStrings($secret);
         }
     }
 
@@ -120,8 +124,7 @@ final class HubCredentialVault
             }finally{
                 sodium_memzero($plain);
                 if(is_string($value))sodium_memzero($value);
-                foreach($bundle as &$entry)if(is_string($entry))sodium_memzero($entry);
-                unset($entry);
+                self::wipeStrings($bundle);
             }
         });
     }
@@ -156,14 +159,9 @@ final class HubCredentialVault
                 return ['configured'=>true,'kind'=>'oauth','revision'=>$revision];
             }finally{
                 sodium_memzero($plain);
-                foreach($old as &$value)if(is_string($value))sodium_memzero($value);
-                unset($value);
-                foreach($bundle as &$value)if(is_string($value))sodium_memzero($value);
-                unset($value);
-                if(is_array($result)){
-                    foreach($result as &$value)if(is_string($value))sodium_memzero($value);
-                    unset($value);
-                }
+                self::wipeStrings($old);
+                self::wipeStrings($bundle);
+                if(is_array($result))self::wipeStrings($result);
                 if(is_string($encoded))sodium_memzero($encoded);
             }
         });
@@ -202,6 +200,16 @@ final class HubCredentialVault
                 $this->audit($row,'hub.vault.reencrypt',$revision);
             }finally{sodium_memzero($plain);}
         });
+    }
+
+    /** Recursively clear every temporary string in a decoded or rejected credential structure. */
+    private static function wipeStrings(array &$values): void
+    {
+        foreach($values as &$value){
+            if(is_string($value))sodium_memzero($value);
+            elseif(is_array($value))self::wipeStrings($value);
+        }
+        unset($value);
     }
 
     private function audit(array $row,string $action,int $revision): void
