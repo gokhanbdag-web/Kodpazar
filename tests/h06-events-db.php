@@ -192,9 +192,65 @@ function h06EventsDatabaseFixture(Database $db,array $config): void
         $secondPull['event']['connection_id']===$secondConnection,
         'tenant with multiple connections resumes its second stream after other tenant receives its fair turn');
 
+    // H08 final acceptance: two synthetic applications own independent tenants,
+    // service keys, connections and event streams. Cross-app pull/ack/write must fail closed.
+    $db->execute("INSERT INTO tenants(name) VALUES('H08 second synthetic app fixture')");
+    $tenantB=(int)$db->pdo->lastInsertId();
+    $db->execute('INSERT INTO tenant_modules(tenant_id,module_id,active) VALUES(?,?,1)',[$tenantB,$module]);
+    $db->execute('INSERT INTO connections(tenant_id,module_id,name,credentials,active) VALUES(?,?,?,?,1)',[$tenantB,$module,'H08 app B connection','{}']);
+    $connectionB=(int)$db->pdo->lastInsertId();
+    $appBKey='h08-app-b-'.bin2hex(random_bytes(8));
+    $db->execute("INSERT INTO hub_applications(app_key,name,contract_version,source_kind,status) VALUES(?,?,'1.0','sector_erp','active')",[$appBKey,'H08 synthetic app B']);
+    $appB=(int)$db->pdo->lastInsertId();
+    $db->execute("INSERT INTO hub_sector_profiles(namespace,schema_version,active) VALUES(?,'1.0',1)",['h08.fixture.'.bin2hex(random_bytes(4))]);
+    $sectorB=(int)$db->pdo->lastInsertId();
+    $db->execute('INSERT INTO hub_application_sectors(app_id,sector_id,active) VALUES(?,?,1)',[$appB,$sectorB]);
+    $db->execute("INSERT INTO hub_tenant_bindings(app_id,external_tenant_id,tenant_id,status) VALUES(?,?,?,'active')",[$appB,'h08-app-b-tenant',$tenantB]);
+    $bindingB=(int)$db->pdo->lastInsertId();
+    $db->execute('INSERT INTO hub_binding_sectors(app_id,binding_id,sector_id,active) VALUES(?,?,?,1)',[$appB,$bindingB,$sectorB]);
+    $db->execute('INSERT INTO hub_connection_bindings(binding_id,tenant_id,connection_id,sector_id,active) VALUES(?,?,?,?,1)',[$bindingB,$tenantB,$connectionB,$sectorB]);
+    $servicePairB=sodium_crypto_sign_keypair();
+    $serviceSecretB=sodium_crypto_sign_secretkey($servicePairB);
+    $serviceKeyIdB=bin2hex(random_bytes(16));
+    $db->execute('INSERT INTO hub_service_keys(app_id,key_id,public_key,expires_at) VALUES(?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 3600 SECOND))',
+        [$appB,$serviceKeyIdB,sodium_crypto_sign_publickey($servicePairB)]);
+    $payloadB=['order_id'=>bin2hex(random_bytes(16)),'order_ref'=>hash('sha256','h08-app-b-order'),'order_revision'=>1,'action'=>'reserve',
+        'event_digest'=>hash('sha256','h08-app-b-event'),'projection_ref'=>bin2hex(random_bytes(16)),'projection_revision'=>1,
+        'sku'=>'H08-APP-B-1','quantity'=>1,'terms_digest'=>hash('sha256','h08-app-b-terms')];
+    $db->transaction(function()use($queue,$appB,$tenantB,$connectionB,$payloadB,&$eventB){
+        $eventB=$queue->enqueue($appB,$tenantB,$connectionB,'order.stock.requested',$payloadB,'h08-app-b-order-request');
+    });
+    $eventBRow=$db->one('SELECT sequence,payload_digest FROM hub_event_outbox WHERE app_id=? AND event_id=?',[$appB,$eventB]);
+    $check((int)$eventBRow['sequence']===1,'H08 app B event is persisted in its own sequence');
+    $deny(fn()=>$db->transaction(fn()=>$queue->enqueue($app,$tenantB,$connectionB,'order.stock.requested',$payloadB,'h08-cross-app-write')),
+        403,'H08 app A cannot enqueue against app B tenant or connection');
+    $db->execute('UPDATE hub_event_streams SET paused=1 WHERE app_id=?',[$app]);
+    $isolatedPull=$signedCall('events-pull',['limit'=>1]);
+    $check(($isolatedPull['event']??null)===null,'H08 app A pull cannot observe app B event while its own streams are paused');
+    $crossAck=['event_id'=>$eventB,'sequence'=>(int)$eventBRow['sequence'],'payload_digest'=>$eventBRow['payload_digest'],'lease_token'=>bin2hex(random_bytes(16))];
+    $deny(fn()=>$signedCall('events-ack',$crossAck),404,'H08 app A cannot acknowledge app B event');
+    $signedCallB=static function(string $action,array $args)use($db,$queue,$appBKey,$audience,$serviceKeyIdB,$serviceSecretB):array{
+        $now=(int)$db->one('SELECT UNIX_TIMESTAMP() n')['n'];
+        $operation=$action==='events-pull'?'events.pull':'events.ack';
+        $payload=json_encode(['h06.events.v1',$action,$args],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+        $claim=['issuer'=>$appBKey,'audience'=>$audience,'key_id'=>$serviceKeyIdB,'nonce'=>bin2hex(random_bytes(32)),
+            'issued_at'=>$now,'expires_at'=>$now+30,'operation'=>$operation,'payload_hash'=>hash('sha256',$payload)];
+        $signature=sodium_crypto_sign_detached(HubServiceIdentity::message($claim),$serviceSecretB);
+        return $queue->signed($claim,$signature,$action,$args);
+    };
+    $pullB=$signedCallB('events-pull',['limit'=>1]);
+    $check(($pullB['event']['event_id']??null)===$eventB&&($pullB['event']['app_id']??null)===$appB&&
+        ($pullB['event']['tenant_id']??null)===$tenantB&&($pullB['event']['connection_id']??null)===$connectionB,
+        'H08 app B can pull only its own signed tenant and connection event');
+    $ackB=['event_id'=>$eventB,'sequence'=>1,'payload_digest'=>$pullB['event']['payload_digest'],'lease_token'=>$pullB['lease_token']];
+    $check($signedCallB('events-ack',$ackB)['acknowledged']===true,'H08 app B commits its own signed inbox receipt');
+    $deny(fn()=>$signedCallB('events-ack',['event_id'=>$eventId,'sequence'=>1,'payload_digest'=>$pulled['event']['payload_digest'],'lease_token'=>bin2hex(random_bytes(16))]),
+        404,'H08 app B cannot acknowledge app A event');
+    $db->execute('UPDATE hub_event_streams SET paused=0 WHERE app_id=?',[$app]);
+
     // H06 uses real module/connection rows to exercise the outbox, but those
     // temporary providers must not leak into later browser navigation fixtures.
-    $db->execute('UPDATE tenant_modules SET active=0 WHERE module_id=? AND tenant_id IN (?,?)',[$module,$tenant,$floodTenant]);
+    $db->execute('UPDATE tenant_modules SET active=0 WHERE module_id=? AND tenant_id IN (?,?,?)',[$module,$tenant,$floodTenant,$tenantB]);
     $db->execute('UPDATE connections SET active=0 WHERE module_id=?',[$module]);
     $db->execute('UPDATE modules SET active=0 WHERE id=?',[$module]);
 }
