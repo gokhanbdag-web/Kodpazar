@@ -56,3 +56,11 @@ These are source-level hardening changes, not a substitute for external review.
 4. Select a provider only after API permission and sandbox access are explicitly available; implement and verify its real adapter without activating production credentials.
 5. Run isolated DR and production-like migration rehearsals; record measured evidence and rollback outcomes.
 6. Re-evaluate the complete gate register. Do not infer production readiness from CI alone.
+
+## 028 — exact-head follow-up evidence (30 Aralık 2026)
+
+- PR #32 merge SHA / Main base: `c68db01700700d90c083cc114eb29321685cfadd`. PR #32 Push 18/18, PR 18/18, Main 18/18; 54 ham log exact checkout SHA ile ayrı ayrı incelendi.
+- PR #33 [source/test hardening](https://github.com/gokhanbdag-web/Kodpazar/pull/33), HEAD `8f9d21ffe0ec8e8928fbb1ad2eddcd387dec31b4`: Push run [52732163412] 18/18 + PR run [52732172895] 18/18. 36 ham log ayrı ayrı incelendi; exact expected/actual SHA, zero Actions/PHP/assertion/nonzero hata.
+- Vault env keyring loading, invalid credential kind/revision/value rejection and nested buffer cleanup regressions 18/18 matrix PASS.
+- PR #33 açık tutuldu; merge edilmedi. Hosting deployment webhook ayarları bu GitHub bağlantısından okunamadığı için merge'in deploy tetiklemeyeceği kanıtlanamıyor. Ortak anayasanın merge öncesi webhook güvenlik şartı ve deploy yasağı korunuyor.
+- Bağımsız security/DR, gerçek provider sandbox/adapter ve Kuyumcu Windows pilotu hâlâ BLOCKED. Bu PR kaynak hardening'i production-ready kabulü değildir.
