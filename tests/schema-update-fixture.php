@@ -75,6 +75,7 @@ function schemaUpdateFixture(\KodPazar\Core\Database $db,array $config): void
     $db->pdo->exec('DROP TABLE global_catalog_mapping_history');
     $db->execute("DELETE FROM schema_versions WHERE version IN ('3.82.0-core','3.83.0-core')");
     $keyPath=\KodPazar\Core\BackupKeyStore::path();
+    if(is_file($keyPath)&&!unlink($keyPath))throw new RuntimeException('Cannot reset automatic key fixture');
     check(!file_exists($keyPath),'automatic migration fixture starts without a pre-provisioned backup key');
     $documentRoot=realpath($_SERVER['DOCUMENT_ROOT']??'')?:realpath(KP_ROOT);
     check($root!==$documentRoot&&!str_starts_with($root,rtrim((string)$documentRoot,'/').'/'),'automatic backup key storage is outside the web root');
@@ -86,6 +87,13 @@ function schemaUpdateFixture(\KodPazar\Core\Database $db,array $config): void
     check(!$migrations->pending()&&$db->one("SHOW TABLES LIKE 'global_catalog_mapping_history'")!==null&&count($automaticArchives)>=1,'first trusted application request applies pending schema and creates encrypted snapshot');
     $autoAudit=(int)$db->one("SELECT COUNT(*) n FROM audit_log WHERE action='system.schema_update'")['n'];
     $autoArchiveCount=count($automaticArchives);
+    $autoPlain=$root.'/schema-auto-fixture-'.bin2hex(random_bytes(8)).'.zip';
+    \KodPazar\Core\BackupCipher::open($automaticArchives[count($automaticArchives)-1],$autoPlain,$autoKey);
+    $autoZip=new ZipArchive();
+    try{
+        check($autoZip->open($autoPlain,ZipArchive::RDONLY)===true,'automatic snapshot decrypts with generated key');
+        check($autoZip->locateName('private/backup.key')===false,'backup key is excluded from encrypted archive');
+    }finally{$autoZip->close();unlink($autoPlain);}
     $automatic->run();
     check((int)$db->one("SELECT COUNT(*) n FROM audit_log WHERE action='system.schema_update'")['n']===$autoAudit&&count(glob($root.'/backups/schema-*.kpb')?:[])===$autoArchiveCount,'automatic schema update is idempotent after successful release');
     $stamp=json_decode((string)file_get_contents($root.'/schema-auto-checked.json'),true,32,JSON_THROW_ON_ERROR);
