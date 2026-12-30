@@ -45,7 +45,7 @@ $branchOptions=array_values(array_filter($categories,static fn($c)=>(bool)$c['ha
     <?php endif;?>
 </section>
 <?php if($profile_history):?>
-<section class="panel mt-3">
+<section class="panel mt-3" id="catalog-profile-history">
     <h2>Kaydedilmiş profil sürümleri</h2>
     <p>İptal işlemi o anahtara ait bütün sürümleri kullanıma kapatır; geçmiş kayıtları silmez. Yeni seçim, aynı anahtarla yeni bir sürüm olarak kaydedilebilir.</p>
     <table class="table">
