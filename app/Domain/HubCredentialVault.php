@@ -95,6 +95,7 @@ final class HubCredentialVault
             foreach($secret as &$value)if(is_string($value))sodium_memzero($value);
             unset($value);
         }
+    }
 
     /** Only trusted local adapter code receives the authentication value, never the caller.
      * The adapter must return a boolean, not a remote response or credential.
