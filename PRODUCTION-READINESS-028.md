@@ -1,0 +1,58 @@
+# 028 — Universal Hub production-readiness gates
+
+**Status: BLOCKED / NOT PRODUCTION READY.** This document is an evidence register, not a release authorization. No deployment, provider activation, production database mutation, or live credential use is permitted by this session.
+
+## Baseline
+
+- H08 technical acceptance merge: `1e5c65a8b85581ecbdde5b11409204688dc1e5da`.
+- Main at 028 start: `6c087d9c9460e19f1272f800b073d3de2d8af053`.
+- H08 acceptance proves the repository's automated contract and regression suite only. It does not prove external security certification, off-site disaster recovery, a Windows pilot, or a live provider integration.
+- Current KodPazar repository contains PHP Core, Hub contracts and synthetic integration fixtures. It does not contain a Windows `.sln`/`.csproj` pilot client or an installed production provider adapter. `Adapter` is an interface; signed fixture packages are not live provider integrations.
+- Existing `tests/hub-restore-fixture.php` proves CI backup/restore quarantine behavior for encrypted test data. It is not independent off-site DR evidence and does not establish measured production RPO/RTO.
+
+## Cross-project Windows pilot evidence checked (read-only)
+
+- Kuyumcu Main at the 028 inspection: `923bdb6043e8e58dd8dd2281451718d283d8538e`.
+- Kuyumcu `SESSION-HANDOFF.md` records K13 as technically accepted, but explicitly leaves K51 full Hub integration and K59/K60 pilot/production acceptance separate.
+- The only Windows project file found in that repository tree is `prototypes/session06/windows/WindowsProbe.csproj`; the probe and MSI script explicitly identify themselves as isolated synthetic CI fixtures, not a shippable ERP client or public-trust signed release.
+- `RELEASE-CHECKLIST.md` still requires a real signed Windows EXE, offline/device tests, independent pentest, independent disaster recovery, and a real jeweller pilot before 60/60 live acceptance.
+- Therefore the existing 455/471-style WPF/SQLite/MSI CI probe evidence is architecture regression evidence only. It does not qualify as a pilot candidate. No Kuyumcu files were modified in this KodPazar session.
+
+## Gate register
+
+| Gate | Current state | Required evidence before pass |
+|---|---|---|
+| Independent security assessment | BLOCKED | Independent reviewer identity and scope; threat model; authenticated external penetration/security report; severity-ranked findings; verified fixes and retest; signed final disposition. Internal author review and green CI do not satisfy this gate. |
+| Disaster recovery | PARTIAL / BLOCKED | Immutable off-site encrypted backup; independently protected recovery key procedure; isolated restore of DB, files and required key material; measured RPO/RTO; integrity and application smoke tests; proof that restored grants, credentials, projections and event leases remain quarantined; signed restore operator report. |
+| Windows pilot | BLOCKED | Correct Kuyumcu Windows client release; signed installer and executable hashes; certificate chain and timestamp validation; clean install/upgrade/rollback/uninstall; encrypted local SQLite; offline queue and conflict/reconciliation tests; Hub TLS contract against isolated staging; device revocation; operator acceptance and pilot incident/rollback plan. |
+| Real provider integration | BLOCKED | Named provider and authorized sandbox account; documented API/OAuth permissions; real provider adapter package and version; redacted request/response evidence; signature and webhook replay validation; rate-limit/backoff behavior; idempotent create/update/cancel/return reconciliation; provider-side test order and final state readback. Synthetic fixtures cannot satisfy this gate. |
+| Production migration / cutover | BLOCKED | Production-like rehearsal from a current encrypted backup; forward and rollback migration evidence; schema/data invariants; traffic/worker drain and restart plan; monitored canary; tested rollback criteria; data-owner sign-off. |
+| Operational readiness | BLOCKED | Separate vault-key custody and rotation runbook; alerting for queue lag, stuck leases, webhook failures and reconciliation; incident ownership/on-call; retention/erase and access-review evidence; capacity/load test results; documented support and escalation process. |
+
+## 028 source changes
+
+The 028 branch hardens the existing Hub credential vault:
+- The write path clears serialized credential JSON and temporary normalized/input copies in a `finally` block, including authorization, revision-conflict and persistence failure paths.
+- OAuth refresh clears decrypted source token JSON, decoded token fields, adapter result fields, normalized replacement fields and serialized replacement JSON on both success and failure.
+- Authentication clears decrypted JSON, the selected adapter token copy and decoded token fields even when the adapter throws; provider exception text remains sanitized.
+- Regression tests cover a fresh signed write with a stale expected revision and reject OAuth refresh responses containing unexpected fields; neither failure may advance the committed credential revision.
+- Existing encryption, AAD binding, key separation, write-only metadata responses, audit redaction, signature/delegation checks and restore quarantine remain required.
+
+These are source-level hardening changes, not a substitute for external review.
+
+## Explicit non-claims and safety controls
+
+- No provider name, provider sandbox credential, or production provider authorization was supplied in this session. No live provider request has been made.
+- No independent auditor or off-site backup/restore operator has signed evidence in this repository.
+- No Windows pilot has been executed. The Windows client is a separate project/repository and must be validated there before a pilot can be authorized.
+- `accepted=false` for 028 production readiness until every applicable gate above has evidence and independent sign-off.
+- Deployment, provider activation and production database changes remain prohibited.
+
+## Next sequence
+
+1. Complete internal source-level security review and exact-head CI for this branch.
+2. Obtain an independent security assessment and close its findings.
+3. Prepare a Windows pilot candidate from the actual Windows project and run its signed build/install/offline/recovery checks.
+4. Select a provider only after API permission and sandbox access are explicitly available; implement and verify its real adapter without activating production credentials.
+5. Run isolated DR and production-like migration rehearsals; record measured evidence and rollback outcomes.
+6. Re-evaluate the complete gate register. Do not infer production readiness from CI alone.

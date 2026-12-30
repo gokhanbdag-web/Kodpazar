@@ -52,6 +52,9 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $result=$vault->put($claim,$sig,$write,$subject,'api_key',$secret,0);
         $check($result===['configured'=>true,'kind'=>'api_key','revision'=>1],'write-only API key metadata');
         $deny(fn()=>$vault->put($claim,$sig,$write,$subject,'api_key',$secret,0),409,'successful signed request replay denied');
+        [$stale,$staleSig]=$sign('credential.write',$payload($write,$subject,$body));
+        $deny(fn()=>$vault->put($stale,$staleSig,$write,$subject,'api_key',$secret,0),409,'fresh signed stale vault revision denied');
+        $check((int)$db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=?',[$connection])['revision']===1,'stale vault write preserves committed credential revision');
         $row=$db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=?',[$connection]);
         $check($row!==null&&!str_contains($row['ciphertext'],$secret['api_key'])&&$row['key_version']==='v1','vault ciphertext not plaintext');
         $check(!$db->one('SELECT id FROM audit_log WHERE detail LIKE ?',['%'.$secret['api_key'].'%']),'audit excludes raw secret');
@@ -62,6 +65,8 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $deny(fn()=>$vault->authenticate($bad,$badSig,$read,$subject,fn($k,$v)=>throw new RuntimeException('must not run')),403,'metadata grant cannot authenticate');
         [$bad,$badSig]=$sign('connection.authenticate',$authPayload);
         $deny(fn()=>$vault->authenticate($bad,$badSig,$authenticate,$subject,fn($k,$v)=>$v),502,'adapter cannot return raw credential');
+        [$bad,$badSig]=$sign('connection.authenticate',$authPayload);
+        $deny(fn()=>$vault->authenticate($bad,$badSig,$authenticate,$subject,fn($k,$v)=>throw new RuntimeException($v)),502,'adapter exception containing credential is sanitized');
         ob_start();var_dump($vault);$dump=(string)ob_get_clean();
         $check(!str_contains($dump,$secret['api_key'])&&!str_contains($dump,base64_encode($key))&&str_contains($dump,'redacted'),'vault debug output redacted');
         try{serialize($vault);$check(false,'vault serialization refused');}catch(LogicException $e){$check($e->getMessage()==='Vault serialization forbidden.','vault serialization refused');}
@@ -105,6 +110,9 @@ function checkHubSecurity(Database $db,array $operator,array $owner,int $app,int
         $called=0;
         $deny(fn()=>$next->refresh($ok,$okSig,$refresh,$subject,3,function($token)use($oauth){throw new RuntimeException($oauth['refresh_token']);}),502,'provider failure sanitized');
         $check((int)$db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=?',[$connection])['revision']===3,'failed refresh preserves vault revision');
+        [$malformed,$malformedSig]=$sign('credential.refresh',$payload($refresh,$subject,$refreshBody));
+        $deny(fn()=>$next->refresh($malformed,$malformedSig,$refresh,$subject,3,fn($token)=>['access_token'=>'bad-shape-access','refresh_token'=>'bad-shape-refresh','unexpected'=>'extra']),502,'refresh rejects unexpected token fields');
+        $check((int)$db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=?',[$connection])['revision']===3,'malformed refresh response preserves vault revision');
         $deny(fn()=>$next->refresh($ok,$okSig,$refresh,$subject,3,fn($t)=>throw new RuntimeException('must not run')),409,'failed refresh also spends signed nonce');
         [$ok,$okSig]=$sign('credential.refresh',$payload($refresh,$subject,$refreshBody));
         $metadata=$next->refresh($ok,$okSig,$refresh,$subject,3,function($token)use(&$called,$oauth,$check){

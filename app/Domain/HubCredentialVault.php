@@ -69,23 +69,32 @@ final class HubCredentialVault
         $fields=$kind==='api_key'?['api_key']:($kind==='oauth'?['access_token','refresh_token']:[]);
         if(!$fields||count($fields)!==count($secret)||$expectedRevision<0)throw new HttpError(422,'Geçersiz kimlik bilgisi.');
         $ordered=[];
-        foreach($fields as $field){
-            $v=$secret[$field]??null;
-            if(!is_string($v)||$v===''||strlen($v)>16384||!preg_match('//u',$v)||preg_match('/[\x00-\x1f\x7f]/',$v))throw new HttpError(422,'Geçersiz kimlik bilgisi.');
-            $ordered[$field]=$v;
+        $plain=null;
+        try{
+            foreach($fields as $field){
+                $v=$secret[$field]??null;
+                if(!is_string($v)||$v===''||strlen($v)>16384||!preg_match('//u',$v)||preg_match('/[\\x00-\\x1f\\x7f]/',$v))throw new HttpError(422,'Geçersiz kimlik bilgisi.');
+                $ordered[$field]=$v;
+            }
+            $plain=json_encode($ordered,JSON_THROW_ON_ERROR);
+            $payload=json_encode([$kind,hash('sha256',$plain),$expectedRevision],JSON_THROW_ON_ERROR);
+            return $this->delegation->run($assertion,$signature,$grant,$subject,'credential.write',$payload,function(array $row)use($kind,&$plain,$expectedRevision,$admission){
+                if($admission!==null)$admission($row,$kind);
+                $prior=$this->db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=? FOR UPDATE',[$row['connection_id']]);
+                if((int)($prior['revision']??0)!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
+                $revision=$expectedRevision+1;
+                $blob=$this->seal($plain,$row,$kind,$revision);
+                $this->db->execute('INSERT INTO hub_vault_credentials(connection_id,binding_id,tenant_id,sector_id,credential_kind,key_version,ciphertext,revision) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE credential_kind=VALUES(credential_kind),key_version=VALUES(key_version),ciphertext=VALUES(ciphertext),active=1,revision=VALUES(revision)',[$row['connection_id'],$row['binding_id'],$row['tenant_id'],$row['sector_id'],$kind,$this->currentVersion,$blob,$revision]);
+                $this->audit($row,'hub.vault.write',$revision);
+                return ['configured'=>true,'kind'=>$kind,'revision'=>$revision];
+            });
+        }finally{
+            if(is_string($plain))sodium_memzero($plain);
+            foreach($ordered as &$value)if(is_string($value))sodium_memzero($value);
+            unset($value);
+            foreach($secret as &$value)if(is_string($value))sodium_memzero($value);
+            unset($value);
         }
-        $plain=json_encode($ordered,JSON_THROW_ON_ERROR);
-        $payload=json_encode([$kind,hash('sha256',$plain),$expectedRevision],JSON_THROW_ON_ERROR);
-        return $this->delegation->run($assertion,$signature,$grant,$subject,'credential.write',$payload,function(array $row)use($kind,$plain,$expectedRevision,$admission){
-            if($admission!==null)$admission($row,$kind);
-            $prior=$this->db->one('SELECT revision FROM hub_vault_credentials WHERE connection_id=? FOR UPDATE',[$row['connection_id']]);
-            if((int)($prior['revision']??0)!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
-            $revision=$expectedRevision+1;
-            $blob=$this->seal($plain,$row,$kind,$revision);
-            $this->db->execute('INSERT INTO hub_vault_credentials(connection_id,binding_id,tenant_id,sector_id,credential_kind,key_version,ciphertext,revision) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE credential_kind=VALUES(credential_kind),key_version=VALUES(key_version),ciphertext=VALUES(ciphertext),active=1,revision=VALUES(revision)',[$row['connection_id'],$row['binding_id'],$row['tenant_id'],$row['sector_id'],$kind,$this->currentVersion,$blob,$revision]);
-            $this->audit($row,'hub.vault.write',$revision);
-            return ['configured'=>true,'kind'=>$kind,'revision'=>$revision];
-        });
     }
 
     /** Only trusted local adapter code receives the authentication value, never the caller.
@@ -97,6 +106,7 @@ final class HubCredentialVault
             $row=$this->db->one('SELECT * FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=? AND active=1 FOR UPDATE',[$scope['connection_id'],$scope['binding_id'],$scope['tenant_id'],$scope['sector_id']]);
             if(!$row)throw new HttpError(409,'Kimlik bilgisi yapılandırılmamış.');
             $plain=$this->open($row);
+            $bundle=[];$value=null;
             try{
                 $bundle=json_decode($plain,true,8,JSON_THROW_ON_ERROR);
                 $kind=$row['credential_kind'];
@@ -107,7 +117,12 @@ final class HubCredentialVault
                 if(!is_bool($ok))throw new HttpError(502,'Kimlik doğrulaması başarısız.');
                 $this->audit($row,'hub.vault.authenticate',(int)$row['revision']);
                 return ['authenticated'=>$ok];
-            }finally{sodium_memzero($plain);}
+            }finally{
+                sodium_memzero($plain);
+                if(is_string($value))sodium_memzero($value);
+                foreach($bundle as &$entry)if(is_string($entry))sodium_memzero($entry);
+                unset($entry);
+            }
         });
     }
 
@@ -122,25 +137,35 @@ final class HubCredentialVault
             $row=$this->db->one("SELECT * FROM hub_vault_credentials WHERE connection_id=? AND binding_id=? AND tenant_id=? AND sector_id=? AND active=1 AND credential_kind='oauth' FOR UPDATE",[$scope['connection_id'],$scope['binding_id'],$scope['tenant_id'],$scope['sector_id']]);
             if(!$row||(int)$row['revision']!==$expectedRevision)throw new HttpError(409,'Kimlik bilgisi sürümü geçersiz.');
             $plain=$this->open($row);
+            $old=[];$bundle=[];$result=null;$encoded=null;
             try{
                 $old=json_decode($plain,true,8,JSON_THROW_ON_ERROR);
                 try{$result=$exchange($old['refresh_token']);}
                 catch(\Throwable $e){throw new HttpError(502,'OAuth yenilemesi başarısız.');}
                 if(!is_array($result)||count($result)!==2)throw new HttpError(502,'OAuth yenilemesi başarısız.');
-                $bundle=[];
                 foreach(['access_token','refresh_token'] as $field){
                     $value=$result[$field]??null;
-                    if(!is_string($value)||$value===''||strlen($value)>16384||preg_match('/[\x00-\x1f\x7f]/',$value)||!preg_match('//u',$value))throw new HttpError(502,'OAuth yenilemesi başarısız.');
+                    if(!is_string($value)||$value===''||strlen($value)>16384||preg_match('/[\\x00-\\x1f\\x7f]/',$value)||!preg_match('//u',$value))throw new HttpError(502,'OAuth yenilemesi başarısız.');
                     $bundle[$field]=$value;
                 }
                 $revision=$expectedRevision+1;
                 $encoded=json_encode($bundle,JSON_THROW_ON_ERROR);
-                try{$blob=$this->seal($encoded,$row,'oauth',$revision);}
-                finally{sodium_memzero($encoded);}
+                $blob=$this->seal($encoded,$row,'oauth',$revision);
                 $this->db->execute('UPDATE hub_vault_credentials SET ciphertext=?,key_version=?,revision=? WHERE connection_id=? AND revision=?',[$blob,$this->currentVersion,$revision,$row['connection_id'],$expectedRevision]);
                 $this->audit($row,'hub.vault.refresh',$revision);
                 return ['configured'=>true,'kind'=>'oauth','revision'=>$revision];
-            }finally{sodium_memzero($plain);}
+            }finally{
+                sodium_memzero($plain);
+                foreach($old as &$value)if(is_string($value))sodium_memzero($value);
+                unset($value);
+                foreach($bundle as &$value)if(is_string($value))sodium_memzero($value);
+                unset($value);
+                if(is_array($result)){
+                    foreach($result as &$value)if(is_string($value))sodium_memzero($value);
+                    unset($value);
+                }
+                if(is_string($encoded))sodium_memzero($encoded);
+            }
         });
     }
 
