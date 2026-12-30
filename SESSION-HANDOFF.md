@@ -1,35 +1,33 @@
-# 027 H08 — Universal Hub final acceptance (30 Aralık 2026)
+# 027 H08 — Universal Hub nihai teknik kabul / TAMAMLANDI
 
-**Durum: DEVAM EDİYOR — H08 teknik kabul verilmedi (`accepted=false`).** Deploy, provider activation ve production DB müdahalesi yok.
+**Durum: H08 teknik kabul edildi (`accepted=true`).** H08'in sentetik entegrasyon, güvenlik, stok koordinasyonu, profil geçmişi, tarayıcı/görsel ve CI kabul kapıları tamamlandı. Bu kabul üretim sağlayıcı aktivasyonu, production DB değişikliği, canlı yayın, Windows pilotu veya bağımsız dış güvenlik/DR incelemesi anlamına gelmez.
 
 ## Doğrulanmış H06/H07 geçmişi
 
-- **H06 PR #28** [merged](https://github.com/gokhanbdag-web/Kodpazar/pull/28); source HEAD `a9863ac209f450a67336a280501b0916026d6352`, Main merge SHA `174da7a5a590ef04d0ede162d0eb40381127223a`.
-- H06 exact-head Push run [52465281969](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52465281969) ve PR run [52465287765](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52465287765): ikisi de 18/18 başarılı. Push job'larının 18 ham logu exact checkout SHA ile okundu; 12/18 logda `app/Views/site_marketing_manage.php:15` için tekrarlanan `Undefined array key "provider"` PHP Warning bulundu. Yeşil job sonucu bu uyarıları yok saymaz.
-- **H07 PR #29** [merged](https://github.com/gokhanbdag-web/Kodpazar/pull/29); source HEAD `17c51998306eee6fa940c40a7800301137af21b8`, Main merge SHA `1930cf1df41f5c72b7833cf057da0be5eb19d64d`.
-- H07 exact-head Push [52700179764](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52700179764) + PR [52700185123](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52700185123): 18/18 + 18/18. Önceki oturumda 36 ham log ayrı ayrı incelendi; PHP warning/fatal/parse hatası veya assertion hatası yok.
-- H07'nin `site_marketing_manage.php` değişikliği, bulunmayan `Marketing::TYPES[$module['type']]` anahtarı için güvenli fallback kullandı. H06 loglarında görülen provider label uyarısının kaynak satırı böylece giderildi.
-- H07 Main run [52705626985](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52705626985): **18/18 başarılı**. Bu oturumda 18 ham log ayrı ayrı indirildi; toplam 25,931,638 karakter. 18/18 expected/actual checkout SHA `1930cf1df41f5c72b7833cf057da0be5eb19d64d` ile eşleşti; boş log, Actions error annotation, PHP warning/notice/deprecated/fatal/parse, uncaught exception, assertion veya non-zero exit bulunmadı.
+- **H06 PR #28** [birleştirildi](https://github.com/gokhanbdag-web/Kodpazar/pull/28); kaynak HEAD `a9863ac209f450a67336a280501b0916026d6352`, Main merge SHA `174da7a5a590ef04d0ede162d0eb40381127223a`.
+- H06 Push [52465281969](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52465281969) ve PR [52465287765](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52465287765): 18/18 + 18/18. Push ham günlüklerinin 12/18'inde `app/Views/site_marketing_manage.php:15` satırında gerçek `Undefined array key "provider"` PHP Warning görüldü; yeşil CI bu uyarıyı ortadan kaldırmaz.
+- **H07 PR #29** [birleştirildi](https://github.com/gokhanbdag-web/Kodpazar/pull/29); kaynak HEAD `17c51998306eee6fa940c40a7800301137af21b8`, Main merge SHA `1930cf1df41f5c72b7833cf057da0be5eb19d64d`.
+- H07, bulunmayan `Marketing::TYPES[$module['type']]` anahtarı için güvenli tür etiketi fallback'i ekledi; H06 günlüklerindeki provider-label PHP Warning kaynağı giderildi. H07 Push [52700179764](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52700179764) + PR [52700185123](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52700185123): 18/18 + 18/18. Main [52705626985](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52705626985): 18/18. H07'nin 36 Push/PR ve 18 Main ham günlüğü ayrı ayrı kontrol edildi; uygulama PHP Warning/Notice/Deprecated/Fatal/Parse veya assertion hatası yoktu.
 
-## H08 bağlayıcı kapsam
+## H08 — kaynak, test ve kesin CI kanıtı
 
-Ortak Hub planının sabit 8 oturum tablosundaki **08/08: nihai UH01–UH16 / UX01–UX08 kabulü**. Yeni sağlayıcı aktivasyonu veya üretim pilotu değildir. Kabul için:
-1. PHP 8.0–8.5 × personal/saas/saas-free matrisinde exact-head Push 18/18 + PR 18/18 (36/36).
-2. İki sentetik uygulama arasında gerçek HTTPS/sözleşme testi; app/tenant/sector/connection/target kimlik sınırları ve ayrı hedef DB'leri.
-3. Tek stok otoritesi, son birim yarışı, remote close acknowledgement, idempotent order reserve/consume/cancel/return, timeout/replay/out-of-order ve restore recovery.
-4. Signed identity/delegation/vault, event outbox/inbox, fairness/bulkhead, replay/lease fencing, profile version/revocation/restore quarantine ve secret redaction negatif testleri.
-5. HTTP/API, browser/visual, yük ve eski Core regresyonları. PHP 8.5 üç modelin ekran provenance kontrolleri dahil.
-6. Gerçek provider erişimi, Windows pilotu, production migration/cutover ve bağımsız dış güvenlik/DR incelemesi kanıtlanmadıkça ayrı açık kapılar olarak kalır.
+- **PR #30** [027 H08 — Universal Hub final cross-app acceptance](https://github.com/gokhanbdag-web/Kodpazar/pull/30) birleştirildi. Kaynak HEAD `d278fe8c12cfd93aceb202e3743476abc7d436e3`; Main merge SHA ve güncel Main HEAD `1e5c65a8b85581ecbdde5b11409204688dc1e5da`.
+- Push run [52707764234](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52707764234): **18/18 başarılı**. PR run [52707798533](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52707798533): **18/18 başarılı**. 36 ham günlük ayrı ayrı indirildi; her birinde expected/actual checkout SHA `d278fe8c12cfd93aceb202e3743476abc7d436e3` ile eşleşti.
+- Main run [52709787268](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52709787268): **18/18 başarılı**. Main'in 18 ham günlüğü de ayrı ayrı indirildi; tümünde expected/actual checkout SHA `1e5c65a8b85581ecbdde5b11409204688dc1e5da` ile eşleşti.
+- 36 Push/PR + 18 Main günlüğünde Actions error annotation, PHP Warning/Notice/Deprecated/Fatal/Parse, uncaught exception, assertion veya non-zero exit bulunmadı. MySQL konteyner başlangıcında eksik zoneinfo dosyalarına ilişkin ortam uyarıları görüldü; bunlar uygulama PHP uyarısı değildir ve test sonucu hatası oluşturmadı.
+- Gerçek MariaDB matrisinde ikinci sentetik uygulama için ayrı tenant/sektör/bağlantı/servis anahtarı/event stream kuruldu. Çapraz uygulama enqueue/pull/ack reddi ve doğru uygulamanın kendi imzalı event'ini okuyup onaylaması PASS.
+- Gerçek browser testinde H07 profil geçmişi etkin/iptal durumları, onaylı JSON export, tam profil anahtarının iptali ve iptal edilmiş sürümün yeniden seçilememesi PASS.
+- Mevcut H05 iki bağımsız hedef DB/HTTPS, tek stok otoritesi, son birim yarışı, idempotent reserve/consume/cancel/return; H06 fairness/lease/replay/restore; H07 append-only profil geçmişi/restore quarantine; Core HTTP, güvenlik, yük ve regresyon testleri korundu. PHP 8.5 görsel kanıtı üç kurulum modelinde 360/768/1440 px ekranlarda ve provenance kontrolüyle PASS.
 
-## H08 çalışma durumu
+## H08 kabul sonucu ve açık dış kapılar
 
-- Branch: `session/027-h08-final-acceptance`
-- Base: `1930cf1df41f5c72b7833cf057da0be5eb19d64d`
-- H08 kaynak/test gap audit sonucunda gerçek MariaDB fixture'ına ikinci sentetik app, ayrı tenant/sector/connection/service key ve signed event stream eklendi; çapraz app enqueue/pull/ack erişimleri negatif testlerle kapatıldı.
-- Gerçek browser kabulüne H07 profil geçmişi panelinin etkin/iptal durumları, onaylı JSON export, tüm sürüm anahtarı için iptal ve iptal edilen profilin seçim listesinden kalkması eklendi; ekran yakalama/taşma kontrolleri 360/768/1440 px üzerinden yürütülür.
-- Dokunulan kaynak/test dosyaları: `app/Views/hub_catalog_admin.php`, `tests/h04-browser.cjs`, `tests/h06-events-db.php`. Yeni exact-head CI henüz çalıştırılmadı; kabul veya başarı iddiası yok.
-- H08 PR açılınca link ve exact HEAD buraya eklenecek.
-- Main merge yalnız H08 exact-head tüm kabul kapıları ve CI başarılı olunca otomatik yapılır. Deploy yapılmaz.
+**H08 teknik kabul: TAMAMLANDI / `accepted=true`.** H01–H08 teknik Hub kapsamının nihai UH01–UH16 / UX01–UX08 test kabulü tamamlandı. H06/H07 PR açıklamalarındaki eski `accepted=false` veya “taslak/açık” ifadeleri tarihsel anlık görüntüdür; güncel PR/merge ve CI kanıtı yukarıdadır.
+
+Ayrı açık kapılar: gerçek sağlayıcı kimlik bilgileri/API izni, Windows pilotu, production migration/cutover, bağımsız dış güvenlik ve DR incelemesi. Bunlar H08'in sentetik teknik kabulünden türetilmez. **Deploy, provider activation ve production DB müdahalesi yapılmadı.**
+
+## Sonraki tek eylem
+
+H08 kapandı. Yeni paket/oturum numarası üretmeden, ortak anayasanın §19 ve §21 kurallarına göre üç projenin en güncel devir kayıtları ve 852 planındaki bağımlılıklar karşılaştırılarak bir sonraki yetkili paket seçilecek. Kullanıcı geçişi olmadan başka projeye başlanmayacak.
 
 ---
 
