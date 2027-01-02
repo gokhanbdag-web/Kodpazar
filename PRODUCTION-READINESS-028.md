@@ -1,28 +1,37 @@
 # 028 — Universal Hub production-readiness gates
 
-**Güncel kayıt: 2 Ocak 2027. Durum: BLOCKED / NOT PRODUCTION READY.** Bu belge bir kanıt sicilidir; dağıtım, sağlayıcı aktivasyonu, üretim veritabanı değişikliği veya canlı kimlik bilgisi kullanımı için yetki değildir.
+**Güncel kanıt kaydı: 2 Ocak 2027. Durum: BLOCKED / NOT PRODUCTION READY.** Bu kayıt üretim dağıtımı, sağlayıcı aktivasyonu, canlı kimlik bilgisi veya üretim veritabanı değişikliği için yetki değildir.
 
-## Güncel doğrulanmış ana kaynak
+## KodPazar Main ve 028 durumu
 
-- KodPazar Main: `d44d7411ca650f1b660d3b3725889a256beb04d9`. PR #36 yalnızca doğrulanmış PR #35 birleşim kanıtını ve 6 Ocak hedefini kaydeden dokümantasyon güncellemesidir; Main CI 18/18.
-- H08 Universal Hub UH01–UH16 / UX01–UX08 otomatik teknik kabulü tamamlanmıştır. Bu, gerçek sağlayıcı veya üretim pilotu kabulü değildir.
-- 028 kapsamı devam etmektedir. Mevcut iç kaynak işi ayrı dal `session/028-backup-cipher-failure-cleanup` üzerinde şifreli yedekleme anahtarının tüm hata yollarında temizlenmesi, kısmi dosyanın silinmesi ve dosya izinlerinin test edilmesidir. Bu değişiklik henüz CI ile doğrulanmış veya birleştirilmiş değildir.
+- Main HEAD: d44d7411ca650f1b660d3b3725889a256beb04d9. PR #36, PR #35 doğrulamasını ve 6 Ocak hedefini kaydeden dokümantasyon güncellemesidir.
+- H08 Universal Hub UH01–UH16 / UX01–UX08 otomatik teknik kabulü tamamdır. Bu, gerçek sağlayıcı entegrasyonu, işyeri pilotu, bağımsız güvenlik sertifikası veya production readiness anlamına gelmez.
+- Açık 028 paketi: session/028-backup-cipher-failure-cleanup, PR #37. BackupCipher hata yolları, anahtar/plaintext temizliği, kısmi çıktı temizliği, private file mode ve testleri kapsar. Push CI 18/18 başarılıdır; bu belge güncellemesinden sonra PR exact-head CI yeniden çalıştırılacaktır. Henüz merge edilmemiştir.
+- PR #37 yalnızca iç kaynak iyileştirmesidir. 028 üretim hazırlığı BLOCKED / accepted=false kalır.
 
-## Güncel Kuyumcu bağımlılık durumu — 2 Ocak 2027
+## Kuyumcu bağımlılık durumu — doğrulanmış Main
 
-- Kuyumcu Main: `ce7e7151a125eb320cae31a4bd63dbf70ecff198`.
-- K06 PR #19 birleşimi: `831f25284e9a0ca5221368cfecc269fe2a6de116`; Main CI 5/5 başarılı, beş ham iş günlüğünde exact merge SHA doğrulandı.
-- K07 PR #20 kaynak: `714d0da85af95598f3adb8c78bd8d61dcb013b41`; Push 3/3 + PR 5/5 başarılı. Main birleşimi `ce7e7151a125eb320cae31a4bd63dbf70ecff198`; Main CI 3/3 başarılı. Ham günlüklerde beklenen kaynak/birleşim SHA doğrulandı.
-- K07 migrasyon dosyalarının `0001` ile başlamasını ve benzersiz/ardışık sürüm numaralarını zorunlu kılar. K08 sıradaki planlı Kuyumcu oturumudur; henüz başlatılmış değildir. K51 Hub entegrasyonu ve K59/K60 pilot/nihai kabul ayrı kapsamlardır.
-- WindowsProbe bir CI mimari prototipidir; imzalı, dağıtılabilir ERP/POS istemcisi veya gerçek kuyumcu pilotu değildir.
+- Kuyumcu Main: 36c9a22b3d47acbe0dbf64bf885be4361dd8b61e (2 Ocak dokümantasyon senkronizasyonu merge'i).
+- K06 PR #19: Main 831f25284e9a0ca5221368cfecc269fe2a6de116; post-merge Main CI 5/5, beş ham logda exact merge SHA doğrulandı.
+- K07 PR #20: source 714d0da85af95598f3adb8c78bd8d61dcb013b41; Push 3/3 + PR 5/5; Main merge ce7e7151a125eb320cae31a4bd63dbf70ecff198; post-merge Main CI 3/3. Ham loglarda source/merge SHA doğrulandı.
+- K08 PR #9: kimlik mimarisi Main 9194da71e271b8dd09d30ecc8ce1d7ac0cbec706; accepted=true, Push 2/2 + PR 2/2 + Main 4/4.
+- K09 PR #10: MFA/cihaz/destek kimlik sınırları Main 0ad429543f913e4cabea4f878c617f90d9a4e7b3; teknik kapsam accepted=true, 8/8 exact-head CI. Fiziksel authenticator ve pilot kapıları ayrıdır.
+- K10 PR #11: firma/şube/depo/personel izolasyonu Main 7d830b280d9d4d261d77955bdba12dddf21d4489; ilgili Main foundation, specification ve Session06 prototip işleri 5/5 başarılı.
+- K11 PR #12: satıcı başvuru/doğrulama Main eadae08102c55f69bc2bdce25e6755cfbea356c2; accepted=true, 8/8 exact-head CI. Canlı sağlayıcı/hukuk/pilot kanıtı değildir.
+- K12 PR #13: HTTP/REST/OpenAPI/webhook/rate limit Main 258c1bdc186c46e282014b13d32daa563ee9f69b; accepted=true, Push 3/3 + PR 3/3 + Main 5/5.
+- K13 PR #14 ve teknik kabul kaydı #15: merkezi katalog/nitelikler Main 8583550439199e3facf661c4510059f2abc81da7; accepted=true, Push 3/3 + PR 3/3 + Main 5/5.
+- Sıradaki planlı Kuyumcu kapsamı K14/60 — ürün/varyasyon/sertifika/medya. K08–K13 yeniden açılmayacaktır. K51 tam Hub entegrasyonu, K59 gerçek işyeri pilotu ve K60 nihai kabul ayrı sonraki kapılardır.
+- Kuyumcu PR #21 Main'e dokümantasyon senkronizasyonu olarak alındı; merge 36c9a22b3d47acbe0dbf64bf885be4361dd8b61e. Ekosistem kabul sayacını artırmaz.
 
 ## 028 üretim hazırlığı — açık dış kapılar
 
-Bağımsız güvenlik değerlendirmesi, immutable off-site DR ve ölçülmüş RPO/RTO, gerçek imzalı Windows pilotu, yetkili gerçek sağlayıcı sandbox/adapter, production-like cutover ve operasyonel hazırlık kanıtları henüz mevcut değildir. Sentetik CI kanıtı bunların yerine geçmez. KodPazar Core/Hub tek yetkili entegrasyon merkezidir; Kuyumcu ayrı ERP/POS ve pazaryeri olarak yalnız yetkilendirilmiş KodPazar adaptörü üzerinden bağlanır. Kuyumcu ile Pazardayız arasında doğrudan bağımlılık kurulmaz.
+Bağımsız güvenlik değerlendirmesi, immutable off-site DR ve ölçülmüş RPO/RTO, gerçek imzalı Windows ERP/POS ve kuyumcu pilotu, yetkili sağlayıcı sandbox/adapter, production-like cutover ve operasyonel hazırlık kanıtları yoktur. Sentetik CI veya mimari prototip bu kanıtların yerine geçmez.
 
-**Yasaklar değişmedi:** üretim dağıtımı, sağlayıcı aktivasyonu, canlı kimlik bilgisi kullanımı ve üretim veritabanı değişikliği yapılmayacaktır. 6 Ocak 2027 hedefi KodPazar + Kuyumcu içindir; Pazardayız bu kısa dönem hedefinin dışındadır.
+Mimari sınır: KodPazar Core/Universal Hub bütün pazaryeri entegrasyonlarının tek yetkili merkezidir. Kuyumcu bağımsız ERP/POS ve kendi pazaryeridir; yalnız yetkilendirilmiş KodPazar adaptörü üzerinden bağlanır. Kuyumcu ile Pazardayız arasında doğrudan bağımlılık kurulmaz. Katalog/taksonomi yazarlığı KodPazar'dadır; Kuyumcu yetkili snapshot'ı tüketir. ERP özel ürün, ölçüm, stok ve finans verilerinin sahibi kalır.
 
----
+6 Ocak 2027 kısa dönem teslimat odağı KodPazar + Kuyumcu'dur; Pazardayız bu hedefin dışındadır. Bu tarih bütün 60/852 oturumların veya harici üretim kapılarının tamamlandığı iddiası değildir.
+
+Yasaklar: üretim dağıtımı, sağlayıcı aktivasyonu, canlı kimlik bilgisi kullanımı ve üretim veritabanı mutasyonu yapılmayacaktır.---
 
 # 028 — Universal Hub production-readiness gates
 ## 028 continuation — verified merge and CI correction (30 Aralık 2026)
