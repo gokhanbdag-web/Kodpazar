@@ -1,21 +1,27 @@
-# KodPazar — current handoff (30 December 2026)
+# KodPazar — güncel oturum devri · 2 Ocak 2027
 
-## 028 — seven-day delivery target alignment
+## Yetkili çalışma odağı
+KodPazar 028 üretim hazırlığı ve Kuyumcu'nun K07 sonrası gerçek kaynak durumu. 6 Ocak hedefi KodPazar + Kuyumcu; Pazardayız bu kısa dönem teslimatının dışında. 852 ortak plan ve sabit oturum numaraları değişmez. Tek bir teknik oturum yapay alt oturumlara bölünmez.
 
-**User decision:** by 6 January 2027, the delivery target is KodPazar + Kuyumcular Çarşısı only; Pazardayız is excluded from this one-week target. Fixed session IDs and their acceptance criteria remain intact. One package includes implementation, fixes, tests, review and handoff; no artificial sub-sessions.
+## Doğrulanmış Main tabanları
 
-### Exact verified baseline
-- Main HEAD / PR #35 merge: `369ea528c5e60400081207948297a3ac119ccb75`.
-- PR #35 source: `859a1044ff686275096a3d7f17ceffb91aba8e76`.
-- Main CI run [52761349498](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52761349498): 18/18 success; all 18 raw logs inspected and exact merge SHA confirmed.
-- H08 automated technical acceptance remains complete.
-- 028 production readiness remains BLOCKED / accepted=false; no deploy/provider activation/production DB change.
+### KodPazar
+- Main: `d44d7411ca650f1b660d3b3725889a256beb04d9`.
+- H08 otomatik teknik kabulü tamamlandı.
+- 028: `BLOCKED / accepted=false`; bağımsız güvenlik, off-site DR/RPO/RTO, gerçek sağlayıcı, imzalı Windows pilotu, cutover ve operasyon kanıtları açık.
+- Güncel iç kaynak dalı: `session/028-backup-cipher-failure-cleanup`. BackupCipher dosyasında anahtarın erken açma hatalarında temizlenmesi, plaintext buffer sıfırlama, 0600 dosya modu ve başarısız çıktı temizliği uygulanıyor; InstallationBackup / SchemaUpdate çağrıları salt doğrulamaya geçirildi ve gerçek cipher roundtrip/failure testleri eklendi. Bu dal henüz exact-head CI almamış, PR açılmamış ve Main'e birleşmemiştir.
 
-### Cross-project dependency (read-only)
-Kuyumcu Main `923bdb6043e8e58dd8dd2281451718d283d8538e`; K13 accepted, K06 design acceptance open, K07 not started, K51 and K59/K60 remain separate. WindowsProbe is not a distributable ERP/POS release.
+### Kuyumcu
+- Main: `ce7e7151a125eb320cae31a4bd63dbf70ecff198`.
+- K06 PR #19 birleşimi: `831f25284e9a0ca5221368cfecc269fe2a6de116`; Main CI 5/5.
+- K07 PR #20 kaynak: `714d0da85af95598f3adb8c78bd8d61dcb013b41`; Push 3/3 + PR 5/5. Main merge: `ce7e7151a125eb320cae31a4bd63dbf70ecff198`; Main CI 3/3. Exact SHA ham loglarda kontrol edildi.
+- K07 migrasyon sürümlerini 0001'den başlayan kesintisiz/benzersiz sıra ile sınırlar.
+- K08 sıradaki planlı oturumdur ve henüz başlatılmamıştır. K51 ile K59/K60 ayrı kapsamdır. WindowsProbe gerçek dağıtılabilir istemci değildir.
 
-### Single next action
-Continue 028 on KodPazar: resolve current source/document inconsistencies, complete all internally executable security and operations work without reopening accepted H08 scope, and retain external security/DR/provider/Windows pilot/cutover evidence as explicit blocked gates. Do not activate production or alter production data.
+## Tek sonraki eylem
+KodPazar 028 yedekleme şifreleme düzeltmesini tamamla; kaynak/test/doküman dosyalarını tek dalda tut, exact-head Push ve PR CI'deki her işi ve ham checkout SHA'yı doğrula. Yalnız tüm zorunlu kapılar geçerse normal merge ve exact Main CI yap. Sonra Kuyumcu proje devir belgelerini K06/K07 kanıtıyla eşleştir ve K08'e geçişi kendi plan şartlarına göre başlat.
+
+No deployment, provider activation, live credentials, or production database changes. H08 remains accepted; 028 remains blocked until external gates have real evidence.
 
 ---
 
