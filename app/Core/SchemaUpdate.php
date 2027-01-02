@@ -7,8 +7,9 @@ final class SchemaUpdate
 {
     public function run(string $backupKey=''): array
     {
-        $lock=Maintenance::schemaUpdateLock();
+        $lock=null;
         try{
+            $lock=Maintenance::schemaUpdateLock();
             $config=Config::read();
             if(!$config)throw new \RuntimeException('Installation required.');
             $db=new Database($config);
@@ -17,7 +18,7 @@ final class SchemaUpdate
             $pending=array_keys($migrations->pending());
             if(!$pending)return ['applied'=>[],'backup'=>null];
             if($backupKey==='')$backupKey=BackupKeyStore::getOrCreate();
-            BackupCipher::key($backupKey);
+            BackupCipher::validate($backupKey);
             $root=Config::directory();
             $name='schema-'.gmdate('Ymd-His').'-'.bin2hex(random_bytes(8));
             $marker=$root.'/schema-update-incomplete.flag';
@@ -37,6 +38,9 @@ final class SchemaUpdate
             $db->execute("INSERT INTO audit_log(tenant_id,user_id,action,detail) VALUES(NULL,NULL,'system.schema_update',?)",[implode(',',$done)]);
             if(!unlink($marker))throw new \RuntimeException('Schema update marker could not be removed.');
             return ['applied'=>$done,'backup'=>basename($backup)];
-        }finally{fclose($lock);}
+        }finally{
+            if(is_resource($lock))fclose($lock);
+            if($backupKey!=='')sodium_memzero($backupKey);
+        }
     }
 }

@@ -34,10 +34,10 @@ final class InstallationBackup
 
     private function archiveLocked(string $name,string $key,bool $pendingSnapshot): string
     {
-        BackupCipher::key($key);
         if(!preg_match('/^[a-zA-Z0-9_-]{1,80}$/D',$name))throw new \InvalidArgumentException('Invalid backup name.');
         $stage=null;$zip=null;
         try{
+            BackupCipher::validate($key);
             $config=Config::read();if(!$config)throw new \RuntimeException('Not installed.');
             $db=new Database($config);
             if($pendingSnapshot)$db->boundSchemaLockWait();
@@ -66,6 +66,7 @@ final class InstallationBackup
         }finally{
             if($zip!==null)@$zip->close();
             if($stage!==null)BackupFiles::clean($stage);
+            if($key!=='')sodium_memzero($key);
         }
     }
 
@@ -106,9 +107,10 @@ final class InstallationBackup
     /** Restore only into a fresh database and a fresh private storage directory. */
     public function restore(string $archive,array $target,string $key): void
     {
-        BackupCipher::key($key);
-        $lock=Maintenance::exclusive();$stage=null;$zip=null;
+        $lock=null;$stage=null;$zip=null;
         try{
+            BackupCipher::validate($key);
+            $lock=Maintenance::exclusive();
             $root=Config::directory();
             $allowed=['maintenance.flag','maintenance.lock'];
             foreach(new \FilesystemIterator($root,\FilesystemIterator::SKIP_DOTS) as $entry)
@@ -159,7 +161,8 @@ final class InstallationBackup
         }finally{
             if($zip!==null)@$zip->close();
             if($stage!==null)BackupFiles::clean($stage);
-            fclose($lock);
+            if(is_resource($lock))fclose($lock);
+            if($key!=='')sodium_memzero($key);
         }
     }
 }

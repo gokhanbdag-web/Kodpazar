@@ -1,23 +1,33 @@
-# KodPazar — current handoff (30 December 2026)
+# KodPazar — güncel oturum devri · 2 Ocak 2027
 
-## 028 — seven-day delivery target alignment
+## Çalışma ilkeleri
+KodPazar Core/Universal Hub tüm pazaryeri entegrasyonlarının tek yetkili merkezi/vekili; Kuyumcu kendi ERP/POS ve kendi pazaryerinin sahibi, Pazardayız ayrı hedeftir. Kuyumcu ↔ Pazardayız doğrudan entegrasyon yoktur. Hub katalog/taksonomi otoritesi KodPazar'da; Kuyumcu yetkili snapshot tüketicisidir. ERP özel ürün, ölçüm, stok ve finans otoritesi yereldir. 6 Ocak kısa dönem hedefi KodPazar + Kuyumcu; Pazardayız bu haftalık hedefin dışında. Sabit 852 plan ve proje oturumları değişmez. Yapay alt oturum yok.
 
-**User decision:** by 6 January 2027, the delivery target is KodPazar + Kuyumcular Çarşısı only; Pazardayız is excluded from this one-week target. Fixed session IDs and their acceptance criteria remain intact. One package includes implementation, fixes, tests, review and handoff; no artificial sub-sessions.
+## KodPazar — Main ve açık 028 paketi
+- Main: d44d7411ca650f1b660d3b3725889a256beb04d9; H08 otomatik teknik kabulü tamam.
+- 028 production readiness BLOCKED / accepted=false; bağımsız security, off-site DR/RPO/RTO, gerçek sağlayıcı, imzalı Windows pilotu, cutover ve operasyon kanıtları açık.
+- PR #37, branch session/028-backup-cipher-failure-cleanup: şifreli yedekleme key zeroization, 0600 private file modes, partial file cleanup ve regression tests. Push 18/18 başarılı; bu devir güncellemesi sonrası PR exact-head CI tekrar doğrulanacak. Henüz merge yok.
 
-### Exact verified baseline
-- Main HEAD / PR #35 merge: `369ea528c5e60400081207948297a3ac119ccb75`.
-- PR #35 source: `859a1044ff686275096a3d7f17ceffb91aba8e76`.
-- Main CI run [52761349498](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52761349498): 18/18 success; all 18 raw logs inspected and exact merge SHA confirmed.
-- H08 automated technical acceptance remains complete.
-- 028 production readiness remains BLOCKED / accepted=false; no deploy/provider activation/production DB change.
+## Kuyumcu — güncel Main ve kabul edilen aşamalar
+- Main: 36c9a22b3d47acbe0dbf64bf885be4361dd8b61e (PR #21 docs-only).
+- K06 PR #19: Main 831f25284e9a0ca5221368cfecc269fe2a6de116; Main 5/5.
+- K07 PR #20: source 714d0da85af95598f3adb8c78bd8d61dcb013b41; Push 3/3 + PR 5/5; Main ce7e7151a125eb320cae31a4bd63dbf70ecff198; Main 3/3.
+- K08 PR #9: Main 9194da71e271b8dd09d30ecc8ce1d7ac0cbec706; accepted=true, 8/8 exact-head CI.
+- K09 PR #10: Main 0ad429543f913e4cabea4f878c617f90d9a4e7b3; accepted=true teknik kapsam, 8/8.
+- K10 PR #11: Main 7d830b280d9d4d261d77955bdba12dddf21d4489; ilgili Main 5/5.
+- K11 PR #12: Main eadae08102c55f69bc2bdce25e6755cfbea356c2; accepted=true, 8/8.
+- K12 PR #13: Main 258c1bdc186c46e282014b13d32daa563ee9f69b; accepted=true, 11/11.
+- K13 PR #14/#15: Main 8583550439199e3facf661c4510059f2abc81da7; accepted=true, 11/11.
+- Sıradaki planlı kapsam K14/60 — ürün/varyasyon/sertifika/medya. K14 branch'i Main'e fast-forward edildi; henüz K14'e özel source diff yok. K08–K13 yeniden açılmaz. K51 ve K59/K60 daha sonraki Hub/pilot/final kapılarıdır.
+- K07 migration 0001 başlangıçlı, benzersiz ve ardışık version scanner. K06/K07 ürünün tamamı veya production readiness iddiası değildir.
 
-### Cross-project dependency (read-only)
-Kuyumcu Main `923bdb6043e8e58dd8dd2281451718d283d8538e`; K13 accepted, K06 design acceptance open, K07 not started, K51 and K59/K60 remain separate. WindowsProbe is not a distributable ERP/POS release.
+## Sonraki iş sırası
+1. PR #37'de KodPazar 028 yedek şifreleme hata yolları + güncel cross-project handoff exact-head Push/PR testleriyle doğrula; tüm ham loglarda commit checkout eşleşmesini incele.
+2. Her zorunlu job geçmeden merge yapma. Merge olursa exact Main merge SHA CI doğrula.
+3. Kuyumcu K14'te K13 Hub snapshot sayısal ID'lerini yerel UUID/target projection sözleşmesine bağla; yalnız tenant/branch yetkisiyle ürün/variant/ölçüm/sertifika/private medya oluştur; no-publication default ve no direct Hub bypass negatif testleri.
+4. Dış 028/ERP pilot kapılarını sentetik CI ile kapatma.
 
-### Single next action
-Continue 028 on KodPazar: resolve current source/document inconsistencies, complete all internally executable security and operations work without reopening accepted H08 scope, and retain external security/DR/provider/Windows pilot/cutover evidence as explicit blocked gates. Do not activate production or alter production data.
-
----
+No deployment, provider activation, live credentials, production DB changes. H08 remains accepted; 028 production readiness remains blocked.---
 
 # 027 H08 — Universal Hub final acceptance (30 Aralık 2026)
 ## 028 continuation — verified merge and CI correction (30 Aralık 2026)

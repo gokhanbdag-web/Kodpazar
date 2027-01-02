@@ -10,6 +10,34 @@ function schemaUpdateFixture(\KodPazar\Core\Database $db,array $config): void
     check(\KodPazar\Http\SchemaUpdateController::authorized($token,$hash)&&!\KodPazar\Http\SchemaUpdateController::authorized(str_repeat('0',64),$hash)&&!\KodPazar\Http\SchemaUpdateController::authorized([$token],$hash),'separate schema operator credential rejects malformed and wrong values');
     $key=bin2hex(random_bytes(32));
     $root=Config::directory();$marker=$root.'/schema-update-incomplete.flag';
+    check(BackupCipher::validate($key)===null,'backup key validation does not derive key material');
+    try{BackupCipher::validate('invalid');$rejected=false;}catch(InvalidArgumentException $e){$rejected=true;}
+    check($rejected,'backup key validation rejects malformed input before file operations');
+
+    $roundSource=$root.'/cipher-source-'.bin2hex(random_bytes(6)).'.txt';
+    $roundArchive=$root.'/cipher-archive-'.bin2hex(random_bytes(6)).'.kpb';
+    $roundPlain=$root.'/cipher-plain-'.bin2hex(random_bytes(6)).'.txt';
+    $existingSeal=$root.'/cipher-existing-seal-'.bin2hex(random_bytes(6)).'.kpb';
+    $existingOpen=$root.'/cipher-existing-open-'.bin2hex(random_bytes(6)).'.txt';
+    $sentinel='preserve-existing-destination';
+    $roundText='backup cipher round trip with private key handling';
+    file_put_contents($roundSource,$roundText);
+    file_put_contents($existingSeal,$sentinel);
+    try{BackupCipher::seal($roundSource,$existingSeal,$key);$rejected=false;}catch(RuntimeException $e){$rejected=true;}
+    check($rejected&&file_get_contents($existingSeal)===$sentinel,'backup seal refuses an existing destination without truncating it');
+    BackupCipher::seal($roundSource,$roundArchive,$key);
+    check((fileperms($roundArchive)&0777)===0600,'backup seal creates an owner-only encrypted archive');
+    file_put_contents($existingOpen,$sentinel);
+    try{BackupCipher::open($roundArchive,$existingOpen,$key);$rejected=false;}catch(RuntimeException $e){$rejected=true;}
+    check($rejected&&file_get_contents($existingOpen)===$sentinel,'backup open refuses an existing destination without truncating it');
+    BackupCipher::open($roundArchive,$roundPlain,$key);
+    check(file_get_contents($roundPlain)===$roundText&&(fileperms($roundPlain)&0777)===0600,'backup open restores exact bytes into an owner-only file');
+    $badArchive=$root.'/cipher-invalid-'.bin2hex(random_bytes(6)).'.kpb';
+    $failedPlain=$root.'/cipher-failed-open-'.bin2hex(random_bytes(6)).'.txt';
+    file_put_contents($badArchive,'not-an-authenticated-backup');
+    try{BackupCipher::open($badArchive,$failedPlain,$key);$rejected=false;}catch(RuntimeException $e){$rejected=true;}
+    check($rejected&&!file_exists($failedPlain),'failed backup authentication removes its partial plaintext destination');
+    foreach([$roundSource,$roundArchive,$roundPlain,$existingSeal,$existingOpen,$badArchive] as $temporary){if(is_file($temporary))unlink($temporary);}
     // Fresh disposable fixture: reconstruct the schema just before the final real DDL + sentinel.
     $db->pdo->exec('DROP TABLE global_catalog_mapping_history');
     $db->execute("DELETE FROM schema_versions WHERE version IN ('3.82.0-core','3.83.0-core')");
@@ -38,11 +66,13 @@ function schemaUpdateFixture(\KodPazar\Core\Database $db,array $config): void
     $result=$updater->run($key);
     $archive=$root.'/backups/'.$result['backup'];
     check($result['applied']===$expected&&is_file($archive)&&!is_file($marker)&&!$migrations->pending(),'pending migration backed up and applied exactly once');
+    check((fileperms($archive)&0777)===0600,'schema update archive has owner-only permissions');
     check($db->one("SHOW TABLES LIKE 'global_catalog_mapping_history'")!==null,'schema updater executes actual migration DDL');
     check($db->one('SELECT COUNT(*) n FROM account_identities')['n']===$before&&$updater->run($key)['applied']===[],'schema update preserves accounts and is idempotent');
     check((int)$db->one("SELECT COUNT(*) n FROM audit_log WHERE action='system.schema_update'")['n']===1,'schema update audited once');
     $plain=$root.'/schema-fixture-'.bin2hex(random_bytes(8)).'.zip';
     BackupCipher::open($archive,$plain,$key);
+    check((fileperms($plain)&0777)===0600,'schema restore plaintext is owner-only');
     $zip=new ZipArchive();
     try{
         check($zip->open($plain,ZipArchive::RDONLY)===true,'schema snapshot decrypts');
@@ -89,6 +119,7 @@ function schemaUpdateFixture(\KodPazar\Core\Database $db,array $config): void
     $autoArchiveCount=count($automaticArchives);
     $autoPlain=$root.'/schema-auto-fixture-'.bin2hex(random_bytes(8)).'.zip';
     \KodPazar\Core\BackupCipher::open($automaticArchives[count($automaticArchives)-1],$autoPlain,$autoKey);
+    check((fileperms($automaticArchives[count($automaticArchives)-1])&0777)===0600&&(fileperms($autoPlain)&0777)===0600,'automatic encrypted and restored files are owner-only');
     $autoZip=new ZipArchive();
     try{
         check($autoZip->open($autoPlain,ZipArchive::RDONLY)===true,'automatic snapshot decrypts with generated key');
