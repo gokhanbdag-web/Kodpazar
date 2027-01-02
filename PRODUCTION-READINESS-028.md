@@ -1,26 +1,26 @@
-## 028 — current source and seven-day delivery alignment (30 Aralık 2026)
+# 028 — Universal Hub production-readiness gates
 
-**User-directed delivery target:** by 6 January 2027, prepare KodPazar and Kuyumcular Çarşısı as the two delivery targets. Pazardayız is explicitly outside this one-week target. This is a delivery objective, not a claim that external approvals or live production deployment have been completed. The fixed ecosystem/session IDs and their acceptance criteria are not renumbered or silently removed.
+**Güncel kayıt: 2 Ocak 2027. Durum: BLOCKED / NOT PRODUCTION READY.** Bu belge bir kanıt sicilidir; dağıtım, sağlayıcı aktivasyonu, üretim veritabanı değişikliği veya canlı kimlik bilgisi kullanımı için yetki değildir.
 
-### Current exact source baseline
-- Current Main: `369ea528c5e60400081207948297a3ac119ccb75`.
-- PR #35 source: `859a1044ff686275096a3d7f17ceffb91aba8e76`; merge SHA above.
-- Main CI run [52761349498](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52761349498): 18/18 jobs successful. All 18 raw logs were inspected; every checkout matched the merge SHA. No PHP fatal, failed assertion, Actions error annotation or non-zero exit was found. Environment warnings did not fail the jobs.
-- PR #35 hardens stored OAuth refresh validation and preserves credential revision on malformed/incomplete token bundles. It does not prove a live provider integration.
+## Güncel doğrulanmış ana kaynak
 
-### Cross-project baseline (read-only)
-- Kuyumcu Main: `923bdb6043e8e58dd8dd2281451718d283d8538e`; K13 catalog technical acceptance is recorded.
-- Kuyumcu's fixed 60-session plan still records K06 technical design acceptance as open and K07 as not started. Its current repository has PHP HTTP/identity/catalog synchronization foundations and isolated Windows architecture probes; the probe is not a distributable signed ERP/POS client.
-- K51 full Hub integration and K59/K60 pilot/final acceptance remain distinct. The one-week objective must not treat synthetic CI probes as real Windows or provider evidence.
+- KodPazar Main: `d44d7411ca650f1b660d3b3725889a256beb04d9`. PR #36 yalnızca doğrulanmış PR #35 birleşim kanıtını ve 6 Ocak hedefini kaydeden dokümantasyon güncellemesidir; Main CI 18/18.
+- H08 Universal Hub UH01–UH16 / UX01–UX08 otomatik teknik kabulü tamamlanmıştır. Bu, gerçek sağlayıcı veya üretim pilotu kabulü değildir.
+- 028 kapsamı devam etmektedir. Mevcut iç kaynak işi ayrı dal `session/028-backup-cipher-failure-cleanup` üzerinde şifreli yedekleme anahtarının tüm hata yollarında temizlenmesi, kısmi dosyanın silinmesi ve dosya izinlerinin test edilmesidir. Bu değişiklik henüz CI ile doğrulanmış veya birleştirilmiş değildir.
 
-### Delivery policy for this target
-1. Reuse accepted source and exact-head evidence; do not rebuild completed H01–H08 work without a demonstrated regression.
-2. Keep KodPazar's Core/Hub authority and tenant/sector/connection boundaries. Kuyumcu remains an independent ERP/POS and marketplace; it integrates only through its dedicated KodPazar adapter. No direct Kuyumcu↔Pazardayız dependency.
-3. Complete all internally executable source, integration, migration, security and test work within the authorized project package; do not split a single package into extra sessions.
-4. Keep real-provider authorization, external security assessment, independent off-site DR, public-trust Windows signing and real-business pilot as explicit evidence gates. Green CI or a synthetic probe cannot satisfy them.
-5. No production deployment, provider activation, production credential use or production database mutation is implied by this delivery target.
+## Güncel Kuyumcu bağımlılık durumu — 2 Ocak 2027
 
-**Current status remains:** H08 automated technical acceptance is complete; 028 production readiness is BLOCKED / accepted=false until its applicable external and operational gates have actual evidence. This alignment record does not change the 852-session plan or grant deployment authority.
+- Kuyumcu Main: `ce7e7151a125eb320cae31a4bd63dbf70ecff198`.
+- K06 PR #19 birleşimi: `831f25284e9a0ca5221368cfecc269fe2a6de116`; Main CI 5/5 başarılı, beş ham iş günlüğünde exact merge SHA doğrulandı.
+- K07 PR #20 kaynak: `714d0da85af95598f3adb8c78bd8d61dcb013b41`; Push 3/3 + PR 5/5 başarılı. Main birleşimi `ce7e7151a125eb320cae31a4bd63dbf70ecff198`; Main CI 3/3 başarılı. Ham günlüklerde beklenen kaynak/birleşim SHA doğrulandı.
+- K07 migrasyon dosyalarının `0001` ile başlamasını ve benzersiz/ardışık sürüm numaralarını zorunlu kılar. K08 sıradaki planlı Kuyumcu oturumudur; henüz başlatılmış değildir. K51 Hub entegrasyonu ve K59/K60 pilot/nihai kabul ayrı kapsamlardır.
+- WindowsProbe bir CI mimari prototipidir; imzalı, dağıtılabilir ERP/POS istemcisi veya gerçek kuyumcu pilotu değildir.
+
+## 028 üretim hazırlığı — açık dış kapılar
+
+Bağımsız güvenlik değerlendirmesi, immutable off-site DR ve ölçülmüş RPO/RTO, gerçek imzalı Windows pilotu, yetkili gerçek sağlayıcı sandbox/adapter, production-like cutover ve operasyonel hazırlık kanıtları henüz mevcut değildir. Sentetik CI kanıtı bunların yerine geçmez. KodPazar Core/Hub tek yetkili entegrasyon merkezidir; Kuyumcu ayrı ERP/POS ve pazaryeri olarak yalnız yetkilendirilmiş KodPazar adaptörü üzerinden bağlanır. Kuyumcu ile Pazardayız arasında doğrudan bağımlılık kurulmaz.
+
+**Yasaklar değişmedi:** üretim dağıtımı, sağlayıcı aktivasyonu, canlı kimlik bilgisi kullanımı ve üretim veritabanı değişikliği yapılmayacaktır. 6 Ocak 2027 hedefi KodPazar + Kuyumcu içindir; Pazardayız bu kısa dönem hedefinin dışındadır.
 
 ---
 
