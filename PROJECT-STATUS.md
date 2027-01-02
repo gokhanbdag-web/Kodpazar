@@ -1,25 +1,26 @@
-# KodPazar — current project status (30 December 2026)
+# KodPazar — güncel proje durumu · 2 Ocak 2027
 
-## User-directed one-week delivery target
-By **6 January 2027**, focus the delivery effort on KodPazar and Kuyumcular Çarşısı only. Pazardayız is outside this target. This does not renumber the fixed plan, remove requirements, or convert external evidence gates into completed work.
+## Teslimat odağı
+6 Ocak 2027 hedefi KodPazar + Kuyumcu'dur. Pazardayız bu bir haftalık hedefin dışındadır. Sabit 852 oturumluk ortak plan ve proje oturum numaraları değişmez. Tek teslimat paketi kaynak, düzeltme, test, kabul kanıtı ve devir kaydını kapsar; yapay alt oturum açılmaz.
 
-## Verified Main baseline
-- Main HEAD: `369ea528c5e60400081207948297a3ac119ccb75`.
-- PR #35 source `859a1044ff686275096a3d7f17ceffb91aba8e76` is merged.
-- Main CI [52761349498](https://github.com/gokhanbdag-web/Kodpazar/actions/runs/52761349498): 18/18 success; 18/18 raw logs inspected; exact merge checkout SHA matched in each log; no PHP fatal, failed assertion, Actions error annotation or non-zero exit.
-- H08 UH01–UH16 / UX01–UX08 automated technical acceptance remains complete.
+## KodPazar Main ve kabul
+- Main HEAD: `d44d7411ca650f1b660d3b3725889a256beb04d9`.
+- PR #36 dokümantasyon güncellemesi olarak birleşti; 028 üretim kabulü değildir.
+- H08 UH01–UH16 / UX01–UX08 otomatik teknik kabulü tamamlandı.
+- 028 üretim hazırlığı `BLOCKED / accepted=false`. Harici güvenlik değerlendirmesi, off-site DR/RPO/RTO, gerçek Windows pilotu, gerçek sağlayıcı entegrasyonu, cutover ve operasyonel hazırlık ayrı açık kapılardır.
+- Yeni iç kaynak işi `session/028-backup-cipher-failure-cleanup` dalında sürüyor: BackupCipher hata yolları, anahtar/plaintext temizliği, kısmi çıktı temizliği ve private file-mode regresyonları. Bu dalın exact-head CI'si henüz sonuçlanmadı; merge edilmedi.
 
-## Current acceptance state
-- H08 automated technical acceptance: ACCEPTED.
-- 028 production readiness: BLOCKED / accepted=false.
-- No deployment, provider activation, live credential use or production database mutation has been performed.
-- External gates remain independent: security assessment, immutable off-site DR with measured RPO/RTO, real signed Kuyumcu Windows pilot, authorized provider sandbox/adapter, production-like cutover and operational readiness.
+## Kuyumcu bağımlılık durumu — güncel
+- Kuyumcu Main: `ce7e7151a125eb320cae31a4bd63dbf70ecff198`.
+- K06 PR #19 Main birleşimi `831f25284e9a0ca5221368cfecc269fe2a6de116`; Main CI 5/5 başarılı.
+- K07 PR #20 kaynak `714d0da85af95598f3adb8c78bd8d61dcb013b41`; Push 3/3 + PR 5/5 başarılı. Main birleşimi `ce7e7151a125eb320cae31a4bd63dbf70ecff198`; Main CI 3/3 başarılı. Exact checkout SHA ham günlüklerle doğrulandı.
+- K07 migrasyon sürümlerini `0001` başlangıçlı, benzersiz ve ardışık hale getirir. Sıradaki planlı aşama K08 kimlik mimarisidir; henüz başlamamıştır.
+- K51 tam Hub entegrasyonu ve K59/K60 gerçek pilot/nihai kabul ayrı aşamalardır. WindowsProbe, dağıtılabilir imzalı ERP/POS ürünü değildir.
 
-## Cross-project dependency snapshot (read-only)
-Kuyumcu Main `923bdb6043e8e58dd8dd2281451718d283d8538e`; K13 catalog acceptance is recorded. K06 design acceptance remains open in the 60-session plan; K07 is not started. K51 and K59/K60 remain separate. The WindowsProbe project is an isolated CI fixture, not a shippable Windows ERP/POS client.
+## Sonraki iş
+Önce KodPazar 028 dalındaki yedekleme şifreleme hata yollarını ve testlerini tamamla; exact-head Push/PR CI'nin tüm işlerini ve ham checkout SHA'larını doğrula. Ardından KodPazar 028 için iç kaynak/devir kanıtlarını güncelle ve dış kapıları açık tut. Kuyumcu tarafında Main sonrası belge senkronizasyonunu yap; bundan sonra K08'in kendi kapsamına geç. Hiçbir aşamada gerçek dış kanıtı sentetik CI ile ikame etme.
 
-## Next work
-Continue the existing 028 package from the verified Main baseline. First close repository-internal evidence/document drift and source-level gaps that can be completed without external authorization; preserve the external gates as BLOCKED. Do not reopen accepted H08 work absent a demonstrated regression.
+**Güvenlik sınırı:** dağıtım, sağlayıcı aktivasyonu, canlı kimlik bilgisi kullanımı ve üretim veritabanı mutasyonu yapılmadı ve bu çalışma tarafından yetkilendirilmedi.
 
 ---
 
